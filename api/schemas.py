@@ -8,12 +8,10 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validat
 
 from . import ids
 
-# Extracted schema module (not imported by api.main): reuse the original
-# validators and constants from main instead of duplicating their rules.
-from .main import (  # noqa: E402
-    APPLICATION_STATUSES, OBJECTS_READ, SPACE_STATUSES,
-    _normalize_partner_url, _trim_name, _validate_folder_name,
-)
+
+def _main():
+    import api.main as m
+    return m
 
 
 def _canonical_uuid(value: str) -> str:
@@ -213,7 +211,7 @@ class ApplicationIn(BaseModel):
     @field_validator("name")
     @classmethod
     def _name(cls, value: str) -> str:
-        return _trim_name(value)
+        return _main()._trim_name(value)
 
 class SpaceIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -225,7 +223,7 @@ class SpaceIn(BaseModel):
     @field_validator("name", "environment")
     @classmethod
     def _label(cls, value: str) -> str:
-        return _trim_name(value)
+        return _main()._trim_name(value)
 
 class ApplicationPatchIn(BaseModel):
     # Partial update of an application (#M04). `name` is the only mutable label;
@@ -238,12 +236,12 @@ class ApplicationPatchIn(BaseModel):
     @field_validator("name")
     @classmethod
     def _name(cls, value: str | None) -> str | None:
-        return None if value is None else _trim_name(value)
+        return None if value is None else _main()._trim_name(value)
 
     @field_validator("status")
     @classmethod
     def _status(cls, value: str | None) -> str | None:
-        if value is not None and value not in APPLICATION_STATUSES:
+        if value is not None and value not in _main().APPLICATION_STATUSES:
             raise ValueError("invalid status")
         return value
 
@@ -259,12 +257,12 @@ class SpacePatchIn(BaseModel):
     @field_validator("name", "environment")
     @classmethod
     def _label(cls, value: str | None) -> str | None:
-        return None if value is None else _trim_name(value)
+        return None if value is None else _main()._trim_name(value)
 
     @field_validator("status")
     @classmethod
     def _status(cls, value: str | None) -> str | None:
-        if value is not None and value not in SPACE_STATUSES:
+        if value is not None and value not in _main().SPACE_STATUSES:
             raise ValueError("invalid status")
         return value
 
@@ -287,7 +285,7 @@ class BucketIn(BaseModel):
     @field_validator("name")
     @classmethod
     def _name(cls, value: str) -> str:
-        return _trim_name(value)
+        return _main()._trim_name(value)
 
 class BucketPatchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -311,7 +309,7 @@ class PartnerSiteIn(BaseModel):
     name: str = Field(min_length=1, max_length=63)
     site_url: str = Field(min_length=8, max_length=255)
     space_id: Uuid4
-    scopes: list[str] = Field(default_factory=lambda: [OBJECTS_READ])
+    scopes: list[str] = Field(default_factory=lambda: [_main().OBJECTS_READ])
     ttl_seconds: int | None = Field(default=None, ge=60)
     default_ttl_seconds: int | None = Field(default=None, ge=60, le=604_800)
     notes: str = Field(default="", max_length=2000)
@@ -319,7 +317,7 @@ class PartnerSiteIn(BaseModel):
     @field_validator("site_url")
     @classmethod
     def valid_site_url(cls, value: str) -> str:
-        return _normalize_partner_url(value)
+        return _main()._normalize_partner_url(value)
 
     @field_validator("name")
     @classmethod
@@ -346,7 +344,7 @@ class PartnerSitePatchIn(BaseModel):
     @field_validator("site_url")
     @classmethod
     def valid_site_url(cls, value: str | None) -> str | None:
-        return None if value is None else _normalize_partner_url(value)
+        return None if value is None else _main()._normalize_partner_url(value)
 
     @field_validator("name")
     @classmethod
@@ -392,7 +390,7 @@ class FolderIn(BaseModel):
     @field_validator("name")
     @classmethod
     def _name(cls, value: str) -> str:
-        return _validate_folder_name(value)
+        return _main()._validate_folder_name(value)
 
 class FolderPatchIn(BaseModel):
     # Partial update. `model_fields_set` distinguishes "not sent" from an explicit
@@ -404,7 +402,7 @@ class FolderPatchIn(BaseModel):
     @field_validator("name")
     @classmethod
     def _name(cls, value: str | None) -> str | None:
-        return None if value is None else _validate_folder_name(value)
+        return None if value is None else _main()._validate_folder_name(value)
 
 class PublicProfilePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
