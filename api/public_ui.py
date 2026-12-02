@@ -359,8 +359,8 @@ def search_section(
         f'<input type="search" name="q" value="{ESC(query)}" enterkeyhint="search" '
         'placeholder="Un titre, un auteur, une envie…" '
         'aria-label="Rechercher un livre, un auteur ou un thème" '
-        'aria-controls="search-suggestions" aria-describedby="search-suggestion-status" '
-        'spellcheck="false">',
+        'aria-controls="search-suggestions-body" aria-describedby="search-suggestion-status" '
+        'aria-expanded="false" aria-autocomplete="list" aria-haspopup="listbox" role="combobox" spellcheck="false">',
         clear,
         hidden_fields,
         '<button type="submit" aria-label="Rechercher">',
@@ -370,7 +370,7 @@ def search_section(
         '<div class="search-suggestions" id="search-suggestions" hidden>',
         '<p class="search-suggestions-status" id="search-suggestion-status" '
         'role="status" aria-live="polite"></p>',
-        '<div class="search-suggestions-body"></div>',
+        '<div class="search-suggestions-body" id="search-suggestions-body"></div>',
         '</div>',
         '<div class="search-suggest"><span>En ce moment :</span>',
         '<a href="/?categorie=litterature&amp;duree_max=240">Romans courts</a>',

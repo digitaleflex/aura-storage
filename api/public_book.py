@@ -12,8 +12,8 @@ from .public_ui import (
     ESC, _BRAND, _GOOGLE, _SKIP_LINK, _duration_text, _heart_button, _nav_icon,
     _player_icon, _position_text, asset_url, carousel_shelves, catalog_filter_fields,
     category_theme_nav, cover_hue, email_form, fallback_cover_inner,
-    hero_cover_html, mobile_nav, page_head, real_cover_img, site_footer,
-    site_header, use_real_cover,
+    hero_cover_html, mobile_nav, page_head, real_cover_img, search_section,
+    site_footer, site_header, use_real_cover,
 )
 
 SITE_NAME = "AURA"
@@ -148,16 +148,11 @@ def landing_page(
         _GOOGLE, '<span>Continuer avec Google</span></a></div>',
         email_form() if with_email else '', '</div>', hero_figure, '</div></section>',
         category_nav,
-        '<section class="search-section" id="recherche" aria-label="Recherche principale">',
-        '<form class="search-form" method="get" action="/" role="search">',
-        _nav_icon("recherche").replace('<svg ', '<svg class="search-icon" '),
-        f'<input type="search" name="q" value="{ESC(query)}" '
-        'placeholder="Un titre, un auteur, une envie…" aria-label="Rechercher un livre, un auteur ou un thème">',
-        '<button type="submit">Rechercher</button></form>',
-        '<div class="search-suggest"><span>En ce moment :</span>'
-        '<a href="/?categorie=litterature&amp;duree_max=240">Romans courts</a>'
-        '<a href="/?duree_max=60">Moins d’une heure</a>'
-        '<a href="/?tri=recent">Nouveautés</a></div></section>',
+        search_section(
+            query=query,
+            hidden_fields="",
+            result_count=len(items),
+        ),
     ]
     facet_values = (
         active_facets.get("collection"), active_facets.get("category"),
@@ -172,8 +167,11 @@ def landing_page(
     )
     badge = f' <span class="filters-badge">{filter_count}</span>' if filter_count else ""
     parts.append(
-        f'<details class="filters-fold" id="filters-fold"{" open" if filters_active else ""}>'
+        f'<details class="filters-fold" id="filters-fold" data-mobile-sheet{" open" if filters_active else ""}>'
         f'<summary>Filtrer et trier{badge}</summary><div class="controls-block">'
+        '<div class="filters-sheet-head"><p class="filters-sheet-title">Filtrer et trier</p>'
+        '<button type="button" class="filters-sheet-close" data-sheet-close '
+        'aria-label="Fermer les filtres">Fermer</button></div>'
         '<form class="catalog-filters" method="get" action="/" aria-label="Filtrer le catalogue">'
     )
     parts.append(catalog_filter_fields(

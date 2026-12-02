@@ -290,6 +290,17 @@ def test_public_search_suggest_rate_limit_and_dedupe(monkeypatch):
     assert len([b for b in books if b["title"] == "Même titre"]) == 1
 
 
+def test_search_section_has_combobox_a11y_attributes():
+    _published_pack()
+    anon = TestClient(main.app)
+    page = anon.get("/").text
+    assert 'role="combobox"' in page
+    assert 'aria-expanded="false"' in page
+    assert 'aria-haspopup="listbox"' in page
+    assert 'aria-controls="search-suggestions-body"' in page
+    assert 'id="search-suggestions-body"' in page
+
+
 def test_resume_card_is_not_repeated_in_the_resume_shelf():
     _published_pack()
     with _FreshVisitor() as c:
