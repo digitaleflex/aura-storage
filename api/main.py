@@ -379,7 +379,7 @@ _PUBLIC_RATE_WINDOW = 60.0
 # exempt from any per-client throttling.
 _PUBLIC_RATE_LIMITS = {
     "media": 120, "cover": 600, "progress": 120, "preview": 30,
-    "hls": 240, "subtitle": 120, "search": 60,
+    "hls": 240, "subtitle": 120, "search": 60, "suggest": 120,
 }
 
 
