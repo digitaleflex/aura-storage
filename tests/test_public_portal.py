@@ -257,6 +257,39 @@ def test_public_search_suggest_returns_bounded_metadata_and_word_boundaries(monk
     assert anon.get("/api/public/search/suggest?q=chap").status_code == 404
 
 
+def test_public_search_suggest_rate_limit_and_dedupe(monkeypatch):
+    calls = {"n": 0}
+
+    def fake_rate_hit(key, now, window, limit):
+        calls["n"] += 1
+        if calls["n"] > 2:
+            return False, 1
+        return True, 0
+
+    monkeypatch.setattr(main.repo, "rate_hit", fake_rate_hit)
+    monkeypatch.setattr(main, "_public_catalog", lambda: [{
+        "slug": "c", "title": "C", "items": [
+            {"id": "1", "title": "Même titre", "author": "Auteur", "duration_seconds": 100,
+             "categories": [], "themes": [], "languages": ["fr"], "format": "mp3"},
+            {"id": "2", "title": "Même titre", "author": "Auteur", "duration_seconds": 100,
+             "categories": [], "themes": [], "languages": ["fr"], "format": "mp3"},
+            {"id": "3", "title": "Autre", "author": "Auteur", "duration_seconds": 100,
+             "categories": [], "themes": [], "languages": ["fr"], "format": "mp3"},
+        ],
+    }])
+    anon = TestClient(main.app)
+    assert anon.get("/api/public/search/suggest?q=meme").status_code == 200
+    assert anon.get("/api/public/search/suggest?q=meme").status_code == 200
+    assert anon.get("/api/public/search/suggest?q=meme").status_code == 429
+
+    calls["n"] = 0
+    anon2 = TestClient(main.app)
+    r = anon2.get("/api/public/search/suggest?q=meme")
+    assert r.status_code == 200
+    books = r.json()["books"]
+    assert len([b for b in books if b["title"] == "Même titre"]) == 1
+
+
 def test_resume_card_is_not_repeated_in_the_resume_shelf():
     _published_pack()
     with _FreshVisitor() as c:
