@@ -6,6 +6,7 @@ deliberately simple: a solo-operator deployment, not a transcoding farm.
 """
 import logging
 import os
+import contextlib
 import shutil
 import subprocess
 import tempfile
@@ -13,7 +14,6 @@ import threading
 import time
 from pathlib import Path
 
-from . import ids
 from .config import settings
 from .s3 import make_clients, presigned_get
 from .store import repo
@@ -32,10 +32,8 @@ CONTENT_TYPES = {
 
 def _run(args: list[str], timeout: int) -> None:
     def low_priority():
-        try:
+        with contextlib.suppress(Exception):
             os.nice(10)
-        except Exception:
-            pass
     result = subprocess.run(
         args, capture_output=True, timeout=timeout, check=False,
         preexec_fn=low_priority,

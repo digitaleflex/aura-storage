@@ -48,7 +48,7 @@ if (not os.environ.get("AURA_API_BACKEND") and not os.environ.get("AURA_API_DB")
 import boto3  # noqa: E402
 
 from api.config import settings  # noqa: E402
-from api.s3 import SSE_ALGORITHM, presigned_get  # noqa: E402
+from api.s3 import SSE_ALGORITHM  # noqa: E402
 from api.store import repo  # noqa: E402
 
 AUDIO_TYPES = ("audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav", "audio/flac", "audio/aac")
@@ -154,7 +154,7 @@ def resize_image(data: bytes) -> bytes | None:
         "-f", "mjpeg", "-q:v", "4", "pipe:1",
     ]
     try:
-        result = subprocess.run(cmd, input=data, capture_output=True, timeout=TIMEOUT_S)
+        result = subprocess.run(cmd, input=data, capture_output=True, timeout=TIMEOUT_S, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return None
     jpeg = result.stdout or b""
@@ -170,7 +170,7 @@ def embedded_indices(url: str, max_streams: int = 3) -> list[int]:
         "-show_entries", "stream=index", "-of", "csv=p=0", url,
     ]
     try:
-        result = subprocess.run(cmd, capture_output=True, timeout=TIMEOUT_S)
+        result = subprocess.run(cmd, capture_output=True, timeout=TIMEOUT_S, check=False)
     except (OSError, subprocess.TimeoutExpired):
         return []
     if result.returncode != 0:
@@ -192,7 +192,7 @@ def extract_embedded(url: str, max_streams: int = 3) -> bytes | None:
             "-f", "mjpeg", "-q:v", "4", "pipe:1",
         ]
         try:
-            result = subprocess.run(cmd, capture_output=True, timeout=TIMEOUT_S)
+            result = subprocess.run(cmd, capture_output=True, timeout=TIMEOUT_S, check=False)
         except (OSError, subprocess.TimeoutExpired):
             continue
         jpeg = result.stdout or b""

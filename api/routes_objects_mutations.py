@@ -1,31 +1,13 @@
 """Object mutation routes extracted from api.main (#343)."""
 from __future__ import annotations
 
-from typing import Annotated
-
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import AfterValidator, BaseModel, ConfigDict
 
 from . import ids
 from .audit import audit_event
 from .authz import ADMIN_READ, ADMIN_WRITE, OBJECTS_DELETE, OBJECTS_READ, OBJECTS_WRITE, authorize, effective_scopes
+from .schemas.objects import ObjectPatchIn
 from .store import repo
-from .transfer import AVAILABLE, DELETED
-
-
-def _canonical_uuid(value: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise ValueError("must be a canonical UUID v4")
-    return canonical
-
-
-Uuid4 = Annotated[str, AfterValidator(_canonical_uuid)]
-
-
-class ObjectPatchIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    folder_id: Uuid4 | None = None
 
 
 def _canonical_id(value: str, field: str) -> str:
@@ -33,10 +15,6 @@ def _canonical_id(value: str, field: str) -> str:
     if canonical is None:
         raise HTTPException(status_code=422, detail=f"invalid {field}")
     return canonical
-
-
-def _as_dict(row) -> dict:
-    return dict(row) if not isinstance(row, dict) else row
 
 
 def _object_scope(principal: dict) -> dict:
@@ -51,7 +29,7 @@ router = APIRouter()
 
 @router.get("/api/v1/objects/{oid}/analytics")
 def object_analytics(oid: str, principal: dict = Depends(authorize(OBJECTS_READ))):
-    from .main import _usage_period
+    from .space_metering import _usage_period
     oid = _canonical_id(oid, "object id")
     if repo.get_object(oid, **_object_scope(principal)) is None:
         raise HTTPException(status_code=404, detail="object not found")
@@ -78,36 +56,42 @@ def object_analytics(oid: str, principal: dict = Depends(authorize(OBJECTS_READ)
 
 @router.delete("/api/v1/objects/{oid}")
 def soft_delete_object(oid: str, principal: dict = Depends(authorize(OBJECTS_DELETE))):
-    from .main import _abort_multipart_session
+    from .main import s3ops
+    from .usecases.object_lifecycle import (
+        ObjectLifecycleConflictError,
+        ObjectNotFoundError,
+        soft_delete_object as soft_delete_object_uc,
+    )
+
     oid = _canonical_id(oid, "object id")
-    row = repo.get_object(oid, **_object_scope(principal))
-    if row is None:
-        raise HTTPException(status_code=404, detail="object not found")
-    row = _as_dict(row)
-    if row["status"] not in ("available", "pending"):
-        raise HTTPException(status_code=409, detail="object not deletable")
-    if row["status"] == "pending":
-        _abort_multipart_session(row)
-    repo.set_status(oid, "deleted")
+    try:
+        result = soft_delete_object_uc(repo, s3ops, oid, **_object_scope(principal))
+    except ObjectNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    except ObjectLifecycleConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     audit_event("delete", principal["id"], "success", {"object_id": oid})
-    return {"id": oid, "status": "deleted"}
+    return result
 
 
 @router.post("/api/v1/objects/{oid}/restore")
 def restore_object(oid: str, principal: dict = Depends(authorize(OBJECTS_DELETE))):
     from .main import _object_public
+    from .usecases.object_lifecycle import (
+        ObjectLifecycleConflictError,
+        ObjectNotFoundError,
+        restore_object as restore_object_uc,
+    )
+
     oid = _canonical_id(oid, "object id")
-    row = repo.get_object(oid, **_object_scope(principal))
-    if row is None:
-        raise HTTPException(status_code=404, detail="object not found")
-    row = _as_dict(row)
-    if row["status"] != DELETED:
-        raise HTTPException(status_code=409, detail="object is not in the trash")
-    if row["size_bytes"] < 0:
-        raise HTTPException(status_code=409, detail="object was never uploaded")
-    repo.set_status(oid, AVAILABLE)
+    try:
+        row = restore_object_uc(repo, oid, **_object_scope(principal))
+    except ObjectNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from None
+    except ObjectLifecycleConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     audit_event("restore", principal["id"], "success", {"object_id": oid})
-    return _object_public(repo.get_object(oid, **_object_scope(principal)))
+    return _object_public(row)
 
 
 @router.patch("/api/v1/objects/{oid}")

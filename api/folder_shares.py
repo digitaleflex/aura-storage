@@ -16,7 +16,6 @@ Security rules kept here:
 """
 from html import escape
 import time
-from typing import Optional
 
 # Mirrors MAX_FOLDER_DEPTH in api/main.py. A subtree walk that goes deeper than
 # the cap cannot belong to a folder the application could have created.
@@ -27,7 +26,7 @@ MAX_DEPTH = 32
 PAGE_SIZE = 100
 
 
-def folder_in_subtree(repo, folder_id: Optional[str], root_id: str, owner_id: str) -> bool:
+def folder_in_subtree(repo, folder_id: str | None, root_id: str, owner_id: str) -> bool:
     """True when ``folder_id`` is ``root_id`` or one of its descendants.
 
     Folders are owner-scoped, so every step is read with the owner filter. A
@@ -49,14 +48,14 @@ def folder_in_subtree(repo, folder_id: Optional[str], root_id: str, owner_id: st
 
 def folder_path(
     repo, folder_id: str, root_id: str, owner_id: str
-) -> Optional[list[dict]]:
+) -> list[dict] | None:
     """Ancestor chain from the shared root down to ``folder_id`` (inclusive).
 
     Returns None when the folder is outside the shared subtree, so callers keep
     the single "not found" behaviour.
     """
     chain: list[dict] = []
-    current: Optional[str] = folder_id
+    current: str | None = folder_id
     for _ in range(MAX_DEPTH + 1):
         if current is None:
             return None
@@ -89,7 +88,7 @@ def _e(value: object) -> str:
     return escape(str(value), quote=True)
 
 
-def _query(base: str, folder_id: Optional[str], page: int) -> str:
+def _query(base: str, folder_id: str | None, page: int) -> str:
     params: list[str] = []
     if folder_id is not None:
         params.append(f"d={_e(folder_id)}")
@@ -129,7 +128,7 @@ def _file_rows(base: str, objects: list[dict], inline_allowed) -> str:
         open_href = f"{base}/o/{oid}" + ("" if inline else "?download=1")
         download_href = f"{base}/o/{oid}?download=1"
         download = (
-            '<a class="action" href="%s" rel="nofollow">Télécharger</a>' % download_href
+            f'<a class="action" href="{download_href}" rel="nofollow">Télécharger</a>'
             if inline
             else ""
         )
@@ -161,7 +160,6 @@ def render_page(
     base = f"/f/{_e(token)}"
     current = chain[-1] if chain else folder
     title = _e(current["name"])
-    root = chain[0] if chain else folder
 
     crumbs = _breadcrumb(base, chain) if chain else ""
     folder_rows = _folder_rows(base, folders)
