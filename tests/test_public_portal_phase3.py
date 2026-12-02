@@ -161,6 +161,36 @@ def test_synonym_search_matches_the_indexed_facets():
             for i in col["items"]] == ["b"]
 
 
+def test_search_matches_whole_tokens_not_substrings():
+    collections = [{
+        "slug": "classiques", "title": "Classiques", "items": [
+            {
+                "id": "roman", "display_name": "Le Grand Roman", "author": "Auteur",
+                "title": "Le Grand Roman", "duration_seconds": 3600,
+                "categories": ["litterature"], "themes": [], "languages": [], "format": "mp3",
+            },
+            {
+                "id": "romance", "display_name": "Histoire d'amour", "author": "Auteur",
+                "title": "Histoire d'amour", "duration_seconds": 3600,
+                "categories": [], "themes": ["romance"], "languages": [], "format": "mp3",
+            },
+        ],
+    }]
+    found = main._filter_collections(collections, "roman", "")
+    assert [i["id"] for col in found for i in col["items"]] == ["roman"]
+    # Synonym canonicalisation still works on whole tokens.
+    love = main._filter_collections(collections, "amour", "")
+    assert [i["id"] for col in love for i in col["items"]] == ["romance"]
+    assert portal_search.matches_tokens(
+        portal_search.canonicalize("La maîtrise de l'amour, tome 1"),
+        portal_search.search_tokens("amour"),
+    )
+    assert not portal_search.matches_tokens(
+        portal_search.canonicalize("La maîtrise de l'amour, tome 1"),
+        portal_search.search_tokens("roman"),
+    )
+
+
 def test_search_enrichment_can_be_disabled(monkeypatch):
     monkeypatch.setenv("AURA_SEARCH_ENRICHMENT", "0")
     assert portal_search.search_tokens("polar") == ["polar"]

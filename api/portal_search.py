@@ -90,6 +90,24 @@ def search_tokens(query: str) -> list[str]:
     return canonicalize(query).split()
 
 
+_WORD_BOUNDARY = r"(?<!\w){word}(?!\w)"
+
+
+def matches_tokens(searchable: str, words: list[str]) -> bool:
+    """True when every query token matches on word boundaries in canonical text.
+
+    Boundaries prevent false positives such as "roman" matching "romance"
+    after synonym canonicalisation, while still matching tokens adjacent to
+    punctuation ("l'romance, tome 1").
+    """
+    if not words:
+        return True
+    return all(
+        re.search(_WORD_BOUNDARY.format(word=re.escape(word)), searchable)
+        for word in words
+    )
+
+
 def synonym_notes(text: str) -> list[str]:
     """Explanations shown when non-canonical wording was understood locally."""
     if not enrichment_enabled():
