@@ -68,3 +68,4 @@ sans régression ?>
 - [ ] `docs/openapi.yaml` synchronisé si des routes changent
 - [ ] Gates critiques respectés le cas échéant (clé SSE-S3 ; pas d'import de
       PDF/audio originaux avant validation)
+- [ ] Changement structurant: checklist architecture complétée (`docs/architecture/architecture-review-checklist.md`), et ADR/proposal ajoutés si requis (`docs/architecture/change-governance.md`)

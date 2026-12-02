@@ -62,3 +62,11 @@ Test multipart upload/download, large objects, interrupted transfers, Range requ
 - Signed URLs and credentials are redacted from logs.
 - Upload interruption, duplicate commit, expiry, checksum mismatch and storage/database outage have tested behavior.
 - HTTPS, encryption verification, persistence and an independent backup restore are proven before importing important or customer data.
+
+## Architecture programme (refactor)
+
+- [Distributed consistency, transactions, idempotence](architecture/distributed-consistency.md) — carte des flux multi-systèmes, invariants, idempotence/retry, matrice échecs/compensations, tests reprise, plan incrémental (#333).
+- [Change governance and new domains](architecture/change-governance.md) — processus léger, propriété domaines/données, exceptions temporaires, dépréciation (#334).
+- [ADR template](adr/TEMPLATE.md), [feature proposal template](architecture/feature-proposal-template.md), [architecture review checklist](architecture/architecture-review-checklist.md).
+- ADRs: [ADR-0006](adr/ADR-0006-transactions-idempotence.md), [ADR-0007](adr/ADR-0007-change-governance.md).
+- [Refactor closure evidence](engineering/refactor-closure-evidence.md) — matrice critères/preuves/commandes/blocants pour #333,#334,#339-#345 (sans clôture automatique).

@@ -35,10 +35,7 @@ def load_review(path: Path) -> dict:
     return data
 
 
-def merge_selections(canonical: dict, selections: dict) -> dict:
-    exported_at = selections.get("exported_at")
-    if not isinstance(exported_at, (int, float)) or isinstance(exported_at, bool):
-        raise ValueError("exported_at doit etre un horodatage numerique")
+def _validate_snapshot(canonical: dict, selections: dict, exported_at: float) -> None:
     # Compare the snapshot rendered into the page, not only the later export
     # click time. An old page must not overwrite choices made after it rendered.
     for field in ("generated_at", "selection_updated_at"):
@@ -57,31 +54,45 @@ def merge_selections(canonical: dict, selections: dict) -> dict:
                 and exported_at < current and not same_export):
             raise ValueError("export plus ancien que la derniere selection; regenerez la page")
 
+
+def _apply_selected(target: dict, chosen: dict) -> None:
+    url = str(chosen.get("chosen_url") or "")
+    candidates = target.get("candidates") or []
+    index = next((i for i, candidate in enumerate(candidates) if candidate.get("url") == url), None)
+    if index is None:
+        raise ValueError(
+            f"selection perimee pour {target.get('title') or target.get('object_id')}"
+        )
+    target["status"] = "selected"
+    target["chosen_url"] = url
+    target["chosen_candidate"] = index
+    target.pop("error", None)
+
+
+def _apply_choice(target: dict, chosen: dict) -> None:
+    status = chosen.get("status")
+    if status == "selected":
+        _apply_selected(target, chosen)
+    elif status == "pending" and target.get("status") in {"selected", "error"}:
+        target["status"] = "pending"
+        target["chosen_url"] = None
+        target["chosen_candidate"] = None
+        target.pop("error", None)
+
+
+def merge_selections(canonical: dict, selections: dict) -> dict:
+    exported_at = selections.get("exported_at")
+    if not isinstance(exported_at, (int, float)) or isinstance(exported_at, bool):
+        raise ValueError("exported_at doit etre un horodatage numerique")
+    _validate_snapshot(canonical, selections, exported_at)
+
     result = copy.deepcopy(canonical)
     by_id = {book.get("object_id"): book for book in result["books"]}
     for chosen in selections["books"]:
         target = by_id.get(chosen.get("object_id"))
         if not target or target.get("status") in APPLIED_STATES:
             continue
-        status = chosen.get("status")
-        if status == "selected":
-            url = str(chosen.get("chosen_url") or "")
-            candidates = target.get("candidates") or []
-            index = next((i for i, candidate in enumerate(candidates)
-                          if candidate.get("url") == url), None)
-            if index is None:
-                raise ValueError(
-                    f"selection perimee pour {target.get('title') or target.get('object_id')}"
-                )
-            target["status"] = "selected"
-            target["chosen_url"] = url
-            target["chosen_candidate"] = index
-            target.pop("error", None)
-        elif status == "pending" and target.get("status") in {"selected", "error"}:
-            target["status"] = "pending"
-            target["chosen_url"] = None
-            target["chosen_candidate"] = None
-            target.pop("error", None)
+        _apply_choice(target, chosen)
 
     result["last_selection_export_at"] = exported_at
     result["selection_updated_at"] = int(time.time())

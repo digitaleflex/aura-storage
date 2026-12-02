@@ -78,6 +78,41 @@ def same_record(current: dict, wanted: dict) -> bool:
     )
 
 
+def _resolve_zone(token: str, zone_arg: str, hosts: list[str]) -> tuple[str, str] | None:
+    zones = cf_request(token, "GET", f"/zones?{urllib.parse.urlencode({'name': zone_arg, 'per_page': 50})}")
+    results = zones.get("result", [])
+    if not results:
+        zones = cf_request(token, "GET", f"/zones?{urllib.parse.urlencode({'per_page': 50})}")
+        results = [z for z in zones.get("result", []) if any(h == z["name"] or h.endswith("." + z["name"]) for h in hosts)]
+    if not results:
+        print(f"No Cloudflare zone found for {zone_arg}", file=sys.stderr)
+        return None
+    zone = results[0]
+    return zone["id"], zone["name"]
+
+
+def _sync_host(token: str, zone_id: str, host: str, apply: bool) -> int:
+    wanted = desired_record(host)
+    existing = cf_request(
+        token,
+        "GET",
+        f"/zones/{zone_id}/dns_records?{urllib.parse.urlencode({'type': 'HTTPS', 'name': host})}",
+    ).get("result", [])
+    match = next((r for r in existing if same_record(r, wanted)), None)
+    if match:
+        print(f"OK {host} (id={match['id']})")
+        return 0
+    if existing:
+        rec = existing[0]
+        action, path, method = "UPDATE", f"/zones/{zone_id}/dns_records/{rec['id']}", "PUT"
+    else:
+        action, path, method = "CREATE", f"/zones/{zone_id}/dns_records", "POST"
+    print(f"{action} {host} alpn=h3,h2")
+    if apply:
+        cf_request(token, method, path, wanted)
+    return 1
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--apply", action="store_true", help="create/update records (default: dry-run)")
@@ -102,45 +137,13 @@ def main() -> int:
     if not zone_arg:
         # Derive zone from longest matching suffix by listing zones; fallback: last two labels.
         zone_arg = ".".join(hosts[0].split(".")[-2:])
-    zones = cf_request(token, "GET", f"/zones?{urllib.parse.urlencode({'name': zone_arg, 'per_page': 50})}")
-    results = zones.get("result", [])
-    if not results:
-        zones = cf_request(token, "GET", f"/zones?{urllib.parse.urlencode({'per_page': 50})}")
-        results = [z for z in zones.get("result", []) if any(h == z["name"] or h.endswith("." + z["name"]) for h in hosts)]
-    if not results:
-        print(f"No Cloudflare zone found for {zone_arg}", file=sys.stderr)
+    resolved = _resolve_zone(token, zone_arg, hosts)
+    if resolved is None:
         return 2
-    zone = results[0]
-    zone_id = zone["id"]
-    print(f"zone={zone['name']} id={zone_id}")
+    zone_id, zone_name = resolved
+    print(f"zone={zone_name} id={zone_id}")
 
-    changed = 0
-    for host in hosts:
-        wanted = desired_record(host)
-        existing = cf_request(
-            token,
-            "GET",
-            f"/zones/{zone_id}/dns_records?{urllib.parse.urlencode({'type': 'HTTPS', 'name': host})}",
-        ).get("result", [])
-        match = next((r for r in existing if same_record(r, wanted)), None)
-        if match:
-            print(f"OK {host} (id={match['id']})")
-            continue
-        if existing:
-            rec = existing[0]
-            action = "UPDATE"
-            path = f"/zones/{zone_id}/dns_records/{rec['id']}"
-            method = "PUT"
-        else:
-            action = "CREATE"
-            path = f"/zones/{zone_id}/dns_records"
-            method = "POST"
-        print(f"{action} {host} alpn=h3,h2")
-        if args.apply:
-            cf_request(token, method, path, wanted)
-            changed += 1
-        else:
-            changed += 1
+    changed = sum(_sync_host(token, zone_id, host, args.apply) for host in hosts)
     if args.apply:
         print(f"applied={changed}")
     else:

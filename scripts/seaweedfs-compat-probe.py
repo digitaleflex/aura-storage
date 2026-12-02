@@ -28,6 +28,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from contextlib import suppress
 from urllib.parse import urlparse
 
 import boto3
@@ -109,10 +110,8 @@ def probe_single_put_get(r: Report, client, bucket: str) -> None:
     except Exception as exc:  # noqa: BLE001 - probe reports, never raises
         r.fail("single PUT/GET", f"{type(exc).__name__}: {exc}")
     finally:
-        try:
+        with suppress(Exception):
             client.delete_object(Bucket=bucket, Key=key)
-        except Exception:  # noqa: BLE001
-            pass
 
 
 def probe_presigned_expiry(r: Report, client, bucket: str) -> None:
@@ -138,10 +137,8 @@ def probe_presigned_expiry(r: Report, client, bucket: str) -> None:
     except Exception as exc:  # noqa: BLE001
         r.fail("presigned GET issuance", type(exc).__name__)
     finally:
-        try:
+        with suppress(Exception):
             client.delete_object(Bucket=bucket, Key=key)
-        except Exception:  # noqa: BLE001
-            pass
 
 
 def probe_multipart(r: Report, client, bucket: str) -> None:
@@ -226,10 +223,8 @@ def probe_multipart(r: Report, client, bucket: str) -> None:
                 r.ok("AbortMultipartUpload (idempotent)")
             except Exception as exc:  # noqa: BLE001
                 r.info("AbortMultipartUpload after complete", type(exc).__name__)
-        try:
+        with suppress(Exception):
             client.delete_object(Bucket=bucket, Key=key)
-        except Exception:  # noqa: BLE001
-            pass
 
 
 def probe_small_part_policy(r: Report, client, bucket: str) -> None:
@@ -263,14 +258,10 @@ def probe_small_part_policy(r: Report, client, bucket: str) -> None:
         r.info("small-part policy probe", f"skipped: {type(exc).__name__}")
     finally:
         if upload_id is not None:
-            try:
+            with suppress(Exception):
                 client.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=upload_id)
-            except Exception:  # noqa: BLE001
-                pass
-        try:
+        with suppress(Exception):
             client.delete_object(Bucket=bucket, Key=key)
-        except Exception:  # noqa: BLE001
-            pass
 
 
 def main(argv: list[str]) -> int:

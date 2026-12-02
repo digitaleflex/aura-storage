@@ -18,7 +18,7 @@ import re
 import subprocess
 import sys
 from collections import Counter
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -77,7 +77,7 @@ def feature_states() -> dict[str, int]:
 def collect() -> dict:
     fe_files, fe_cases = frontend_tests()
     return {
-        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "generated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "source": "ETAT-DES-FONCTIONNALITES.md",
         "routes_http": routes(),
         "tests_backend_functions": backend_tests(),

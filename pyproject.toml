@@ -28,6 +28,8 @@ select = [
     "B002", "B003", "B005", "B006", "B011", "B012", "B015", "B023", "B025",
     "B026", "B029", "B030", "B033", "B034", "B035",  # défauts probables (bugbear)
     "E711", "E712", "E713", "E714", "E721", "E722",  # comparaisons et except nu
+    # Promues depuis l'advisory (#350): comptaient 0 au 2026-11-28.
+    "UP004", "UP008", "UP010", "UP011", "UP018", "UP019", "UP024", "UP025", "UP034",
 ]
 
 [tool.ruff.lint.flake8-bugbear]
@@ -44,3 +46,73 @@ ignore_missing_imports = true
 follow_imports = "silent"
 # Progressif : on ne durcit rien tant que le compte de départ n'est pas réduit.
 check_untyped_defs = false
+
+# Ratchet mypy par domaine (#350): modules déjà propres avec check_untyped_defs.
+# Quand un module sort de cette liste, il doit d'abord être corrigé puis
+# éventuellement promu vers un override plus strict.
+[[tool.mypy.overrides]]
+module = [
+    "api.__init__",
+    "api.app_factory",
+    "api.app_lifecycle",
+    "api.audio_classification_worker",
+    "api.audit",
+    "api.auth",
+    "api.avscan",
+    "api.config",
+    "api.db",
+    "api.dblock",
+    "api.folder_shares",
+    "api.google_oauth",
+    "api.http_middleware",
+    "api.identity",
+    "api.ids",
+    "api.import_worker",
+    "api.lifecycle",
+    "api.listen_events",
+    "api.media_worker",
+    "api.migrations",
+    "api.netinfo",
+    "api.normalizers",
+    "api.object_query",
+    "api.portal_search",
+    "api.public_series",
+    "api.public_ui",
+    "api.reconciler",
+    "api.reencrypt",
+    "api.routes_auth",
+    "api.routes_bookmarks_playlists",
+    "api.routes_collections",
+    "api.routes_covers",
+    "api.routes_hls",
+    "api.routes_objects",
+    "api.routes_objects_mutations",
+    "api.routes_public_library",
+    "api.routes_public_profile",
+    "api.routes_revisions",
+    "api.routes_shares",
+    "api.scrubber",
+    "api.shares",
+    "api.storage_reconcile",
+    "api.transfer",
+    "api.verifier",
+]
+check_untyped_defs = true
+
+[tool.coverage.run]
+source = ["api", "audiobook"]
+branch = true
+omit = [
+    "*/tests/*",
+    "*/__pycache__/*",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+# Seuil ratchet (#350): baseline mesurée le 2026-11-28 sur la suite
+# `pytest tests/ -q --timeout=45 --cov=api --cov=audiobook` avec les env vars
+# CI (SQLite in-memory). Valeur initiale fixée sous la baseline observée pour
+# éviter un faux négatif de flottement; remonter uniquement après mesure.
+fail_under = 60
+precision = 2
