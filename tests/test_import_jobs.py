@@ -161,8 +161,8 @@ def test_cancel_import_job_already_cancelled_idempotent():
 
 def test_import_jobs_isolated_by_space():
     c, headers = _admin_client()
-    space_a = c.get("/api/v1/me", headers=headers).json()["space_id"]
-    space_b = _make_space(c, headers)
+    c.get("/api/v1/me", headers=headers).json()["space_id"]
+    _make_space(c, headers)
 
     c.post("/api/v1/import-jobs", json={"total_items": 1}, headers=headers)
     r = c.post("/api/v1/import-jobs", json={"total_items": 2}, headers=headers)

@@ -158,6 +158,18 @@ def test_player_assets_use_accessible_patterns():
     assert ".skip-link:focus" in css
 
 
+def test_mobile_search_and_filter_sheet_assets_are_progressive():
+    css = (ASSETS / "portal.css").read_text()
+    js = (ASSETS / "common.js").read_text()
+    assert ".search-suggestions:not([hidden])" in css
+    assert ".filters-fold.sheet-open" in css
+    assert "body.filters-sheet-open{overflow:hidden}" in css
+    assert "html.filters-auto .filters-fold .filter-apply{display:none}" in css
+    assert "search-suggestions" in js and "requestSubmit" in js
+    assert "filters-backdrop" in js and "sheet-open" in js
+    assert "prefers-reduced-motion" in css
+
+
 def test_titles_stay_in_head_and_login_has_one_main_target():
     pages = [
         public_ui.login_page(),

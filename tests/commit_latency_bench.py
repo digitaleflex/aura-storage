@@ -40,20 +40,21 @@ import argparse
 import hashlib
 import json
 import os
+import contextlib
 import shutil
 import subprocess
 import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 try:
     import boto3
     from botocore.client import Config
 except Exception as exc:  # pragma: no cover - dependency guard
     print(f"ERROR: boto3 is required ({exc}). Use .venv/bin/python.", file=sys.stderr)
-    raise SystemExit(2)
+    raise SystemExit(2) from exc
 
 TEST_ID = "COMMIT-LATENCY-01"
 CHUNK_DEFAULT = 1048576  # api/config.py:89 AURA_COMMIT_CHUNK_BYTES default
@@ -168,15 +169,15 @@ def make_client(endpoint: str, ak: str, sk: str):
 def docker(*args: str) -> str:
     """Run docker directly, falling back to ``sg docker -c`` (host group setup)."""
     try:
-        res = subprocess.run(["docker", *args], capture_output=True, text=True, timeout=30)
+        res = subprocess.run(["docker", *args], capture_output=True, text=True, timeout=30, check=False)
         if res.returncode == 0:
             return res.stdout.strip()
     except Exception:
         pass
     try:
-        cmd = "docker " + " ".join("'%s'" % a.replace("'", "'\\''") for a in args)
+        cmd = "docker " + " ".join("'{}'".format(a.replace("'", "'\\''")) for a in args)
         res = subprocess.run(["sg", "docker", "-c", cmd], capture_output=True,
-                             text=True, timeout=30)
+                             text=True, timeout=30, check=False)
         if res.returncode == 0:
             return res.stdout.strip()
     except Exception:
@@ -279,10 +280,8 @@ def conc_puts(client, bucket: str, keys: list[str], size_bytes: int) -> dict:
     started = threading.Event()
 
     def worker(key: str) -> None:
-        try:
+        with contextlib.suppress(Exception):
             barrier.wait(timeout=60)
-        except Exception:
-            pass
         started.set()
         try:
             durations.append(put_once(client, bucket, key, size_bytes))
@@ -312,10 +311,8 @@ def rehash_under_load(client, bucket: str, key: str, chunk_bytes: int,
     stop_after_rehash = threading.Event()
 
     def worker(k: str) -> None:
-        try:
+        with contextlib.suppress(Exception):
             barrier.wait(timeout=60)
-        except Exception:
-            pass
         started.set()
         try:
             done_puts.append(put_once(client, bucket, k, size_bytes))
@@ -574,15 +571,11 @@ def main() -> int:
 
     if not args.keep_objects:
         for k in keys_to_delete:
-            try:
+            with contextlib.suppress(Exception):
                 client.delete_object(Bucket=bucket, Key=k)
-            except Exception:
-                pass
         if bucket.startswith("bench-"):
-            try:
+            with contextlib.suppress(Exception):
                 client.delete_bucket(Bucket=bucket)
-            except Exception:
-                pass
 
     print_table(rows, chunk_bytes, concurrency)
     print_concurrency(conc_rows)
@@ -594,7 +587,7 @@ def main() -> int:
 
     payload = {
         "test_id": TEST_ID,
-        "measured_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "measured_at_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "endpoint": args.endpoint,
         "bucket": bucket,
         "chunk_bytes": chunk_bytes,

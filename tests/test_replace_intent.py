@@ -1,8 +1,6 @@
 import hashlib
 import os
-import time
 
-import pytest
 
 os.environ.setdefault("AURA_API_ADMIN_PASSWORD", "test-admin-password")
 os.environ.setdefault("AURA_S3_ACCESS_KEY", "testaccess12345678")
@@ -144,7 +142,7 @@ def test_replace_intent_commit_archives_head_and_swaps_target(monkeypatch):
     assert target["size_bytes"] == len(new_data)
     assert target["checksum_sha256"] == hashlib.sha256(new_data).hexdigest()
     assert target["status"] == "available"
-    assert int((target["revision_count"] if "revision_count" in target.keys() else 0) or 0) >= 1
+    assert int((dict(target) if not isinstance(target, dict) else target).get("revision_count", 0) or 0) >= 1
 
     revs = main.repo.list_revisions(target_id)
     assert len(revs) == 1

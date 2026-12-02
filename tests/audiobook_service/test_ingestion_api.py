@@ -216,13 +216,12 @@ def test_checksum_mismatch_never_creates_an_asset(
     )
     assert failed.status_code == 503
     assert failed.json()["error"] == "INGEST_VERIFICATION_FAILED"
-    with app.state.db.connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT state, error_code, asset_id FROM ingest_items WHERE id = %s",
-                (started["id"],),
-            )
-            row = dict(cur.fetchone())
+    with app.state.db.connect() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT state, error_code, asset_id FROM ingest_items WHERE id = %s",
+            (started["id"],),
+        )
+        row = dict(cur.fetchone())
     assert row["state"] == "retryable_failed"
     assert row["error_code"] == "INGEST_VERIFICATION_FAILED"
     assert row["asset_id"] is None

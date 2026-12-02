@@ -70,7 +70,7 @@ def test_category_navigation_has_icons_counts_and_preserves_other_filters():
     assert 'class="facet-icon"' in html
     assert "<svg" in html and "Finance &amp; entrepreneuriat" in html
     assert "<small>12</small>" in html
-    assert 'aria-pressed="true"' in html
+    assert 'aria-current="page"' in html
     assert {"categorie": "finance", "page": None} in calls
     assert "q=argent" in html and "auteur=Alice" in html
 

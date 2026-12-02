@@ -11,7 +11,7 @@ SCRIPT = ROOT / "scripts" / "check_architecture_imports.py"
 
 def test_guard_passes_on_the_real_tree():
     result = subprocess.run(
-        [sys.executable, str(SCRIPT)], capture_output=True, text=True,
+        [sys.executable, str(SCRIPT)], capture_output=True, text=True, check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -25,7 +25,7 @@ def test_guard_rejects_a_top_level_import_from_main(tmp_path):
     )
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "--root", str(tmp_path)],
-        capture_output=True, text=True,
+        capture_output=True, text=True, check=False,
     )
     assert result.returncode == 1
     assert "top-level import from main" in result.stdout
@@ -42,6 +42,34 @@ def test_guard_allows_a_lazy_import_inside_a_function(tmp_path):
     )
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "--root", str(tmp_path)],
-        capture_output=True, text=True,
+        capture_output=True, text=True, check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_guard_rejects_top_level_circular_import(tmp_path):
+    api = tmp_path / "api"
+    api.mkdir()
+    (api / "a.py").write_text("from .b import x\n", encoding="utf-8")
+    (api / "b.py").write_text("from .a import y\n", encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--root", str(tmp_path)],
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 1
+    assert "circular import" in result.stdout
+
+
+def test_guard_rejects_forbidden_dependency_from_infra_to_routes(tmp_path):
+    api = tmp_path / "api"
+    api.mkdir()
+    (api / "routes_users.py").write_text("router = None\n", encoding="utf-8")
+    (api / "db.py").write_text(
+        "from .routes_users import router\n", encoding="utf-8",
+    )
+    result = subprocess.run(
+        [sys.executable, str(SCRIPT), "--root", str(tmp_path)],
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 1
+    assert "forbidden dependency" in result.stdout

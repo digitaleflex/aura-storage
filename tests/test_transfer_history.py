@@ -25,7 +25,6 @@ from fastapi.testclient import TestClient  # noqa: E402
 import api.main as main  # noqa: E402
 from api import authz, lifecycle  # noqa: E402
 from api.auth import hash_password  # noqa: E402
-from api.db import SCHEMA  # noqa: E402
 
 client = TestClient(main.app)
 

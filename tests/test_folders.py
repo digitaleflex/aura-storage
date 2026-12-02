@@ -163,7 +163,7 @@ def test_duplicate_name_is_refused_per_parent():
 def test_rename_to_existing_sibling_is_refused():
     c, headers = _admin()
     tag = uuid.uuid4().hex[:8]
-    a = _mk(c, headers, f"a-{tag}")
+    _mk(c, headers, f"a-{tag}")
     b = _mk(c, headers, f"b-{tag}")
     r = c.patch(f"/api/v1/folders/{b['id']}", json={"name": f"a-{tag}"}, headers=headers)
     assert r.status_code == 409

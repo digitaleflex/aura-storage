@@ -100,13 +100,13 @@ def _audit_log_lines():
     entries = []
     with open(path, encoding="utf-8") as fh:
         for line in fh:
-            line = line.strip()
-            if not line:
+            stripped = line.strip()
+            if not stripped:
                 continue
             try:
-                entries.append(json.loads(line))
+                entries.append(json.loads(stripped))
             except ValueError:
-                entries.append(line)
+                entries.append(stripped)
     return entries
 
 
@@ -247,7 +247,8 @@ def test_m07_observability_never_discloses_secrets():
     main.repo.mark_available(oid, 1, "abc")
     c.post(f"/api/v1/objects/{oid}/download-intent", headers=_svc(token))
 
-    raw = open(os.environ["AURA_AUDIT_LOG"], encoding="utf-8").read()
+    with open(os.environ["AURA_AUDIT_LOG"], encoding="utf-8") as fh:
+        raw = fh.read()
     assert token not in raw
     assert token.rsplit("_", 1)[1] not in raw
     assert "X-Amz-Signature" not in raw
@@ -505,7 +506,6 @@ def test_m07_audit_attribution_isolated_across_threads():
 
 
 def test_m07_audit_whitelist_and_explicit_scope_win():
-    import threading
     from api.audit import (audit_event, bind_request_context,
                            reset_request_context, set_request_principal)
     holder, token = bind_request_context("rid-white")
@@ -532,7 +532,6 @@ def test_m07_prune_preserves_concurrent_appends():
     import threading
     from api.audit import audit_event
     c, headers = _admin()
-    stop = threading.Event()
     errors: list = []
 
     def writer(n):
@@ -559,7 +558,6 @@ def test_m07_prune_preserves_concurrent_appends():
 # #87 follow-ups: orphan candidates (read-only) and bounded reconcile.
 # ---------------------------------------------------------------------------
 def test_m07_orphan_candidates_are_read_only(monkeypatch):
-    from api import authz as _authz
 
     c, headers = _admin()
     _, space, _ = _make_app_space(c, headers)

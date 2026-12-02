@@ -127,14 +127,13 @@ def test_review_links_identifier_then_rejects_duplicate_review(
     assert review.status_code == 200, review.text
     assert review.json()["status"] == "applied"
 
-    with app.state.db.connect() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT provider, id_kind, external_id FROM external_identifiers "
-                "WHERE entity_type = 'work' AND entity_id = %s ORDER BY id_kind",
-                (work_id,),
-            )
-            rows = [dict(row) for row in cur.fetchall()]
+    with app.state.db.connect() as conn, conn.cursor() as cur:
+        cur.execute(
+            "SELECT provider, id_kind, external_id FROM external_identifiers "
+            "WHERE entity_type = 'work' AND entity_id = %s ORDER BY id_kind",
+            (work_id,),
+        )
+        rows = [dict(row) for row in cur.fetchall()]
     assert any(row["external_id"] == "9782070000011" for row in rows)
     assert any(row["id_kind"] == "provider_id" for row in rows)
 

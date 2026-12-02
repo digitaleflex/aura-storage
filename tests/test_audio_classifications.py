@@ -4,7 +4,6 @@ import os
 import time
 import uuid
 
-import pytest
 
 os.environ.setdefault("AURA_API_ADMIN_PASSWORD", "test-admin-password")
 os.environ.setdefault("AURA_API_DB", ":memory:")

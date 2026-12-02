@@ -110,7 +110,7 @@ def test_selected_cover_replaces_a_generated_jacket(monkeypatch):
         "cover_key": cover_key,
     })
     monkeypatch.setattr(ce, "resize_image", lambda _data: b"jpeg")
-    monkeypatch.setattr(ce, "s3_client", lambda: object())
+    monkeypatch.setattr(ce, "s3_client", object)
     monkeypatch.setattr(ce, "publish_cover", lambda *_a, **_k: "auteur - livre.mp3.cover.jpg")
     monkeypatch.setattr(cr, "fetch_image", lambda _url: b"image")
     monkeypatch.setattr(cr, "write_review", lambda _review: None)

@@ -5,11 +5,12 @@ run without PostgreSQL.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
+from pydantic import ValidationError as PydanticValidationError
 
 from audiobook import auth
 from audiobook.errors import ValidationError
@@ -56,7 +57,7 @@ class FakeRepo:
         return self.prefs
 
     def upsert_listener_preferences(self, listener_id, prefs):
-        self.prefs = {"listener_id": str(listener_id), **prefs, "updated_at": datetime.now(timezone.utc)}
+        self.prefs = {"listener_id": str(listener_id), **prefs, "updated_at": datetime.now(UTC)}
         return self.prefs
 
     def list_recommendation_candidates(self, listener_id, *, limit=200):
@@ -82,7 +83,7 @@ def _candidate(**overrides):
         "work_language": "fr",
         "duration_ms": 3_600_000,
         "access_model": "free",
-        "published_at": datetime(2026, 1, 1, tzinfo=timezone.utc),
+        "published_at": datetime(2026, 1, 1, tzinfo=UTC),
         "edition_description": "desc",
         "category_slugs": ["fiction"],
         "authors": ["Auteur A"],
@@ -206,7 +207,7 @@ def test_preferences_schema_validation():
     )
     assert model.preferred_languages == ["fr"]
 
-    with pytest.raises(Exception):
+    with pytest.raises(PydanticValidationError):
         PreferencesIn(min_duration_ms=-1)
 
 

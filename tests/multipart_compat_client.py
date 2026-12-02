@@ -22,6 +22,7 @@ import ast
 import base64
 import hashlib
 import os
+import contextlib
 import subprocess
 import sys
 import urllib.error
@@ -286,10 +287,8 @@ def point2(client, bucket: str) -> None:
         fail(f"small-part probe raised: {err_detail(exc)}")
     finally:
         if uid is not None:
-            try:
+            with contextlib.suppress(Exception):
                 client.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=uid)
-            except Exception:  # noqa: BLE001
-                pass
 
 
 # ---------------------------------------------------------------------------
@@ -343,10 +342,8 @@ def point3(client, bucket: str) -> None:
         fail(f"presigned-part probe raised: {err_detail(exc)}")
     finally:
         if uid is not None:
-            try:
+            with contextlib.suppress(Exception):
                 client.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=uid)
-            except Exception:  # noqa: BLE001
-                pass
 
 
 # ---------------------------------------------------------------------------
@@ -449,14 +446,10 @@ def point4(client, bucket: str) -> None:
     finally:
         for u in (uid, uid2):
             if u is not None:
-                try:
+                with contextlib.suppress(Exception):
                     client.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=u)
-                except Exception:  # noqa: BLE001
-                    pass
-        try:
+        with contextlib.suppress(Exception):
             client.delete_object(Bucket=bucket, Key=single)
-        except Exception:  # noqa: BLE001
-            pass
 
 
 # ---------------------------------------------------------------------------
@@ -624,14 +617,10 @@ def point7(client, bucket: str, origin: str) -> None:
         fail(f"CORS probe raised: {err_detail(exc)}")
     finally:
         if uid is not None:
-            try:
+            with contextlib.suppress(Exception):
                 client.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=uid)
-            except Exception:  # noqa: BLE001
-                pass
-        try:
+        with contextlib.suppress(Exception):
             client.delete_object(Bucket=bucket, Key=key)
-        except Exception:  # noqa: BLE001
-            pass
 
 
 # ---------------------------------------------------------------------------
@@ -695,10 +684,8 @@ def point8(client, bucket: str) -> None:
                      f"(HTTP {status}); a browser must never emit empty parts")
         finally:
             if uid0 is not None:
-                try:
+                with contextlib.suppress(Exception):
                     client.abort_multipart_upload(Bucket=bucket, Key=zero_key, UploadId=uid0)
-                except Exception:  # noqa: BLE001
-                    pass
 
         # Complete the controlled 3-part upload: proves the ETags we compared are usable.
         done = client.complete_multipart_upload(
@@ -728,10 +715,8 @@ def point8(client, bucket: str) -> None:
         fail(f"[Q1] part-ETag probe raised: {err_detail(exc)}")
     finally:
         if uid is not None:
-            try:
+            with contextlib.suppress(Exception):
                 client.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=uid)
-            except Exception:  # noqa: BLE001
-                pass
 
 
 # ---------------------------------------------------------------------------
@@ -900,10 +885,8 @@ def point9(client, bucket: str) -> None:
                             (key_badsum, "badsum")):
             uid = uids.get(mode_key)
             if uid:
-                try:
+                with contextlib.suppress(Exception):
                     client.abort_multipart_upload(Bucket=bucket, Key=k, UploadId=uid)
-                except Exception:  # noqa: BLE001
-                    pass
 
 
 # ---------------------------------------------------------------------------
@@ -1014,14 +997,10 @@ def point10(client, bucket: str) -> None:
         fail(f"[Q3] composite/checksum probe raised: {err_detail(exc)}")
     finally:
         if uid is not None:
-            try:
+            with contextlib.suppress(Exception):
                 client.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=uid)
-            except Exception:  # noqa: BLE001
-                pass
-        try:
+        with contextlib.suppress(Exception):
             client.delete_object(Bucket=bucket, Key=key)
-        except Exception:  # noqa: BLE001
-            pass
 
 
 # ---------------------------------------------------------------------------
@@ -1191,14 +1170,10 @@ def point11(client, bucket: str) -> None:
         for name, k in keys.items():
             uid = uids.get(name)
             if uid:
-                try:
+                with contextlib.suppress(Exception):
                     client.abort_multipart_upload(Bucket=bucket, Key=k, UploadId=uid)
-                except Exception:  # noqa: BLE001
-                    pass
-            try:
+            with contextlib.suppress(Exception):
                 client.delete_object(Bucket=bucket, Key=k)
-            except Exception:  # noqa: BLE001
-                pass
 
 
 # ---------------------------------------------------------------------------
@@ -1322,14 +1297,10 @@ def point12(client, bucket: str) -> None:
         fail(f"[Q5] small-part Complete probe raised: {err_detail(exc)}")
     finally:
         if uid_small is not None:
-            try:
+            with contextlib.suppress(Exception):
                 client.abort_multipart_upload(Bucket=bucket, Key=key_small, UploadId=uid_small)
-            except Exception:  # noqa: BLE001
-                pass
-        try:
+        with contextlib.suppress(Exception):
             client.delete_object(Bucket=bucket, Key=key_small)
-        except Exception:  # noqa: BLE001
-            pass
 
     # --- (c) control: 5 MiB + 1 MiB completes, then Range GET -------------------
     try:
@@ -1378,14 +1349,10 @@ def point12(client, bucket: str) -> None:
         fail(f"[Q5] control/Range probe raised: {err_detail(exc)}")
     finally:
         if uid_ctrl is not None:
-            try:
+            with contextlib.suppress(Exception):
                 client.abort_multipart_upload(Bucket=bucket, Key=key_ctrl, UploadId=uid_ctrl)
-            except Exception:  # noqa: BLE001
-                pass
-        try:
+        with contextlib.suppress(Exception):
             client.delete_object(Bucket=bucket, Key=key_ctrl)
-        except Exception:  # noqa: BLE001
-            pass
 
     # --- (d) declared maximum part number (cheap boundary probe) ----------------
     key_max = "compat/point12-maxpart.bin"
@@ -1436,15 +1403,11 @@ def point12(client, bucket: str) -> None:
             fail(f"[Q5] max-part-number probe raised: {err_detail(exc)}")
         finally:
             if uid_max is not None:
-                try:
+                with contextlib.suppress(Exception):
                     client.abort_multipart_upload(Bucket=bucket, Key=key_max,
                                                   UploadId=uid_max)
-                except Exception:  # noqa: BLE001
-                    pass
-            try:
+            with contextlib.suppress(Exception):
                 client.delete_object(Bucket=bucket, Key=key_max)
-            except Exception:  # noqa: BLE001
-                pass
 
     unknown(f"[Q5] the 10 000-part path is NOT exercised: {maxp} real parts would need >= "
             f"{maxp * 5 * _MIB / _GIB:.1f} GiB (5 MiB each) and a long run; only the declared "

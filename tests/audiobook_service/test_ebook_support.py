@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import zipfile
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from uuid import uuid4
 
 from audiobook.domain import (
@@ -14,7 +14,7 @@ from audiobook.domain import (
 
 
 def _facts(**overrides) -> PublicationFacts:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     values = {
         "work_id": uuid4(),
         "work_title": "Livre",

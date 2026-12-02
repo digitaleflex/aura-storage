@@ -54,7 +54,7 @@ def _tags(c, headers, oid, tags):
 
 def test_tags_are_normalized_filterable_and_validated():
     c, headers = _admin()
-    a, b = _object(c, headers, name="algebre.pdf"), _object(c, headers, name="autre.pdf")
+    a, _b = _object(c, headers, name="algebre.pdf"), _object(c, headers, name="autre.pdf")
     r = _tags(c, headers, a, ["Maths", "L1", "maths", "  "])
     assert r.status_code == 200, r.text
     assert r.json()["tags"] == ["l1", "maths"]

@@ -209,7 +209,7 @@ def test_scope_capabilities_are_partitioned():
     # Every capability is either a data-plane (service) capability, an admin one,
     # or the human-only permanent-delete capability. Purge is deliberately not
     # grantable to machine identities, so it is neither service nor admin.
-    assert authz.SERVICE_SCOPES & authz.ADMIN_SCOPES == frozenset()
+    assert frozenset() == authz.SERVICE_SCOPES & authz.ADMIN_SCOPES
     assert authz.OBJECTS_PURGE not in authz.SERVICE_SCOPES
     assert authz.SERVICE_SCOPES | authz.ADMIN_SCOPES | {authz.OBJECTS_PURGE} == authz.ALL_SCOPES
 

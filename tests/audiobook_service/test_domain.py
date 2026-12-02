@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from uuid import uuid4
 
 import pytest
@@ -18,8 +18,9 @@ from audiobook.domain import (
     decide_access,
     validate_publication,
 )
+from audiobook.errors import ValidationError
 
-NOW = datetime(2026, 11, 20, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
 
 
 def _session(**overrides) -> PlaybackSessionState:
@@ -164,7 +165,7 @@ def test_event_context_mismatch_is_rejected():
     session = _session()
     progress = _progress(session)
     other = _event(session, listener_id=uuid4())
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         apply_event(progress, session, other, NOW)
 
 

@@ -369,7 +369,7 @@ def test_m06_errors_and_payloads_do_not_leak():
     _, space_a, _ = _make_app_space(c, headers)
     _, space_b, _ = _make_app_space(c, headers)
     tok_a = _make_identity(c, headers, space_a, FULL)["token"]
-    tok_b = _make_identity(c, headers, space_b, FULL)["token"]
+    _make_identity(c, headers, space_b, FULL)["token"]
     oid = _make_available(c, _svc(tok_a))
 
     item = c.get(f"/api/v1/objects/{oid}",
