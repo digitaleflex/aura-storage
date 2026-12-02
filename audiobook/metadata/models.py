@@ -4,9 +4,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import unicodedata
 from dataclasses import asdict, dataclass, field
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 from typing import Any, Literal
 
 MetadataKind = Literal["ebook", "audiobook", "unknown"]
@@ -149,7 +148,7 @@ class MetadataCandidate:
     duration_ms: int | None = None
     narrator: str = ""
     confidence: int = 0
-    fetched_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    fetched_at: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "provider", clean_text(self.provider, limit=80).lower())

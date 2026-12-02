@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Iterator
+from collections.abc import Iterator
 
 import psycopg
 from psycopg import Connection
@@ -77,48 +77,44 @@ class Database:
 
     @contextmanager
     def transaction(self) -> Iterator[Connection]:
-        with self.connect() as conn:
-            with conn.transaction():
-                yield conn
+        with self.connect() as conn, conn.transaction():
+            yield conn
 
     def init_schema(self) -> None:
         """Create the schema, its migration table and apply pending migrations."""
-        with psycopg.connect(self.dsn, autocommit=True) as conn:
-            with conn.cursor() as cur:
-                cur.execute(f'CREATE SCHEMA IF NOT EXISTS "{self.schema}"')
-                cur.execute(f'SET search_path TO "{self.schema}", public')
-                cur.execute(
-                    """
+        with psycopg.connect(self.dsn, autocommit=True) as conn, conn.cursor() as cur:
+            cur.execute(f'CREATE SCHEMA IF NOT EXISTS "{self.schema}"')
+            cur.execute(f'SET search_path TO "{self.schema}", public')
+            cur.execute(
+                """
                     CREATE TABLE IF NOT EXISTS schema_migrations (
                       version TEXT PRIMARY KEY,
                       applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
                     )
                     """
+            )
+            cur.execute("SELECT version FROM schema_migrations")
+            applied = {row["version"] for row in cur.fetchall()}
+            for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
+                version = path.name
+                if version in applied:
+                    continue
+                script = path.read_text(encoding="utf-8")
+                for statement in split_sql(script):
+                    cur.execute(statement)
+                cur.execute(
+                    "INSERT INTO schema_migrations(version) VALUES (%s)",
+                    (version,),
                 )
-                cur.execute("SELECT version FROM schema_migrations")
-                applied = {row["version"] for row in cur.fetchall()}
-                for path in sorted(MIGRATIONS_DIR.glob("*.sql")):
-                    version = path.name
-                    if version in applied:
-                        continue
-                    script = path.read_text(encoding="utf-8")
-                    for statement in split_sql(script):
-                        cur.execute(statement)
-                    cur.execute(
-                        "INSERT INTO schema_migrations(version) VALUES (%s)",
-                        (version,),
-                    )
 
     def healthcheck(self) -> None:
-        with self.connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute("SELECT 1 AS ok")
-                cur.fetchone()
+        with self.connect() as conn, conn.cursor() as cur:
+            cur.execute("SELECT 1 AS ok")
+            cur.fetchone()
 
     def drop_schema(self) -> None:
         """Test helper. Refuses to touch a non-test schema."""
         if not self.schema.startswith("audiobook_test_"):
             raise RuntimeError("drop_schema is restricted to audiobook_test_* schemas")
-        with psycopg.connect(self.dsn, autocommit=True) as conn:
-            with conn.cursor() as cur:
-                cur.execute(f'DROP SCHEMA IF EXISTS "{self.schema}" CASCADE')
+        with psycopg.connect(self.dsn, autocommit=True) as conn, conn.cursor() as cur:
+            cur.execute(f'DROP SCHEMA IF EXISTS "{self.schema}" CASCADE')

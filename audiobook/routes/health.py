@@ -1,24 +1,9 @@
 from __future__ import annotations
 
-import secrets
-from datetime import date, datetime
-from typing import Literal
-from uuid import UUID
 
-from fastapi import Depends, Header, Query, Request, Response
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi import Request
 
-from .. import auth, google_oidc
-from ..config import Settings
-from ..deps import decision_payload, get_admin, get_principal, get_service, request_id, set_session_cookies
-from ..errors import ForbiddenError, NotFoundError, UnauthorizedError, UnavailableError
-from ..ids import constant_time_equal, new_token
-from ..schemas import (
-    AssetIn, CategoryIn, ChapterIn, ContractIn, ContributorIn, DevLoginIn, DeviceIn, EditionIn,
-    EditorialCollectionIn, EditorialCollectionItemIn, EntitlementIn, EntitlementRevokeIn, EventIn,
-    LibraryIn, PersonalCollectionIn, PersonalCollectionItemIn, ProfileIn, RightsIn, SessionIn,
-    TrackIn, WorkIn,
-)
+from ..errors import UnavailableError
 
 
 def register_health_routes(app):

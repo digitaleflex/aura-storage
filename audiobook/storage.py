@@ -13,7 +13,7 @@ import json
 import secrets
 import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from http.client import HTTPSConnection
 from pathlib import Path
 from typing import Protocol
@@ -85,7 +85,7 @@ class FakeStoragePort:
 
     def presigned_playback_url(self, asset: dict) -> PlaybackUrl:
         object_id = str(asset["storage_object_id"])
-        expires = datetime.fromtimestamp(int(time.time()) + 60, tz=timezone.utc)
+        expires = datetime.fromtimestamp(int(time.time()) + 60, tz=UTC)
         return PlaybackUrl(
             url=f"{self.base_url}/{quote(object_id)}?signature=fake",
             expires_at=expires,
@@ -189,10 +189,10 @@ class AuraStoragePort:
             )
         expires_at = payload.get("expires_at")
         if isinstance(expires_at, (int, float)):
-            expiry = datetime.fromtimestamp(float(expires_at), tz=timezone.utc)
+            expiry = datetime.fromtimestamp(float(expires_at), tz=UTC)
         else:
             expiry = datetime.fromtimestamp(
-                int(time.time()) + self.fallback_ttl_seconds, tz=timezone.utc
+                int(time.time()) + self.fallback_ttl_seconds, tz=UTC
             )
         return PlaybackUrl(
             url=str(payload["preview_url"]),

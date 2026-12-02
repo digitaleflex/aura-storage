@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from .base import BaseRepository, _jsonable
+from .base import BaseRepository
 
 
 DEFAULT_PREFERENCES: dict[str, Any] = {
@@ -20,19 +20,18 @@ DEFAULT_PREFERENCES: dict[str, Any] = {
 
 class RecommendationsRepository(BaseRepository):
     def get_listener_preferences(self, listener_id: UUID) -> dict:
-        with self.db.connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
                     SELECT listener_id, preferred_languages, preferred_category_slugs,
                            preferred_authors, preferred_narrators,
                            min_duration_ms, max_duration_ms, prefer_completed, updated_at
                     FROM listener_preferences
                     WHERE listener_id = %s
                     """,
-                    (listener_id,),
-                )
-                row = cur.fetchone()
+                (listener_id,),
+            )
+            row = cur.fetchone()
         if row is None:
             return {"listener_id": str(listener_id), **DEFAULT_PREFERENCES, "updated_at": None}
         return {
@@ -48,10 +47,9 @@ class RecommendationsRepository(BaseRepository):
         }
 
     def upsert_listener_preferences(self, listener_id: UUID, prefs: dict[str, Any]) -> dict:
-        with self.db.transaction() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
                     INSERT INTO listener_preferences (
                         listener_id, preferred_languages, preferred_category_slugs,
                         preferred_authors, preferred_narrators,
@@ -70,18 +68,18 @@ class RecommendationsRepository(BaseRepository):
                               preferred_authors, preferred_narrators,
                               min_duration_ms, max_duration_ms, prefer_completed, updated_at
                     """,
-                    (
-                        listener_id,
-                        list(prefs.get("preferred_languages") or []),
-                        list(prefs.get("preferred_category_slugs") or []),
-                        list(prefs.get("preferred_authors") or []),
-                        list(prefs.get("preferred_narrators") or []),
-                        prefs.get("min_duration_ms"),
-                        prefs.get("max_duration_ms"),
-                        bool(prefs.get("prefer_completed", False)),
-                    ),
-                )
-                row = cur.fetchone()
+                (
+                    listener_id,
+                    list(prefs.get("preferred_languages") or []),
+                    list(prefs.get("preferred_category_slugs") or []),
+                    list(prefs.get("preferred_authors") or []),
+                    list(prefs.get("preferred_narrators") or []),
+                    prefs.get("min_duration_ms"),
+                    prefs.get("max_duration_ms"),
+                    bool(prefs.get("prefer_completed", False)),
+                ),
+            )
+            row = cur.fetchone()
         return {
             "listener_id": str(row["listener_id"]),
             "preferred_languages": list(row["preferred_languages"] or []),
@@ -96,10 +94,9 @@ class RecommendationsRepository(BaseRepository):
 
     def list_recommendation_candidates(self, listener_id: UUID, *, limit: int = 200) -> list[dict]:
         """Return published editions with metadata needed for scoring."""
-        with self.db.connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
                     SELECT
                         e.id AS edition_id,
                         e.work_id,
@@ -153,6 +150,6 @@ class RecommendationsRepository(BaseRepository):
                     ORDER BY e.published_at DESC NULLS LAST, e.id
                     LIMIT %s
                     """,
-                    (listener_id, listener_id, listener_id, listener_id, limit),
-                )
-                return list(cur.fetchall())
+                (listener_id, listener_id, listener_id, listener_id, limit),
+            )
+            return list(cur.fetchall())
