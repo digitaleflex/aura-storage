@@ -1,5 +1,6 @@
 """Lifecycle: reconcile stale pending uploads, soft-delete, purge (#19 follow-up)."""
 import time
+import contextlib
 
 from .s3 import is_no_such_upload
 from .transfer import PURGING
@@ -10,10 +11,8 @@ def _delete_thumbnail(s3ops, row: dict) -> None:
     key = row.get("thumbnail_key")
     if not key:
         return
-    try:
+    with contextlib.suppress(Exception):
         s3ops.delete_object(Bucket=row["bucket"], Key=key)
-    except Exception:
-        pass
 
 
 def _delete_hls(s3ops, row: dict) -> None:
@@ -277,7 +276,7 @@ def purge_object(repo, s3ops, oid: str, *, space_id: str,
             raise
         except Exception:
             # Fail closed: if we cannot verify, do not risk deleting pinned history.
-            raise PurgeBlockedError("cannot verify revision retention state")
+            raise PurgeBlockedError("cannot verify revision retention state") from None
 
     previous = row["status"]
     if previous != PURGING:
@@ -313,11 +312,8 @@ def purge_object(repo, s3ops, oid: str, *, space_id: str,
             for rev in revs:
                 if rev.get("keep_forever"):
                     raise PurgeBlockedError("cannot purge object with keep-forever revisions")
-                try:
+                with contextlib.suppress(Exception):
                     s3ops.delete_object(Bucket=rev["bucket"], Key=rev["storage_key"])
-                except Exception:
-                    # Best-effort: leave row/bytes consistent enough for retry/cleanup.
-                    pass
             try:
                 repo.delete_revisions_for_object(oid)
             except Exception:
@@ -325,17 +321,13 @@ def purge_object(repo, s3ops, oid: str, *, space_id: str,
                 raise
     except PurgeBlockedError:
         if previous != PURGING:
-            try:
+            with contextlib.suppress(Exception):
                 repo.set_status(oid, previous)
-            except Exception:
-                pass
         raise
     except Exception as exc:
         if previous != PURGING:
-            try:
+            with contextlib.suppress(Exception):
                 repo.set_status(oid, previous)
-            except Exception:
-                pass
         raise StorageDeleteError(f"storage delete failed for {oid}") from exc
     # Share links die with the object: they are dropped first so no dangling row
     # can ever be redeemed, and so no constraint blocks the object deletion.
@@ -373,15 +365,11 @@ def resume_purges(repo, s3ops, *, older_than_s: int = 300, limit: int = 500,
                 for rev in revs:
                     if rev.get("keep_forever"):
                         raise PurgeBlockedError("keep-forever revision present")
-                    try:
+                    with contextlib.suppress(Exception):
                         s3ops.delete_object(Bucket=rev["bucket"], Key=rev["storage_key"])
-                    except Exception:
-                        pass
                 if hasattr(repo, "delete_revisions_for_object"):
-                    try:
+                    with contextlib.suppress(Exception):
                         repo.delete_revisions_for_object(oid)
-                    except Exception:
-                        pass
         except Exception:
             failures += 1
             continue
@@ -429,10 +417,8 @@ def reconcile_revisions(repo, s3ops, *, retention_days: int = 30,
     for row in rows:
         rid = row["id"]
         seen_ids.add(rid)
-        try:
+        with contextlib.suppress(Exception):
             s3ops.delete_object(Bucket=row["bucket"], Key=row["storage_key"])
-        except Exception:
-            pass
         try:
             repo.delete_revision(rid)
             pruned += 1
@@ -463,10 +449,8 @@ def reconcile_revisions(repo, s3ops, *, retention_days: int = 30,
         for rev in revs[max_per_object:]:
             if rev.get("keep_forever") or rev["id"] in seen_ids:
                 continue
-            try:
+            with contextlib.suppress(Exception):
                 s3ops.delete_object(Bucket=rev["bucket"], Key=rev["storage_key"])
-            except Exception:
-                pass
             try:
                 repo.delete_revision(rev["id"])
                 pruned += 1

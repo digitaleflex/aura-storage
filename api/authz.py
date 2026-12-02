@@ -177,6 +177,12 @@ def master_mode_active(principal: dict, now: float | None = None) -> bool:
     return bool(until) and int(until) > int(now if now is not None else time.time())
 
 
+def require_master(principal: dict) -> None:
+    """Refuse destructive bulk actions unless the session is master-elevated."""
+    if not master_mode_active(principal):
+        raise HTTPException(status_code=403, detail="master mode required")
+
+
 def effective_scopes(principal: dict) -> frozenset:
     if principal["kind"] == "user":
         return ROLE_SCOPES.get(principal["role"], frozenset())
@@ -210,12 +216,15 @@ def authorize(scope: str | None = None, human: bool = False):
         )
         if human and principal["kind"] != "user":
             raise HTTPException(status_code=403, detail="forbidden")
-        if principal["kind"] == "user":
-            if request.method not in SAFE_METHODS:
-                if not x_csrf_token or not secrets.compare_digest(
-                    x_csrf_token, principal["csrf"]
-                ):
-                    raise HTTPException(status_code=403, detail="csrf validation failed")
+        if (
+            principal["kind"] == "user"
+            and request.method not in SAFE_METHODS
+            and (
+                not x_csrf_token
+                or not secrets.compare_digest(x_csrf_token, principal["csrf"])
+            )
+        ):
+            raise HTTPException(status_code=403, detail="csrf validation failed")
         if scope is not None and not has_scope(principal, scope):
             raise HTTPException(status_code=403, detail="forbidden")
         return principal

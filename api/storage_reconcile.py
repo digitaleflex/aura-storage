@@ -18,7 +18,7 @@ separate, explicit admin action that re-checks every key just before acting.
 from __future__ import annotations
 
 import time
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 TERMINAL = frozenset({"aborted", "expired", "failed"})
 KEY_PREFIX = "aura/"
@@ -27,7 +27,7 @@ KEY_PREFIX = "aura/"
 def _epoch(value) -> int:
     if isinstance(value, datetime):
         if value.tzinfo is None:
-            value = value.replace(tzinfo=timezone.utc)
+            value = value.replace(tzinfo=UTC)
         return int(value.timestamp())
     return int(value or 0)
 
