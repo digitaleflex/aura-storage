@@ -32,6 +32,9 @@ jobs:
       # `api.main` (ADR-0004, issue #331).
       - name: Architecture import guard
         run: python3 scripts/check_architecture_imports.py
+      # Bloquant ratchet (#350): pas de régression dette Ruff advisory / mypy.
+      - name: Quality debt ratchet
+        run: python3 scripts/check_quality_ratchet.py
       # Avertissement : compte par règle, pour suivre la réduction de la dette.
       - name: Ruff (advisory, counts per rule)
         continue-on-error: true
@@ -128,8 +131,50 @@ jobs:
             --cov=api --cov=audiobook --cov-report=term:skip-covered \
             | tee coverage.txt
           {
-            echo "### Couverture des tests API (non bloquant, sans seuil)"
+            echo "### Couverture des tests API (non bloquant, seuil ratchet dans pyproject)"
             echo '```'
             tail -n 40 coverage.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+  postgres-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: aura_ci
+          POSTGRES_USER: aura
+          POSTGRES_PASSWORD: aura_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U aura -d aura_ci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: python3 -m pip install -r api/requirements-dev.txt -r audiobook/requirements.txt
+      - name: PostgreSQL parity and audiobook tests
+        env:
+          AURA_TEST_PG_DSN: postgresql://aura:aura_ci_password@127.0.0.1:5432/aura_ci
+          AUDIOBOOK_TEST_DSN: postgresql://aura:aura_ci_password@127.0.0.1:5432/aura_ci
+          AURA_API_ADMIN_PASSWORD: ci-dummy-password
+          AURA_S3_ACCESS_KEY: ci-dummy-access-key-1234
+          AURA_S3_SECRET_KEY: ci-dummy-secret-12345678901234567890
+          AURA_S3_ENDPOINT: https://127.0.0.1:9
+          AURA_API_DB: ":memory:"
+          AURA_COOKIE_SECURE: "0"
+        run: |
+          python3 -m pytest \
+            tests/test_pg_parity.py \
+            tests/test_pg_pool.py \
+            tests/test_repository_parity.py \
+            tests/audiobook_service \
+            -q --timeout=60
