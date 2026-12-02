@@ -191,9 +191,17 @@
     var lastQuery = '';
     var lastPayload = null;
 
+    var optionId = 0;
+    function clearActive() {
+      input.removeAttribute('aria-activedescendant');
+      Array.prototype.forEach.call(panel.querySelectorAll('[aria-selected="true"]'), function (n) {
+        n.setAttribute('aria-selected', 'false');
+      });
+    }
     function setOpen(open) {
       panel.hidden = !open;
       input.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (!open) clearActive();
     }
 
     function create(tag, className, text) {
@@ -215,6 +223,9 @@
       options.forEach(function (option) {
         var a = create('a', '', option.name || option.label);
         a.href = option.url;
+        a.id = 'suggest-option-' + (++optionId);
+        a.setAttribute('role', 'option');
+        a.setAttribute('aria-selected', 'false');
         if (option.kind) a.title = option.kind;
         if (option.count) {
           var count = create('small', '', String(option.count));
@@ -227,6 +238,9 @@
 
     function render(payload) {
       body.textContent = '';
+      body.setAttribute('role', 'listbox');
+      body.setAttribute('aria-label', 'Suggestions de recherche');
+      clearActive();
       if (payload.books && payload.books.length) {
         var books = group('Livres');
         var list = create('ul', 'search-suggestion-books');
@@ -234,6 +248,9 @@
           var li = create('li');
           var a = create('a', 'search-suggestion-book');
           a.href = book.url;
+          a.id = 'suggest-option-' + (++optionId);
+          a.setAttribute('role', 'option');
+          a.setAttribute('aria-selected', 'false');
           var cover = create('span', 'suggestion-cover');
           cover.appendChild(create('span', 'suggestion-initial',
             String(book.title || '?').slice(0, 1).toUpperCase()));
@@ -335,7 +352,10 @@
       var idx = links.indexOf(document.activeElement);
       if (e.key === 'ArrowDown') idx = idx < links.length - 1 ? idx + 1 : 0;
       else idx = idx > 0 ? idx - 1 : links.length - 1;
+      clearActive();
       links[idx].focus();
+      links[idx].setAttribute('aria-selected', 'true');
+      if (links[idx].id) input.setAttribute('aria-activedescendant', links[idx].id);
     });
     form.addEventListener('submit', function () {
       setOpen(false);
