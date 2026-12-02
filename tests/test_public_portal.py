@@ -194,8 +194,10 @@ def test_catalogue_keeps_the_filters_folded_and_lists_authors_in_a_select():
     _published_pack()
     with _FreshVisitor() as c:
         page = c.get("/").text
-        # Filters are visible by default so category/theme filtering is discoverable.
-        assert '<details class="filters-fold" id="filters-fold" open>' in page
+        # Filters are collapsed by default on mobile-first UX; still discoverable.
+        assert 'class="filters-fold"' in page
+        assert 'data-mobile-sheet' in page
+        assert '<details class="filters-fold" id="filters-fold" open>' not in page
         assert 'id="author-select"' in page
         assert re.search(r"Auteur Test \(\d+\)", page)
         # No per-author pills, no "show all authors" toggle, no author search box.
@@ -212,10 +214,47 @@ def test_catalogue_keeps_the_filters_folded_and_lists_authors_in_a_select():
 
         # An active filter opens the panel and keeps its choice.
         filtered = c.get("/?auteur=Auteur%20Test&vue=grille").text
-        assert '<details class="filters-fold" id="filters-fold" open>' in filtered
+        assert 'class="filters-fold"' in filtered
+        assert 'data-mobile-sheet' in filtered
+        assert ' open' in filtered.split('id="filters-fold"',1)[1].split('>',1)[0]
         assert re.search(r'<option value="Auteur Test" selected>', filtered)
         assert 'name="vue" value="grille"' in filtered  # the select keeps the view
         assert "Effacer tous les filtres" in filtered
+
+
+def test_public_search_suggest_returns_bounded_metadata_and_word_boundaries(monkeypatch):
+    _published_pack()
+    anon = TestClient(main.app)
+    r = anon.get("/api/public/search/suggest?q=chapitre")
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body.keys()) >= {"query","total","books","authors","facets","search_url"}
+    assert body["query"] == "chapitre"
+    assert body["total"] >= 1
+    assert all("/m/" not in str(b.get("url","")) for b in body["books"])
+    assert all("cover_url" in b and "id" in b for b in body["books"])
+    short = anon.get("/api/public/search/suggest?q=c")
+    assert short.status_code == 200
+    assert short.json()["total"] == 0
+
+    # word boundary: "roman" must not match "romance"/amour
+    monkeypatch.setattr(main, "_public_catalog", lambda: [{
+        "slug": "c", "title": "C", "items": [
+            {"id": "1", "title": "Le Grand Roman", "author": "A", "duration_seconds": 100,
+             "categories": ["litterature"], "themes": [], "languages": ["fr"], "format": "mp3"},
+            {"id": "2", "title": "Histoire d'amour", "author": "B", "duration_seconds": 100,
+             "categories": [], "themes": ["romance"], "languages": ["fr"], "format": "mp3"},
+        ],
+    }])
+    roman = anon.get("/api/public/search/suggest?q=roman")
+    assert roman.status_code == 200
+    ids = [b["id"] for b in roman.json()["books"]]
+    assert ids == ["1"]
+    amour = anon.get("/api/public/search/suggest?q=amour")
+    assert [b["id"] for b in amour.json()["books"]] == ["2"]
+
+    monkeypatch.setattr(main.settings, "public_browse", False)
+    assert anon.get("/api/public/search/suggest?q=chap").status_code == 404
 
 
 def test_resume_card_is_not_repeated_in_the_resume_shelf():

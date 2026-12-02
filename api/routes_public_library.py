@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import time
 from typing import Annotated, Literal
+from urllib.parse import quote_plus
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from . import ids, listen_events
@@ -49,6 +51,10 @@ def _as_dict(row) -> dict:
     return dict(row) if not isinstance(row, dict) else row
 
 
+def _not_found() -> HTTPException:
+    return HTTPException(status_code=404, detail="not found")
+
+
 router = APIRouter()
 
 
@@ -59,6 +65,131 @@ def public_library(principal: dict = Depends(require_public)):
     set_request_principal(principal.get("space_id"), principal.get("application_id"))
     audit_event("public-library", principal["id"], "success")
     return {"collections": collections}
+
+
+@router.get("/api/public/search/suggest")
+def public_search_suggest(request: Request):
+    """Lightweight typeahead for the public portal.
+
+    Only published catalogue metadata is returned: never a media slug, an
+    unpublished object or a private tag.
+    """
+    from . import portal_search, public_facets
+    from .config import settings
+    from .main import (
+        _catalog_author_counts, _filter_collections, _public_catalog,
+        _public_host_ok, _public_rate_check,
+    )
+    if not _public_host_ok(request) or not settings.public_browse:
+        raise _not_found()
+    raw = " ".join((request.query_params.get("q") or "").split())[:80]
+    search_url = "/?q=" + quote_plus(raw) if raw else "/"
+    headers = {
+        "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+    }
+    if len(portal_search.fold(raw)) < 2:
+        return JSONResponse(
+            {"query": raw, "total": 0, "books": [], "authors": [], "facets": [],
+             "search_url": search_url},
+            headers=headers,
+        )
+    _public_rate_check("suggest", request)
+    catalog = _public_catalog()
+    intent = portal_search.parse_search(raw)
+    filtered = _filter_collections(
+        catalog, intent.q, intent.author, intent.sort,
+        min_seconds=intent.min_seconds, max_seconds=intent.max_seconds,
+    )
+    items = public_facets.unique_items(filtered)
+    total = len(items)
+
+    query_text = portal_search.fold(intent.q or "")
+    author_text = portal_search.fold(intent.author or "")
+
+    def rank(item: dict) -> tuple[int, str]:
+        title = portal_search.fold(
+            str(item.get("title") or item.get("display_name") or "")
+        )
+        author = portal_search.fold(str(item.get("author") or ""))
+        bucket = 4
+        if query_text:
+            if title == query_text:
+                bucket = 0
+            elif title.startswith(query_text):
+                bucket = 1
+            elif query_text in title:
+                bucket = 2
+            elif query_text in author:
+                bucket = 3
+        elif author_text and author_text in author:
+            bucket = 0
+        return bucket, title
+
+    books = []
+    seen_titles: set[tuple[str, str]] = set()
+    for item in sorted(items, key=rank):
+        label = str(item.get("title") or item.get("display_name") or "Livre")
+        author = str(item.get("author") or "")
+        key = (portal_search.fold(label), portal_search.fold(author))
+        if key in seen_titles:
+            continue
+        seen_titles.add(key)
+        books.append({
+            "id": str(item.get("id") or ""),
+            "title": label,
+            "author": author,
+            "cover_url": item.get("cover_url"),
+            "duration_seconds": item.get("duration_seconds"),
+            "url": f"/livre/{item.get('id')}",
+        })
+        if len(books) == 5:
+            break
+
+    author_counts = _catalog_author_counts(catalog)
+    author_terms = portal_search.search_tokens(intent.q)
+    if intent.author:
+        author_terms = portal_search.search_tokens(intent.author)
+    authors = []
+    for name in sorted(author_counts, key=lambda value: (-author_counts[value], value.casefold())):
+        searchable_author = portal_search.canonicalize(name)
+        matches = bool(author_terms) and portal_search.matches_tokens(searchable_author, author_terms)
+        if author_text and portal_search.matches_tokens(searchable_author, [author_text]):
+            matches = True
+        if matches:
+            authors.append({
+                "name": name, "count": author_counts[name],
+                "url": "/?auteur=" + quote_plus(name),
+            })
+            if len(authors) == 3:
+                break
+
+    facet_terms = portal_search.search_tokens(intent.q)
+    facet_options = public_facets.catalog_facets(catalog)
+    candidates = []
+    for kind, key, parameter in (
+        ("Catégorie", "categories", "categorie"),
+        ("Thème", "themes", "theme"),
+    ):
+        for option in facet_options.get(key, []):
+            value = str(option.get("value") or "")
+            label = str(option.get("label") or value)
+            searchable = portal_search.canonicalize(f"{label} {value}")
+            if facet_terms and portal_search.matches_tokens(searchable, facet_terms):
+                candidates.append({
+                    "kind": kind, "label": label, "count": int(option.get("count") or 0),
+                    "url": f"/?{parameter}=" + quote_plus(value),
+                })
+    candidates.sort(key=lambda option: (-option["count"], option["label"].casefold()))
+
+    return JSONResponse(
+        {
+            "query": raw, "total": total, "books": books,
+            "authors": authors, "facets": candidates[:4],
+            "search_url": search_url,
+        },
+        headers=headers,
+    )
 
 
 @router.post("/api/public/progress")

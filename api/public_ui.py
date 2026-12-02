@@ -319,6 +319,68 @@ def mobile_nav(active: str = "Accueil", principal: dict | None = None) -> str:
     return f'<nav class="mobile-nav" aria-label="Navigation mobile">{links}</nav>'
 
 
+def search_section(
+    query: str = "", hidden_fields: str = "", result_count: int | None = None,
+) -> str:
+    """Search block shared by the anonymous landing page and the catalogue.
+
+    The extra controls (clear link, icon-only submit, result summary) are hidden
+    on desktop by the stylesheet; the mobile pass reveals them without changing
+    the desktop form.
+    """
+    query = str(query or "")
+    clear = ""
+    current = ""
+    heading = ""
+    if query:
+        # Sur mobile le hero est masqué pour montrer les résultats tout de
+        # suite : ce titre garde une structure de page correcte pour les
+        # lecteurs d'écran. Il reste masqué sur desktop, où le hero porte le h1.
+        heading = '<h1 class="search-heading">Résultats de recherche</h1>'
+        clear = (
+            '<a class="search-clear" href="/" aria-label="Effacer la recherche" '
+            'title="Effacer la recherche"><span aria-hidden="true">×</span></a>'
+        )
+        count = (
+            "" if result_count is None
+            else f' · {result_count} titre{"" if result_count == 1 else "s"}'
+        )
+        current = (
+            '<p class="search-current" role="status">Résultats pour '
+            f'<strong>« {ESC(query)} »</strong>{count} '
+            '<a class="search-current-clear" href="/">Effacer</a></p>'
+        )
+    return "".join([
+        '<section class="search-section" id="recherche" aria-label="Recherche principale">',
+        heading,
+        '<form class="search-form" method="get" action="/" role="search" '
+        'data-suggest-url="/api/public/search/suggest" autocomplete="off">',
+        _nav_icon("recherche").replace('<svg ', '<svg class="search-icon" '),
+        f'<input type="search" name="q" value="{ESC(query)}" enterkeyhint="search" '
+        'placeholder="Un titre, un auteur, une envie…" '
+        'aria-label="Rechercher un livre, un auteur ou un thème" '
+        'aria-controls="search-suggestions" aria-describedby="search-suggestion-status" '
+        'spellcheck="false">',
+        clear,
+        hidden_fields,
+        '<button type="submit" aria-label="Rechercher">',
+        '<span class="search-submit-label">Rechercher</span>',
+        '<span class="search-submit-icon">' + _nav_icon("recherche") + '</span>',
+        '</button></form>',
+        '<div class="search-suggestions" id="search-suggestions" hidden>',
+        '<p class="search-suggestions-status" id="search-suggestion-status" '
+        'role="status" aria-live="polite"></p>',
+        '<div class="search-suggestions-body"></div>',
+        '</div>',
+        '<div class="search-suggest"><span>En ce moment :</span>',
+        '<a href="/?categorie=litterature&amp;duree_max=240">Romans courts</a>',
+        '<a href="/?duree_max=60">Moins d’une heure</a>',
+        '<a href="/?tri=recent">Nouveautés</a></div>',
+        current,
+        '</section>',
+    ])
+
+
 def site_footer(principal: dict | None = None) -> str:
     account = ""
     if principal:
@@ -957,7 +1019,7 @@ def catalog_page(
     parts = [
         _head("AURA — Bibliothèque"),
         site_header("Accueil", principal),
-        f'<main class="library view-{ESC(view)}" id="main">',
+        f'<main class="library view-{ESC(view)}{" searching" if query else ""}" id="main">',
         '<header class="library-header"><div class="hero-grid"><div class="hero-copy">',
         '<p class="eyebrow">La bibliothèque audio</p>',
         '<h1>Des histoires<br>qui vous <em>suivent</em>.</h1>',
@@ -968,28 +1030,22 @@ def catalog_page(
         '<a class="secondary-link" href="#resume-card">Reprendre l’écoute</a></div>',
         f'<p class="hero-caption">{len(all_items)} titres · à écouter où vous voulez.</p>',
         '</div>', hero_figure, '</div></header>',
-        '<section class="search-section" id="recherche" aria-label="Recherche principale">',
-        '<form class="search-form" method="get" action="/" role="search">',
-        _nav_icon("recherche").replace('<svg ', '<svg class="search-icon" '),
-        f'<input type="search" name="q" value="{ESC(query)}" '
-        'placeholder="Un titre, un auteur, une envie…" aria-label="Rechercher un livre, un auteur ou un thème">',
-        catalog_hidden_fields({
-            "auteur": active_author,
-            "collection": active_facets.get("collection"),
-            "categorie": active_facets.get("category"),
-            "theme": active_facets.get("theme"),
-            "langue": active_facets.get("language"),
-            "format": active_facets.get("format"),
-            "duree_min": active_facets.get("duration_min"),
-            "duree_max": active_facets.get("duration_max"),
-            "vue": view if view not in ("liste", "grille") else "",
-            "tri": sort,
-        }),
-        '<button type="submit">Rechercher</button></form>',
-        '<div class="search-suggest"><span>En ce moment :</span>',
-        '<a href="/?categorie=litterature&amp;duree_max=240">Romans courts</a>',
-        '<a href="/?duree_max=60">Moins d’une heure</a>',
-        '<a href="/?tri=recent">Nouveautés</a></div></section>',
+        search_section(
+            query=query,
+            hidden_fields=catalog_hidden_fields({
+                "auteur": active_author,
+                "collection": active_facets.get("collection"),
+                "categorie": active_facets.get("category"),
+                "theme": active_facets.get("theme"),
+                "langue": active_facets.get("language"),
+                "format": active_facets.get("format"),
+                "duree_min": active_facets.get("duration_min"),
+                "duree_max": active_facets.get("duration_max"),
+                "vue": view if view not in ("liste", "grille") else "",
+                "tri": sort,
+            }),
+            result_count=len(all_items),
+        ),
         facet_nav,
     ]
     if search_note:
@@ -1013,11 +1069,17 @@ def catalog_page(
             'Effacer tous les filtres</a></p>'
         )
     badge = f' <span class="filters-badge">{filter_count}</span>' if filter_count else ""
+    open_attr = " open" if filters_active else ""
     parts.append(
-        '<details class="filters-fold" id="filters-fold" open>'
+        f'<details class="filters-fold" id="filters-fold" data-mobile-sheet{open_attr}>'
         f'<summary>Filtrer et trier{badge}</summary>'
     )
     parts.append('<div class="controls-block">')
+    parts.append(
+        '<div class="filters-sheet-head"><p class="filters-sheet-title">Filtrer et trier</p>'
+        '<button type="button" class="filters-sheet-close" data-sheet-close '
+        'aria-label="Fermer les filtres">Fermer</button></div>'
+    )
     parts.append('<nav class="control-row" aria-label="Mode d\'affichage"><span class="label">Vue</span>')
     for label, value in (("Liste", "liste"), ("Grille", "grille"), ("Immersif", "immersif")):
         # aria-current must be absent when false, not "false".
