@@ -1,85 +1,156 @@
-"""Public profile/stats routes extracted from api.main (#346)."""
+"""Public profile/stats routes extracted from api.main (#346, #349)."""
 from __future__ import annotations
 
 import time
 
-from fastapi import APIRouter, Depends, Request, Response
-from fastapi.responses import JSONResponse, RedirectResponse
-from pydantic import BaseModel, ConfigDict, Field
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from .audit import audit_event
-from .authz import require_public
+from .authz import authenticate_public, require_public
 from .config import settings
+from .normalizers import clean_display_name
+from .schemas.portal import PublicProfilePatch
 from .store import repo
-
-
-class PublicProfilePatch(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    display_name: str = Field(default="", max_length=120)
-
+from .usecases.public_profile import (
+    delete_public_profile,
+    logout_public_profile,
+    patch_public_profile,
+    public_listening_stats,
+    public_me_payload,
+)
 
 router = APIRouter()
 
 
+def _set_public_session_cookie(response: Response, sid: str, max_age: int) -> None:
+    response.set_cookie(
+        settings.public_session_cookie, sid, httponly=True,
+        secure=settings.cookie_secure, samesite="lax",
+        max_age=max_age, path="/",
+    )
+
+
+def _clear_public_session_cookie(response: Response) -> None:
+    response.delete_cookie(
+        settings.public_session_cookie, path="/", httponly=True,
+        secure=settings.cookie_secure, samesite="lax",
+    )
+
+
+def _stats_for(principal: dict) -> dict:
+    from .main import _public_collections
+
+    return public_listening_stats(
+        repo,
+        principal,
+        collections=_public_collections(principal),
+        now=int(time.time()),
+        retention_seconds=settings.listen_event_retention_days * 86400,
+    )
+
+
 @router.get("/api/public/me")
 def public_me(request: Request, response: Response, principal: dict = Depends(require_public)):
-    sid = request.cookies.get(settings.public_session_cookie)
-    session_id = principal.get("session_id")
-    if sid and session_id:
-        now = int(time.time())
-        expires_at = now + settings.public_session_ttl
-        repo.extend_session(session_id, expires_at)
-        response.set_cookie(
-            settings.public_session_cookie, sid, httponly=True,
-            secure=settings.cookie_secure, samesite="lax",
-            max_age=settings.public_session_ttl, path="/",
-        )
-    return {
-        "id": principal["id"],
-        "name": principal.get("name"),
-        "display_name": principal.get("display_name", ""),
-        "email": principal.get("email"),
-        "role": principal["role"],
-        "plan": principal.get("plan", "free"),
-        "csrf_token": principal["csrf"],
-    }
+    result = public_me_payload(
+        principal,
+        now=int(time.time()),
+        session_ttl=settings.public_session_ttl,
+        session_cookie=request.cookies.get(settings.public_session_cookie),
+    )
+    extend = result["extend_session"]
+    if extend is not None:
+        repo.extend_session(extend["session_id"], extend["expires_at"])
+        _set_public_session_cookie(response, request.cookies.get(settings.public_session_cookie), extend["max_age"])
+    return result["profile"]
 
 
 @router.patch("/api/public/me")
 def public_me_patch(body: PublicProfilePatch, principal: dict = Depends(require_public)):
-    from .main import _clean_display_name
-    display_name = _clean_display_name(body.display_name)
-    repo.update_user_display_name(principal["id"], display_name)
+    result = patch_public_profile(
+        repo, user_id=principal["id"], display_name=body.display_name,
+        clean_display_name=clean_display_name,
+    )
     audit_event("public-profile", principal["id"], "success", {"action": "update"})
-    return {"ok": True, "display_name": display_name}
+    return {"ok": True, "display_name": result["display_name"]}
 
 
 @router.delete("/api/public/me")
 def public_me_delete(principal: dict = Depends(require_public)):
-    uid = principal["id"]
-    repo.delete_public_account(uid)
-    audit_event("public-account-delete", uid, "success")
+    result = delete_public_profile(repo, user_id=principal["id"])
+    audit_event("public-account-delete", result["user_id"], "success")
     out = JSONResponse({"ok": True})
-    out.delete_cookie(
-        settings.public_session_cookie, path="/", httponly=True,
-        secure=settings.cookie_secure, samesite="lax",
-    )
+    _clear_public_session_cookie(out)
     return out
 
 
 @router.post("/api/public/logout")
 def public_logout(principal: dict = Depends(require_public)):
-    repo.delete_session(principal["session_id"])
+    logout_public_profile(repo, session_id=principal["session_id"])
     audit_event("public-logout", principal["id"], "success")
     out = RedirectResponse("/", status_code=303)
-    out.delete_cookie(
-        settings.public_session_cookie, path="/", httponly=True,
-        secure=settings.cookie_secure, samesite="lax",
-    )
+    _clear_public_session_cookie(out)
     return out
 
 
 @router.get("/api/public/stats")
 def public_stats(principal: dict = Depends(require_public)):
-    from .main import _public_listening_stats
-    return _public_listening_stats(principal)
+    return _stats_for(principal)
+
+
+@router.get("/profil", response_class=HTMLResponse)
+def public_profile(request: Request):
+    from .main import public_ui
+    from .public_portal import _public_host_ok, _public_profile_headers
+
+    if not _public_host_ok(request):
+        raise HTTPException(status_code=404, detail="not found")
+    try:
+        principal = authenticate_public(request)
+    except HTTPException:
+        return RedirectResponse("/", status_code=302)
+    headers = _public_profile_headers()
+    return HTMLResponse(
+        public_ui.profile_page(
+            principal,
+            playlists=repo.list_listen_playlists(principal["id"]),
+            stats=_stats_for(principal),
+        ),
+        headers=headers,
+    )
+
+
+@router.post("/profil", response_class=HTMLResponse)
+async def public_profile_update(request: Request, principal: dict = Depends(require_public)):
+    from .main import public_ui
+    from .public_portal import _public_host_ok, _public_profile_headers
+
+    if not _public_host_ok(request):
+        raise HTTPException(status_code=404, detail="not found")
+    form = await request.form()
+    result = patch_public_profile(
+        repo,
+        user_id=principal["id"],
+        display_name=str(form.get("display_name") or ""),
+        clean_display_name=clean_display_name,
+    )
+    principal = {**principal, "display_name": result["display_name"]}
+    audit_event("public-profile", principal["id"], "success", {"action": "update"})
+    headers = _public_profile_headers()
+    return HTMLResponse(
+        public_ui.profile_page(principal, message="Profil mis à jour."),
+        headers=headers,
+    )
+
+
+@router.post("/profil/supprimer")
+async def public_profile_delete(request: Request, principal: dict = Depends(require_public)):
+    from .public_portal import _public_host_ok
+
+    if not _public_host_ok(request):
+        raise HTTPException(status_code=404, detail="not found")
+    result = delete_public_profile(repo, user_id=principal["id"])
+    audit_event("public-account-delete", result["user_id"], "success")
+    out = RedirectResponse("/", status_code=303)
+    _clear_public_session_cookie(out)
+    return out

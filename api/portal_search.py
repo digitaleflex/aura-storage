@@ -202,9 +202,7 @@ def parse_search(text: str) -> SearchIntent:
 
     # Remove the already interpreted fragments from the free-text query.
     leftover = " ".join(working.split())
-    if leftover and not like:
-        q = leftover[:120]
-    elif not q:
+    if (leftover and not like) or not q:
         q = leftover[:120]
     notes.extend(synonym_notes(raw))
     return SearchIntent(
