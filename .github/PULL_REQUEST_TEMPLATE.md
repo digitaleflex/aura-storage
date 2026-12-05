@@ -27,6 +27,7 @@
 - [ ] Aucun secret committé (`.env`, clés, tokens)
 - [ ] Matrice d'autorisation mise à jour si nouvelle route
 - [ ] Documentation mise à jour (`docs/`)
+- [ ] Changement structurant : checklist architecture complétée si applicable (`docs/architecture/architecture-review-checklist.md`) ; ADR/proposal si requis (`docs/architecture/change-governance.md`)
 - [ ] Breaking change : oui / non
 
 ## Notes pour le reviewer

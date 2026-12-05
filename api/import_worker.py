@@ -21,11 +21,13 @@ Safety
   claim/lease model) without killing the loop.
 """
 from __future__ import annotations
+import contextlib
 
 import json
 import threading
 import time
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 
 
 _STUB_SUMMARY = json.dumps(
@@ -66,10 +68,8 @@ def process_import_job(
         summary=_STUB_SUMMARY,
     )
     # Release lease marker; status is terminal.
-    try:
+    with contextlib.suppress(Exception):
         repo.renew_import_job_lease(jid, 0)
-    except Exception:
-        pass
     if audit:
         audit(
             "import_job.complete",

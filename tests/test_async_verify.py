@@ -84,7 +84,9 @@ def _admin():
     return c, {"X-CSRF-Token": r.json()["csrf_token"]}
 
 
-def _upload(c, headers, size=len(DATA), idem=None):
+def _upload(c, headers, size=None, idem=None):
+    if size is None:
+        size = len(DATA)
     hdrs = dict(headers)
     if idem:
         hdrs["Idempotency-Key"] = idem

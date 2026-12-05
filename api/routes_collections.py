@@ -1,52 +1,19 @@
 """Collection/tag routes extracted from api.main (#347)."""
 from __future__ import annotations
 
-import re
 import time
-from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator
 
 from . import ids
 from .audit import audit_event, set_request_principal
 from .authz import ADMIN_READ, ADMIN_WRITE, OBJECTS_READ, OBJECTS_WRITE, authorize, effective_scopes
+from .normalizers import _PUBLIC_SLUG_RE, as_dict as _as_dict
+from .schemas.collections import CollectionIn, CollectionItemsIn, CollectionPatchIn
+from .schemas.objects import TagsIn
+from .serializers import collection_admin_public as _collection_public
 from .store import repo
 from .transfer import AVAILABLE
-
-
-def _canonical_uuid(value: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise ValueError("must be a canonical UUID v4")
-    return canonical
-
-
-Uuid4 = Annotated[str, AfterValidator(_canonical_uuid)]
-_PUBLIC_SLUG_RE = re.compile(r"[a-z0-9][a-z0-9-]{1,62}")
-_TAG_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
-
-
-def _normalize_slug(value: str) -> str:
-    slug = value.strip().lower()
-    if not _PUBLIC_SLUG_RE.fullmatch(slug):
-        raise ValueError("slug must be 2-63 characters: lowercase letters, digits and dashes")
-    return slug
-
-
-def _normalize_tags(values: list[str]) -> list[str]:
-    out: list[str] = []
-    for raw in values:
-        tag = raw.strip().lower()
-        if not tag:
-            continue
-        if not _TAG_RE.fullmatch(tag):
-            raise ValueError("tags must be 1-32 characters: lowercase letters, digits and dashes")
-        if tag not in out:
-            out.append(tag)
-    if len(out) > 20:
-        raise ValueError("at most 20 tags per object")
-    return out
 
 
 def _canonical_id(value: str, field: str) -> str:
@@ -56,10 +23,6 @@ def _canonical_id(value: str, field: str) -> str:
     return canonical
 
 
-def _as_dict(row) -> dict:
-    return dict(row) if not isinstance(row, dict) else row
-
-
 def _object_scope(principal: dict) -> dict:
     owner_id = principal["id"] if principal["kind"] == "user" else None
     if principal["kind"] == "user" and effective_scopes(principal) & {ADMIN_READ, ADMIN_WRITE}:
@@ -67,62 +30,6 @@ def _object_scope(principal: dict) -> dict:
     return {"space_id": principal["space_id"], "owner_id": owner_id}
 
 
-class TagsIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    tags: list[str] = Field(default_factory=list, max_length=20)
-
-    @field_validator("tags")
-    @classmethod
-    def valid_tags(cls, value: list[str]) -> list[str]:
-        return _normalize_tags(value)
-
-
-class CollectionIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    slug: str = Field(min_length=2, max_length=63)
-    title: str = Field(min_length=1, max_length=120)
-    description: str = Field(default="", max_length=2000)
-
-    @field_validator("slug")
-    @classmethod
-    def valid_slug(cls, value: str) -> str:
-        return _normalize_slug(value)
-
-    @field_validator("title")
-    @classmethod
-    def clean_title(cls, value: str) -> str:
-        cleaned = " ".join(value.split())
-        if not cleaned:
-            raise ValueError("title must not be blank")
-        return cleaned
-
-
-class CollectionPatchIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    title: str | None = Field(default=None, min_length=1, max_length=120)
-    description: str | None = Field(default=None, max_length=2000)
-    published: bool | None = None
-
-
-class CollectionItemsIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    object_ids: list[Uuid4] = Field(default_factory=list, max_length=500)
-
-
-def _collection_public(col: dict) -> dict:
-    row = _as_dict(col)
-    return {
-        "id": row["id"],
-        "space_id": row["space_id"],
-        "owner_id": row["owner_id"],
-        "slug": row["slug"],
-        "title": row["title"],
-        "description": row.get("description") or "",
-        "published_at": row.get("published_at"),
-        "item_count": int(row.get("item_count") or 0),
-        "created_at": row["created_at"],
-        "updated_at": row["updated_at"],
-    }
 
 
 def _owned_collection(cid: str, principal: dict) -> dict:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reproducible structural audit of api/main.py (issue #335)."""
 from __future__ import annotations
-import ast, collections, json, pathlib, re, sys
+import ast, collections, pathlib, re
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 MAIN = ROOT / 'api' / 'main.py'
 OUT = ROOT / 'docs' / 'engineering' / 'api-main-audit-2026-11-26.md'

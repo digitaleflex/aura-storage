@@ -26,7 +26,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def test_postgres_repository_parity():
-    pytest.importorskip("psycopg")
+    psycopg = pytest.importorskip("psycopg")
     from api.db_pg import Repository  # imported lazily: needs psycopg
 
     repo = Repository(DSN)
@@ -119,7 +119,7 @@ def test_postgres_repository_parity():
         assert repo.set_revision_keep_forever(rid, False) == 1
         assert repo.count_keep_forever(uid) == 0
         # The generation is unique per object: the replace flow depends on it.
-        with pytest.raises(Exception):
+        with pytest.raises(psycopg.IntegrityError):
             repo.create_revision(
                 object_id=second, revision_number=1, bucket=bucket,
                 storage_key=f"aura/{space_id}/{uid}/rev/dup", size_bytes=1,

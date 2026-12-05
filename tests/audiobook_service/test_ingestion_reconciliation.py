@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 from audiobook.services.ingestion import retry_due
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def test_retry_due_uses_state_attempts_and_delay():
@@ -50,13 +50,12 @@ def test_reconcile_retries_due_failure(ingest_client, admin_headers, tmp_path):
         f"/api/v1/admin/ingestions/{started['id']}/import", headers=admin_headers
     )
     assert failed.status_code == 503
-    with app.state.db.transaction() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "UPDATE ingest_items SET updated_at = now() - interval '10 minutes' "
-                "WHERE id = %s",
-                (started["id"],),
-            )
+    with app.state.db.transaction() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE ingest_items SET updated_at = now() - interval '10 minutes' "
+            "WHERE id = %s",
+            (started["id"],),
+        )
     summary = client.post(
         "/api/v1/admin/ingestions/reconcile", headers=admin_headers
     )
@@ -85,13 +84,12 @@ def test_reconcile_marks_stale_import_without_publishing(
             "duration_ms": 1000,
         },
     ).json()
-    with app.state.db.transaction() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "UPDATE ingest_items SET state = 'importing', "
-                "updated_at = now() - interval '1 hour' WHERE id = %s",
-                (started["id"],),
-            )
+    with app.state.db.transaction() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE ingest_items SET state = 'importing', "
+            "updated_at = now() - interval '1 hour' WHERE id = %s",
+            (started["id"],),
+        )
     summary = client.post(
         "/api/v1/admin/ingestions/reconcile", headers=admin_headers
     )

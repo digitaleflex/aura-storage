@@ -40,7 +40,7 @@ class EditionIn(BaseModel):
     publication_kind: Literal["audiobook", "ebook"] = "audiobook"
 
     @model_validator(mode="after")
-    def _kind_consistency(self) -> "EditionIn":
+    def _kind_consistency(self) -> EditionIn:
         if self.publication_kind == "audiobook" and self.duration_ms <= 0:
             raise ValueError("audiobook editions require a positive duration_ms")
         if self.publication_kind == "ebook" and self.duration_ms > 0:
@@ -209,7 +209,7 @@ class MetadataSearchIn(BaseModel):
     ] = ""
 
     @model_validator(mode="after")
-    def _requires_term(self) -> "MetadataSearchIn":
+    def _requires_term(self) -> MetadataSearchIn:
         if not self.text and not self.identifier:
             raise ValueError("text or identifier is required")
         return self
@@ -222,10 +222,11 @@ class MetadataReviewIn(BaseModel):
     reason: str = Field(default="", max_length=500)
 
     @model_validator(mode="after")
-    def _target_required_for_link(self) -> "MetadataReviewIn":
-        if self.decision == "link_existing":
-            if not self.target_entity_type or not self.target_entity_id:
-                raise ValueError("link_existing requires a work or edition target")
+    def _target_required_for_link(self) -> MetadataReviewIn:
+        if self.decision == "link_existing" and (
+            not self.target_entity_type or not self.target_entity_id
+        ):
+            raise ValueError("link_existing requires a work or edition target")
         return self
 
 

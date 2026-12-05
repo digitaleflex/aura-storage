@@ -4,7 +4,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import replace
-from typing import Callable
+from collections.abc import Callable
 
 from .matching import with_confidence
 from .models import MetadataCandidate, MetadataQuery, MetadataSearchResult

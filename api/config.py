@@ -16,7 +16,7 @@ def _int(name: str, default: int) -> int:
     try:
         return int(raw)
     except ValueError:
-        raise RuntimeError(f"Environment variable {name} must be an integer")
+        raise RuntimeError(f"Environment variable {name} must be an integer") from None
 
 
 def _float(name: str, default: float) -> float:
@@ -25,8 +25,8 @@ def _float(name: str, default: float) -> float:
         return default
     try:
         return float(raw)
-    except ValueError:
-        raise RuntimeError(f"Environment variable {name} must be a number")
+    except ValueError as err:
+        raise RuntimeError(f"Environment variable {name} must be a number") from err
 
 
 def _csv_lower(name: str) -> tuple[str, ...]:

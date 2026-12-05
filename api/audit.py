@@ -17,6 +17,7 @@ table or migration is required for this volume.
 """
 import json
 import os
+import contextlib
 import threading
 import time
 from collections import deque
@@ -108,11 +109,10 @@ def audit_event(action: str, actor: str | None, result: str,
         parent = os.path.dirname(path)
         if parent:
             os.makedirs(parent, exist_ok=True)
-        with _AUDIT_LOCK:
-            with open(path, "a", encoding="utf-8") as fh:
-                if fcntl is not None:
-                    fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
-                fh.write(json.dumps(record) + "\n")
+        with _AUDIT_LOCK, open(path, "a", encoding="utf-8") as fh:
+            if fcntl is not None:
+                fcntl.flock(fh.fileno(), fcntl.LOCK_EX)
+            fh.write(json.dumps(record) + "\n")
     except OSError:
         # Audit must never break the API itself.
         pass
@@ -121,7 +121,7 @@ def audit_event(action: str, actor: str | None, result: str,
 def _tail_lines(path: str, max_lines: int) -> tuple[list[str], bool]:
     """Return the last ``max_lines`` raw lines and whether older lines exist."""
     try:
-        with open(path, "r", encoding="utf-8") as fh:
+        with open(path, encoding="utf-8") as fh:
             tail: deque[str] = deque(fh, maxlen=max_lines)
     except FileNotFoundError:
         return [], False
@@ -247,7 +247,7 @@ def prune_audit_log(*, retention_days: int) -> dict:
     path = audit_path()
     with _AUDIT_LOCK:
         try:
-            with open(path, "r", encoding="utf-8") as fh:
+            with open(path, encoding="utf-8") as fh:
                 lines = fh.readlines()
         except FileNotFoundError:
             return {"kept": 0, "dropped": 0, "cutoff": cutoff,
@@ -278,10 +278,8 @@ def prune_audit_log(*, retention_days: int) -> dict:
                     fh.writelines(kept_lines)
                 os.replace(tmp_path, path)
         except OSError:
-            try:
+            with contextlib.suppress(OSError):
                 os.unlink(tmp_path)
-            except OSError:
-                pass
             raise
     return {"kept": len(kept_lines), "dropped": dropped, "cutoff": cutoff,
             "retention_days": retention_days}

@@ -142,7 +142,7 @@ class Settings:
         return f"{self.public_base_url.rstrip('/')}/api/v1/auth/google/callback"
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls) -> Settings:
         origins = tuple(
             origin.strip()
             for origin in _env("AUDIOBOOK_CORS_ORIGINS").split(",")

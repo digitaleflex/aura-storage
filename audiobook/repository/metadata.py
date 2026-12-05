@@ -18,13 +18,12 @@ class MetadataRepository(BaseRepository):
         self, candidates: tuple[MetadataCandidate, ...], *, ttl_seconds: int
     ) -> list[dict]:
         rows: list[dict] = []
-        with self.db.transaction() as conn:
-            with conn.cursor() as cur:
-                for candidate in candidates:
-                    fetched_at = candidate.fetched_at
-                    expires_at = fetched_at + timedelta(seconds=max(0, ttl_seconds))
-                    cur.execute(
-                        """
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            for candidate in candidates:
+                fetched_at = candidate.fetched_at
+                expires_at = fetched_at + timedelta(seconds=max(0, ttl_seconds))
+                cur.execute(
+                    """
                         INSERT INTO metadata_candidates
                           (id, provider, provider_id, kind, normalized_json,
                            payload_hash, confidence, fetched_at, expires_at)
@@ -44,29 +43,28 @@ class MetadataRepository(BaseRepository):
                           updated_at = now()
                         RETURNING *
                         """,
-                        (
-                            new_id(),
-                            candidate.provider,
-                            candidate.provider_id,
-                            candidate.kind,
-                            Jsonb(_jsonable(candidate.to_dict())),
-                            candidate.payload_hash,
-                            candidate.confidence,
-                            fetched_at,
-                            expires_at,
-                        ),
-                    )
-                    rows.append(dict(cur.fetchone()))
+                    (
+                        new_id(),
+                        candidate.provider,
+                        candidate.provider_id,
+                        candidate.kind,
+                        Jsonb(_jsonable(candidate.to_dict())),
+                        candidate.payload_hash,
+                        candidate.confidence,
+                        fetched_at,
+                        expires_at,
+                    ),
+                )
+                rows.append(dict(cur.fetchone()))
         return rows
 
     def get_metadata_candidate(self, candidate_id: UUID) -> dict:
-        with self.db.connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT * FROM metadata_candidates WHERE id = %s",
-                    (candidate_id,),
-                )
-                row = cur.fetchone()
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT * FROM metadata_candidates WHERE id = %s",
+                (candidate_id,),
+            )
+            row = cur.fetchone()
         if row is None:
             raise NotFoundError("metadata candidate not found", code="METADATA_CANDIDATE_NOT_FOUND")
         return dict(row)
@@ -88,14 +86,13 @@ class MetadataRepository(BaseRepository):
             values.append(status)
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         values.append(max(1, min(limit, 200)))
-        with self.db.connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    f"SELECT * FROM metadata_candidates {where} "
-                    "ORDER BY fetched_at DESC, id DESC LIMIT %s",
-                    tuple(values),
-                )
-                return [dict(row) for row in cur.fetchall()]
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                f"SELECT * FROM metadata_candidates {where} "
+                "ORDER BY fetched_at DESC, id DESC LIMIT %s",
+                tuple(values),
+            )
+            return [dict(row) for row in cur.fetchall()]
 
     def review_metadata_candidate(
         self,
@@ -110,55 +107,55 @@ class MetadataRepository(BaseRepository):
     ) -> dict:
         if decision not in {"link_existing", "reject"}:
             raise ValidationError("unsupported metadata review decision")
-        if decision == "link_existing":
-            if target_entity_type not in {"work", "edition"} or target_entity_id is None:
-                raise ValidationError("link_existing requires a work or edition target")
-        with self.db.transaction() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT id, provider, provider_id, normalized_json, status "
-                    "FROM metadata_candidates WHERE id = %s FOR UPDATE",
-                    (candidate_id,),
+        if decision == "link_existing" and (
+            target_entity_type not in {"work", "edition"} or target_entity_id is None
+        ):
+            raise ValidationError("link_existing requires a work or edition target")
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, provider, provider_id, normalized_json, status "
+                "FROM metadata_candidates WHERE id = %s FOR UPDATE",
+                (candidate_id,),
+            )
+            candidate = cur.fetchone()
+            if candidate is None:
+                raise NotFoundError(
+                    "metadata candidate not found", code="METADATA_CANDIDATE_NOT_FOUND"
                 )
-                candidate = cur.fetchone()
-                if candidate is None:
-                    raise NotFoundError(
-                        "metadata candidate not found", code="METADATA_CANDIDATE_NOT_FOUND"
-                    )
-                if candidate["status"] != "new":
-                    raise ConflictError(
-                        "metadata candidate already reviewed", code="METADATA_CANDIDATE_REVIEWED"
-                    )
-                if decision == "link_existing":
-                    self._link_identifiers(
-                        cur,
-                        candidate,
-                        entity_type=str(target_entity_type),
-                        entity_id=target_entity_id,
-                    )
-                new_status = "applied" if decision == "link_existing" else "rejected"
-                cur.execute(
-                    "UPDATE metadata_candidates SET status = %s, updated_at = now() WHERE id = %s",
-                    (new_status, candidate_id),
+            if candidate["status"] != "new":
+                raise ConflictError(
+                    "metadata candidate already reviewed", code="METADATA_CANDIDATE_REVIEWED"
                 )
-                cur.execute(
-                    """
+            if decision == "link_existing":
+                self._link_identifiers(
+                    cur,
+                    candidate,
+                    entity_type=str(target_entity_type),
+                    entity_id=target_entity_id,
+                )
+            new_status = "applied" if decision == "link_existing" else "rejected"
+            cur.execute(
+                "UPDATE metadata_candidates SET status = %s, updated_at = now() WHERE id = %s",
+                (new_status, candidate_id),
+            )
+            cur.execute(
+                """
                     INSERT INTO metadata_reviews
                       (id, candidate_id, decision, target_entity_type, target_entity_id,
                        reviewer_id, reason, request_id)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                     """,
-                    (
-                        new_id(),
-                        candidate_id,
-                        decision,
-                        target_entity_type if decision == "link_existing" else None,
-                        target_entity_id if decision == "link_existing" else None,
-                        reviewer_id,
-                        reason,
-                        request_id,
-                    ),
-                )
+                (
+                    new_id(),
+                    candidate_id,
+                    decision,
+                    target_entity_type if decision == "link_existing" else None,
+                    target_entity_id if decision == "link_existing" else None,
+                    reviewer_id,
+                    reason,
+                    request_id,
+                ),
+            )
         return self.get_metadata_candidate(candidate_id)
 
     @staticmethod
@@ -209,15 +206,14 @@ class MetadataRepository(BaseRepository):
     ) -> list[dict]:
         if entity_type not in {"work", "edition"}:
             raise ValidationError("unsupported entity type")
-        with self.db.connect() as conn:
-            with conn.cursor() as cur:
-                cur.execute(
-                    """
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
                     SELECT provider, id_kind, external_id, created_at
                     FROM external_identifiers
                     WHERE entity_type = %s AND entity_id = %s
                     ORDER BY provider, id_kind
                     """,
-                    (entity_type, entity_id),
-                )
-                return [dict(row) for row in cur.fetchall()]
+                (entity_type, entity_id),
+            )
+            return [dict(row) for row in cur.fetchall()]

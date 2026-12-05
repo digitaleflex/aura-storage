@@ -1,25 +1,10 @@
 """Service: PersonalCollections."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta
-from typing import Any
 from uuid import UUID
 
-from .. import auth, google_oidc
-from ..domain import (
-    AccessDecision,
-    AccessFacts,
-    EntitlementFact,
-    PlaybackEvent,
-    PublicationFacts,
-    RightsWindowFact,
-    TrackFact,
-    decide_access,
-    require_publishable,
-    validate_publication,
-)
-from ..errors import ConflictError, ForbiddenError, NotFoundError, ValidationError
-from ..ids import new_id, slugify, utcnow
+from .. import auth
+from ..errors import NotFoundError
 from .base import BaseService
 
 
@@ -102,12 +87,11 @@ class PersonalCollectionsService(BaseService):
         removed = self.repo.remove_personal_collection_item(
             principal.listener_id, collection_id, work_id
         )
-        if not removed:
-            # Could be missing collection or missing item; keep response 404-safe.
-            if self.repo.get_personal_collection(principal.listener_id, collection_id) is None:
-                raise NotFoundError(
-                    "personal collection not found", code="COLLECTION_NOT_FOUND"
-                )
+        # Could be missing collection or missing item; keep response 404-safe.
+        if not removed and self.repo.get_personal_collection(principal.listener_id, collection_id) is None:
+            raise NotFoundError(
+                "personal collection not found", code="COLLECTION_NOT_FOUND"
+            )
         self.repo.record_audit(
             actor_type="listener",
             actor_id=str(principal.listener_id),

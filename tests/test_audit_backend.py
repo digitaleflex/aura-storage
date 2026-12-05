@@ -12,7 +12,7 @@ SCRIPT = ROOT / "scripts" / "audit_backend.py"
 
 def _run(*args):
     return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True,
-                          timeout=120, cwd=ROOT)
+                          timeout=120, cwd=ROOT, check=False)
 
 
 def test_the_audit_figures_match_an_independent_count():

@@ -79,10 +79,7 @@ def _upload(c, headers, name):
 
 
 def _folder_of(c, headers, folder_id):
-    if folder_id is None:
-        params = {"folder_id": "root"}
-    else:
-        params = {"folder_id": folder_id}
+    params = {"folder_id": "root"} if folder_id is None else {"folder_id": folder_id}
     r = c.get("/api/v1/objects", params=params, headers=headers)
     assert r.status_code == 200, r.text
     return {i["id"] for i in r.json()["items"]}

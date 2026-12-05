@@ -62,7 +62,7 @@ def test_apply_selected_publishes_and_marks_review(monkeypatch):
     review = {"books": [_book()]}
     published = {}
     monkeypatch.setattr(ce, "find_object", lambda _oid: {"id": "obj-1", "cover_key": None})
-    monkeypatch.setattr(ce, "s3_client", lambda: object())
+    monkeypatch.setattr(ce, "s3_client", object)
     monkeypatch.setattr(cc, "fetch_selected_cover", lambda _url, **_kwargs: b"source-image")
     monkeypatch.setattr(ce, "resize_image", lambda _data: b"jpeg")
     monkeypatch.setattr(cc, "write_review", lambda _review: None)
@@ -85,7 +85,7 @@ def test_apply_selected_publishes_and_marks_review(monkeypatch):
 def test_apply_selected_records_an_unreadable_image(monkeypatch):
     review = {"books": [_book()]}
     monkeypatch.setattr(ce, "find_object", lambda _oid: {"id": "obj-1", "cover_key": None})
-    monkeypatch.setattr(ce, "s3_client", lambda: object())
+    monkeypatch.setattr(ce, "s3_client", object)
     monkeypatch.setattr(cc, "fetch_selected_cover", lambda _url, **_kwargs: b"not-an-image")
     monkeypatch.setattr(ce, "resize_image", lambda _data: None)
     monkeypatch.setattr(cc, "write_review", lambda _review: None)
@@ -110,7 +110,7 @@ def test_apply_selected_continues_after_network_exception(monkeypatch):
         return b"source-image"
 
     monkeypatch.setattr(ce, "find_object", lambda oid: {"id": oid, "cover_key": None})
-    monkeypatch.setattr(ce, "s3_client", lambda: object())
+    monkeypatch.setattr(ce, "s3_client", object)
     monkeypatch.setattr(cc, "fetch_selected_cover", fetch)
     monkeypatch.setattr(ce, "resize_image", lambda _data: b"jpeg")
     monkeypatch.setattr(ce, "publish_cover", lambda obj, _jpeg, _client, apply: obj["id"] + ".jpg")
@@ -215,7 +215,7 @@ def test_apply_selected_main_persists_an_empty_batch(monkeypatch, tmp_path):
     source.write_text('{"books": [{"object_id": "obj-1", "status": "pending"}]}',
                       encoding="utf-8")
     monkeypatch.setenv("AURA_COVER_REVIEW_FILE", str(output))
-    monkeypatch.setattr(ce, "s3_client", lambda: object())
+    monkeypatch.setattr(ce, "s3_client", object)
     monkeypatch.setattr(sys, "argv", [
         "cover_candidates.py", "--apply-selected", "--review-input", str(source),
     ])

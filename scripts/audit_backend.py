@@ -316,9 +316,9 @@ def build():
 def commit() -> str:
     try:
         sha = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
-                             text=True, timeout=10).stdout.strip()
+                             text=True, timeout=10, check=False).stdout.strip()
         dirty = subprocess.run(["git", "status", "--porcelain", "--", "api"], cwd=ROOT, capture_output=True,
-                               text=True, timeout=10).stdout.strip()
+                               text=True, timeout=10, check=False).stdout.strip()
         return (sha or "inconnu") + (" (api/ modifié localement)" if dirty else "")
     except (OSError, subprocess.SubprocessError):
         return "inconnu"

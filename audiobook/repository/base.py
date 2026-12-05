@@ -8,7 +8,6 @@ from uuid import UUID
 from psycopg.types.json import Jsonb
 
 from ..db import Database
-from ..domain import ApplyResult, PlaybackSessionState, ProgressState
 
 
 def _jsonable(value: Any) -> Any:

@@ -1,10 +1,9 @@
 """SQLite catalogue behind a small Repository interface (#18; PostgreSQL in #19)."""
-import hashlib
 import sqlite3
+import contextlib
 import threading
 import time
 from pathlib import Path
-from typing import Optional
 
 from . import ids, listen_events
 from .auth import new_token, session_key
@@ -64,21 +63,21 @@ class Repository:
         return ids.new_id()
 
     # -- users ------------------------------------------------------------
-    def get_user_by_name(self, username: str) -> Optional[sqlite3.Row]:
+    def get_user_by_name(self, username: str) -> sqlite3.Row | None:
         return self.conn.execute(
             "SELECT * FROM users WHERE username = ?", (username,)
         ).fetchone()
 
-    def get_user(self, uid: str) -> Optional[sqlite3.Row]:
+    def get_user(self, uid: str) -> sqlite3.Row | None:
         return self.conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
 
-    def get_user_by_oauth(self, provider: str, subject: str) -> Optional[sqlite3.Row]:
+    def get_user_by_oauth(self, provider: str, subject: str) -> sqlite3.Row | None:
         return self.conn.execute(
             "SELECT * FROM users WHERE oauth_provider = ? AND oauth_sub = ?",
             (provider, subject),
         ).fetchone()
 
-    def get_public_user_by_email(self, email: str) -> Optional[sqlite3.Row]:
+    def get_public_user_by_email(self, email: str) -> sqlite3.Row | None:
         """The oldest public-portal account using this (lower-cased) address."""
         return self.conn.execute(
             "SELECT * FROM users WHERE role = 'public' AND lower(email) = ? "
@@ -101,7 +100,7 @@ class Repository:
             "AND expires_at > ?", (token_hash, now),
         ).fetchone() is not None
 
-    def consume_login_link(self, token_hash: str, now: int) -> Optional[str]:
+    def consume_login_link(self, token_hash: str, now: int) -> str | None:
         """Use a link once: returns its e-mail, or None if unknown, used or expired."""
         cur = self.conn.execute(
             "UPDATE login_links SET used_at = ? WHERE token_hash = ? "
@@ -146,7 +145,7 @@ class Repository:
 
     def create_user(
         self, username: str, pass_hash: str, role: str = "user",
-        space_id: Optional[str] = None, application_id: Optional[str] = None,
+        space_id: str | None = None, application_id: str | None = None,
     ) -> str:
         uid = self.new_id()
         application_id, space_id = self.default_scope(application_id, space_id)
@@ -200,7 +199,7 @@ class Repository:
         self.conn.commit()
 
     # -- default tenant ---------------------------------------------------
-    def get_default_space(self, application_id: str) -> Optional[dict]:
+    def get_default_space(self, application_id: str) -> dict | None:
         """The seeded default space of ``application_id`` (name + environment)."""
         return _as_dict(self.conn.execute(
             "SELECT * FROM spaces WHERE application_id = ? AND name = ? "
@@ -210,9 +209,9 @@ class Repository:
 
     def default_scope(
         self,
-        application_id: Optional[str] = None,
-        space_id: Optional[str] = None,
-    ) -> tuple[Optional[str], Optional[str]]:
+        application_id: str | None = None,
+        space_id: str | None = None,
+    ) -> tuple[str | None, str | None]:
         """Resolve the seeded default application/space ids for a new row.
 
         Ids are generated UUID v4 values, not constants, so they are looked up by
@@ -245,7 +244,7 @@ class Repository:
         self.conn.commit()
         return token
 
-    def get_session(self, token: str) -> Optional[sqlite3.Row]:
+    def get_session(self, token: str) -> sqlite3.Row | None:
         """Look a session up by its cookie token (hashed before the query)."""
         return self.conn.execute(
             "SELECT * FROM sessions WHERE id = ? AND expires_at > ?",
@@ -338,7 +337,7 @@ class Repository:
         ).fetchall()]
 
     def add_bookmark(self, user_id: str, object_id: str, position: float, note: str,
-                     now: int, limit: int) -> Optional[dict]:
+                     now: int, limit: int) -> dict | None:
         """Store a bookmark; None when the visitor already has ``limit`` on this book."""
         count = self.conn.execute(
             "SELECT COUNT(*) AS n FROM listen_bookmarks WHERE user_id = ? AND object_id = ?",
@@ -503,7 +502,7 @@ class Repository:
         )
         self.conn.commit()
 
-    def set_session_master(self, sid: str, until: Optional[int]) -> None:
+    def set_session_master(self, sid: str, until: int | None) -> None:
         """Grant (epoch seconds) or end (None) master mode on one session."""
         self.conn.execute("UPDATE sessions SET master_until = ? WHERE id = ?", (until, sid))
         self.conn.commit()
@@ -518,12 +517,12 @@ class Repository:
         self.conn.commit()
         return aid
 
-    def get_application(self, aid: str) -> Optional[dict]:
+    def get_application(self, aid: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM applications WHERE id = ?", (aid,)
         ).fetchone())
 
-    def get_application_by_name(self, name: str) -> Optional[dict]:
+    def get_application_by_name(self, name: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM applications WHERE name = ?", (name,)
         ).fetchone())
@@ -533,7 +532,7 @@ class Repository:
             "SELECT * FROM applications ORDER BY created_at"
         ).fetchall()]
 
-    def application_name_exists(self, name: str, exclude_id: Optional[str] = None) -> bool:
+    def application_name_exists(self, name: str, exclude_id: str | None = None) -> bool:
         sql = "SELECT 1 FROM applications WHERE name = ?"
         params: list = [name]
         if exclude_id is not None:
@@ -542,7 +541,7 @@ class Repository:
         return self.conn.execute(sql, params).fetchone() is not None
 
     def update_application(
-        self, aid: str, *, name: Optional[str] = None, status: Optional[str] = None
+        self, aid: str, *, name: str | None = None, status: str | None = None
     ) -> None:
         sets: list[str] = []
         params: list = []
@@ -575,12 +574,12 @@ class Repository:
         self.conn.commit()
         return sid
 
-    def get_space(self, sid: str) -> Optional[dict]:
+    def get_space(self, sid: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM spaces WHERE id = ?", (sid,)
         ).fetchone())
 
-    def list_spaces(self, application_id: Optional[str] = None) -> list:
+    def list_spaces(self, application_id: str | None = None) -> list:
         if application_id:
             rows = self.conn.execute(
                 "SELECT * FROM spaces WHERE application_id = ? ORDER BY created_at",
@@ -594,7 +593,7 @@ class Repository:
 
     def space_exists(
         self, application_id: str, name: str, environment: str,
-        exclude_id: Optional[str] = None,
+        exclude_id: str | None = None,
     ) -> bool:
         sql = (
             "SELECT 1 FROM spaces WHERE application_id = ? AND name = ? "
@@ -607,8 +606,8 @@ class Repository:
         return self.conn.execute(sql, params).fetchone() is not None
 
     def update_space(
-        self, sid: str, *, name: Optional[str] = None,
-        environment: Optional[str] = None, status: Optional[str] = None,
+        self, sid: str, *, name: str | None = None,
+        environment: str | None = None, status: str | None = None,
     ) -> None:
         sets: list[str] = []
         params: list = []
@@ -649,12 +648,12 @@ class Repository:
         self.conn.commit()
         return bid
 
-    def get_bucket_for_space(self, space_id: str, name: str) -> Optional[dict]:
+    def get_bucket_for_space(self, space_id: str, name: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM buckets WHERE space_id = ? AND name = ?", (space_id, name)
         ).fetchone())
 
-    def get_default_bucket(self, space_id: str) -> Optional[dict]:
+    def get_default_bucket(self, space_id: str) -> dict | None:
         # Strict default only (M06): a space with no default bucket yields None
         # so upload-intents without an explicit registered bucket fail with 409
         # instead of silently falling back to a non-default bucket.
@@ -664,12 +663,12 @@ class Repository:
             (space_id,),
         ).fetchone())
 
-    def get_bucket_by_name(self, name: str) -> Optional[dict]:
+    def get_bucket_by_name(self, name: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM buckets WHERE name = ?", (name,)
         ).fetchone())
 
-    def get_bucket(self, bid: str) -> Optional[dict]:
+    def get_bucket(self, bid: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM buckets WHERE id = ?", (bid,)
         ).fetchone())
@@ -714,7 +713,7 @@ class Repository:
     # -- service identities (#38) -----------------------------------------
     def create_identity(
         self, iid: str, application_id: str, space_id: str, name: str,
-        secret_hash: str, scopes: str, expires_at: Optional[int] = None,
+        secret_hash: str, scopes: str, expires_at: int | None = None,
     ) -> str:
         self.conn.execute(
             "INSERT INTO service_identities (id, application_id, space_id, name, "
@@ -724,12 +723,12 @@ class Repository:
         self.conn.commit()
         return iid
 
-    def get_identity(self, iid: str) -> Optional[dict]:
+    def get_identity(self, iid: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM service_identities WHERE id = ?", (iid,)
         ).fetchone())
 
-    def list_identities(self, space_id: Optional[str] = None) -> list:
+    def list_identities(self, space_id: str | None = None) -> list:
         if space_id:
             rows = self.conn.execute(
                 "SELECT * FROM service_identities WHERE space_id = ? ORDER BY created_at",
@@ -765,7 +764,7 @@ class Repository:
 
     def create_partner_site(
         self, pid: str, space_id: str, identity_id: str, name: str, site_url: str,
-        default_ttl_seconds: Optional[int], notes: str, created_by: Optional[str],
+        default_ttl_seconds: int | None, notes: str, created_by: str | None,
     ) -> str:
         now = self.now()
         self.conn.execute(
@@ -784,14 +783,14 @@ class Repository:
         ).fetchall()
         return [_as_dict(r) for r in rows]
 
-    def get_partner_site(self, pid: str) -> Optional[dict]:
+    def get_partner_site(self, pid: str) -> dict | None:
         return _as_dict(self.conn.execute(
             self._PARTNER_SELECT + "WHERE p.id = ?", (pid,)
         ).fetchone())
 
     def update_partner_site(
         self, pid: str, name: str, site_url: str,
-        default_ttl_seconds: Optional[int], notes: str,
+        default_ttl_seconds: int | None, notes: str,
     ) -> None:
         self.conn.execute(
             "UPDATE partner_sites SET name = ?, site_url = ?, "
@@ -815,7 +814,7 @@ class Repository:
         self, object_id: str, space_id: str, created_by: str,
         created_by_kind: str, token_hash: str, expires_at: int,
         content_disposition: str = "attachment",
-        max_uses: Optional[int] = None,
+        max_uses: int | None = None,
     ) -> str:
         sid = self.new_id()
         self.conn.execute(
@@ -828,12 +827,12 @@ class Repository:
         self.conn.commit()
         return sid
 
-    def get_share(self, sid: str) -> Optional[dict]:
+    def get_share(self, sid: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM object_shares WHERE id = ?", (sid,)
         ).fetchone())
 
-    def get_share_by_token_hash(self, token_hash: str) -> Optional[dict]:
+    def get_share_by_token_hash(self, token_hash: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM object_shares WHERE token_hash = ?", (token_hash,)
         ).fetchone())
@@ -854,8 +853,8 @@ class Repository:
     def create_revision(
         self, object_id: str, revision_number: int, bucket: str,
         storage_key: str, size_bytes: int, checksum_sha256: str,
-        content_type: str, created_by_id: Optional[str] = None,
-        created_by_kind: Optional[str] = None, keep_forever: bool = False,
+        content_type: str, created_by_id: str | None = None,
+        created_by_kind: str | None = None, keep_forever: bool = False,
     ) -> str:
         rid = self.new_id()
         self.conn.execute(
@@ -899,7 +898,7 @@ class Repository:
         self.conn.commit()
         return [_as_dict(r) for r in rows]
 
-    def get_revision(self, object_id: str, revision_id: str) -> Optional[dict]:
+    def get_revision(self, object_id: str, revision_id: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM object_revisions WHERE object_id = ? AND id = ?",
             (object_id, revision_id),
@@ -966,7 +965,7 @@ class Repository:
     def create_folder_share(
         self, folder_id: str, space_id: str, created_by: str,
         created_by_kind: str, token_hash: str, expires_at: int,
-        max_uses: Optional[int] = None,
+        max_uses: int | None = None,
     ) -> str:
         sid = self.new_id()
         self.conn.execute(
@@ -979,12 +978,12 @@ class Repository:
         self.conn.commit()
         return sid
 
-    def get_folder_share(self, sid: str) -> Optional[dict]:
+    def get_folder_share(self, sid: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM folder_shares WHERE id = ?", (sid,)
         ).fetchone())
 
-    def get_folder_share_by_token_hash(self, token_hash: str) -> Optional[dict]:
+    def get_folder_share_by_token_hash(self, token_hash: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM folder_shares WHERE token_hash = ?", (token_hash,)
         ).fetchone())
@@ -1018,15 +1017,15 @@ class Repository:
 
     # -- objects ----------------------------------------------------------
     def create_pending_object(
-        self, *, space_id: str, application_id: Optional[str], environment: Optional[str],
+        self, *, space_id: str, application_id: str | None, environment: str | None,
         bucket: str, object_key: str, display_name: str, content_type: str,
-        owner_id: Optional[str], actor_id: str, actor_kind: str,
-        intent_expires_at: Optional[int], folder_id: Optional[str] = None,
-        expected_size_bytes: Optional[int] = None,
-        idempotency_key: Optional[str] = None,
-        content_encoding: Optional[str] = None,
-        transfer_session_id: Optional[str] = None,
-        replace_target_id: Optional[str] = None,
+        owner_id: str | None, actor_id: str, actor_kind: str,
+        intent_expires_at: int | None, folder_id: str | None = None,
+        expected_size_bytes: int | None = None,
+        idempotency_key: str | None = None,
+        content_encoding: str | None = None,
+        transfer_session_id: str | None = None,
+        replace_target_id: str | None = None,
     ) -> str:
         oid = self.new_id()
         now = self.now()
@@ -1045,7 +1044,7 @@ class Repository:
         self.conn.commit()
         return oid
 
-    def set_transfer_session(self, oid: str, transfer_session_id: Optional[str]) -> None:
+    def set_transfer_session(self, oid: str, transfer_session_id: str | None) -> None:
         """Attach a client session id to a live intent (replay without one)."""
         self.conn.execute(
             "UPDATE objects SET transfer_session_id = ?, updated_at = ? "
@@ -1057,11 +1056,11 @@ class Repository:
     # -- transfer history journal (#246) ----------------------------------
     def record_transfer_record(
         self, oid: str, status: str, *,
-        final_size_bytes: Optional[int] = None,
+        final_size_bytes: int | None = None,
         checksum_sha256: str = "",
-        failure_kind: Optional[str] = None,
-        error_message: Optional[str] = None,
-    ) -> Optional[str]:
+        failure_kind: str | None = None,
+        error_message: str | None = None,
+    ) -> str | None:
         """Append one terminal transfer row for ``oid``, idempotently.
 
         ``objects`` remains the source of truth; this journal only stores the
@@ -1111,11 +1110,11 @@ class Repository:
         return rid
 
     def list_transfer_records(
-        self, *, space_id: str, owner_id: Optional[str] = None,
-        status: Optional[str] = None,
-        transfer_session_id: Optional[str] = None,
-        created_after: Optional[int] = None,
-        created_before: Optional[int] = None,
+        self, *, space_id: str, owner_id: str | None = None,
+        status: str | None = None,
+        transfer_session_id: str | None = None,
+        created_after: int | None = None,
+        created_before: int | None = None,
         limit: int = 50, offset: int = 0,
     ):
         where, params = build_transfer_where(
@@ -1131,7 +1130,7 @@ class Repository:
         ).fetchall()
 
     def get_transfer_record(
-        self, rid: str, *, space_id: str, owner_id: Optional[str] = None,
+        self, rid: str, *, space_id: str, owner_id: str | None = None,
     ):
         sql = "SELECT * FROM transfer_records WHERE id = ? AND space_id = ?"
         params = [rid, space_id]
@@ -1155,7 +1154,7 @@ class Repository:
         self.conn.commit()
         return cur.rowcount
 
-    def get_object_unscoped(self, oid: str) -> Optional[sqlite3.Row]:
+    def get_object_unscoped(self, oid: str) -> sqlite3.Row | None:
         """Look an object up by id without a tenant filter.
 
         Only for callers that already hold an unguessable public capability
@@ -1164,7 +1163,7 @@ class Repository:
         """
         return self.conn.execute("SELECT * FROM objects WHERE id = ?", (oid,)).fetchone()
 
-    def get_object(self, oid: str, *, space_id: str, owner_id: Optional[str] = None):
+    def get_object(self, oid: str, *, space_id: str, owner_id: str | None = None):
         sql = "SELECT * FROM objects WHERE id = ? AND space_id = ?"
         params = [oid, space_id]
         if owner_id is not None:
@@ -1178,7 +1177,7 @@ class Repository:
         ).fetchone()
 
     def set_object_publication(
-        self, oid: str, slug: Optional[str], published_at: Optional[int],
+        self, oid: str, slug: str | None, published_at: int | None,
     ) -> None:
         self.conn.execute(
             "UPDATE objects SET public_slug = ?, published_at = ?, "
@@ -1188,8 +1187,8 @@ class Repository:
         self.conn.commit()
 
     def set_object_thumbnail(
-        self, oid: str, thumbnail_key: Optional[str],
-        duration_seconds: Optional[float],
+        self, oid: str, thumbnail_key: str | None,
+        duration_seconds: float | None,
     ) -> None:
         self.conn.execute(
             "UPDATE objects SET thumbnail_key = ?, duration_seconds = ? WHERE id = ?",
@@ -1197,7 +1196,7 @@ class Repository:
         )
         self.conn.commit()
 
-    def set_object_cover(self, oid: str, cover_key: Optional[str]) -> None:
+    def set_object_cover(self, oid: str, cover_key: str | None) -> None:
         self.conn.execute(
             "UPDATE objects SET cover_key = ? WHERE id = ?", (cover_key, oid)
         )
@@ -1287,14 +1286,14 @@ class Repository:
         self.conn.commit()
 
     def list_objects(
-        self, *, space_id: str, owner_id: Optional[str] = None,
-        folder_id: Optional[str] = None, q: Optional[str] = None,
-        search: Optional[str] = None,
-        status: Optional[str] = None, hide_deleted: bool = False,
-        content_type: Optional[str] = None, tag: Optional[str] = None,
-        tags: Optional[list[str]] = None, tag_mode: str = "all",
-        min_size: Optional[int] = None, max_size: Optional[int] = None,
-        created_after: Optional[int] = None, created_before: Optional[int] = None,
+        self, *, space_id: str, owner_id: str | None = None,
+        folder_id: str | None = None, q: str | None = None,
+        search: str | None = None,
+        status: str | None = None, hide_deleted: bool = False,
+        content_type: str | None = None, tag: str | None = None,
+        tags: list[str] | None = None, tag_mode: str = "all",
+        min_size: int | None = None, max_size: int | None = None,
+        created_after: int | None = None, created_before: int | None = None,
         sort: str = "created_at", order: str = "desc",
         limit: int = 50, offset: int = 0,
     ):
@@ -1319,8 +1318,8 @@ class Repository:
         return self.conn.execute(sql, params).fetchall()
 
     def count_pending(
-        self, *, space_id: str, owner_id: Optional[str] = None,
-        min_expires_at: Optional[int] = None,
+        self, *, space_id: str, owner_id: str | None = None,
+        min_expires_at: int | None = None,
     ) -> int:
         sql = "SELECT COUNT(*) AS n FROM objects WHERE status = 'pending' AND space_id = ?"
         params: list = [space_id]
@@ -1335,8 +1334,8 @@ class Repository:
         return int(self.conn.execute(sql, params).fetchone()["n"])
 
     def reserved_bytes_for(self, *, space_id: str,
-                           owner_id: Optional[str] = None,
-                           min_expires_at: Optional[int] = None) -> int:
+                           owner_id: str | None = None,
+                           min_expires_at: int | None = None) -> int:
         """Declared bytes of live uploads reserved by one owner (or services).
 
         Expired intents still awaiting the sweep must not block new uploads,
@@ -1372,7 +1371,7 @@ class Repository:
         ).fetchone()
 
     # -- asynchronous verification (N5) ------------------------------------
-    def mark_verifying(self, oid: str, etag: Optional[str]) -> None:
+    def mark_verifying(self, oid: str, etag: str | None) -> None:
         """Hand an uploaded object to the verification worker."""
         self.conn.execute(
             "UPDATE objects SET status = 'verifying', verify_etag = ?, "
@@ -1598,17 +1597,15 @@ class Repository:
         # never undo a successful publication, and a replayed commit must not
         # create a second row for the same object.
         if cur.rowcount:
-            try:
+            with contextlib.suppress(Exception):
                 self.record_transfer_record(
                     oid, "available", final_size_bytes=size_bytes,
                     checksum_sha256=checksum_sha256,
                 )
-            except Exception:
-                pass
         return cur.rowcount
 
-    def set_multipart(self, oid: str, upload_id: Optional[str],
-                      part_bytes: Optional[int]) -> None:
+    def set_multipart(self, oid: str, upload_id: str | None,
+                      part_bytes: int | None) -> None:
         """Record (or clear, with ``upload_id=None``) a multipart session (#72)."""
         self.conn.execute(
             "UPDATE objects SET multipart_upload_id = ?, multipart_part_bytes = ?, "
@@ -1618,7 +1615,7 @@ class Repository:
         self.conn.commit()
 
     def list_pending_before(self, cutoff: int, limit: int = 500,
-                            multipart_expired_before: Optional[int] = None):
+                            multipart_expired_before: int | None = None):
         # A multipart session lives longer than a single-PUT intent: it is only
         # stale once its own expiry has passed, whatever its creation time.
         mp_cut = multipart_expired_before if multipart_expired_before is not None else cutoff
@@ -1656,14 +1653,14 @@ class Repository:
 
     def set_status(self, oid: str, status: str, *,
                    expected_version=None, allowed_from=None,
-                   failure_kind: Optional[str] = None,
-                   error_message: Optional[str] = None) -> int:
+                   failure_kind: str | None = None,
+                   error_message: str | None = None) -> int:
         clauses = ["status = ?", "version = version + 1", "updated_at = ?"]
         params = [status, self.now()]
         where = ["id = ?"]
         params.append(oid)
         if allowed_from:
-            where.append("status IN (%s)" % ",".join("?" for _ in allowed_from))
+            where.append(f"status IN ({','.join('?' for _ in allowed_from)})")
             params.extend(allowed_from)
         if expected_version is not None:
             where.append("version = ?")
@@ -1678,13 +1675,11 @@ class Repository:
         # journals the failure/abort/expiry terminal transitions. `available`
         # is excluded here on purpose: a restore is not a new transfer.
         if cur.rowcount and status in TRANSFER_RECORD_STATUSES and status != "available":
-            try:
+            with contextlib.suppress(Exception):
                 self.record_transfer_record(
                     oid, status, failure_kind=failure_kind,
                     error_message=error_message,
                 )
-            except Exception:
-                pass
         return cur.rowcount
 
     def list_status_before(self, status: str, cutoff: int, limit: int = 500):
@@ -1702,7 +1697,7 @@ class Repository:
     # -- folders (#61) ----------------------------------------------------
     # Folders are logical catalogue entities owned by a human user. They are
     # never real host directories; parent/child links live in `parent_id`.
-    def create_folder(self, owner_id: str, name: str, parent_id: Optional[str] = None) -> str:
+    def create_folder(self, owner_id: str, name: str, parent_id: str | None = None) -> str:
         fid = self.new_id()
         self.conn.execute(
             "INSERT INTO folders (id, owner_id, parent_id, name, created_at) "
@@ -1712,7 +1707,7 @@ class Repository:
         self.conn.commit()
         return fid
 
-    def get_folder(self, fid: str, *, owner_id: str) -> Optional[dict]:
+    def get_folder(self, fid: str, *, owner_id: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM folders WHERE id = ? AND owner_id = ?", (fid, owner_id)
         ).fetchone())
@@ -1737,7 +1732,7 @@ class Repository:
             total += self.get_folder_size(folder_id=sf["id"], owner_id=owner_id)
         return total
 
-    def list_folders(self, *, owner_id: str, parent_id: Optional[str] = None) -> list:
+    def list_folders(self, *, owner_id: str, parent_id: str | None = None) -> list:
         # parent_id=None lists the root level (parent_id IS NULL).
         if parent_id is None:
             rows = self.conn.execute(
@@ -1762,8 +1757,8 @@ class Repository:
         return [_as_dict(r) for r in rows]
 
     def folder_name_exists(
-        self, *, owner_id: str, parent_id: Optional[str], name: str,
-        exclude_id: Optional[str] = None,
+        self, *, owner_id: str, parent_id: str | None, name: str,
+        exclude_id: str | None = None,
     ) -> bool:
         if parent_id is None:
             sql = "SELECT 1 FROM folders WHERE owner_id = ? AND parent_id IS NULL AND name = ?"
@@ -1783,7 +1778,7 @@ class Repository:
         self.conn.commit()
 
     def set_folder_parent(
-        self, fid: str, *, owner_id: str, parent_id: Optional[str]
+        self, fid: str, *, owner_id: str, parent_id: str | None
     ) -> None:
         self.conn.execute(
             "UPDATE folders SET parent_id = ? WHERE id = ? AND owner_id = ?",
@@ -1791,7 +1786,7 @@ class Repository:
         )
         self.conn.commit()
 
-    def set_object_folder(self, oid: str, *, folder_id: Optional[str]) -> None:
+    def set_object_folder(self, oid: str, *, folder_id: str | None) -> None:
         # File an object into a folder, or unfiled (folder_id IS NULL). Scope is
         # enforced by the caller first (#61/#62): the route reads the object with
         # the caller's space/owner filter before issuing this update.
@@ -1886,14 +1881,14 @@ class Repository:
             "pending_count": pending,
         }
 
-    def get_space_quotas(self, sid: str) -> Optional[dict]:
+    def get_space_quotas(self, sid: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM space_quotas WHERE space_id = ?", (sid,)
         ).fetchone())
 
     def set_space_quotas(
-        self, sid: str, storage_bytes: Optional[int],
-        egress_bytes_monthly: Optional[int], updated_by: Optional[str],
+        self, sid: str, storage_bytes: int | None,
+        egress_bytes_monthly: int | None, updated_by: str | None,
     ) -> None:
         self.conn.execute(
             "INSERT INTO space_quotas (space_id, storage_bytes, "
@@ -1906,7 +1901,7 @@ class Repository:
         )
         self.conn.commit()
 
-    def get_space_usage_monthly(self, sid: str, period: str) -> Optional[dict]:
+    def get_space_usage_monthly(self, sid: str, period: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM space_usage_monthly WHERE space_id = ? AND period = ?",
             (sid, period),
@@ -1968,7 +1963,7 @@ class Repository:
         return out
 
     def list_tag_counts(
-        self, *, space_id: str, owner_id: Optional[str] = None,
+        self, *, space_id: str, owner_id: str | None = None,
         limit: int = 200,
     ) -> list:
         """Distinct tags on objects the caller may list, with their counts.
@@ -2079,7 +2074,7 @@ class Repository:
         return cur.rowcount
 
     def create_collection(
-        self, cid: str, space_id: str, owner_id: Optional[str], slug: str,
+        self, cid: str, space_id: str, owner_id: str | None, slug: str,
         title: str, description: str,
     ) -> str:
         now = self.now()
@@ -2091,7 +2086,7 @@ class Repository:
         self.conn.commit()
         return cid
 
-    def list_collections(self, space_id: str, owner_id: Optional[str] = None) -> list:
+    def list_collections(self, space_id: str, owner_id: str | None = None) -> list:
         sql = (
             "SELECT c.*, (SELECT COUNT(*) FROM collection_items i "
             "WHERE i.collection_id = c.id) AS item_count "
@@ -2126,19 +2121,19 @@ class Repository:
             "ORDER BY c.updated_at DESC"
         ).fetchall()]
 
-    def get_collection(self, cid: str) -> Optional[dict]:
+    def get_collection(self, cid: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM collections WHERE id = ?", (cid,)
         ).fetchone())
 
-    def get_collection_by_slug(self, slug: str) -> Optional[dict]:
+    def get_collection_by_slug(self, slug: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM collections WHERE slug = ?", (slug,)
         ).fetchone())
 
     def update_collection(
         self, cid: str, title: str, description: str,
-        published_at: Optional[int],
+        published_at: int | None,
     ) -> None:
         self.conn.execute(
             "UPDATE collections SET title = ?, description = ?, published_at = ?, "
@@ -2192,7 +2187,7 @@ class Repository:
         )
         self.conn.commit()
 
-    def get_object_usage(self, oid: str, period: str) -> Optional[dict]:
+    def get_object_usage(self, oid: str, period: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM object_usage_monthly WHERE object_id = ? AND period = ?",
             (oid, period),
@@ -2441,14 +2436,14 @@ class Repository:
         self.conn.commit()
         return jid
 
-    def get_import_job(self, jid: str, *, space_id: str) -> Optional[dict]:
+    def get_import_job(self, jid: str, *, space_id: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM import_jobs WHERE id = ? AND space_id = ?",
             (jid, space_id),
         ).fetchone())
 
     def list_import_jobs(
-        self, *, space_id: str, status: Optional[str] = None,
+        self, *, space_id: str, status: str | None = None,
         limit: int = 50,
     ) -> list:
         if status is None:
@@ -2466,11 +2461,11 @@ class Repository:
         return [_as_dict(r) for r in rows]
 
     def update_import_job(
-        self, jid: str, *, status: Optional[str] = None,
-        processed_items: Optional[int] = None,
-        failed_items: Optional[int] = None,
-        summary: Optional[str] = None,
-        worker_error: Optional[str] = None,
+        self, jid: str, *, status: str | None = None,
+        processed_items: int | None = None,
+        failed_items: int | None = None,
+        summary: str | None = None,
+        worker_error: str | None = None,
     ) -> None:
         fields = []
         params: list = []
@@ -2519,7 +2514,7 @@ class Repository:
         self.conn.commit()
         return cur.rowcount > 0
 
-    def claim_import_job(self, now: int, lease_until: int) -> Optional[dict]:
+    def claim_import_job(self, now: int, lease_until: int) -> dict | None:
         """Claim the oldest queued job, or a running job whose lease expired.
 
         Compare-and-set so two workers never process the same job. A crashed
@@ -2559,7 +2554,7 @@ class Repository:
         self.conn.commit()
         return cur.rowcount == 1
 
-    def get_import_job_by_id(self, jid: str) -> Optional[dict]:
+    def get_import_job_by_id(self, jid: str) -> dict | None:
         return _as_dict(self.conn.execute(
             "SELECT * FROM import_jobs WHERE id = ?", (jid,),
         ).fetchone())

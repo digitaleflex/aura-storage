@@ -21,7 +21,7 @@ with ``AURA_TRUSTED_PROXIES`` (comma-separated IPs or CIDRs).
 from __future__ import annotations
 
 import ipaddress
-from typing import Iterable
+from collections.abc import Iterable
 
 from fastapi import Request
 

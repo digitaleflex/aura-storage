@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import contextlib
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -449,10 +450,8 @@ def test_live_round_trip_with_integrity():
 
     c, headers = authed_client()
     bucket = os.environ.get("AURA_TEST_BUCKET", "aura-api-test")
-    try:
+    with contextlib.suppress(Exception):
         main.s3.create_bucket(Bucket=bucket)
-    except Exception:
-        pass
     payload = b"AURA live round-trip %s" % os.urandom(16)
     want = hashlib.sha256(payload).hexdigest()
     intent = c.post(

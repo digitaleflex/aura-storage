@@ -20,6 +20,7 @@ saturated; runs repeat every ``AURA_SCRUB_PERIOD_SECONDS``. A lease on each
 object keeps two API processes from scrubbing the same one.
 """
 from __future__ import annotations
+import contextlib
 
 import threading
 import time
@@ -45,10 +46,8 @@ def _mark_suspect(repo, oid: str) -> None:
     overwritten by a stale scrub result. The finding is still recorded even if
     the transition cannot be applied.
     """
-    try:
+    with contextlib.suppress(Exception):
         repo.set_status(oid, SUSPECT, allowed_from=("available",))
-    except Exception:
-        pass
 
 
 def scrub_one(repo, s3ops, settings, *, now=time.time, audit=None) -> tuple[str, int] | None:
@@ -121,10 +120,8 @@ def start_background(repo, s3ops, settings, audit=None) -> threading.Event:
 
     def loop():
         while not stop.is_set():
-            try:
+            with contextlib.suppress(Exception):
                 scrub_run(repo, s3ops, settings, audit=audit, stop=stop)
-            except Exception:
-                pass
             stop.wait(settings.scrub_period_s)
 
     threading.Thread(target=loop, name="aura-scrubber", daemon=True).start()

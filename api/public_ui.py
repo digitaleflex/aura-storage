@@ -42,7 +42,8 @@ def asset_url(name: str) -> str:
     return f"/portal-assets/{name}?v={ASSETS[name][2]}"
 
 
-ESC = lambda value: html.escape(str(value if value is not None else ""), quote=True)
+def ESC(value):  # noqa: N802 - established template helper name
+    return html.escape(str(value if value is not None else ""), quote=True)
 
 _BRAND = (
     '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" '
@@ -173,9 +174,10 @@ def category_theme_nav(
             label = public_facets.facet_label("category", value)
             count = int(option.get("count") or 0)
             icon = public_classification.CATEGORY_ICONS.get(value, "tag")
+            active = active_facets.get("category") == value
             chips.append(
                 f'<a class="cat-chip facet-chip" href="{ESC(href(categorie=value, page=None))}" '
-                f'aria-pressed="{str(active_facets.get("category") == value).lower()}">'
+                f'aria-pressed="{str(active).lower()}"{" aria-current=\"page\"" if active else ""}>'
                 f'<span class="facet-icon">{_nav_icon(icon)}</span><span>{ESC(label)}</span>'
                 f'<small>{count}</small></a>'
             )
@@ -501,7 +503,6 @@ def profile_page(
     display_name = str(principal.get("display_name") or "")
     email = str(principal.get("email") or "")
     csrf = str(principal.get("csrf") or "")
-    name = display_name or email or "Auditeur"
     notice = ""
     if message:
         notice = f'<p class="notice notice-ok" role="status">{ESC(message)}</p>'
@@ -909,12 +910,6 @@ def catalog_page(
     authors = authors or []
     facet_options = facet_options or {}
     active_facets = active_facets or {}
-    name = (
-        principal.get("display_name")
-        or principal.get("email")
-        or principal.get("name")
-        or "Auditeur"
-    )
     csrf = str(principal.get("csrf") or "")
     # Offline download is a premium feature. Free listeners still get the
     # player and the one-minute excerpt; they simply never see the button and

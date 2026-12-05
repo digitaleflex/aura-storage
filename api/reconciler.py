@@ -46,19 +46,19 @@ from .lifecycle import (
 )
 
 _state_lock = threading.Lock()
-_last_sweep: dict | None = None
+_last_sweep_state: dict[str, dict | None] = {"value": None}
 
 
 def last_sweep() -> dict | None:
     """The last sweep's counters (``None`` until the first sweep ran)."""
     with _state_lock:
-        return dict(_last_sweep) if _last_sweep is not None else None
+        value = _last_sweep_state["value"]
+        return dict(value) if value is not None else None
 
 
 def _record(payload: dict) -> None:
-    global _last_sweep
     with _state_lock:
-        _last_sweep = payload
+        _last_sweep_state["value"] = payload
 
 
 def sweep(repo, s3ops, settings, *, now=time.time, audit=None) -> dict:

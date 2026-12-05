@@ -118,7 +118,7 @@ def test_apply_selected_cover_without_s3(monkeypatch, review_file):
                json={"object_id": "book-1", "candidate_url": GOOD_URL}, headers=csrf)
     monkeypatch.setattr(cr, "fetch_image", lambda _url: b"source")
     monkeypatch.setattr(ce, "resize_image", lambda _data: b"jpeg")
-    monkeypatch.setattr(ce, "s3_client", lambda: object())
+    monkeypatch.setattr(ce, "s3_client", object)
     monkeypatch.setattr(ce, "find_object", lambda _oid: {
         "id": "book-1", "bucket": "b", "object_key": "audio.mp3", "cover_key": None,
     })

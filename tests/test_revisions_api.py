@@ -88,7 +88,7 @@ def test_list_and_get_revisions(monkeypatch):
         size_bytes=10, checksum_sha256="a" * 64, content_type="application/pdf",
         created_by_id=owner_id, created_by_kind="human",
     )
-    r2 = main.repo.create_revision(
+    main.repo.create_revision(
         object_id=oid, revision_number=2, bucket="aura", storage_key="rev/2",
         size_bytes=20, checksum_sha256="b" * 64, content_type="application/pdf",
         created_by_id=owner_id, created_by_kind="human",

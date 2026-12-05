@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from uuid import uuid4
 
 
@@ -144,8 +144,8 @@ def test_revoked_or_expired_entitlement_denies_access(client, admin_headers, lis
 
     # Expired entitlement (validity window in the past) must not grant access.
     expired_seed = _seed_paid_edition(client, admin_headers, title="Expiré")
-    past = (datetime.now(timezone.utc) - timedelta(days=10)).isoformat()
-    older = (datetime.now(timezone.utc) - timedelta(days=20)).isoformat()
+    past = (datetime.now(UTC) - timedelta(days=10)).isoformat()
+    older = (datetime.now(UTC) - timedelta(days=20)).isoformat()
     client.post(
         "/api/v1/admin/entitlements",
         headers=admin_headers,
@@ -201,12 +201,11 @@ def test_rights_withdrawal_or_territory_restriction_denies_access(
     assert allowed.json()["allowed"] is True
 
     # Withdraw rights by terminating the active window: no diffusion.
-    with app.state.db.transaction() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "UPDATE rights_windows SET status = 'terminated' WHERE edition_id = %s",
-                (seeded["edition_id"],),
-            )
+    with app.state.db.transaction() as conn, conn.cursor() as cur:
+        cur.execute(
+            "UPDATE rights_windows SET status = 'terminated' WHERE edition_id = %s",
+            (seeded["edition_id"],),
+        )
     withdrawn = client.get(
         f"/api/v1/access/{seeded['edition_id']}",
         headers={**listener["headers"], "X-Territory": "FR"},

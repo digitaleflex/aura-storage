@@ -4,8 +4,7 @@ The fake storage lists keys and multipart uploads like S3 (sorted, StartAfter,
 truncation); catalogue rows come from the real API.
 """
 import os
-import time
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 import pytest
 
@@ -22,7 +21,7 @@ import api.main as main  # noqa: E402
 from api import authz  # noqa: E402
 from api.storage_reconcile import scan_bucket  # noqa: E402
 
-OLD = datetime(2020, 1, 1, tzinfo=timezone.utc)
+OLD = datetime(2020, 1, 1, tzinfo=UTC)
 
 
 class Store:
@@ -131,7 +130,7 @@ def test_bytes_of_aborted_rows_are_orphans_but_the_trash_is_not(store):
 def test_recent_bytes_are_never_reported(store):
     c, headers = _admin()
     _, bucket, _ = _row(c, headers)
-    store.put("aura/x/y/in-flight", when=datetime.now(timezone.utc))
+    store.put("aura/x/y/in-flight", when=datetime.now(UTC))
     assert _report(c, headers, bucket)["orphans"] == []
 
 
@@ -165,7 +164,7 @@ def test_cleanup_rechecks_every_key_before_deleting(store):
     oid, bucket, key = _row(c, headers)
     store.put(key)
     store.put("aura/s/a/stray")
-    store.put("aura/s/a/young", when=datetime.now(timezone.utc))
+    store.put("aura/s/a/young", when=datetime.now(UTC))
     store.put("other/not-ours")
     r = c.post("/api/v1/admin/storage-orphans/cleanup", headers=headers, json={
         "bucket": bucket,

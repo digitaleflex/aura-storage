@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import hashlib
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -40,7 +40,7 @@ def retry_due(
     if not isinstance(updated, datetime):
         return False
     if updated.tzinfo is None:
-        updated = updated.replace(tzinfo=timezone.utc)
+        updated = updated.replace(tzinfo=UTC)
     return updated <= now - timedelta(seconds=delay_seconds)
 
 
@@ -96,7 +96,7 @@ class IngestService(BaseService):
             if validated.detected_content_type.startswith("audio/")
             else "ebook"
         )
-        key_material = f"{source}|{source_ref}|{validated.sha256}".encode("utf-8")
+        key_material = f"{source}|{source_ref}|{validated.sha256}".encode()
         idempotency_key = "audiobook_" + hashlib.sha256(key_material).hexdigest()
         item, created = self.repo.create_ingest_item(
             source=source,

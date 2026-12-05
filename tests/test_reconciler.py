@@ -16,7 +16,6 @@ in-process catalogue and a storage stub.
 import os
 import time
 
-import pytest
 
 os.environ.setdefault("AURA_API_ADMIN_PASSWORD", "test-admin-password")
 os.environ.setdefault("AURA_S3_ACCESS_KEY", "testaccess12345678")

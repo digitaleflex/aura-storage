@@ -12,3 +12,6 @@
 ## Bloquants externes
 - #316/#317: exécution réelle sur stack jetable.
 - #321/#323: décision produit/juridique.
+
+## Evidence de clôture
+- Voir `docs/engineering/refactor-closure-evidence.md` pour la matrice critères/preuves/blocants #333,#334,#339-#345.

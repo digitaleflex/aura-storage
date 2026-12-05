@@ -6,7 +6,6 @@ reuse the same signals without depending on the service's database or sessions.
 from __future__ import annotations
 
 from typing import Any
-from uuid import UUID
 
 from .. import auth
 from .base import BaseService

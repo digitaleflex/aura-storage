@@ -594,7 +594,7 @@ def test_public_profile_requires_csrf_and_auth():
 
 
 def test_public_account_delete_clears_portal_data():
-    slug = _published_pack()
+    _published_pack()
     c = _sign_in(TestClient(main.app))
     csrf = c.get("/api/public/me").json()["csrf_token"]
     item = c.get("/api/public/library").json()["collections"][0]["items"][0]
@@ -789,6 +789,67 @@ def test_anonymous_landing_lists_books_and_never_exposes_the_media_slug(monkeypa
     none = TestClient(main.app, base_url="https://portail.example.org").get("/?q=zzzz")
     assert "Aucun livre ne correspond" in none.text
     assert none.headers["x-robots-tag"] == "noindex, nofollow"
+
+
+def test_search_has_an_explicit_clear_action_and_result_context(monkeypatch):
+    monkeypatch.setattr(main.settings, "public_domain", "portail.example.org")
+    _published_pack()
+    c = TestClient(main.app, base_url="https://portail.example.org")
+    page = c.get("/?q=livre").text
+    # The mobile stylesheet reveals these, but the markup must always be there:
+    # a visible clear action, an icon-only submit label and the result context.
+    assert 'class="search-clear"' in page
+    assert 'class="search-current"' in page
+    assert 'Résultats pour <strong>« livre »</strong>' in page
+    assert 'class="search-submit-icon"' in page
+    assert 'class="library view-grille searching"' in page
+    assert 'href="/#recherche"' in page  # the mobile nav exposes the search
+    # The clear action returns to the unfiltered catalogue and is keyboard named.
+    assert 'class="search-clear" href="/" aria-label="Effacer la recherche"' in page
+    # Mobile instant search: the form exposes its JSON endpoint and a live
+    # region where the script writes suggestions.
+    assert 'data-suggest-url="/api/public/search/suggest"' in page
+    assert 'id="search-suggestions"' in page
+    assert 'id="search-suggestion-status" role="status" aria-live="polite"' in page
+    assert ('aria-controls="search-suggestions"' in page
+            or 'aria-controls="search-suggestions-body"' in page)
+
+
+def test_public_search_suggestions_are_bounded_to_published_metadata(monkeypatch):
+    monkeypatch.setattr(main.settings, "public_domain", "portail.example.org")
+    _, media_slug, oid = _book()
+    c = TestClient(main.app, base_url="https://portail.example.org")
+    # Isolate catalog so the created book is deterministically in top suggestions.
+    full_catalog = main._public_catalog()
+    only_this = []
+    for col in full_catalog:
+        items = [it for it in col.get("items", []) if str(it.get("id")) == oid]
+        if items:
+            only_this.append({**col, "items": items})
+    monkeypatch.setattr(main, "_public_catalog", lambda: only_this)
+    response = c.get("/api/public/search/suggest", params={"q": "chapitre"})
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "no-store"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    payload = response.json()
+    assert payload["query"] == "chapitre"
+    assert payload["total"] >= 1
+    assert any(book["id"] == oid for book in payload["books"])
+    assert payload["books"][0]["url"].startswith("/livre/")
+    assert payload["search_url"] == "/?q=chapitre"
+    assert media_slug not in response.text
+    assert "/m/" not in response.text
+
+    authors = c.get("/api/public/search/suggest", params={"q": "auteur"}).json()
+    assert any(author["name"] == "Auteur Test" for author in authors["authors"])
+
+    short = c.get("/api/public/search/suggest", params={"q": "l"}).json()
+    assert short["total"] == 0 and short["books"] == [] and short["authors"] == []
+
+    wrong_host = TestClient(main.app, base_url="https://evil.example.org").get(
+        "/api/public/search/suggest", params={"q": "chapitre"}
+    )
+    assert wrong_host.status_code == 404
 
 
 def test_streaming_is_signed_in_and_explicit_download_is_premium(monkeypatch):

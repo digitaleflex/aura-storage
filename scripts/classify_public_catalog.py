@@ -54,6 +54,50 @@ from api.store import repo  # noqa: E402
 AUDIO_TYPES = ("audio/mpeg", "audio/ogg", "audio/mp4", "audio/x-m4a", "audio/wav", "audio/flac", "audio/aac")
 
 
+def _fetch_rows(space_id: str, args) -> list:
+    ph = "?" if settings.db_backend == "sqlite" else "%s"
+    placeholders = ",".join(ph for _ in AUDIO_TYPES)
+    published_clause = "" if args.include_unpublished else "AND o.published_at IS NOT NULL"
+    rows = repo.conn.execute(
+        f"SELECT o.id, o.display_name, COALESCE(f.name, '') AS folder_name "
+        f"FROM objects o LEFT JOIN folders f ON f.id = o.folder_id "
+        f"WHERE o.space_id = {ph} AND o.content_type IN ({placeholders}) "
+        f"AND o.status = 'available' {published_clause} ORDER BY o.display_name",
+        (space_id, *AUDIO_TYPES),
+    ).fetchall()
+    if args.limit > 0:
+        rows = rows[:args.limit]
+    return rows
+
+
+def _collect_changes(rows: list, replace_public_tags: bool) -> tuple[list[tuple[dict, list[str]]], Counter]:
+    tags_by_object = repo.list_tags_for_objects([row["id"] for row in rows])
+    changes: list[tuple[dict, list[str]]] = []
+    categories: Counter = Counter()
+    for row in rows:
+        item = dict(row)
+        classification = classify_public_item(item["display_name"], item["folder_name"])
+        existing = tags_by_object.get(item["id"], [])
+        merged = merge_public_tags(existing, classification, replace=replace_public_tags)
+        categories[classification["category"]] += 1
+        if set(merged) != set(existing):
+            changes.append((item, merged))
+    return changes, categories
+
+
+def _print_report(args, rows: list, changes: list[tuple[dict, list[str]]], categories: Counter) -> None:
+    print(
+        f"espace={args.space} livres={len(rows)} modifications={len(changes)} "
+        f"mode={'remplacement' if args.replace_public_tags else 'preservation'}"
+    )
+    for slug, count in categories.most_common():
+        print(f"  {CATEGORY_LABELS[slug]} : {count}")
+    if args.verbose:
+        for item, tags in changes:
+            public = [tag for tag in tags if tag.startswith(("categorie-", "theme-", "langue-"))]
+            print(f"  - {item['display_name']} | {', '.join(public)}")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--space", default="Espace_init")
@@ -68,47 +112,14 @@ def main() -> int:
     if space is None:
         print(f"espace introuvable: {args.space}", file=sys.stderr)
         return 2
-    ph = "?" if settings.db_backend == "sqlite" else "%s"
-    placeholders = ",".join(ph for _ in AUDIO_TYPES)
-    published_clause = "" if args.include_unpublished else "AND o.published_at IS NOT NULL"
-    rows = repo.conn.execute(
-        f"SELECT o.id, o.display_name, COALESCE(f.name, '') AS folder_name "
-        f"FROM objects o LEFT JOIN folders f ON f.id = o.folder_id "
-        f"WHERE o.space_id = {ph} AND o.content_type IN ({placeholders}) "
-        f"AND o.status = 'available' {published_clause} ORDER BY o.display_name",
-        (space["id"], *AUDIO_TYPES),
-    ).fetchall()
-    if args.limit > 0:
-        rows = rows[:args.limit]
+
+    rows = _fetch_rows(space["id"], args)
     if not rows:
         print("aucun livre audio disponible")
         return 0
 
-    ids = [row["id"] for row in rows]
-    tags_by_object = repo.list_tags_for_objects(ids)
-    changes: list[tuple[dict, list[str]]] = []
-    categories: Counter = Counter()
-    for row in rows:
-        item = dict(row)
-        classification = classify_public_item(item["display_name"], item["folder_name"])
-        existing = tags_by_object.get(item["id"], [])
-        merged = merge_public_tags(
-            existing, classification, replace=args.replace_public_tags,
-        )
-        categories[classification["category"]] += 1
-        if set(merged) != set(existing):
-            changes.append((item, merged))
-
-    print(
-        f"espace={args.space} livres={len(rows)} modifications={len(changes)} "
-        f"mode={'remplacement' if args.replace_public_tags else 'preservation'}"
-    )
-    for slug, count in categories.most_common():
-        print(f"  {CATEGORY_LABELS[slug]} : {count}")
-    if args.verbose:
-        for item, tags in changes:
-            public = [tag for tag in tags if tag.startswith(("categorie-", "theme-", "langue-"))]
-            print(f"  - {item['display_name']} | {', '.join(public)}")
+    changes, categories = _collect_changes(rows, args.replace_public_tags)
+    _print_report(args, rows, changes, categories)
     if not args.apply:
         print("DRY-RUN : aucune ecriture. Relancer avec --apply pour classer.")
         return 0

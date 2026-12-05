@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
-from typing import Iterable
+from collections.abc import Iterable
 from uuid import UUID
 
 from .errors import AppError, ConflictError, ValidationError
@@ -141,12 +141,10 @@ def apply_event(
     if event.client_seq <= session.last_client_seq:
         return ApplyResult(False, False, "stale_sequence", progress, session.state)
 
-    if session.state == "paused":
-        if event.kind not in {"resume", "ended"}:
-            return ApplyResult(False, True, "session_not_active", progress, session.state)
-    elif session.state != "active":
-        if not takeover:
-            return ApplyResult(False, True, "session_not_active", progress, session.state)
+    if session.state == "paused" and event.kind not in {"resume", "ended"}:
+        return ApplyResult(False, True, "session_not_active", progress, session.state)
+    if session.state not in {"active", "paused"} and not takeover:
+        return ApplyResult(False, True, "session_not_active", progress, session.state)
     if (
         session.active_lease_until is not None
         and now > session.active_lease_until

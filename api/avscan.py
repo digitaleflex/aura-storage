@@ -9,6 +9,7 @@ request or the worker forever).
 from __future__ import annotations
 
 import os
+import contextlib
 import subprocess
 import tempfile
 import time
@@ -43,12 +44,11 @@ def scan_object(s3ops, bucket: str, key: str, settings, deadline=None) -> str:
             proc = subprocess.run(
                 [settings.av_scan_cmd, path],
                 capture_output=True, text=True, timeout=remaining,
+                check=False,
             )
         except subprocess.TimeoutExpired:
             return TIMEOUT
         return CLEAN if proc.returncode == 0 else INFECTED
     finally:
-        try:
+        with contextlib.suppress(OSError):
             os.unlink(path)
-        except OSError:
-            pass

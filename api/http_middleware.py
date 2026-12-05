@@ -30,3 +30,27 @@ def register_http_middlewares(app):
             return response
         finally:
             reset_request_context(token)
+
+
+def register_exception_handlers(app):
+    from starlette.exceptions import HTTPException as StarletteHTTPException
+    from fastapi.exception_handlers import http_exception_handler
+    from fastapi.responses import HTMLResponse
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _portal_html_not_found(request: Request, exc: StarletteHTTPException):
+        """A visitor who mistypes a portal address gets a page, not a JSON error."""
+        from . import public_book
+        from .config import settings
+        from .public_portal import _public_host_ok, _public_profile_headers
+
+        if (
+            exc.status_code == 404 and settings.public_domain and _public_host_ok(request)
+            and "text/html" in request.headers.get("accept", "")
+            and not request.url.path.startswith("/api/")
+        ):
+            return HTMLResponse(
+                public_book.message_page("Page introuvable", "Cette adresse n'existe pas ou n'est plus disponible."),
+                status_code=404, headers=_public_profile_headers(),
+            )
+        return await http_exception_handler(request, exc)

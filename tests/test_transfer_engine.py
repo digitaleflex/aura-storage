@@ -349,9 +349,14 @@ def test_commit_uses_one_deadline_for_head_and_hash(monkeypatch):
         seen["deadline"] = deadline
         return real_stream(body, max_bytes, chunk_bytes)  # no in-test deadline check
 
-    monkeypatch.setattr(main, "time", FakeTime())
-    monkeypatch.setattr(main, "stream_sha256", spy)
-    monkeypatch.setattr(main.settings, "commit_deadline_s", 10)
+    import api.routes_objects_transfers as rot
+    import api.usecases.object_commit as oc_uc
+
+    fake_time = FakeTime()
+    monkeypatch.setattr(rot, "time", fake_time)
+    monkeypatch.setattr(oc_uc, "time", fake_time)
+    monkeypatch.setattr(oc_uc, "stream_sha256", spy)
+    monkeypatch.setattr(rot.settings, "commit_deadline_s", 10)
     data = b"x" * 4096
     monkeypatch.setattr(main, "s3ops", DummyS3(data))
     c, headers = _admin()

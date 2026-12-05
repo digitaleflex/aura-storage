@@ -37,6 +37,7 @@ import argparse
 import hashlib
 import http.client
 import os
+import contextlib
 import select
 import socket
 import sys
@@ -217,10 +218,8 @@ def throttled_put(url: str, body: bytes, rate_kbps: int,
         result["error"] = f"{type(exc).__name__}: {exc}"
     finally:
         result["elapsed"] = time.monotonic() - started
-        try:
+        with contextlib.suppress(Exception):
             conn.close()
-        except Exception:  # noqa: BLE001
-            pass
     return result
 
 
@@ -287,10 +286,8 @@ def preflight_fast_part(good, bucket: str) -> None:
              f"{err_detail(exc)}")
     finally:
         if uid is not None:
-            try:
+            with contextlib.suppress(Exception):
                 good.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=uid)
-            except Exception:  # noqa: BLE001
-                pass
 
 
 # ---------------------------------------------------------------------------
@@ -355,10 +352,8 @@ def point_a(good, bucket: str, part_bytes: int, rate_kbps: int,
         return None
     finally:
         if uid is not None:
-            try:
+            with contextlib.suppress(Exception):
                 good.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=uid)
-            except Exception:  # noqa: BLE001
-                pass
 
 
 # ---------------------------------------------------------------------------
@@ -404,10 +399,8 @@ def point_b(bad, bucket: str, part_bytes: int, rate_kbps: int) -> None:
         fail(f"B: probe raised: {err_detail(exc)}")
     finally:
         if uid is not None:
-            try:
+            with contextlib.suppress(Exception):
                 bad.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=uid)
-            except Exception:  # noqa: BLE001
-                pass
 
 
 # ---------------------------------------------------------------------------
@@ -496,7 +489,7 @@ def diag_expect_continue(good, bucket: str, origin: str) -> None:
                 if not chunk:
                     break
                 buf += chunk
-        except socket.timeout:
+        except TimeoutError:
             pass
 
         if buf.startswith(b"HTTP/") and b" 100 " in buf.split(b"\r\n", 1)[0]:
@@ -543,15 +536,11 @@ def diag_expect_continue(good, bucket: str, origin: str) -> None:
         info(f"DIAG: Expect: 100-continue probe could not complete: "
              f"{type(exc).__name__}: {exc}")
     finally:
-        try:
+        with contextlib.suppress(Exception):
             sock.close()  # type: ignore[possibly-undefined]
-        except Exception:  # noqa: BLE001
-            pass
         if uid is not None:
-            try:
+            with contextlib.suppress(Exception):
                 good.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=uid)
-            except Exception:  # noqa: BLE001
-                pass
 
 
 def diag_cors(good, bucket: str, origin: str) -> None:
@@ -577,10 +566,8 @@ def diag_cors(good, bucket: str, origin: str) -> None:
         info(f"DIAG: CORS probe could not complete: {type(exc).__name__}: {exc}")
     finally:
         if uid is not None:
-            try:
+            with contextlib.suppress(Exception):
                 good.abort_multipart_upload(Bucket=bucket, Key=key, UploadId=uid)
-            except Exception:  # noqa: BLE001
-                pass
 
 
 # ---------------------------------------------------------------------------

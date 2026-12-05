@@ -13,6 +13,7 @@ import base64
 import json
 import logging
 import os
+import contextlib
 import subprocess
 import tempfile
 import urllib.error
@@ -584,7 +585,5 @@ def analyze_audio_file(path: str, *, metadata: dict[str, Any]) -> dict[str, Any]
         return rules
     finally:
         if tmp_sample and os.path.exists(tmp_sample):
-            try:
+            with contextlib.suppress(Exception):
                 os.remove(tmp_sample)
-            except Exception:
-                pass

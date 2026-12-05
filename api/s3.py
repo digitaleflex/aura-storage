@@ -117,9 +117,7 @@ def is_valid_bucket_name(name: str) -> bool:
         return False
     if _IP_LIKE_RE.match(name):
         return False
-    if name.startswith(_RESERVED_PREFIXES) or name.endswith(_RESERVED_SUFFIXES):
-        return False
-    return True
+    return not (name.startswith(_RESERVED_PREFIXES) or name.endswith(_RESERVED_SUFFIXES))
 
 
 def presigned_get(client, bucket: str, key: str, expires: int,

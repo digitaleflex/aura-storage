@@ -21,6 +21,7 @@ It runs in-process (a daemon thread started with the API, the default) or as
 its own process: ``python -m api.verifier``.
 """
 from __future__ import annotations
+import contextlib
 
 import hashlib
 import threading
@@ -134,10 +135,8 @@ def verify_one(repo, s3ops, settings, *, now=time.time, audit=None) -> str | Non
         except Exception:
             return retry()
         if verdict == INFECTED:
-            try:
+            with contextlib.suppress(Exception):
                 s3ops.delete_object(Bucket=row["bucket"], Key=row["object_key"])
-            except Exception:
-                pass
             return fail("av_infected")
         if verdict == TIMEOUT:
             return retry()
@@ -186,10 +185,8 @@ def run_forever(repo, s3ops, settings, *, stop: threading.Event | None = None,
             # Idle: once a minute, finish purges a crash left half-done.
             if time.time() - last_purge_sweep >= 60:
                 last_purge_sweep = time.time()
-                try:
+                with contextlib.suppress(Exception):
                     resume_purges(repo, s3ops)
-                except Exception:
-                    pass
             stop.wait(settings.verify_poll_s)
 
 

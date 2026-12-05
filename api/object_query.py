@@ -5,7 +5,6 @@ repositories cannot drift: both call :func:`build_object_where` with their own
 placeholder style. Only whitelisted identifiers ever reach the statement, so a
 caller-supplied sort key is never interpolated into SQL.
 """
-from typing import Optional, Tuple
 
 # Query-layer sort keys mapped to SQL expressions. ``display_name`` sorts
 # case-insensitively so "Zebra" and "apple" order the way a reader expects.
@@ -54,7 +53,7 @@ def like_prefix(value: str) -> str:
 CONTENT_TYPE_FILTER_MAX_ENTRIES = 20
 
 
-def content_type_clause(value: str, ph: str) -> Tuple[Optional[str], list]:
+def content_type_clause(value: str, ph: str) -> tuple[str | None, list]:
     """SQL for the ``content_type`` filter, or ``(None, [])`` when it is empty.
 
     ``value`` is one exact media type (the historical behaviour) or a comma
@@ -83,21 +82,21 @@ def build_object_where(
     *,
     ph: str = "?",
     space_id: str,
-    owner_id: Optional[str] = None,
-    folder_id: Optional[str] = None,
-    q: Optional[str] = None,
-    search: Optional[str] = None,
-    status: Optional[str] = None,
+    owner_id: str | None = None,
+    folder_id: str | None = None,
+    q: str | None = None,
+    search: str | None = None,
+    status: str | None = None,
     hide_deleted: bool = False,
-    content_type: Optional[str] = None,
-    tag: Optional[str] = None,
-    tags: Optional[list[str]] = None,
+    content_type: str | None = None,
+    tag: str | None = None,
+    tags: list[str] | None = None,
     tag_mode: str = "all",
-    min_size: Optional[int] = None,
-    max_size: Optional[int] = None,
-    created_after: Optional[int] = None,
-    created_before: Optional[int] = None,
-) -> Tuple[str, list]:
+    min_size: int | None = None,
+    max_size: int | None = None,
+    created_after: int | None = None,
+    created_before: int | None = None,
+) -> tuple[str, list]:
     """Return ``(where_sql, params)`` for an object list query.
 
     ``folder_id`` keeps its #62 semantics: an empty string means "not filed in any

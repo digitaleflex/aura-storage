@@ -1,23 +1,16 @@
 from __future__ import annotations
 
-import secrets
-from datetime import date, datetime
-from typing import Literal
-from uuid import UUID
 
-from fastapi import Depends, Header, Query, Request, Response
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi import Depends, Request
+from fastapi.responses import RedirectResponse
 
-from .. import auth, google_oidc
+from .. import google_oidc
 from ..config import Settings
-from ..deps import decision_payload, get_admin, get_principal, get_service, request_id, set_session_cookies
-from ..errors import ForbiddenError, NotFoundError, UnauthorizedError, UnavailableError
+from ..deps import get_service, request_id, set_session_cookies
+from ..errors import ForbiddenError, UnauthorizedError, UnavailableError
 from ..ids import constant_time_equal, new_token
 from ..schemas import (
-    AssetIn, CategoryIn, ChapterIn, ContractIn, ContributorIn, DevLoginIn, DeviceIn, EditionIn,
-    EditorialCollectionIn, EditorialCollectionItemIn, EntitlementIn, EntitlementRevokeIn, EventIn,
-    LibraryIn, PersonalCollectionIn, PersonalCollectionItemIn, ProfileIn, RightsIn, SessionIn,
-    TrackIn, WorkIn,
+    DevLoginIn,
 )
 
 

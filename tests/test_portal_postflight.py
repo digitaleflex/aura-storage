@@ -68,7 +68,7 @@ def _run(port, host=DOMAIN, asset_dir=None):
     }
     if asset_dir:
         env["PORTAL_CHECK_ASSET_DIR"] = str(asset_dir)
-    return subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60)
+    return subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=60, check=False)
 
 
 def test_a_healthy_portal_passes_every_check(api):
@@ -105,7 +105,7 @@ def test_nothing_listening_fails_after_the_wait():
 def test_the_domain_is_required_when_no_override_is_given():
     env = {k: v for k, v in os.environ.items() if not k.startswith("PORTAL_CHECK_")}
     env.pop("PUBLIC_DOMAIN", None)
-    r = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=30)
+    r = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=30, check=False)
     assert r.returncode == 1 and "PUBLIC_DOMAIN is not set" in r.stderr
 
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import contextlib
 import tempfile
 import threading
 import time
@@ -98,10 +99,8 @@ def process_one() -> bool:
         log.warning("audio classification failed jid=%s oid=%s requeue=%s: %s", jid, oid, requeue, exc)
     finally:
         if tmp and os.path.exists(tmp):
-            try:
+            with contextlib.suppress(Exception):
                 os.remove(tmp)
-            except Exception:
-                pass
     return True
 
 

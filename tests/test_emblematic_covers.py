@@ -3,7 +3,6 @@ import os
 import sqlite3
 import uuid
 
-import pytest
 
 os.environ.setdefault("AURA_API_ADMIN_PASSWORD", "test-admin-password")
 os.environ.setdefault("AURA_S3_ACCESS_KEY", "testaccess12345678")
