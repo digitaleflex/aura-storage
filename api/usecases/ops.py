@@ -9,7 +9,7 @@ import os
 import threading
 import time
 from dataclasses import dataclass
-from typing import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Callable
 
 DIAG_MAX_BYTES = 25_000_000
 DIAG_DEFAULT_DOWNLOAD = 10_000_000

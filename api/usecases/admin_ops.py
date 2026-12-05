@@ -9,7 +9,8 @@ from __future__ import annotations
 import re
 import shutil
 import time
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 
 from .. import ids
 from ..audit import prune_audit_log, query_audit_log, recent_error_events

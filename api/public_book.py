@@ -9,8 +9,7 @@ from urllib.parse import quote, quote_plus, urlencode
 
 from . import public_facets
 from .public_ui import (
-    ESC, _BRAND, _GOOGLE, _SKIP_LINK, _duration_text, _heart_button, _nav_icon,
-    _player_icon, _position_text, asset_url, carousel_shelves, catalog_filter_fields,
+    ESC, _GOOGLE, _SKIP_LINK, _duration_text, _heart_button, _player_icon, _position_text, asset_url, carousel_shelves, catalog_filter_fields,
     category_theme_nav, cover_hue, email_form, fallback_cover_inner,
     hero_cover_html, mobile_nav, page_head, real_cover_img, search_section,
     site_footer, site_header, use_real_cover,

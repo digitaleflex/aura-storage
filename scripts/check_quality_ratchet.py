@@ -31,7 +31,7 @@ def tracked_py_files() -> list[str]:
 def ruff_counts(select: list[str], paths: list[str]) -> tuple[int, dict[str, int]]:
     cmd = [sys.executable, "-m", "ruff", "check", "--select", ",".join(select),
            "--exit-zero", "--statistics", *paths]
-    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
+    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True, check=False)
     counts: dict[str, int] = {}
     total = 0
     for line in r.stdout.splitlines():
@@ -48,7 +48,7 @@ def ruff_counts(select: list[str], paths: list[str]) -> tuple[int, dict[str, int
 
 
 def mypy_error_count() -> tuple[int, int]:
-    r = subprocess.run([sys.executable, "-m", "mypy"], cwd=ROOT, capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-m", "mypy"], cwd=ROOT, capture_output=True, text=True, check=False)
     m = re.search(r"Found (\d+) errors? in (\d+) files? \(checked (\d+) source files?\)", r.stdout)
     if m:
         return int(m.group(1)), int(m.group(2))

@@ -19,7 +19,7 @@ from ..s3 import (
     is_no_such_upload,
     stream_sha256,
 )
-from ..transfer import AVAILABLE, PENDING, VERIFYING
+from ..transfer import AVAILABLE, VERIFYING
 from . import object_transfers as ot_uc
 
 # Test-only fault injection (C-09). When set, called after replacement archive

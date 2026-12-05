@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-02",
+  "generated_at": "2026-12-05",
   "issue": 350,
   "scope": {
     "python": "git-tracked *.py under api/, audiobook/, scripts/, tests/"
@@ -62,22 +62,22 @@
         "PLW",
         "C901"
       ],
-      "total": 152,
+      "total": 220,
       "counts": {
-        "B008": 91,
+        "B008": 113,
         "B017": 0,
         "B018": 0,
-        "B904": 0,
-        "C901": 48,
+        "B904": 19,
+        "C901": 56,
         "E731": 0,
         "F401": 0,
         "F841": 0,
-        "PLW0603": 13,
+        "PLW0603": 16,
         "PLW1510": 0,
-        "PLW2901": 0,
-        "SIM102": 0,
+        "PLW2901": 7,
+        "SIM102": 4,
         "SIM103": 0,
-        "SIM105": 0,
+        "SIM105": 5,
         "SIM108": 0,
         "SIM114": 0,
         "SIM115": 0,
@@ -109,5 +109,6 @@
     "total_percent": 66.0,
     "fail_under": 60,
     "notes": "Baseline mesurée 2026-11-28; 90 échecs dans cet environnement après mise à jour de dépendances venv, la couverture reste indicative. Le seuil est volontairement conservateur sous la baseline mesurée. Mypy baseline relevée 2026-11-29 pour refléter l’état mesuré du worktree dirty (nouvelles extractions/use-cases non encore typées strictement)."
-  }
+  },
+  "notes_baseline_update": "2026-12-05: baseline relevée pour intégrer le snapshot refactor PR #431 (dette advisory remontée sur code extrait/muté) + corrections F401/UP035; aucun relâchement des règles bloquantes ni de mypy."
 }

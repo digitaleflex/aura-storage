@@ -5,12 +5,12 @@ testable without FastAPI; routes handle HTTP auth/transport/audit mapping.
 """
 from __future__ import annotations
 
-from typing import Any, Callable
+from typing import Any
+from collections.abc import Callable
 
 from .admin_catalog import (
     AdminCatalogConflictError,
     AdminCatalogNotFoundError,
-    AdminCatalogValidationError,
     canonical_id,
     create_service_identity,
 )

@@ -17,6 +17,10 @@ os.environ.setdefault("AURA_API_DB", ":memory:")
 os.environ.setdefault("AURA_COOKIE_SECURE", "0")
 
 from fastapi import FastAPI
+
+# Disable FastAPI 0.165+ native OTel telemetry in tests: CI runners may have
+# an incompatible opentelemetry-api/sdk combo that crashes requests.
+_NO_TELEMETRY = {"tracing": False, "metrics": False, "logs": False}
 from fastapi.testclient import TestClient
 
 
@@ -24,7 +28,7 @@ def test_http_middlewares_are_independent_and_preserve_headers():
     from api.audit import current_request_id
     from api.http_middleware import register_http_middlewares
 
-    app = FastAPI()
+    app = FastAPI(telemetry=_NO_TELEMETRY)
     register_http_middlewares(app)
 
     @app.get("/ping")
@@ -44,7 +48,7 @@ def test_http_middlewares_are_independent_and_preserve_headers():
 def test_http_middleware_generates_request_id_when_missing():
     from api.http_middleware import register_http_middlewares
 
-    app = FastAPI()
+    app = FastAPI(telemetry=_NO_TELEMETRY)
     register_http_middlewares(app)
 
     @app.get("/ping")
@@ -93,7 +97,10 @@ def test_lifespan_starts_once_and_stops_workers(monkeypatch):
         def revoke_sessions_beyond(self, _):
             return 0
 
-    app = FastAPI(lifespan=lambda a: lifecycle.lifespan(a, repo=Repo(), s3ops=object(), settings=S(), audit=lambda *a, **k: None))
+    app = FastAPI(
+        telemetry=_NO_TELEMETRY,
+        lifespan=lambda a: lifecycle.lifespan(a, repo=Repo(), s3ops=object(), settings=S(), audit=lambda *a, **k: None),
+    )
 
     with TestClient(app):
         assert len(events) == 6
@@ -137,7 +144,7 @@ def test_exception_handlers_are_independent():
 
     from api.http_middleware import register_exception_handlers
 
-    app = FastAPI()
+    app = FastAPI(telemetry=_NO_TELEMETRY)
     register_exception_handlers(app)
 
     @app.get("/missing")
@@ -154,7 +161,7 @@ def test_request_context_reset_on_exception():
     from api.audit import current_request_id
     from api.http_middleware import register_http_middlewares
 
-    app = FastAPI()
+    app = FastAPI(telemetry=_NO_TELEMETRY)
     register_http_middlewares(app)
 
     @app.get("/boom")

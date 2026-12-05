@@ -5,7 +5,7 @@ handle transport, authentication, cookies, redirects, HTML rendering, and audit.
 """
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from ..normalizers import clean_display_name as normalize_display_name
 

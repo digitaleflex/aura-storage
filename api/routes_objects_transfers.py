@@ -6,7 +6,6 @@ import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
-from . import ids
 from .audit import audit_event
 from .avscan import INFECTED as AV_INFECTED, TIMEOUT as AV_TIMEOUT, scan_object as av_scan_object
 from .authz import OBJECTS_READ, OBJECTS_WRITE, authorize, effective_scopes
@@ -18,11 +17,7 @@ from .s3 import (
 from .store import repo
 from .transfer import (
     AVAILABLE,
-    EXPIRED,
     PENDING,
-    VERIFYING,
-    validate_upload_policy,
-    valid_idempotency_key,
 )
 from .response_cache import _cache_get, _cache_key, _cache_set
 from .space_metering import _check_storage_quota
