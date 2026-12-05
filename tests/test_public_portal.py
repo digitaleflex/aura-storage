@@ -819,6 +819,14 @@ def test_public_search_suggestions_are_bounded_to_published_metadata(monkeypatch
     monkeypatch.setattr(main.settings, "public_domain", "portail.example.org")
     _, media_slug, oid = _book()
     c = TestClient(main.app, base_url="https://portail.example.org")
+    # Isolate catalog so the created book is deterministically in top suggestions.
+    full_catalog = main._public_catalog()
+    only_this = []
+    for col in full_catalog:
+        items = [it for it in col.get("items", []) if str(it.get("id")) == oid]
+        if items:
+            only_this.append({**col, "items": items})
+    monkeypatch.setattr(main, "_public_catalog", lambda: only_this)
     response = c.get("/api/public/search/suggest", params={"q": "chapitre"})
     assert response.status_code == 200, response.text
     assert response.headers["cache-control"] == "no-store"
