@@ -24,7 +24,7 @@ export function useSafeBack(): () => void {
  * restarts from the top of the document with no idea where they are. Pair it
  * with `tabIndex={-1}` on the heading.
  */
-export function useErrorHeadingFocus<T extends HTMLElement>(): RefObject<T> {
+export function useErrorHeadingFocus<T extends HTMLElement>(): RefObject<T | null> {
   const ref = useRef<T>(null);
   useEffect(() => {
     ref.current?.focus();
