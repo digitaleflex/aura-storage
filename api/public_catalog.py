@@ -196,7 +196,7 @@ def _filter_collections(
             prepared.append((item, facets, searchable, float(item.get("duration_seconds") or 0)))
         items = [
             item for item, facets, searchable, duration in prepared
-            if (not words or all(word in searchable for word in words))
+            if portal_search.matches_tokens(searchable, words)
             and (not wanted_author or public_ui.fold(item.get("author", "")) == wanted_author)
             and (not category or category in facets["categories"])
             and (not theme or theme in facets["themes"])
