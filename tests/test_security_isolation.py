@@ -383,10 +383,21 @@ def test_unknown_token_scope_is_refused():
 # ---------------------------------------------------------------------------
 # #36 guard: every unclassified /api/v1 route stays closed to anonymous callers.
 # ---------------------------------------------------------------------------
+def _iter_api_routes(app) -> list:
+    routes = []
+    for route in app.routes:
+        if getattr(route, "path", None):
+            routes.append(route)
+        original = getattr(route, "original_router", None)
+        if original is not None:
+            routes.extend(getattr(original, "routes", []))
+    return routes
+
+
 def test_every_sensitive_route_denies_unauthenticated():
     public = {"/api/v1/login"}
     tested = 0
-    for route in main.app.routes:
+    for route in _iter_api_routes(main.app):
         path = getattr(route, "path", "")
         methods = getattr(route, "methods", None) or set()
         if not path.startswith("/api/v1") or path in public:

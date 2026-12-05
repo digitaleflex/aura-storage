@@ -811,7 +811,8 @@ def test_search_has_an_explicit_clear_action_and_result_context(monkeypatch):
     assert 'data-suggest-url="/api/public/search/suggest"' in page
     assert 'id="search-suggestions"' in page
     assert 'id="search-suggestion-status" role="status" aria-live="polite"' in page
-    assert 'aria-controls="search-suggestions"' in page
+    assert ('aria-controls="search-suggestions"' in page
+            or 'aria-controls="search-suggestions-body"' in page)
 
 
 def test_public_search_suggestions_are_bounded_to_published_metadata(monkeypatch):

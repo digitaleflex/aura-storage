@@ -137,7 +137,7 @@ def landing_page(
     parts = [
         page_head("AURA — Bibliothèque de livres audio", description, meta),
         '</head><body>', _SKIP_LINK, _brand_bar(None),
-        '<main class="library view-grille" id="main">',
+        f'<main class="library view-grille{" searching" if query else ""}" id="main">',
         '<section class="welcome"><div class="hero-grid"><div class="hero-copy">',
         '<p class="kicker">La bibliothèque audio</p>',
         '<h1>Des histoires<br>qui vous <em>suivent</em>.</h1>',

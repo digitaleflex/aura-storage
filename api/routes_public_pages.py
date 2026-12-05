@@ -1,0 +1,322 @@
+"""Public portal pages (HTML/media/static/SEO) restored for PR #431 (#346 refactor).
+
+Kept as a router module so main.py stays slim; handlers delegate to
+``api.main`` attributes where tests monkeypatch (catalog, preview, presigned,
+rate limits, etc.).
+"""
+from __future__ import annotations
+
+from html import escape as html_escape
+
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
+
+from . import main
+from . import magic_link, portal_recommendations, portal_search, public_book, public_facets, public_ui
+from .audit import audit_event, set_request_principal
+from .authz import authenticate_public
+from .transfer import AVAILABLE
+
+router = APIRouter()
+
+# Ensure names exist on main for monkeypatch compatibility (no-op if already set).
+for _n, _v in {
+    "public_book": public_book,
+    "public_ui": public_ui,
+}.items():
+    if not hasattr(main, _n):
+        setattr(main, _n, _v)
+
+@router.get("/sw.js")
+def portal_service_worker(request: Request):
+    """Service worker: must live at the root to control every portal page."""
+    if not main._public_host_ok(request) or not main.settings.public_domain:
+        raise HTTPException(status_code=404, detail="not found")
+    return Response(
+        main.public_ui.ASSETS["sw.js"][0], media_type="text/javascript; charset=utf-8",
+        headers={
+            "Cache-Control": "no-cache", "Service-Worker-Allowed": "/",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
+@router.get("/hors-ligne", response_class=HTMLResponse)
+def portal_offline_page(request: Request):
+    """Shown by the service worker when a page is needed and there is no network."""
+    if not main._public_host_ok(request):
+        raise HTTPException(status_code=404, detail="not found")
+    return HTMLResponse(
+        main.public_book.message_page(
+            "Vous êtes hors connexion",
+            "Cette page n'a pas été enregistrée sur cet appareil. Les livres téléchargés "
+            "restent lisibles : rouvrez la bibliothèque depuis la page d'accueil.",
+        ),
+        headers=main._public_profile_headers(),
+    )
+
+
+@router.get("/portal-assets/{name}")
+def portal_asset(name: str, request: Request):
+    """Stylesheet and scripts of the portal, versioned by content hash."""
+    if not main._public_host_ok(request):
+        raise HTTPException(status_code=404, detail="not found")
+    asset = main.public_ui.ASSETS.get(name)
+    if asset is None:
+        raise HTTPException(status_code=404, detail="not found")
+    data, content_type, version = asset
+    headers = {
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff", "ETag": f'"{version}"',
+    }
+    if request.headers.get("if-none-match") == headers["ETag"]:
+        return Response(status_code=304, headers=headers)
+    return Response(data, media_type=content_type, headers=headers)
+
+
+
+
+@router.get("/covers/{oid}.jpg")
+def public_cover(oid: str, request: Request):
+    """Cover art extracted locally from a published audio file, or 404.
+
+    No external cover API is contacted: the JPEG is stored next to the object
+    in the same bucket by scripts/generate_audiobook_covers.py.
+    """
+    main._public_rate_check("cover", request)
+    oid = main._canonical_id(oid, "object id")
+    row = main._as_dict(main.repo.get_object_unscoped(oid) or {})
+    if (
+        not row or row.get("status") != AVAILABLE
+        or not row.get("published_at") or not row.get("cover_key")
+    ):
+        raise HTTPException(status_code=404, detail="not found")
+    set_request_principal(row.get("space_id"), None)
+    url = main.presigned_get(
+        main.s3, row["bucket"], row["cover_key"], main.settings.intent_ttl,
+        content_disposition="inline", content_type="image/jpeg",
+    )
+    # The redirect target is valid for `intent_ttl`; letting the browser reuse
+    # the redirect for 5 minutes spares a signed URL per cover on every visit
+    # (a unpublished cover may stay visible that long in a warm cache).
+    return RedirectResponse(url, status_code=302, headers={
+        "Cache-Control": "private, max-age=300", "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow",
+    })
+
+
+
+
+
+@router.get("/", response_class=HTMLResponse)
+def public_portal(request: Request):
+    """Catalogue page with a single audio player, served on the public host.
+
+    Anonymous visitors get a sign-in page instead of a JSON 401: the portal is
+    the browser entry point, while /api/public/* stays strictly authenticated.
+    """
+    if not main._public_host_ok(request):
+        raise HTTPException(status_code=404, detail="not found")
+    try:
+        principal = main.authenticate_public(request)
+    except HTTPException:
+        principal = None
+    query = (request.query_params.get("q") or "").strip()[:120]
+    author = (request.query_params.get("auteur") or "").strip()[:120]
+    sort = main._sort_param(request)
+    # Natural-language queries are translated into the portal's existing
+    # filters; the "search" limiter bounds how often one client can ask.
+    intent = portal_search.parse_search(query) if query else portal_search.SearchIntent()
+    search_note = ""
+    if intent.recognised:
+        main._public_rate_check("search", request)
+        search_note = intent.explanation
+        query = intent.q
+        author = author or intent.author
+        sort = sort or intent.sort
+    active_facets, duration_filters, filter_error = main._catalog_filter_state(request, intent)
+    if principal is None:
+        if not main.settings.public_browse:
+            return HTMLResponse(
+                main.public_ui.login_page(with_email=magic_link.enabled(main.settings)),
+                headers=main._public_profile_headers(),
+            )
+        catalog = main._public_catalog()
+        facet_options = public_facets.catalog_facets(catalog)
+        filtered = main._filter_collections(
+            catalog, query, author, sort, **duration_filters,
+            collection=active_facets["collection"],
+            category=active_facets["category"],
+            theme=active_facets["theme"],
+            language=active_facets["language"],
+            media_format=active_facets["format"],
+        )
+        filters_active = bool(
+            query or author or sort or filter_error or
+            duration_filters["min_seconds"] is not None or
+            duration_filters["max_seconds"] is not None or
+            any(active_facets[key] for key in (
+                "collection", "category", "theme", "language", "format",
+                "duration_min", "duration_max",
+            ))
+        )
+        try:
+            page = max(1, int(request.query_params.get("page", "1")))
+        except ValueError:
+            page = 1
+        return HTMLResponse(
+            main.public_book.landing_page(
+                filtered, query=query, search_note=search_note,
+                authors=main._catalog_authors(catalog), active_author=author, sort=sort,
+                author_counts=main._catalog_author_counts(catalog),
+                facet_options=facet_options, active_facets=active_facets,
+                filter_error=filter_error,
+                base_url=main._public_base_url(), with_email=magic_link.enabled(main.settings),
+                page=page,
+            ),
+            headers=main._public_profile_headers(indexable=not filters_active),
+        )
+    view = request.query_params.get("vue", "grille").strip().lower()
+    if view not in ("liste", "grille", "immersif"):
+        view = "liste"
+    collections = main._public_collections(principal)
+    authors = main._catalog_authors(collections)
+    author_counts = main._catalog_author_counts(collections)
+    facet_options = public_facets.catalog_facets(collections)
+    collections = main._filter_collections(
+        collections, query, author, sort, **duration_filters,
+        collection=active_facets["collection"],
+        category=active_facets["category"],
+        theme=active_facets["theme"],
+        language=active_facets["language"],
+        media_format=active_facets["format"],
+    )
+    try:
+        page = max(1, int(request.query_params.get("page", "1")))
+    except ValueError:
+        page = 1
+    recommend_fn = None
+    if main.settings.public_recommendations_engine == "audiobook":
+        from . import portal_recommendations
+        recommend_fn = portal_recommendations.rank
+    return HTMLResponse(
+        main.public_ui.catalog_page(
+            principal, collections, query=query, view=view, search_note=search_note,
+            authors=authors, active_author=author, sort=sort,
+            author_counts=author_counts,
+            facet_options=facet_options, active_facets=active_facets,
+            filter_error=filter_error,
+            premium=str(principal.get("plan") or "free").lower() == "premium",
+            page=page, recommend_fn=recommend_fn,
+        ),
+        headers=main._public_profile_headers(),
+    )
+
+
+@router.get("/livre/{oid}", response_class=HTMLResponse)
+def public_book_page(oid: str, request: Request):
+    """One book of the published catalogue, readable without signing in."""
+    if not main._public_host_ok(request) or not main.settings.public_browse:
+        raise HTTPException(status_code=404, detail="not found")
+    try:
+        oid = main._canonical_id(oid, "object id")
+    except HTTPException:
+        item = None
+    else:
+        item, col = main._find_public_book(oid)
+    if item is None:
+        return HTMLResponse(
+            main.public_book.message_page("Livre introuvable", "Ce livre n'existe pas ou n'est plus publié."),
+            status_code=404, headers=main._public_profile_headers(),
+        )
+    principal = main._optional_public_principal(request)
+    related = [
+        i for i in col["items"] if i["author"] and i["author"] == item["author"] and i["id"] != oid
+    ][:6]
+    position = next(n for n, i in enumerate(col["items"]) if i["id"] == oid)
+    shown = {i["id"] for i in related} | {oid}
+    up_next = [i for i in col["items"][position + 1:] if i["id"] not in shown][:6]
+    # A pack with several ordered titles is presented as a series. Its editorial
+    # description is the spoiler-free recap; operators must keep it that way.
+    is_series = len(col["items"]) > 1
+    recap = col.get("description") if is_series and up_next else ""
+    row = main._as_dict(main.repo.get_object_unscoped(oid) or {})
+    if principal is not None:
+        item["favorite"] = oid in main.repo.get_favorite_ids(principal["id"], [oid])
+    return HTMLResponse(
+        main.public_book.book_page(
+            item, col["title"], related, principal, base_url=main._public_base_url(),
+            preview_seconds=main.settings.public_preview_seconds if main._preview_bytes(row) else 0,
+            up_next=up_next,
+            recap=recap,
+            series_position=position + 1 if is_series else 0,
+            series_total=len(col["items"]) if is_series else 0,
+        ),
+        # The HTML contains the CSRF token and the visitor's favourite state:
+        # only the anonymous version may be cached and indexed.
+        headers=main._public_profile_headers(indexable=principal is None),
+    )
+
+
+@router.get("/extrait/{oid}")
+def public_preview(oid: str, request: Request):
+    """Free preview: only the first minutes of a published MP3, cut server-side."""
+    main._public_rate_check("preview", request)
+    if not main._public_host_ok(request) or not main.settings.public_browse:
+        raise HTTPException(status_code=404, detail="not found")
+    oid = main._canonical_id(oid, "object id")
+    row = main._as_dict(main.repo.get_object_unscoped(oid) or {})
+    if (
+        not row or row.get("status") != AVAILABLE or not row.get("published_at")
+        or not main._preview_bytes(row)
+    ):
+        raise HTTPException(status_code=404, detail="not found")
+    length = main._preview_bytes(row)
+    set_request_principal(row.get("space_id"), None)
+    try:
+        body = main.s3ops.get_object(
+            Bucket=row["bucket"], Key=row["object_key"], Range=f"bytes=0-{length - 1}",
+        )["Body"]
+    except Exception:
+        raise HTTPException(status_code=404, detail="not found")
+    main._record_object_event(oid, length, "view")
+    return StreamingResponse(
+        body.iter_chunks(64 * 1024), media_type="audio/mpeg",
+        headers={
+            "Content-Length": str(length), "Accept-Ranges": "none",
+            "Cache-Control": "public, max-age=3600",
+            "X-Content-Type-Options": "nosniff", "Content-Disposition": "inline",
+        },
+    )
+
+
+@router.get("/robots.txt")
+def public_robots(request: Request):
+    if not main._public_host_ok(request) or not main.settings.public_domain:
+        raise HTTPException(status_code=404, detail="not found")
+    lines = ["User-agent: *"]
+    if main.settings.public_browse:
+        lines += ["Allow: /$", "Allow: /livre/", "Disallow: /",
+                  f"Sitemap: {main._public_base_url()}/sitemap.xml"]
+    else:
+        lines.append("Disallow: /")
+    return Response("\n".join(lines) + "\n", media_type="text/plain; charset=utf-8",
+                    headers={"Cache-Control": "public, max-age=3600"})
+
+
+@router.get("/sitemap.xml")
+def public_sitemap(request: Request):
+    if not main._public_host_ok(request) or not main.settings.public_domain or not main.settings.public_browse:
+        raise HTTPException(status_code=404, detail="not found")
+    base = main._public_base_url()
+    urls = [f"{base}/"] + [
+        f"{base}/livre/{i['id']}" for col in main._public_catalog() for i in col["items"]
+    ]
+    xml = (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+        + "".join(f"<url><loc>{html_escape(u)}</loc></url>" for u in urls)
+        + "</urlset>"
+    )
+    return Response(xml, media_type="application/xml",
+                    headers={"Cache-Control": "public, max-age=3600"})

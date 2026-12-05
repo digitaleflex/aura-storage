@@ -5,6 +5,7 @@ These functions keep intent creation rules testable without FastAPI.
 """
 from __future__ import annotations
 
+import contextlib
 import time
 from dataclasses import dataclass
 
@@ -131,10 +132,8 @@ def _retire_replay_intent(repo, s3ops, row: dict) -> None:
     from .object_transfers import abort_multipart_session
 
     abort_multipart_session(repo, s3ops, row)
-    try:
+    with contextlib.suppress(Exception):
         s3ops.delete_object(Bucket=row["bucket"], Key=row["object_key"])
-    except Exception:
-        pass
     repo.set_status(
         row["id"], "expired",
         failure_kind="expired",

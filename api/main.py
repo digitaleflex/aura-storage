@@ -920,6 +920,8 @@ from .routes_public_profile import router as public_profile_router  # noqa: E402
 app.include_router(public_profile_router)
 from .routes_public_library import router as public_library_router  # noqa: E402
 app.include_router(public_library_router)
+from .routes_public_pages import router as public_pages_router  # noqa: E402
+app.include_router(public_pages_router)
 from .routes_bookmarks_playlists import router as bookmarks_playlists_router  # noqa: E402
 app.include_router(bookmarks_playlists_router)
 from .routes_admin import router as admin_router  # noqa: E402
