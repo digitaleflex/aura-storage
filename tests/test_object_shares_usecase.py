@@ -336,8 +336,9 @@ def test_redeem_object_share_denies_premium_quota_and_exhausted():
         token_factory=lambda: premium_token,
     )
     # Simulate published object gating path by setting published_at.
+    ph = "%s" if "psycopg" in type(main.repo.conn).__module__ else "?"
     main.repo.conn.execute(
-        "UPDATE objects SET published_at = ? WHERE id = ?",
+        f"UPDATE objects SET published_at = {ph} WHERE id = {ph}",
         (10, row["id"]),
     )
     main.repo.conn.commit()
@@ -351,7 +352,8 @@ def test_redeem_object_share_denies_premium_quota_and_exhausted():
     assert (exc.value.reason, exc.value.share_id) == ("premium_required", premium_share["id"])
 
     # reset published_at for next checks
-    main.repo.conn.execute("UPDATE objects SET published_at = NULL WHERE id = ?", (row["id"],))
+    ph = "%s" if "psycopg" in type(main.repo.conn).__module__ else "?"
+    main.repo.conn.execute(f"UPDATE objects SET published_at = NULL WHERE id = {ph}", (row["id"],))
     main.repo.conn.commit()
 
     quota_token = shares.new_token()
