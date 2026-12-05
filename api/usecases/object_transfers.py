@@ -22,6 +22,14 @@ DUPLICATE_SCAN_PAGE = 1000
 DUPLICATE_SCAN_CAP = 20000
 
 
+def _duplicate_scan_page() -> int:
+    try:
+        from api import main as _main
+        return int(getattr(_main, "_DUPLICATE_SCAN_PAGE", DUPLICATE_SCAN_PAGE))
+    except Exception:
+        return DUPLICATE_SCAN_PAGE
+
+
 class ObjectNotFoundError(LookupError):
     """The object does not exist in the caller scope."""
 
@@ -113,10 +121,10 @@ def resolve_duplicate_scan_paths(
 def list_duplicate_scan_objects(repo, *, scope: dict, folder_filter: str) -> list[dict]:
     """All available objects in one destination, paged with a hard cap."""
     rows: list[dict] = []
-    for offset in range(0, DUPLICATE_SCAN_CAP, DUPLICATE_SCAN_PAGE):
+    for offset in range(0, DUPLICATE_SCAN_CAP, _duplicate_scan_page()):
         page = repo.list_objects(
             **scope, folder_id=folder_filter, status="available",
-            limit=DUPLICATE_SCAN_PAGE, offset=offset,
+            limit=_duplicate_scan_page(), offset=offset,
             sort="created_at", order="asc",
         )
         rows.extend(
@@ -128,7 +136,7 @@ def list_duplicate_scan_objects(repo, *, scope: dict, folder_filter: str) -> lis
             }
             for row in page
         )
-        if len(page) < DUPLICATE_SCAN_PAGE:
+        if len(page) < _duplicate_scan_page():
             break
     return rows
 

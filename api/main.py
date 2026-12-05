@@ -59,6 +59,8 @@ from .transfer import (
 
 from .app_factory import create_app
 
+_DUPLICATE_SCAN_PAGE = 1000  # compat: monkeypatched by tests
+
 app = create_app()
 
 # `GET /api/v1/objects/tags` must be registered before the dynamic

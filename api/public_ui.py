@@ -174,9 +174,10 @@ def category_theme_nav(
             label = public_facets.facet_label("category", value)
             count = int(option.get("count") or 0)
             icon = public_classification.CATEGORY_ICONS.get(value, "tag")
+            active = active_facets.get("category") == value
             chips.append(
                 f'<a class="cat-chip facet-chip" href="{ESC(href(categorie=value, page=None))}" '
-                f'aria-pressed="{str(active_facets.get("category") == value).lower()}">'
+                f'aria-pressed="{str(active).lower()}"{" aria-current=\"page\"" if active else ""}>'
                 f'<span class="facet-icon">{_nav_icon(icon)}</span><span>{ESC(label)}</span>'
                 f'<small>{count}</small></a>'
             )

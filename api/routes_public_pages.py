@@ -11,20 +11,20 @@ from html import escape as html_escape
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 
-from . import main
-from . import magic_link, portal_search, public_book, public_facets, public_ui
+from . import magic_link, portal_search, public_facets
 from .audit import set_request_principal
 from .transfer import AVAILABLE
 
 router = APIRouter()
 
-# Ensure names exist on main for monkeypatch compatibility (no-op if already set).
-for _n, _v in {
-    "public_book": public_book,
-    "public_ui": public_ui,
-}.items():
-    if not hasattr(main, _n):
-        setattr(main, _n, _v)
+
+class _MainProxy:
+    def __getattr__(self, name):
+        from . import main as _main
+        return getattr(_main, name)
+
+
+main = _MainProxy()
 
 @router.get("/sw.js")
 def portal_service_worker(request: Request):

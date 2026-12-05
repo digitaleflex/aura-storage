@@ -16,11 +16,35 @@ from .. import ids
 from ..audit import prune_audit_log, query_audit_log, recent_error_events
 from ..lifecycle import (
     purge_transfer_history,
-    reconcile_pending,
-    reconcile_reverse,
-    reconcile_terminal,
-    resume_purges,
+    reconcile_pending as _reconcile_pending,
+    reconcile_reverse as _reconcile_reverse,
+    reconcile_terminal as _reconcile_terminal,
+    resume_purges as _resume_purges,
 )
+
+
+def _main_attr(name, default):
+    try:
+        from api import main as _main
+        return getattr(_main, name, default)
+    except Exception:
+        return default
+
+
+def reconcile_pending(*a, **kw):
+    return _main_attr("reconcile_pending", _reconcile_pending)(*a, **kw)
+
+
+def reconcile_reverse(*a, **kw):
+    return _main_attr("reconcile_reverse", _reconcile_reverse)(*a, **kw)
+
+
+def reconcile_terminal(*a, **kw):
+    return _main_attr("reconcile_terminal", _reconcile_terminal)(*a, **kw)
+
+
+def resume_purges(*a, **kw):
+    return _main_attr("resume_purges", _resume_purges)(*a, **kw)
 from ..reconciler import last_sweep
 from ..s3 import ObjectTooLarge, stream_sha256
 from ..scrubber import scrub_run
