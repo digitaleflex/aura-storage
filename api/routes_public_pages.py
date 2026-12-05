@@ -12,9 +12,8 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 
 from . import main
-from . import magic_link, portal_recommendations, portal_search, public_book, public_facets, public_ui
-from .audit import audit_event, set_request_principal
-from .authz import authenticate_public
+from . import magic_link, portal_search, public_book, public_facets, public_ui
+from .audit import set_request_principal
 from .transfer import AVAILABLE
 
 router = APIRouter()
@@ -278,7 +277,7 @@ def public_preview(oid: str, request: Request):
             Bucket=row["bucket"], Key=row["object_key"], Range=f"bytes=0-{length - 1}",
         )["Body"]
     except Exception:
-        raise HTTPException(status_code=404, detail="not found")
+        raise HTTPException(status_code=404, detail="not found") from None
     main._record_object_event(oid, length, "view")
     return StreamingResponse(
         body.iter_chunks(64 * 1024), media_type="audio/mpeg",
