@@ -52,6 +52,13 @@ def _admin_headers():
     return c, {"X-CSRF-Token": r.json()["csrf_token"]}
 
 
+def _user(prefix: str = "u") -> str:
+    name = f"{prefix}-{uuid.uuid4().hex[:10]}"
+    main.repo.create_user(name, "x" * 60, role="public")
+    row = main.repo.get_user_by_name(name)
+    return str(row["id"])
+
+
 def _published_book(name: str = "Auteur - Titre.mp3") -> str:
     c, headers = _admin_headers()
     r = c.post(
@@ -64,8 +71,9 @@ def _published_book(name: str = "Auteur - Titre.mp3") -> str:
     main.repo.mark_available(
         oid, 123, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     )
+    ph = "%s" if "psycopg" in type(main.repo.conn).__module__ else "?"
     main.repo.conn.execute(
-        "UPDATE objects SET published_at = ?, public_slug = ?, duration_seconds = 600 WHERE id = ?",
+        f"UPDATE objects SET published_at = {ph}, public_slug = {ph}, duration_seconds = 600 WHERE id = {ph}",
         (int(time.time()), f"slug-{oid[:8]}", oid),
     )
     main.repo.conn.commit()
@@ -73,7 +81,7 @@ def _published_book(name: str = "Auteur - Titre.mp3") -> str:
 
 
 def test_bookmarks_require_published_book_and_enforce_limit_and_sanitization():
-    user_id = str(uuid.uuid4())
+    user_id = _user()
     missing = str(uuid.uuid4())
     with pytest.raises(PublishedBookNotFoundError):
         list_bookmarks(main.repo, user_id=user_id, object_id=missing)
@@ -124,8 +132,8 @@ def test_bookmarks_require_published_book_and_enforce_limit_and_sanitization():
 
 
 def test_playlists_validate_name_scope_and_items():
-    owner = str(uuid.uuid4())
-    other = str(uuid.uuid4())
+    owner = _user('owner')
+    other = _user('other')
     oid = _published_book("A - B.mp3")
 
     with pytest.raises(PlaylistValidationError):
@@ -164,7 +172,7 @@ def test_playlists_validate_name_scope_and_items():
 
 
 def test_playlist_form_helpers_match_nojs_contract():
-    owner = str(uuid.uuid4())
+    owner = _user('owner')
     create_playlist_form(main.repo, user_id=owner, name="   ", now=1)
     assert main.repo.list_listen_playlists(owner) == []
 
