@@ -100,7 +100,11 @@ class Repository:
         try:
             yield conn
         except BaseException:
-            self.pool.putconn(conn, close=True)
+            try:
+                conn.close()
+            except Exception:
+                pass
+            self.pool.putconn(conn)
             raise
         else:
             self.pool.putconn(conn)
