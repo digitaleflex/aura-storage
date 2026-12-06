@@ -400,6 +400,8 @@ CREATE TABLE IF NOT EXISTS listen_progress (
   object_id TEXT NOT NULL REFERENCES objects(id),
   position_seconds REAL NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL,
+  finished_at INTEGER,
+  dismissed_at INTEGER,
   PRIMARY KEY (user_id, object_id)
 );
 CREATE INDEX IF NOT EXISTS idx_listen_progress_user

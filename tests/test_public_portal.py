@@ -1690,3 +1690,53 @@ def test_only_a_small_pack_is_presented_as_a_series():
     assert "Tome " not in page and "sur 13" not in page
     assert "Avant de continuer" not in page
     assert "Bibliothèque audio" not in page
+
+
+def test_progress_actions_finish_restart_dismiss_and_undismiss():
+    """#440: no-JS actions on "En cours" are CSRF-protected and idempotent."""
+    _published_pack()
+    c = _sign_in(TestClient(main.app))
+    csrf = c.get("/api/public/me").json()["csrf_token"]
+    item = c.get("/api/public/library").json()["collections"][0]["items"][0]
+    oid = item["id"]
+
+    r = c.post("/api/public/progress", json={"object_id": oid, "position_seconds": 42},
+               headers={"X-CSRF-Token": csrf})
+    assert r.status_code == 200
+    dash = c.get("/api/public/me/dashboard").json()
+    assert dash["resume"]["object_id"] == oid
+    assert any(i["object_id"] == oid for i in dash["in_progress"])
+
+    # CSRF is required for form posts.
+    assert c.post(f"/api/public/progress/{oid}/dismiss", data={}).status_code == 403
+
+    r = c.post(f"/api/public/progress/{oid}/dismiss", data={"csrf_token": csrf},
+               headers={"Accept": "application/json"}, follow_redirects=False)
+    assert r.status_code == 200 and r.json()["ok"] is True
+    assert all(i["object_id"] != oid for i in c.get("/api/public/me/dashboard").json().get("in_progress", []))
+
+    # Listening again brings it back.
+    c.post("/api/public/progress", json={"object_id": oid, "position_seconds": 43},
+           headers={"X-CSRF-Token": csrf})
+    assert c.get("/api/public/me/dashboard").json()["resume"]["object_id"] == oid
+
+    # Finish removes it from resume/in-progress.
+    r = c.post(f"/api/public/progress/{oid}/finish", data={"csrf_token": csrf},
+               follow_redirects=False)
+    assert r.status_code == 303
+    assert r.headers["location"].startswith("/profil")
+    assert all(i["object_id"] != oid for i in c.get("/api/public/me/dashboard").json().get("in_progress", []))
+
+    # Restart clears position and finished state, idempotent.
+    r = c.post(f"/api/public/progress/{oid}/restart", data={"csrf_token": csrf},
+               headers={"Accept": "application/json"})
+    assert r.status_code == 200
+    assert c.get("/api/public/progress", params={"object_id": oid}).json()["position_seconds"] == 0
+    assert c.post(f"/api/public/progress/{oid}/restart", data={"csrf_token": csrf},
+                  follow_redirects=False).status_code == 303
+
+    # Unknown object is a 404.
+    assert c.post(f"/api/public/progress/{uuid.uuid4()}/finish",
+                  data={"csrf_token": csrf}).status_code == 404
+    # Anonymous is a 401.
+    assert TestClient(main.app).post(f"/api/public/progress/{oid}/finish").status_code == 401

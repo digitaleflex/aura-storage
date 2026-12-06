@@ -28,8 +28,12 @@ def _week_start(day):
     return day - timedelta(days=day.weekday())
 
 
-def _is_finished(position_seconds: float, duration_seconds: float | None) -> bool:
-    # Fallback rule until #440 delivers explicit finished/hidden state.
+def is_listen_finished(
+    position_seconds: float, duration_seconds: float | None, finished_at: int | None = None,
+) -> bool:
+    """Single "terminé" rule (#440): explicit finish or 90% of the duration."""
+    if finished_at:
+        return True
     dur = float(duration_seconds or 0)
     pos = max(0.0, float(position_seconds or 0))
     return dur > 0 and pos >= 0.9 * dur
@@ -76,6 +80,7 @@ def _resume_item(row: dict, chapters: list[dict] | None = None) -> dict:
         "cover_key": row.get("cover_key") or "",
         "position_seconds": int(pos),
         "duration_seconds": int(dur),
+        "updated_at": int(row.get("updated_at") or 0),
         "percent": percent,
         "remaining_seconds": remaining,
         "chapter": _chapter_at(chapters or [], pos),
@@ -108,10 +113,12 @@ def listen_dashboard(repo, *, user_id: str, now: int, tz: str = "Europe/Paris") 
     list_progress = getattr(repo, "list_listen_progress", None)
     if callable(list_progress):
         in_progress_rows = []
-        for row in list_progress(user_id, 12):
+        for row in list_progress(user_id, 50):
             pos = float(row.get("position_seconds") or 0)
             dur = float(row.get("duration_seconds") or 0)
-            if pos <= 0 or _is_finished(pos, dur):
+            if row.get("dismissed_at"):
+                continue
+            if pos <= 0 or is_listen_finished(pos, dur, row.get("finished_at")):
                 continue
             in_progress_rows.append(row)
         if in_progress_rows:
@@ -123,9 +130,9 @@ def listen_dashboard(repo, *, user_id: str, now: int, tz: str = "Europe/Paris") 
                 except Exception:
                     chapters = []
             in_progress = [_resume_item(in_progress_rows[0], chapters)]
-            for row in in_progress_rows[1:3]:
-                in_progress.append(_resume_item(row))
+            in_progress.extend(_resume_item(row) for row in in_progress_rows[1:])
             out["resume"] = in_progress[0]
+            out["in_progress"] = in_progress
             out["in_progress_count"] = len(in_progress_rows)
             out["in_progress_others"] = in_progress[1:3]
     return out
