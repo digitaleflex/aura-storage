@@ -625,10 +625,21 @@
   setPlayState(false);
   if(best >= 0) selectTrack(best, false);
   // ?lecture=<id du livre> (lien « Écouter le livre » d'une page livre) : lance ce livre.
-  var wanted = new URLSearchParams(window.location.search).get('lecture');
+  var params = new URLSearchParams(window.location.search);
+  var wanted = params.get('lecture');
+  var wantedT = parseFloat(params.get('t') || '');
   if(wanted){
     for(var w = 0; w < tracks.length; w++){
-      if(tracks[w].dataset.objectId === wanted){ play(w); break; }
+      if(tracks[w].dataset.objectId === wanted){
+        if(Number.isFinite(wantedT) && wantedT >= 0){
+          var dur = parseFloat(tracks[w].dataset.duration || '0') || 0;
+          var t = wantedT;
+          if(dur > 0) t = Math.min(dur, t);
+          tracks[w].dataset.progress = String(t);
+        }
+        play(w);
+        break;
+      }
     }
   }
 

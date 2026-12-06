@@ -574,7 +574,7 @@ def profile_page(
         percent = int(resume.get("percent") or 0)
         remaining = int(resume.get("remaining_seconds") or 0)
         oid = str(resume.get("object_id") or "")
-        href = f"/?lecture={ESC(oid)}" if oid else "/"
+        href = f"/?lecture={ESC(oid)}&t={pos}" if oid else "/"
         cover = ""
         if resume.get("cover_key") and oid:
             cover = f'<img class="resume-cover" src="/covers/{ESC(oid)}.jpg" alt="" loading="lazy" decoding="async">'
@@ -598,6 +598,7 @@ def profile_page(
             '<div class="resume-main">',
             f'<h2 id="resume-title">{ESC(str(resume.get("title") or "Livre audio"))}</h2>',
             f'<p class="fine">{ESC(str(resume.get("author") or ""))}</p>' if resume.get("author") else '',
+            (f'<p class="fine">Chapitre {int((resume.get("chapter") or {}).get("index") or 0)} · {ESC(str((resume.get("chapter") or {}).get("title") or ""))}</p>' if resume.get("chapter") else ''),
             f'<p class="fine">Arrêté à {_duration_text(pos)}</p>',
             f'<div class="resume-progress" role="progressbar" aria-label="Progression d’écoute" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percent}"><span style="width:{percent}%"></span></div>',
             f'<p class="fine">{percent} % écoutés · encore {_duration_text(remaining)}</p>' if dur > 0 else '',
