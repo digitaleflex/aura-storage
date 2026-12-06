@@ -11,7 +11,7 @@ from html import escape as html_escape
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 
-from . import magic_link, portal_search, public_facets
+from . import magic_link, portal_search, public_facets, public_info
 from .audit import set_request_principal
 from .transfer import AVAILABLE
 
@@ -303,13 +303,35 @@ def public_preview(oid: str, request: Request):
     )
 
 
+def _info_route(path: str):
+    def handler(request: Request):
+        if not main._public_host_ok(request) or not main.settings.public_domain:
+            raise HTTPException(status_code=404, detail="not found")
+        if path == "/mentions-legales" and not public_info.legal_notice_available():
+            raise HTTPException(status_code=404, detail="not found")
+        principal = main._optional_public_principal(request)
+        return HTMLResponse(
+            public_info.info_page(path, principal),
+            headers=main._public_profile_headers(indexable=principal is None),
+        )
+
+    handler.__name__ = "public_info_" + path.strip("/").replace("-", "_")
+    return handler
+
+
+for _path, _title, _label in public_info.PAGES:
+    router.add_api_route(_path, _info_route(_path), methods=["GET"], response_class=HTMLResponse,
+                         summary=_title)
+
+
 @router.get("/robots.txt")
 def public_robots(request: Request):
     if not main._public_host_ok(request) or not main.settings.public_domain:
         raise HTTPException(status_code=404, detail="not found")
     lines = ["User-agent: *"]
     if main.settings.public_browse:
-        lines += ["Allow: /$", "Allow: /livre/", "Disallow: /",
+        lines += ["Allow: /$", "Allow: /livre/", "Allow: /aide$", "Allow: /confidentialite$",
+                  "Allow: /conditions$", "Allow: /mentions-legales$", "Disallow: /",
                   f"Sitemap: {main._public_base_url()}/sitemap.xml"]
     else:
         lines.append("Disallow: /")
@@ -323,6 +345,8 @@ def public_sitemap(request: Request):
         raise HTTPException(status_code=404, detail="not found")
     base = main._public_base_url()
     urls = [f"{base}/"] + [
+        f"{base}{path}" for path, _label in public_info.footer_links()
+    ] + [
         f"{base}/livre/{i['id']}" for col in main._public_catalog() for i in col["items"]
     ]
     xml = (

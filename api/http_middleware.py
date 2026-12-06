@@ -14,7 +14,10 @@ def _incoming_request_id(request: Request) -> str:
 
 # Public HTML pages declared as GET only. FastAPI answers 405 to a HEAD on
 # them, which link checkers, uptime probes and social previews send first.
-_HEAD_AS_GET_EXACT = frozenset({"/", "/hors-ligne", "/profil", "/sitemap.xml", "/robots.txt", "/sw.js"})
+_HEAD_AS_GET_EXACT = frozenset({
+    "/", "/hors-ligne", "/profil", "/sitemap.xml", "/robots.txt", "/sw.js",
+    "/aide", "/confidentialite", "/conditions", "/mentions-legales",
+})
 _HEAD_AS_GET_PREFIXES = ("/livre/", "/portal-assets/")
 
 

@@ -383,6 +383,12 @@ def search_section(
     ])
 
 
+def _info_links() -> list[tuple[str, str]]:
+    from .public_info import footer_links  # public_info imports this module
+
+    return footer_links()
+
+
 def site_footer(principal: dict | None = None) -> str:
     account = ""
     if principal:
@@ -402,6 +408,9 @@ def site_footer(principal: dict | None = None) -> str:
         '<nav class="foot-links" aria-label="Liens de pied de page">',
         account,
         '<a href="/#tous">La collection</a></nav>',
+        '<nav class="foot-links foot-info" aria-label="Informations">',
+        "".join(f'<a href="{href}">{ESC(label)}</a>' for href, label in _info_links()),
+        '</nav>',
         '<p class="foot-legal">AURA · Écoute privée.</p>',
         '</div></footer>',
     ])

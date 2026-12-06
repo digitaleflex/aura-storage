@@ -435,3 +435,14 @@ L'opérateur doit s'assurer des droits de diffusion des œuvres avant publicatio
 tests/test_compose_traefik_wiring.py` vérifient l'authentification, la parité
 SQLite/PostgreSQL des nouvelles méthodes et le routage Traefik. Les appels
 Google sont simulés : aucun test n'accède au réseau.
+
+## Pages d'information
+
+| Page | Contenu | Publication |
+| --- | --- | --- |
+| `/aide` | Écoute, connexion, reprise, favoris et listes, hors connexion, suppression du compte | Toujours |
+| `/confidentialite` | Données enregistrées, durées de conservation, cookies, services tiers, droits RGPD | Toujours |
+| `/conditions` | Conditions d'utilisation | Toujours |
+| `/mentions-legales` | Éditeur, adresse, directeur de la publication, hébergeur, contact | Seulement si `AURA_LEGAL_PUBLISHER` est renseigné |
+
+Les textes sont générés par `api/public_info.py` à partir de la configuration réelle (durée de session, rétention des événements d'écoute et des journaux, durée de l'extrait). Ils décrivent ce que fait le code : en cas de changement de comportement (cookie, rétention, suppression du compte), il faut mettre ces pages à jour dans le même changement. Elles sont liées depuis le pied de page, présentes dans le sitemap et autorisées dans `robots.txt`. Les variables sont décrites dans `docs/ENVIRONMENT-CONFIGURATION.md`.

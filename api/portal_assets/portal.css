@@ -554,6 +554,26 @@ dialog input,dialog textarea{width:100%;padding:12px 14px;border:1.5px solid tra
 .site-foot .foot-links a:hover{color:var(--craie)}
 .site-foot .foot-logout{display:inline-flex}
 .site-foot .foot-legal{width:100%;max-width:60ch;margin-top:28px;padding-top:16px;border-top:1px solid var(--graphite);font-size:13px}
+.site-foot .foot-info{gap:20px;font-size:14px}
+
+/* Pages d'information (/aide, /confidentialite, /conditions, /mentions-legales) */
+.info-page .prose{max-width:68ch;padding-bottom:56px;color:var(--craie);font-size:16px;line-height:1.7}
+.prose section{padding:28px 0;border-top:1px solid var(--graphite)}
+.prose section:first-child{border-top:0;padding-top:8px}
+.prose h2{font-family:var(--display);font-weight:800;font-size:clamp(22px,2.4vw,28px);letter-spacing:-0.02em;margin:0 0 12px}
+.prose p{margin:0 0 12px;color:var(--brume)}
+.prose strong{color:var(--craie);font-weight:600}
+.prose ul{margin:0 0 12px;padding-left:1.2em;color:var(--brume)}
+.prose li{margin:6px 0}
+.prose li::marker{color:var(--aurore)}
+.prose a{color:var(--aurore-pale);text-underline-offset:3px}
+.prose a:hover{color:var(--craie)}
+.prose code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.9em;padding:2px 6px;border-radius:6px;background:var(--graphite);color:var(--craie)}
+.prose .legal-list{display:grid;gap:14px;margin:0}
+.prose .legal-list div{display:grid;grid-template-columns:minmax(0,14rem) 1fr;gap:16px;padding:14px 16px;border-radius:12px;background:var(--encre)}
+.prose .legal-list dt{color:var(--brume);font-size:14px}
+.prose .legal-list dd{margin:0;color:var(--craie)}
+@media (max-width:640px){.prose .legal-list div{grid-template-columns:1fr;gap:4px}}
 
 /* ---- Hors connexion ---------------------------------------------------- */
 .track-button[data-offline] .track-duration::after{content:" ⤓";color:var(--aurore)}
