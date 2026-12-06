@@ -122,3 +122,19 @@ def test_listen_dashboard_omits_resume_when_finished():
     ]
     dash = listen_dashboard(repo, user_id="u1", now=_ts(2026, 6, 7, 12, 0), tz="Europe/Paris")
     assert "resume" not in dash
+
+
+def test_goal_percent_and_reached_in_dashboard():
+    class GoalRepo(FakeRepo):
+        def get_listen_goal(self, user_id, week_start):
+            return 60
+
+    repo = GoalRepo([(_ts(2026, 6, 3, 10, 0), 3600)])
+    dash = listen_dashboard(repo, user_id="u1", now=_ts(2026, 6, 3, 12, 0))
+    assert dash["goal"] == {
+        "minutes": 60, "listened_seconds": 3600, "percent": 100, "reached": True,
+    }
+    repo.rows = [(_ts(2026, 6, 3, 10, 0), 1800)]
+    dash = listen_dashboard(repo, user_id="u1", now=_ts(2026, 6, 3, 12, 0))
+    assert dash["goal"]["percent"] == 50
+    assert dash["goal"]["reached"] is False

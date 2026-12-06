@@ -1778,3 +1778,39 @@ def test_library_finished_and_favorites_tabs():
     page = c.get("/profil").text
     assert 'role="tablist"' in page
     assert "Terminés" in page and "Favoris" in page
+
+
+def test_weekly_goal_api_form_and_history():
+    """#442: goal is stored per local week and exposed in the dashboard."""
+    _published_pack()
+    c = _sign_in(TestClient(main.app))
+    csrf = c.get("/api/public/me").json()["csrf_token"]
+    hdr = {"X-CSRF-Token": csrf}
+
+    assert c.put("/api/public/me/goal", json={"minutes": 120}).status_code == 403
+    r = c.put("/api/public/me/goal", json={"minutes": 120}, headers=hdr)
+    assert r.status_code == 200 and r.json()["goal"]["minutes"] == 120
+    assert c.get("/api/public/me/dashboard").json()["goal"]["minutes"] == 120
+    assert c.put("/api/public/me/goal", json={"minutes": 45}, headers=hdr).status_code == 422
+
+    # No-JS form, including "no goal".
+    assert c.post("/profil/objectif", data={"csrf_token": csrf, "minutes": "30"},
+                  follow_redirects=False).status_code == 303
+    assert c.get("/api/public/me/dashboard").json()["goal"]["minutes"] == 30
+    assert c.post("/profil/objectif", data={"csrf_token": csrf, "minutes": "0"},
+                  follow_redirects=False).status_code == 303
+    assert c.get("/api/public/me/dashboard").json()["goal"]["minutes"] is None
+    assert c.post("/profil/objectif", data={"csrf_token": csrf, "minutes": "45"},
+                  follow_redirects=False).status_code == 422
+
+    # Goal history: changing this week's goal does not rewrite past weeks.
+    uid = c.get("/api/public/me").json()["id"]
+    main.repo.set_listen_goal(uid, "2026-01-05", 60, 1)
+    main.repo.set_listen_goal(uid, "2026-01-12", 120, 2)
+    assert main.repo.get_listen_goal(uid, "2026-01-11") == 60
+    assert main.repo.get_listen_goal(uid, "2026-01-12") == 120
+    assert main.repo.get_listen_goal(uid, "2026-02-01") == 120
+
+    page = c.get("/profil").text
+    assert 'id="progres"' in page and "Objectif de la semaine" in page
+    assert 'role="radiogroup"' in page

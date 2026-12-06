@@ -516,6 +516,25 @@ body.full-player .mobile-nav{display:none}
 .listen-subnav a:hover{border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.06)}
 .inline-link{color:var(--craie);text-decoration:underline;text-underline-offset:3px}
 .listen-subtitle{margin:18px 0 8px;font-size:18px}
+.goal-block{margin:14px 0 18px;padding:14px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02)}
+.goal-layout{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.goal-ring{width:132px;height:132px;flex:none}
+.goal-ring circle{fill:none;stroke-width:9}
+.goal-ring .goal-ring-bg{stroke:rgba(255,255,255,.1)}
+.goal-ring .goal-ring-fg{stroke:var(--craie);stroke-linecap:round;transform:rotate(-90deg);transform-origin:60px 60px}
+.goal-ring .goal-ring-fg.is-reached{stroke:#6ee7a8}
+.goal-ring-value{fill:var(--craie);font-size:17px;font-weight:700;font-family:var(--display)}
+.goal-ring-label{fill:var(--brume);font-size:12px}
+.goal-main{flex:1 1 240px;min-width:0}
+.goal-caption{margin:0 0 8px}
+.goal-empty{margin:0 0 10px;color:var(--craie);font-family:var(--display);font-size:17px}
+.goal-chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+.goal-chip{position:relative;display:inline-flex}
+.goal-chip input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+.goal-chip span{display:inline-flex;align-items:center;min-height:38px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);font-size:13.5px;color:var(--brume)}
+.goal-chip input:checked + span{background:var(--craie);color:var(--encre);border-color:var(--craie)}
+.goal-chip input:focus-visible + span{outline:2px solid var(--craie);outline-offset:2px}
+@media (max-width:640px){.goal-ring{width:116px;height:116px}.goal-layout{gap:12px}.goal-save{width:100%}}
 .library-tabs .tablist{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
 .library-tabs .tab{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);color:var(--brume);text-decoration:none;font-size:14px;background:transparent}
 .library-tabs .tab[aria-selected="true"]{background:var(--craie);color:var(--encre);border-color:var(--craie)}

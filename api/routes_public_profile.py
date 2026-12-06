@@ -10,7 +10,7 @@ from .audit import audit_event
 from .authz import authenticate_public, require_public
 from .config import settings
 from .normalizers import clean_display_name
-from .schemas.portal import PublicProfilePatch
+from .schemas.portal import GOAL_CHOICES, ListenGoalIn, PublicProfilePatch
 from .store import repo
 from .usecases.listen_dashboard import listen_dashboard
 from .usecases.public_profile import (
@@ -106,6 +106,39 @@ def public_stats(principal: dict = Depends(require_public)):
 @router.get("/api/public/me/dashboard")
 def public_dashboard(principal: dict = Depends(require_public)):
     return JSONResponse(_dashboard_for(principal), headers={"Cache-Control": "no-store"})
+
+
+def _current_week_start() -> str:
+    from datetime import UTC, datetime, timedelta
+    from zoneinfo import ZoneInfo
+    now = datetime.fromtimestamp(int(time.time()), tz=UTC).astimezone(ZoneInfo("Europe/Paris"))
+    return (now.date() - timedelta(days=now.weekday())).isoformat()
+
+
+def _save_goal(principal: dict, minutes: int | None) -> dict:
+    repo.set_listen_goal(principal["id"], _current_week_start(), minutes, int(time.time()))
+    return _dashboard_for(principal).get("goal") or {}
+
+
+@router.put("/api/public/me/goal")
+def public_goal_update(body: ListenGoalIn, principal: dict = Depends(require_public)):
+    return {"goal": _save_goal(principal, body.minutes)}
+
+
+@router.post("/profil/objectif")
+async def public_goal_form(request: Request, principal: dict = Depends(require_public)):
+    """No-JavaScript goal form (#442)."""
+    from .public_portal import _public_host_ok
+
+    if not _public_host_ok(request):
+        raise HTTPException(status_code=404, detail="not found")
+    form = await request.form()
+    raw = str(form.get("minutes") or "").strip()
+    if raw not in {"", "0", "none"} | {str(value) for value in GOAL_CHOICES}:
+        raise HTTPException(status_code=422, detail="invalid goal")
+    minutes = int(raw) if raw.isdigit() and int(raw) in GOAL_CHOICES else None
+    _save_goal(principal, minutes)
+    return RedirectResponse("/profil#progres", status_code=303)
 
 
 @router.get("/profil", response_class=HTMLResponse)

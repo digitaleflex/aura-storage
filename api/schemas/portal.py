@@ -55,3 +55,19 @@ class PlaylistIn(BaseModel):
 class PublicProfilePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     display_name: str = Field(default="", max_length=120)
+
+
+GOAL_CHOICES = (30, 60, 120, 180, 300)
+
+
+class ListenGoalIn(BaseModel):
+    """Weekly listening goal (#442): one of the fixed choices, or null."""
+    model_config = ConfigDict(extra="forbid")
+    minutes: int | None = None
+
+    @field_validator("minutes")
+    @classmethod
+    def allowed(cls, value: int | None) -> int | None:
+        if value is not None and value not in GOAL_CHOICES:
+            raise ValueError("minutes must be 30, 60, 120, 180, 300 or null")
+        return value
