@@ -79,6 +79,12 @@ a.brand{text-decoration:none;color:var(--craie)}
   font-size:16px;font-weight:700;text-decoration:none;transition:background .15s ease}
 .google-button svg{width:20px;height:20px;flex:none}
 .google-button:hover{background:#FFFFFF}
+.secondary-link-button{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px;
+  border-radius:10px;border:1px solid var(--graphite-3);background:var(--encre);color:var(--craie);
+  font-weight:600;font-size:14px;text-decoration:none;transition:background .15s ease,border-color .15s ease,color .15s ease}
+.secondary-link-button:hover{background:var(--encre-2);border-color:var(--brume)}
+.secondary-link-button.subtle{background:transparent;color:var(--brume);border-color:transparent}
+.secondary-link-button.subtle:hover{color:var(--craie);background:var(--encre)}
 .text-button{background:none;border:0;padding:0 0 2px;border-bottom:1px solid var(--aurore);border-radius:0;
   color:var(--craie);cursor:pointer;text-decoration:none}
 .secondary-link,.link-plain,.back-link,.facet-clear,.carousel-all{color:var(--brume);font-size:14px;font-weight:600;
@@ -180,6 +186,13 @@ body.has-player .library{padding-bottom:200px}
   border-radius:var(--r-pill);background:var(--graphite);color:var(--craie);font-size:14px;text-decoration:none;cursor:pointer}
 .search-suggest a:hover,.search-suggest button:hover{background:var(--graphite-2)}
 .search-note{margin:16px 0;padding:12px 16px;border-radius:var(--r-card);background:var(--encre);font-size:14px;color:var(--brume)}
+.quick-chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+.quick-chip{display:inline-flex;align-items:center;min-height:38px;padding:0 14px;border-radius:999px;
+  border:1px solid var(--graphite-3);background:var(--encre);color:var(--craie);font-size:13px;font-weight:500;
+  text-decoration:none;white-space:nowrap}
+.quick-chip:hover{border-color:var(--aurore-pale);background:var(--encre-2)}
+@media (max-width:560px){.quick-chips{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px}
+  .quick-chip{flex:0 0 auto}}
 .search-clear,.search-submit-icon,.search-current,.search-heading,.search-suggestions{display:none}
 
 /* ---- Catégories, filtres ----------------------------------------------- */

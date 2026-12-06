@@ -134,6 +134,13 @@ def landing_page(
             + '</div><div class="hero-note"><p class="eyebrow">Le catalogue</p>'
               '<p>Un extrait gratuit sur chaque livre.</p></div></div>'
         )
+    total_hours = int(sum(float(i.get("duration_seconds") or 0) for i in items) // 3600)
+    stats = f'{len(items)} livres · {total_hours} h d\'écoute' if total_hours else f'{len(items)} livres audio'
+    featured = page_items[0] if page_items else (items[0] if items else None)
+    featured_cta = (
+        f'<a class="secondary-link-button" href="{ESC(book_path(featured))}">Écouter un extrait</a>'
+        if featured else ''
+    )
     parts = [
         page_head("AURA — Bibliothèque de livres audio", description, meta),
         '</head><body>', _SKIP_LINK, _brand_bar(None),
@@ -141,10 +148,11 @@ def landing_page(
         '<section class="welcome"><div class="hero-grid"><div class="hero-copy">',
         '<p class="kicker">La bibliothèque audio</p>',
         '<h1>Des histoires<br>qui vous <em>suivent</em>.</h1>',
-        f'<p class="lede">{len(items)} titres à découvrir. Un extrait gratuit sur chaque livre ; '
-        'votre compte Google suffit pour tout écouter et reprendre là où vous vous êtes arrêté.</p>',
+        f'<p class="lede">{stats}. Un extrait gratuit sur chaque livre, puis votre compte Google pour tout écouter et reprendre où vous vous êtes arrêté.</p>',
         '<div class="hero-actions welcome-actions"><a class="google-button" href="/api/public/auth/google">',
-        _GOOGLE, '<span>Continuer avec Google</span></a></div>',
+        _GOOGLE, '<span>Continuer avec Google</span></a>',
+        featured_cta,
+        '<a class="secondary-link-button subtle" href="#tous">Explorer le catalogue</a></div>',
         email_form() if with_email else '', '</div>', hero_figure, '</div></section>',
         category_nav,
         search_section(
@@ -153,6 +161,16 @@ def landing_page(
             result_count=len(items),
         ),
     ]
+    quick = [
+        ("Moins de 30 min", _href(page=None, duree_min=None, duree_max="30")),
+        ("30 min à 2 h", _href(page=None, duree_min="30", duree_max="120")),
+        ("Plus de 2 h", _href(page=None, duree_min="120", duree_max=None)),
+        ("Titre A–Z", _href(page=None, tri="titre")),
+    ]
+    parts.append('<div class="quick-chips" aria-label="Raccourcis de découverte">')
+    for label, href in quick:
+        parts.append(f'<a class="quick-chip" href="{ESC(href)}">{ESC(label)}</a>')
+    parts.append('</div>')
     facet_values = (
         active_facets.get("collection"), active_facets.get("category"),
         active_facets.get("theme"), active_facets.get("language"),

@@ -255,6 +255,12 @@ def carousel_shelves(items: list[dict], *, limit: int = 4) -> str:
     series = public_series.group_series(items, limit=limit)
     categories = public_series.group_categories(items, limit=limit)
     parts = []
+    short = [i for i in items if 0 < float(i.get("duration_seconds") or 0) <= 30 * 60]
+    if len(short) >= 4:
+        short = sorted(short, key=lambda i: float(i.get("duration_seconds") or 0))[:12]
+        parts.append(carousel_shelf({
+            "key": "duree:rapide", "label": "Écoutes rapides", "slug": "rapide", "items": short,
+        }, all_href="/?duree_max=30"))
     for shelf in series:
         parts.append(carousel_shelf(shelf, use_covers=True))
     for shelf in categories:
