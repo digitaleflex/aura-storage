@@ -1357,6 +1357,8 @@ body.full-player .mobile-nav { display:none; }
   }
   .carousel-title{font-size:15px}
   .carousel-author{font-size:13px}
+  .carousel-head{flex-wrap:wrap;align-items:flex-start;gap:10px}
+  .carousel-controls{margin-left:auto}
   .site-foot{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 }
 
