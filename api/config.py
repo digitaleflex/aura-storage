@@ -348,6 +348,9 @@ class Settings:
         "0", "false", "no", "off")
     # Free preview length for anonymous visitors (MP3 only); 0 disables it.
     public_preview_seconds: int = _int("AURA_PUBLIC_PREVIEW_SECONDS", 60)
+    # Book highlighted on the home page (#527 H1) until #485 configures it in
+    # the console: an object id, empty = no block.
+    public_book_of_month: str = os.environ.get("AURA_PUBLIC_BOOK_OF_MONTH", "").strip()
     # Append-only listening events (#320). Events older than this are pruned
     # when a visitor's stats are projected; the legacy position-based estimate
     # remains available for comparisons. Anonymised events keep aggregate value
