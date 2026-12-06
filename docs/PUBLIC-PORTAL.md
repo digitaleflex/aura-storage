@@ -12,7 +12,7 @@ Il ne donne **aucun** accès aux objets, dossiers ou routes d'administration.
 | Chemin (sur `PUBLIC_DOMAIN`) | Rôle |
 |---|---|
 | `GET /` | **anonyme** : vitrine du catalogue publié (recherche, filtre par auteur, bouton Google) ; **connecté** : catalogue avec lecteur `<audio>`. Avec `AURA_PUBLIC_BROWSE=0`, les anonymes voient seulement la page de connexion |
-| `GET /livre/{id}` | page d'un livre, lisible sans compte : jaquette typographique, durée, chapitres, extrait gratuit, partage (WhatsApp, copier le lien), balises Open Graph/Twitter et JSON-LD `Audiobook` |
+| `GET /livre/{id}` | page d'un livre, lisible sans compte : jaquette typographique, durée, chapitres, extrait gratuit, partage (WhatsApp, copier le lien), balises Open Graph/Twitter et JSON-LD `Audiobook`. Paramètre optionnel `?t=<secondes>` (entier borné à la durée) pour préparer une reprise. |
 | `GET /extrait/{id}` | extrait gratuit : **1 minute** d'un **MP3** publié, découpée côté serveur (`AURA_PUBLIC_PREVIEW_SECONDS`, 60 par défaut, 0 = désactivé), sans compte et sans téléchargement (`controlsList="nodownload"`, `Accept-Ranges: none`) |
 | `GET /sitemap.xml`, `GET /robots.txt` | référencement : accueil et pages livre uniquement |
 | `GET /api/public/auth/google` | démarre le flux Google (state + PKCE) |

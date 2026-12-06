@@ -255,6 +255,15 @@ def public_book_page(oid: str, request: Request):
     row = main._as_dict(main.repo.get_object_unscoped(oid) or {})
     if principal is not None:
         item["favorite"] = oid in main.repo.get_favorite_ids(principal["id"], [oid])
+    start_at = 0
+    raw_t = request.query_params.get("t")
+    if raw_t is not None:
+        try:
+            start_at = int(float(raw_t))
+        except (TypeError, ValueError):
+            start_at = 0
+    dur = float(item.get("duration_seconds") or 0)
+    start_at = max(0, min(int(dur), start_at)) if dur > 0 else max(0, start_at)
     return HTMLResponse(
         main.public_book.book_page(
             item, context_title, related, principal, base_url=main._public_base_url(),
@@ -263,6 +272,7 @@ def public_book_page(oid: str, request: Request):
             recap=recap,
             series_position=position + 1 if is_series else 0,
             series_total=len(col["items"]) if is_series else 0,
+            start_at=start_at,
         ),
         # The HTML contains the CSRF token and the visitor's favourite state:
         # only the anonymous version may be cached and indexed.
