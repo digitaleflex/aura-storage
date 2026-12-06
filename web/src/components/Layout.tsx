@@ -298,8 +298,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
             dans l'arbre d'accessibilité. */}
         <Link to="/" className="brand" aria-label="AURA Vault">
           <VaultMark />
-          <span className={sidebarCollapsed ? "brand-name-hidden" : undefined}>
-            AURA Vault
+          <span className={sidebarCollapsed ? "brand-name-hidden brand-word" : "brand-word"}>
+            aura <span className="brand-sub">vault</span>
           </span>
         </Link>
 
@@ -346,7 +346,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div className="mobile-drawer-head">
               <Link to="/" className="brand" onClick={() => closeMobile(false)}>
                 <VaultMark />
-                <span className="brand-name">AURA Vault</span>
+                <span className="brand-name brand-word">aura <span className="brand-sub">vault</span></span>
               </Link>
               <button
                 ref={drawerCloseRef}

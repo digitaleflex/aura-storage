@@ -45,13 +45,13 @@ def asset_url(name: str) -> str:
 def ESC(value):  # noqa: N802 - established template helper name
     return html.escape(str(value if value is not None else ""), quote=True)
 
+# Logo AURA (charte « Nuit & Aurore ») : disque Aurore, arc et point Nuit.
 _BRAND = (
-    '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" '
-    'stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" '
-    'aria-hidden="true">'
-    '<path d="M5 8.5h8.5a2 2 0 0 1 2 2V25H7a2 2 0 0 1-2-2V8.5Z"/>'
-    '<path d="M27 8.5h-8.5a2 2 0 0 0-2 2V25H25a2 2 0 0 0 2-2V8.5Z"/>'
-    '<path d="M11 14.5h3M18 14.5h3M11 18.5h3M18 18.5h3"/>'
+    '<svg viewBox="0 0 32 32" aria-hidden="true">'
+    '<circle cx="16" cy="16" r="15.5" fill="#FF7A45"/>'
+    '<path d="M8 20.6a8 8 0 0 1 16 0" fill="none" stroke="#0E0D12" '
+    'stroke-width="2.9" stroke-linecap="round"/>'
+    '<circle cx="16" cy="20.6" r="2.6" fill="#0E0D12"/>'
     '</svg>'
 )
 
@@ -71,9 +71,9 @@ _GOOGLE = (
 )
 
 # Installable app: manifest, icons and theme colour. The public portal is
-# deliberately light-only, so the address bar keeps the light brand colour.
+# dark by design (charte « Nuit & Aurore »): the address bar uses Nuit.
 _PWA_TAGS = (
-    '<meta name="theme-color" content="#F7F4ED">'
+    '<meta name="theme-color" content="#0E0D12">'
     '<link rel="manifest" href="' + asset_url("manifest.webmanifest") + '">'
     '<link rel="icon" href="' + asset_url("icon.svg") + '" type="image/svg+xml">'
     '<link rel="apple-touch-icon" href="' + asset_url("icon-192.png") + '">'
@@ -292,7 +292,7 @@ def site_header(active: str = "", principal: dict | None = None) -> str:
     )
     return "".join([
         '<header class="topbar"><a class="brand" href="/" aria-label="AURA, accueil">',
-        _BRAND, '<span class="word">AURA</span></a>',
+        _BRAND, '<span class="word">aura</span></a>',
         f'<nav class="site-nav" aria-label="Navigation principale">{nav}</nav>',
         '<div class="head-end">',
         '<a class="head-icon" href="/#recherche" aria-label="Rechercher">', _nav_icon("recherche"), '</a>',
@@ -398,7 +398,7 @@ def site_footer(principal: dict | None = None) -> str:
     return "".join([
         '<footer class="site-foot"><div class="foot-grid">',
         '<div class="foot-brand"><div class="brand">', _BRAND,
-        '<span class="word">AURA</span></div><p>Une bibliothèque à écouter.</p></div>',
+        '<span class="word">aura</span></div><p>Une bibliothèque à écouter.</p></div>',
         '<nav class="foot-links" aria-label="Liens de pied de page">',
         account,
         '<a href="/#tous">La collection</a></nav>',
@@ -467,7 +467,7 @@ def login_page(with_email: bool = False) -> str:
     return _head("AURA — Votre bibliothèque audio") + """
 <main class="stage" id="main">
   <div class="intro">
-    <div class="brand">""" + _BRAND + """<span class="word">AURA</span></div>
+    <div class="brand">""" + _BRAND + """<span class="word">aura</span></div>
     <p class="kicker">Bibliothèque audio privée</p>
     <h1>Votre bibliothèque,<br><span class="nowrap">à l'écoute.</span></h1>
     <p class="lede">Vos livres audio et vos enregistrements préférés, réunis au même
@@ -595,9 +595,10 @@ def _duration_text(seconds) -> str:
     return f"{secs} s"
 
 
-# Curated hues: the fallback stays in the AURA palette instead of cycling
-# through the whole colour wheel (which produced off-brand neon jackets).
-COVER_HUES = (28, 152, 205, 262)
+# Curated hues (charte « Nuit & Aurore »): deep navy, burgundy, teal, olive,
+# plum and umber fields that always carry light text. Kept in sync with
+# api/cover_jacket.COVER_HUES (a test asserts it).
+COVER_HUES = (215, 350, 175, 85, 265, 25)
 
 
 def cover_hue(label: str) -> int:

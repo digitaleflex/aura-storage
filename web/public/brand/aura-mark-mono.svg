@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="AURA Vault">
-  <!-- Version monochrome : une seule couleur courante (currentColor). -->
-  <path d="M32 14 L50 50 H41 L32 27 L23 50 H14 Z" fill="currentColor"/>
-  <rect x="19" y="38" width="26" height="4.6" rx="2.3" fill="currentColor"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="AURA"><mask id="aura-cut"><rect width="32" height="32" fill="#fff"/><path d="M8 20.6a8 8 0 0 1 16 0" fill="none" stroke="#000" stroke-width="2.9" stroke-linecap="round"/><circle cx="16" cy="20.6" r="2.6" fill="#000"/></mask><circle cx="16" cy="16" r="15.5" fill="currentColor" mask="url(#aura-cut)"/></svg>
