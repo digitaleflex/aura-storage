@@ -416,6 +416,10 @@ class Repository:
             (user_id, object_id),
         )]
 
+    def count_bookmarks(self, user_id: str) -> int:
+        row = self._one("SELECT COUNT(*) AS n FROM listen_bookmarks WHERE user_id = %s", (user_id,))
+        return int(row["n"]) if row else 0
+
     def add_bookmark(self, user_id: str, object_id: str, position: float, note: str,
                      now: int, limit: int) -> dict | None:
         """Store a bookmark; None when the visitor already has ``limit`` on this book."""

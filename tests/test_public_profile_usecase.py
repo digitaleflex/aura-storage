@@ -154,3 +154,41 @@ def test_public_listening_stats_aggregates_collections():
         {"title": "Série A", "started": 2, "total": 2},
     ]
     assert repo.last_totals_args == ("u1", 2000, 86400)
+
+
+def test_public_listening_stats_ignores_large_catalog_as_series():
+    repo = FakeRepo()
+    repo.progress = {"o1": 10.0}
+    repo.bookmarks = {}
+    repo.totals = {"listened_seconds": 0, "samples": 0}
+    # 40-item catalogue collection must NOT be treated as a series.
+    big = {"title": "Bibliothèque audio", "items": [{"id": f"o{i}", "duration_seconds": 100} for i in range(40)]}
+    big["items"][0]["id"] = "o1"
+    # 3-item real series should be treated as series.
+    small = {"title": "Saga", "items": [
+        {"id": "s1", "duration_seconds": 100},
+        {"id": "s2", "duration_seconds": 100},
+        {"id": "s3", "duration_seconds": 100},
+    ]}
+    repo.progress["s1"] = 5.0
+    stats = public_listening_stats(
+        repo, _principal(), collections=[big, small], now=0, retention_seconds=0,
+    )
+    assert stats["series_in_progress"] == [{"title": "Saga", "started": 1, "total": 3}]
+
+
+def test_public_listening_stats_uses_count_bookmarks_when_available():
+    class CountRepo(FakeRepo):
+        def __init__(self):
+            super().__init__()
+            self.count_calls = 0
+        def count_bookmarks(self, user_id):
+            self.count_calls += 1
+            return 7
+    repo = CountRepo()
+    stats = public_listening_stats(
+        repo, _principal(), collections=[{"title": "C", "items": [{"id": "o1", "duration_seconds": 10}]}],
+        now=0, retention_seconds=0,
+    )
+    assert stats["bookmarks"] == 7
+    assert repo.count_calls == 1

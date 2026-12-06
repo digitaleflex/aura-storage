@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from ..normalizers import clean_display_name as normalize_display_name
+from ..public_catalog_rules import MAX_PACK_AS_SERIES
 
 
 def public_me_payload(
@@ -89,7 +90,11 @@ def public_listening_stats(
         and positions[item["id"]] >= 0.9 * float(item["duration_seconds"])
     )
     favourites = [item for item in items if item.get("favorite")]
-    bookmarks = sum(len(repo.list_bookmarks(principal["id"], item["id"])) for item in items)
+    count_bookmarks = getattr(repo, "count_bookmarks", None)
+    if callable(count_bookmarks):
+        bookmarks = int(count_bookmarks(principal["id"]))
+    else:
+        bookmarks = sum(len(repo.list_bookmarks(principal["id"], item["id"])) for item in items)
     authors: dict[str, int] = {}
     for item in favourites:
         author = str(item.get("author") or "").strip()
@@ -99,7 +104,7 @@ def public_listening_stats(
     for col in collections:
         col_items = col.get("items", [])
         started = [i for i in col_items if positions.get(i["id"], 0) > 0]
-        if len(col_items) > 1 and started:
+        if 1 < len(col_items) <= MAX_PACK_AS_SERIES and started:
             series.append({
                 "title": col.get("title") or "Bibliothèque",
                 "started": len(started),
