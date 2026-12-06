@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo
 
 from api.usecases.listen_dashboard import (
     bucket_by_local_day,
+    calendar_figures,
     favourite_themes,
     listen_dashboard,
     time_figures,
@@ -196,3 +197,22 @@ def test_favourite_themes_uses_book_categories():
     themes = favourite_themes(TagRepo([]), "u1", 0, 1000)
     assert themes[0] == {"name": "Roman", "percent": 90}
     assert themes[1]["percent"] == 10
+
+
+def test_calendar_figures_compact_days_and_longest_streak():
+    from datetime import date
+
+    by_day = {
+        date(2026, 6, 1): 600,
+        date(2026, 6, 2): 0,
+        date(2026, 6, 3): 1200,
+        date(2026, 6, 4): 60,
+        date(2026, 6, 5): 30,
+        date(2026, 6, 6): 0,
+        date(2026, 6, 7): 10,
+    }
+    out = calendar_figures(by_day)
+    # Zero days stay out of the compact payload.
+    assert set(out["days"]) == {"2026-06-01", "2026-06-03", "2026-06-04", "2026-06-05", "2026-06-07"}
+    assert out["active_days"] == 5
+    assert out["longest_daily_streak"] == 3  # 3, 4, 5 June
