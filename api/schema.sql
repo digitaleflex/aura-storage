@@ -407,6 +407,16 @@ CREATE TABLE IF NOT EXISTS listen_progress (
 CREATE INDEX IF NOT EXISTS idx_listen_progress_user
   ON listen_progress(user_id, updated_at);
 
+-- Weekly listening goal (#442). History by week so changing the goal now does
+-- not rewrite past weeks; minutes NULL means "no goal".
+CREATE TABLE IF NOT EXISTS listen_goals (
+  user_id TEXT NOT NULL REFERENCES users(id),
+  week_start TEXT NOT NULL,
+  minutes INTEGER,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, week_start)
+);
+
 -- Append-only listening events (#320). `start` / `position` / `end` rows let
 -- the portal compute measured listening time instead of guessing from the
 -- single saved position. `event_id` is deterministic so a repeated player

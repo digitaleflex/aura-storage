@@ -185,6 +185,7 @@ class Repository:
             (int(time.time()), uid),
         )
         self.conn.execute("DELETE FROM listen_progress WHERE user_id = ?", (uid,))
+        self.conn.execute("DELETE FROM listen_goals WHERE user_id = ?", (uid,))
         self.conn.execute("DELETE FROM listen_favorites WHERE user_id = ?", (uid,))
         self.conn.execute("DELETE FROM listen_bookmarks WHERE user_id = ?", (uid,))
         self.conn.execute(
@@ -543,6 +544,23 @@ class Repository:
         )
         self.conn.commit()
 
+    def get_listen_goal(self, user_id: str, week_start: str) -> int | None:
+        """Latest goal set for this week or any earlier week (#442)."""
+        row = self.conn.execute(
+            "SELECT minutes FROM listen_goals WHERE user_id = ? AND week_start <= ? "
+            "ORDER BY week_start DESC LIMIT 1",
+            (user_id, week_start),
+        ).fetchone()
+        return None if row is None else row["minutes"]
+
+    def set_listen_goal(self, user_id: str, week_start: str, minutes: int | None, now: int) -> None:
+        self.conn.execute(
+            "INSERT INTO listen_goals (user_id, week_start, minutes, created_at) "
+            "VALUES (?, ?, ?, ?) ON CONFLICT(user_id, week_start) DO UPDATE SET "
+            "minutes = excluded.minutes, created_at = excluded.created_at",
+            (user_id, week_start, minutes, int(now)),
+        )
+        self.conn.commit()
     def unfinish_listen_progress(self, user_id: str, object_id: str) -> None:
         self.conn.execute(
             "UPDATE listen_progress SET finished_at = NULL WHERE user_id = ? AND object_id = ?",

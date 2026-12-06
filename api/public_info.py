@@ -89,6 +89,8 @@ def _help_body() -> str:
                 "<strong>Marque-pages</strong> : enregistrez un passage précis pendant l’écoute.",
                 "<strong>Listes privées</strong> : le bouton « + » range un livre dans une liste "
                 "que vous seul voyez. Gérez vos listes depuis <a href=\"/profil\">votre profil</a>.",
+                "<strong>Objectif d’écoute</strong> : un objectif hebdomadaire choisi par vous, "
+                "modifiable ou supprimable à tout moment depuis votre profil.",
             ),
         ),
         _section(
@@ -101,7 +103,7 @@ def _help_body() -> str:
             "Supprimer mon compte",
             "<p>Depuis <a href=\"/profil\">votre profil</a>, « Supprimer mon compte » efface "
             "immédiatement votre compte, vos sessions, votre progression, vos favoris, vos "
-            "marque-pages et vos listes. Le détail est dans la "
+            "marque-pages, vos listes et votre objectif d’écoute. Le détail est dans la "
             "<a href=\"/confidentialite\">politique de confidentialité</a>.</p>",
         ),
         _contact_sentence(),

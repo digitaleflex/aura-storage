@@ -156,6 +156,15 @@ def listen_dashboard(repo, *, user_id: str, now: int, tz: str = "Europe/Paris") 
             "listened_seconds": week_seconds,
         },
     }
+    get_goal = getattr(repo, "get_listen_goal", None)
+    goal_minutes = get_goal(user_id, week_start.isoformat()) if callable(get_goal) else None
+    goal_seconds = int(goal_minutes or 0) * 60
+    out["goal"] = {
+        "minutes": goal_minutes,
+        "listened_seconds": week_seconds,
+        "percent": min(100, int(round(week_seconds * 100 / goal_seconds))) if goal_seconds else 0,
+        "reached": bool(goal_seconds and week_seconds >= goal_seconds),
+    }
     in_progress, finished, favorites = _progress_sections(repo, user_id)
     if in_progress:
         out["resume"] = in_progress[0]

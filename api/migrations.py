@@ -309,6 +309,13 @@ def apply_migrations(conn, dialect: str = "sqlite") -> None:
         "CREATE INDEX IF NOT EXISTS idx_listen_progress_user "
         "ON listen_progress(user_id, updated_at)"
     )
+    # Weekly listening goal history (#442): one row per user and local week.
+    runner.exec(
+        "CREATE TABLE IF NOT EXISTS listen_goals ("
+        "user_id TEXT NOT NULL REFERENCES users(id), "
+        "week_start TEXT NOT NULL, minutes INTEGER, created_at INTEGER NOT NULL, "
+        "PRIMARY KEY (user_id, week_start))"
+    )
     # Append-only listening events (#320). Same definition as schema.sql so an
     # upgraded catalogue gets the table even though schema.sql only runs on
     # fresh installs. event_id makes a repeated player sample idempotent.

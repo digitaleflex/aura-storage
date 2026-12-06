@@ -582,6 +582,66 @@ def _date_fr(ts) -> str:
     return f"{day.day} {_MONTHS_FR[day.month - 1]}"
 
 
+_GOAL_LABELS = [(30, "30 min"), (60, "1 h"), (120, "2 h"), (180, "3 h"), (300, "5 h"), (0, "Sans objectif")]
+
+
+def _compact_duration(seconds) -> str:
+    total = max(0, int(float(seconds or 0)))
+    hours, rem = divmod(total, 3600)
+    minutes = rem // 60
+    if hours and minutes:
+        return f"{hours} h {minutes:02d}"
+    if hours:
+        return f"{hours} h"
+    return f"{minutes} min"
+
+
+def _goal_html(goal: dict, csrf: str) -> str:
+    """Weekly goal ring + no-JS choice chips (#442)."""
+    minutes = goal.get("minutes")
+    listened = int(goal.get("listened_seconds") or 0)
+    percent = int(goal.get("percent") or 0)
+    reached = bool(goal.get("reached"))
+    selected = int(minutes) if minutes else 120
+    if minutes:
+        radius = 52
+        circumference = round(2 * 3.141592653589793 * radius, 1)
+        offset = round(circumference * (1 - min(100, percent) / 100), 1)
+        ring = (
+            f'<svg class="goal-ring" viewBox="0 0 120 120" role="img" '
+            f'aria-label="{ESC(_duration_text(listened))} écoutées sur un objectif de '
+            f'{ESC(_duration_text(int(minutes) * 60))}, {percent} %">'
+            '<circle class="goal-ring-bg" cx="60" cy="60" r="52"></circle>'
+            f'<circle class="goal-ring-fg{" is-reached" if reached else ""}" cx="60" cy="60" r="52" '
+            f'stroke-dasharray="{circumference}" stroke-dashoffset="{offset}"></circle>'
+            f'<text class="goal-ring-value" x="60" y="58" text-anchor="middle">{ESC(_compact_duration(listened))}</text>'
+            f'<text class="goal-ring-label" x="60" y="76" text-anchor="middle">{percent} %</text>'
+            '</svg>'
+        )
+        caption = (f'<p class="fine goal-caption">sur {_duration_text(int(minutes) * 60)} · {percent} %'
+                   + (' · <strong>Objectif tenu ✓</strong>' if reached else '') + '</p>')
+    else:
+        ring = '<p class="goal-empty">Fixez-vous un objectif, même petit.</p>'
+        caption = ''
+    chips = "".join(
+        '<label class="goal-chip"><input type="radio" name="minutes" value="' + str(value) + '"'
+        + (' checked' if value == selected else '') + '><span>' + label + '</span></label>'
+        for value, label in _GOAL_LABELS
+    )
+    return "".join([
+        '<div class="goal-block" id="progres">',
+        '<h3 class="listen-subtitle">Objectif de la semaine</h3>',
+        '<div class="goal-layout">', ring,
+        '<div class="goal-main">', caption,
+        '<form method="post" action="/profil/objectif" class="goal-form">',
+        f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
+        '<div class="goal-chips" role="radiogroup" aria-label="Objectif d’écoute hebdomadaire">',
+        chips, '</div>',
+        '<button class="primary-button goal-save" type="submit">Enregistrer l’objectif</button>',
+        '</form></div></div></div>',
+    ])
+
+
 def _tab_link(slug: str, label: str, count: int, unit: str, active: bool) -> str:
     plural = "s" if count > 1 else ""
     return (
@@ -792,6 +852,7 @@ def profile_page(
         '</form></section>',
         '<section class="profile-card" id="stats" aria-labelledby="stats-title">',
         '<h2 id="stats-title">Mes chiffres</h2>',
+        _goal_html((dashboard or {}).get("goal") or {}, csrf),
         ((
             (lambda measured, listened:
                 f'<dl class="stats-grid">'
@@ -820,9 +881,9 @@ def profile_page(
         '</section>',
         '<section class="profile-card danger-card" aria-labelledby="profile-delete-title">',
         '<h2 id="profile-delete-title">Supprimer mon compte</h2>',
-        '<p>Efface immédiatement votre compte, vos sessions, votre progression, vos favoris, vos marque-pages et vos listes. Votre historique d’écoute est anonymisé. Cette action est irréversible.</p>',
+        '<p>Efface immédiatement votre compte, vos sessions, votre progression, vos favoris, vos marque-pages, vos listes et votre objectif d’écoute. Votre historique d’écoute est anonymisé. Cette action est irréversible.</p>',
         '<form class="profile-form" method="post" action="/profil/supprimer" ',
-        'data-confirm="Supprimer définitivement votre compte, vos sessions, votre progression, vos favoris, vos marque-pages et vos listes ? Votre historique d’écoute sera anonymisé.">',
+        'data-confirm="Supprimer définitivement votre compte, vos sessions, votre progression, vos favoris, vos marque-pages, vos listes et votre objectif d’écoute ? Votre historique d’écoute sera anonymisé.">',
         f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
         '<div class="profile-actions"><button class="danger-button" type="submit">Supprimer mon compte</button></div>',
         '</form></section>',
