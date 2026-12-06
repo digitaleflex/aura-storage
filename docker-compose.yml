@@ -485,7 +485,7 @@ services:
       # media grants /a/*, permanent media /m/* and HLS derivatives /hls/* reach
       # the API here. /api/v1/* stays on the private app host, so a portal
       # visitor can never reach object, folder or administration endpoints.
-      - traefik.http.routers.aura-public.rule=Host(`${PUBLIC_DOMAIN:?Set PUBLIC_DOMAIN in .env}`) && (Path(`/`) || PathPrefix(`/api/public/`) || PathPrefix(`/m/`) || PathPrefix(`/d/`) || PathPrefix(`/a/`) || PathPrefix(`/hls/`) || PathPrefix(`/covers/`) || PathPrefix(`/portal-assets/`) || PathPrefix(`/profil`) || PathPrefix(`/livre/`) || PathPrefix(`/extrait/`) || Path(`/sitemap.xml`) || Path(`/robots.txt`) || Path(`/sw.js`) || Path(`/hors-ligne`) || PathPrefix(`/connexion/`) || Path(`/aide`) || Path(`/confidentialite`) || Path(`/conditions`) || Path(`/mentions-legales`))
+      - traefik.http.routers.aura-public.rule=Host(`${PUBLIC_DOMAIN:?Set PUBLIC_DOMAIN in .env}`) && (Path(`/`) || PathPrefix(`/api/public/`) || PathPrefix(`/m/`) || PathPrefix(`/d/`) || PathPrefix(`/a/`) || PathPrefix(`/hls/`) || PathPrefix(`/covers/`) || PathPrefix(`/portal-assets/`) || PathPrefix(`/profil`) || PathPrefix(`/bibliotheque`) || PathPrefix(`/livre/`) || PathPrefix(`/extrait/`) || Path(`/sitemap.xml`) || Path(`/robots.txt`) || Path(`/sw.js`) || Path(`/hors-ligne`) || PathPrefix(`/connexion/`) || Path(`/aide`) || Path(`/confidentialite`) || Path(`/conditions`) || Path(`/mentions-legales`))
       - traefik.http.routers.aura-public.priority=210
       - traefik.http.routers.aura-public.entrypoints=websecure
       - traefik.http.routers.aura-public.tls=true
@@ -503,7 +503,7 @@ services:
       - traefik.http.routers.aura-share-get.tls.certresolver=le
       - traefik.http.routers.aura-share-get.middlewares=api-ratelimit,api-secure-headers,api-get-retry
       - traefik.http.routers.aura-share-get.service=aura-share
-      - traefik.http.routers.aura-public-get.rule=Host(`${PUBLIC_DOMAIN:?Set PUBLIC_DOMAIN in .env}`) && (Path(`/`) || PathPrefix(`/api/public/`) || PathPrefix(`/m/`) || PathPrefix(`/d/`) || PathPrefix(`/a/`) || PathPrefix(`/hls/`) || PathPrefix(`/covers/`) || PathPrefix(`/portal-assets/`) || PathPrefix(`/profil`) || PathPrefix(`/livre/`) || PathPrefix(`/extrait/`) || Path(`/sitemap.xml`) || Path(`/robots.txt`) || Path(`/sw.js`) || Path(`/hors-ligne`) || PathPrefix(`/connexion/`) || Path(`/aide`) || Path(`/confidentialite`) || Path(`/conditions`) || Path(`/mentions-legales`)) && (Method(`GET`) || Method(`HEAD`))
+      - traefik.http.routers.aura-public-get.rule=Host(`${PUBLIC_DOMAIN:?Set PUBLIC_DOMAIN in .env}`) && (Path(`/`) || PathPrefix(`/api/public/`) || PathPrefix(`/m/`) || PathPrefix(`/d/`) || PathPrefix(`/a/`) || PathPrefix(`/hls/`) || PathPrefix(`/covers/`) || PathPrefix(`/portal-assets/`) || PathPrefix(`/profil`) || PathPrefix(`/bibliotheque`) || PathPrefix(`/livre/`) || PathPrefix(`/extrait/`) || Path(`/sitemap.xml`) || Path(`/robots.txt`) || Path(`/sw.js`) || Path(`/hors-ligne`) || PathPrefix(`/connexion/`) || Path(`/aide`) || Path(`/confidentialite`) || Path(`/conditions`) || Path(`/mentions-legales`)) && (Method(`GET`) || Method(`HEAD`))
       - traefik.http.routers.aura-public-get.priority=215
       - traefik.http.routers.aura-public-get.entrypoints=websecure
       - traefik.http.routers.aura-public-get.tls=true
