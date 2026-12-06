@@ -9,6 +9,7 @@ from collections.abc import Callable
 
 from ..normalizers import clean_display_name as normalize_display_name
 from ..public_catalog_rules import MAX_PACK_AS_SERIES
+from .listen_dashboard import is_listen_finished
 
 
 def public_me_payload(
@@ -86,8 +87,7 @@ def public_listening_stats(
     listened = sum(positions.values())
     completed = sum(
         1 for item in items
-        if item.get("duration_seconds")
-        and positions[item["id"]] >= 0.9 * float(item["duration_seconds"])
+        if is_listen_finished(positions[item["id"]], item.get("duration_seconds"))
     )
     favourites = [item for item in items if item.get("favorite")]
     count_bookmarks = getattr(repo, "count_bookmarks", None)

@@ -530,6 +530,45 @@ def _greeting_word(now_ts: int | None = None) -> str:
     return "Bonjour" if 5 <= hour < 18 else "Bonsoir"
 
 
+def _in_progress_html(items: list, csrf: str) -> str:
+    """In-progress shelf with no-JS finish/restart/dismiss forms (#440)."""
+    if not items:
+        return ('<p class="fine">Aucun livre en cours.</p>'
+                '<p><a class="inline-link" href="/#tous">Découvrir la bibliothèque</a></p>')
+    import time as _time
+    now = int(_time.time())
+    parts = ['<ul class="listen-list">']
+    for item in items:
+        oid = str(item.get("object_id") or "")
+        slug = str(item.get("slug") or oid)
+        pos = int(item.get("position_seconds") or 0)
+        percent = int(item.get("percent") or 0)
+        chapter = item.get("chapter") or {}
+        meta = [str(item.get("author") or "")]
+        if chapter:
+            meta.append(f"Chapitre {int(chapter.get('index') or 0)} sur {int(chapter.get('count') or 0)}")
+        if item.get("remaining_seconds"):
+            meta.append(f"encore {_duration_text(item.get('remaining_seconds'))}")
+        meta_text = " · ".join(m for m in meta if m)
+        cover = (f'<img class="listen-cover" src="/covers/{ESC(oid)}.jpg" alt="" loading="lazy" decoding="async">'
+                 if item.get("cover_key") else '<span class="listen-cover listen-cover-fallback" aria-hidden="true"></span>')
+        parts.append(
+            f'<li class="listen-item" data-object-id="{ESC(oid)}">{cover}<div class="listen-main">'
+            f'<a class="listen-title" href="/livre/{ESC(slug)}">{ESC(str(item.get("title") or "Livre audio"))}</a>'
+            f'<p class="fine">{ESC(meta_text)}</p>'
+            f'<div class="listen-progress" role="progressbar" aria-label="Progression d’écoute" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percent}"><span style="width:{percent}%"></span></div>'
+            f'<p class="fine">{ESC(_relative_fr(item.get("updated_at"), now))}</p>'
+            '<div class="listen-actions">'
+            f'<a class="listen-play" href="/?lecture={ESC(oid)}&t={pos}" aria-label="Reprendre {ESC(str(item.get("title") or "Livre audio"))}">▶</a>'
+            f'<form method="post" action="/api/public/progress/{ESC(oid)}/finish"><input type="hidden" name="csrf_token" value="{ESC(csrf)}"><button class="text-button" type="submit">Terminer</button></form>'
+            f'<form method="post" action="/api/public/progress/{ESC(oid)}/restart"><input type="hidden" name="csrf_token" value="{ESC(csrf)}"><button class="text-button" type="submit">Recommencer</button></form>'
+            f'<form method="post" action="/api/public/progress/{ESC(oid)}/dismiss"><input type="hidden" name="csrf_token" value="{ESC(csrf)}"><button class="text-button" type="submit">Retirer</button></form>'
+            '</div></div></li>'
+        )
+    parts.append('</ul>')
+    return "".join(parts)
+
+
 def profile_page(
     principal: dict, message: str = "", error: str = "",
     playlists: list | None = None, stats: dict | None = None,
@@ -599,11 +638,11 @@ def profile_page(
             f'<h2 id="resume-title">{ESC(str(resume.get("title") or "Livre audio"))}</h2>',
             f'<p class="fine">{ESC(str(resume.get("author") or ""))}</p>' if resume.get("author") else '',
             (f'<p class="fine">Chapitre {int((resume.get("chapter") or {}).get("index") or 0)} · {ESC(str((resume.get("chapter") or {}).get("title") or ""))}</p>' if resume.get("chapter") else ''),
-            f'<p class="fine">Arrêté à {_duration_text(pos)}</p>',
+            f'<p class="fine">Arrêté à {_clock_text(pos)}</p>',
             f'<div class="resume-progress" role="progressbar" aria-label="Progression d’écoute" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percent}"><span style="width:{percent}%"></span></div>',
             f'<p class="fine">{percent} % écoutés · encore {_duration_text(remaining)}</p>' if dur > 0 else '',
             '<div class="resume-actions">',
-            f'<a class="primary-button" href="{href}" data-resume-object-id="{ESC(oid)}" data-resume-position="{pos}">▶ Reprendre à {_duration_text(pos)}</a>',
+            f'<a class="primary-button" href="{href}" data-resume-object-id="{ESC(oid)}" data-resume-position="{pos}">▶ Reprendre à {_clock_text(pos)}</a>',
             more,
             '</div>',
             others_html,
@@ -658,8 +697,13 @@ def profile_page(
             )
         ) if stats else ''),
         '</section>',
-        '<section class="profile-card" id="bibliotheque" aria-labelledby="playlists-title">',
-        '<h2 id="playlists-title">Ma bibliothèque</h2>','<p class="fine">Vos listes privées.</p>',
+        '<section class="profile-card" id="bibliotheque" aria-labelledby="library-title">',
+        '<h2 id="library-title">Ma bibliothèque</h2>',
+        '<h3 class="listen-subtitle">En cours</h3>',
+        _in_progress_html((dashboard or {}).get("in_progress") or [], csrf),
+        '</section>',
+        '<section class="profile-card" id="listes" aria-labelledby="playlists-title">',
+        '<h2 id="playlists-title">Mes listes</h2>','<p class="fine">Vos listes privées.</p>',
         '<p>Rangez vos livres dans vos propres listes. Elles ne sont visibles que par vous.</p>',
         '<ul class="playlist-list">' if playlists else '',
         "".join(
@@ -691,6 +735,44 @@ def profile_page(
         mobile_nav("Mon écoute", principal),
         '</main>', site_footer(principal), '</body></html>',
     ])
+
+
+_WEEKDAYS_FR = ["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"]
+
+
+def _clock_text(seconds) -> str:
+    total = max(0, int(float(seconds or 0)))
+    hours, rem = divmod(total, 3600)
+    minutes, secs = divmod(rem, 60)
+    return f"{hours}:{minutes:02d}:{secs:02d}" if hours else f"{minutes}:{secs:02d}"
+
+
+def _relative_fr(ts, now) -> str:
+    """Short French relative date, in Europe/Paris local time."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    try:
+        zone = ZoneInfo("Europe/Paris")
+        then = datetime.fromtimestamp(int(ts or 0), tz=zone)
+        current = datetime.fromtimestamp(int(now or 0), tz=zone)
+    except Exception:
+        return ""
+    diff = (current - then).total_seconds()
+    if diff < 60:
+        return "à l’instant"
+    if diff < 3600:
+        return f"Il y a {int(diff // 60)} min"
+    if then.date() == current.date():
+        return f"Aujourd’hui, {then:%H:%M}"
+    if (current.date() - then.date()).days == 1:
+        return f"Hier, {then:%H:%M}"
+    if diff < 7 * 86400:
+        return _WEEKDAYS_FR[then.weekday()].capitalize()
+    if diff < 28 * 86400:
+        return f"Il y a {int(diff // 86400)} jours"
+    if diff < 365 * 86400:
+        return f"Il y a {max(1, int(diff // (7 * 86400)))} semaines"
+    return then.strftime("%d/%m/%Y")
 
 
 def _duration_text(seconds) -> str:

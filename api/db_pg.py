@@ -348,7 +348,7 @@ class Repository:
 
     def list_listen_progress(self, user_id: str, limit: int = 10) -> list:
         return [dict(r) for r in self._all(
-            "SELECT p.object_id, p.position_seconds, p.updated_at, "
+            "SELECT p.object_id, p.position_seconds, p.updated_at, p.finished_at, p.dismissed_at, "
             "o.display_name, o.duration_seconds, o.public_slug AS slug, o.cover_key "
             "FROM listen_progress p JOIN objects o ON o.id = p.object_id "
             "WHERE p.user_id = %s AND o.published_at IS NOT NULL AND o.status = 'available' "
@@ -552,13 +552,40 @@ class Repository:
     def save_progress(
         self, user_id: str, object_id: str, position_seconds: float, now: int,
     ) -> None:
+        # Listening again brings a dismissed book back to "En cours" (#440).
         self._run(
             "INSERT INTO listen_progress (user_id, object_id, position_seconds, updated_at) "
             "VALUES (%s, %s, %s, %s) "
             "ON CONFLICT (user_id, object_id) DO UPDATE SET "
             "position_seconds = EXCLUDED.position_seconds, "
-            "updated_at = EXCLUDED.updated_at",
+            "updated_at = EXCLUDED.updated_at, dismissed_at = NULL",
             (user_id, object_id, max(0.0, float(position_seconds)), now),
+        )
+
+    def finish_listen_progress(self, user_id: str, object_id: str, now: int) -> None:
+        self._run(
+            "UPDATE listen_progress SET finished_at = COALESCE(finished_at, %s), "
+            "dismissed_at = NULL WHERE user_id = %s AND object_id = %s",
+            (int(now), user_id, object_id),
+        )
+
+    def restart_listen_progress(self, user_id: str, object_id: str, now: int) -> None:
+        self._run(
+            "UPDATE listen_progress SET position_seconds = 0, finished_at = NULL, "
+            "dismissed_at = NULL, updated_at = %s WHERE user_id = %s AND object_id = %s",
+            (int(now), user_id, object_id),
+        )
+
+    def dismiss_listen_progress(self, user_id: str, object_id: str, now: int) -> None:
+        self._run(
+            "UPDATE listen_progress SET dismissed_at = %s WHERE user_id = %s AND object_id = %s",
+            (int(now), user_id, object_id),
+        )
+
+    def undismiss_listen_progress(self, user_id: str, object_id: str) -> None:
+        self._run(
+            "UPDATE listen_progress SET dismissed_at = NULL WHERE user_id = %s AND object_id = %s",
+            (user_id, object_id),
         )
 
     def revoke_sessions_beyond(self, max_expires_at: int) -> int:

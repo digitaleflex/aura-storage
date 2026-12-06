@@ -43,6 +43,11 @@ SCHEMA_VERSION = "0031_rate_counter_double_precision"
 # allowed by both engines on ADD COLUMN, so existing rows are filled with the
 # default and new inserts keep working even before the backfill runs.
 ADDED_COLUMNS = {
+    # Mon écoute (#440): explicit finished/dismissed state on top of position.
+    "listen_progress": [
+        ("finished_at", "INTEGER"),
+        ("dismissed_at", "INTEGER"),
+    ],
     "users": [
         ("role", "TEXT"),
         ("application_id", "TEXT"),

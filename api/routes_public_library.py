@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from urllib.parse import quote_plus
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
 from . import ids, listen_events
@@ -237,6 +237,50 @@ def public_progress_get(object_id: str, principal: dict = Depends(require_public
     oid = _published_book_or_404(object_id)
     position = repo.get_progress_map(principal["id"], [oid]).get(oid, 0)
     return {"object_id": oid, "position_seconds": position}
+
+
+def _progress_action(oid: str, request: Request, principal: dict, action: str):
+    """Finish/restart/dismiss a book of "Mon écoute" (#440), idempotent."""
+    from .main import _public_rate_check
+    _public_rate_check("progress", request)
+    oid = _canonical_id(oid, "object id")
+    row = repo.get_object_unscoped(oid)
+    row = _as_dict(row) if row is not None else None
+    if row is None or not row.get("published_at") or row["status"] != AVAILABLE:
+        raise HTTPException(status_code=404, detail="object not found")
+    uid, now = principal["id"], int(time.time())
+    if action == "finish":
+        repo.finish_listen_progress(uid, oid, now)
+    elif action == "restart":
+        repo.restart_listen_progress(uid, oid, now)
+    elif action == "dismiss":
+        repo.dismiss_listen_progress(uid, oid, now)
+    else:
+        repo.undismiss_listen_progress(uid, oid)
+    audit_event("public-progress-action", principal["id"], "success", {"action": action})
+    if "application/json" in request.headers.get("accept", ""):
+        return {"ok": True, "object_id": oid}
+    return RedirectResponse("/profil#bibliotheque", status_code=303)
+
+
+@router.post("/api/public/progress/{oid}/finish")
+def public_progress_finish(oid: str, request: Request, principal: dict = Depends(require_public)):
+    return _progress_action(oid, request, principal, "finish")
+
+
+@router.post("/api/public/progress/{oid}/restart")
+def public_progress_restart(oid: str, request: Request, principal: dict = Depends(require_public)):
+    return _progress_action(oid, request, principal, "restart")
+
+
+@router.post("/api/public/progress/{oid}/dismiss")
+def public_progress_dismiss(oid: str, request: Request, principal: dict = Depends(require_public)):
+    return _progress_action(oid, request, principal, "dismiss")
+
+
+@router.post("/api/public/progress/{oid}/undismiss")
+def public_progress_undismiss(oid: str, request: Request, principal: dict = Depends(require_public)):
+    return _progress_action(oid, request, principal, "undismiss")
 
 
 def _set_public_favorite(oid: str, request: Request, principal: dict, favorite: bool) -> dict:

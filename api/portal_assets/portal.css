@@ -515,6 +515,20 @@ body.full-player .mobile-nav{display:none}
 .listen-subnav a{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);color:var(--craie);text-decoration:none;font-size:14px;background:rgba(255,255,255,.03)}
 .listen-subnav a:hover{border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.06)}
 .inline-link{color:var(--craie);text-decoration:underline;text-underline-offset:3px}
+.listen-subtitle{margin:18px 0 8px;font-size:18px}
+.listen-list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.listen-item{display:grid;grid-template-columns:56px minmax(0,1fr);gap:12px;padding:12px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02)}
+.listen-cover{width:56px;height:56px;border-radius:10px;object-fit:cover;background:rgba(255,255,255,.06)}
+.listen-cover-fallback{display:block;background:linear-gradient(160deg, rgba(255,140,90,.45), rgba(255,255,255,.06))}
+.listen-main{min-width:0}
+.listen-title{color:var(--craie);font-weight:600;text-decoration:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.listen-progress{height:6px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin:8px 0}
+.listen-progress span{display:block;height:100%;background:var(--craie)}
+.listen-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+.listen-actions form{margin:0}
+.listen-play{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;border-radius:999px;background:var(--craie);color:var(--encre);text-decoration:none;font-size:14px}
+.listen-actions .text-button{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:999px}
+@media (max-width:640px){.listen-item{grid-template-columns:48px minmax(0,1fr)}.listen-cover{width:48px;height:48px}.listen-actions{justify-content:flex-start}}
 .resume-layout{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:start}
 .resume-cover{width:120px;aspect-ratio:1/1;object-fit:cover;border-radius:14px;background:rgba(255,255,255,.06);display:block}
 .resume-cover-fallback{background:linear-gradient(160deg, rgba(255,140,90,.45), rgba(255,255,255,.06))}
