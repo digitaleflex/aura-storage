@@ -104,7 +104,7 @@ Le logo est un **disque Aurore**, avec un **arc Nuit** et un **point Nuit**
 | --- | --- |
 | `web/public/brand/aura-mark.svg` | Monogramme couleur |
 | `web/public/brand/aura-mark-mono.svg` | Monochrome (`currentColor`, arc évidé) |
-| `web/public/brand/aura-lockup.svg` | Monogramme + wordmark |
+| `web/public/brand/aura-lockup.svg` | Monogramme + wordmark (lettres vectorisées en Bricolage 800, aucune dépendance de police) |
 | `web/public/brand/aura-app-icon-512.png` | Icône d'application (fond Nuit) |
 | `web/src/components/VaultMark.tsx` | Composant React du monogramme |
 | `api/portal_assets/icon.svg`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | PWA du portail |
