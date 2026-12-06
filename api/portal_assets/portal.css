@@ -598,6 +598,14 @@ body.full-player .mobile-nav{display:none}
 .library-tabs .tab-count{font-variant-numeric:tabular-nums;font-size:12.5px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.12)}
 .library-tabs .tab[aria-selected="true"] .tab-count{background:rgba(0,0,0,.14)}
 .library-tabs .tab-panel:focus-visible{outline:2px solid var(--craie);outline-offset:3px;border-radius:10px}
+.bookmarks-groups{display:grid;gap:14px}
+.bookmark-group h4{margin:0 0 6px;font-size:15px}
+.bookmark-group h4 a{color:var(--craie);text-decoration:none}
+.bookmark-group ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.bookmark-item{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.02)}
+.bookmark-note{margin:2px 0 6px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bookmark-note-edit summary{cursor:pointer;min-height:36px;display:flex;align-items:center;color:var(--craie);font-size:14px}
+.bookmark-note-edit textarea{width:100%;margin:6px 0;padding:10px;border-radius:10px;border:1px solid var(--line);background:rgba(0,0,0,.2);color:var(--craie);font:inherit}
 .favorites-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:14px}
 .favorite-card{position:relative;min-width:0}
 .favorite-card a{display:block;color:var(--craie);text-decoration:none}

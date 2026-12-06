@@ -454,6 +454,31 @@ class Repository:
             (user_id, object_id),
         )]
 
+    def list_all_bookmarks(self, user_id: str, limit: int = 500) -> list:
+        """Every bookmark of one visitor, newest first, joined with its book (#446)."""
+        rows = self._all(
+            "SELECT b.id, b.object_id, b.position_seconds, b.note, b.created_at, "
+            "o.display_name, o.duration_seconds, o.public_slug AS slug, o.cover_key "
+            "FROM listen_bookmarks b JOIN objects o ON o.id = b.object_id "
+            "WHERE b.user_id = %s AND o.published_at IS NOT NULL AND o.status = 'available' "
+            "ORDER BY b.created_at DESC, b.position_seconds LIMIT %s",
+            (user_id, int(limit)),
+        )
+        return [dict(row) for row in rows]
+
+    def update_bookmark_note(self, user_id: str, bookmark_id: str, note: str) -> dict | None:
+        self._run(
+            "UPDATE listen_bookmarks SET note = %s WHERE id = %s AND user_id = %s",
+            (note, bookmark_id, user_id),
+        )
+
+        row = self._one(
+            "SELECT id, object_id, position_seconds, note, created_at FROM listen_bookmarks "
+            "WHERE id = %s AND user_id = %s",
+            (bookmark_id, user_id),
+        )
+        return dict(row) if row else None
+
     def count_bookmarks(self, user_id: str) -> int:
         row = self._one("SELECT COUNT(*) AS n FROM listen_bookmarks WHERE user_id = %s", (user_id,))
         return int(row["n"]) if row else 0

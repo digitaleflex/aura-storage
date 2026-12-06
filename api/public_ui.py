@@ -926,6 +926,46 @@ def _favorites_html(items: list, csrf: str) -> str:
     return "".join(parts)
 
 
+def _bookmarks_html(groups: list, csrf: str) -> str:
+    """All bookmarks grouped by book with listen-at and editable note (#446)."""
+    if not groups:
+        return '<p class="fine">Pendant l’écoute, touchez le marque-page pour garder un passage.</p>'
+    parts = ['<div class="bookmarks-groups">']
+    for group in groups:
+        oid = str(group.get("object_id") or "")
+        slug = str(group.get("slug") or oid)
+        parts.append(
+            f'<section class="bookmark-group"><h4><a href="/livre/{ESC(slug)}">'
+            f'{ESC(str(group.get("title") or "Livre audio"))}</a></h4><ul>'
+        )
+        for item in group.get("items") or []:
+            bid = ESC(str(item.get("id") or ""))
+            position = int(item.get("position_seconds") or 0)
+            note = str(item.get("note") or "")
+            chapter = item.get("chapter") or {}
+            chapter_text = (f' · Chapitre {int(chapter.get("index") or 0)}' if chapter else "")
+            parts.append(
+                '<li class="bookmark-item">'
+                f'<p class="fine">{_clock_text(position)}{ESC(chapter_text)}</p>'
+                f'<p class="bookmark-note">{ESC(note) if note else "<span class=\"fine\">Aucune note</span>"}</p>'
+                '<details class="bookmark-note-edit"><summary>'
+                + ('Modifier la note' if note else 'Ajouter une note') + '</summary>'
+                f'<form method="post" action="/api/public/bookmarks/{bid}/note">'
+                f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
+                f'<textarea name="note" maxlength="500" rows="3" aria-label="Note du marque-page">{ESC(note)}</textarea>'
+                '<button class="primary-button" type="submit">Enregistrer la note</button></form></details>'
+                '<div class="listen-actions">'
+                f'<a class="inline-link" href="{ESC(f"/?lecture={oid}&t={position}")}">Écouter à {_clock_text(position)}</a>'
+                f'<form method="post" action="/api/public/bookmarks/{bid}/delete">'
+                f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
+                '<button class="text-button" type="submit" aria-label="Supprimer ce marque-page">Supprimer</button></form>'
+                '</div></li>'
+            )
+        parts.append('</ul></section>')
+    parts.append('</div>')
+    return "".join(parts)
+
+
 def _playlists_html(playlists: list, csrf: str) -> str:
     return "".join([
         '<ul class="playlist-list">' if playlists else '',
@@ -954,10 +994,13 @@ def _library_tabs(dashboard: dict, playlists: list, csrf: str) -> str:
     in_progress = (dashboard or {}).get("in_progress") or []
     finished = (dashboard or {}).get("finished") or []
     favorites = (dashboard or {}).get("favorites") or []
+    bookmarks = (dashboard or {}).get("bookmarks") or []
+    bookmarks_count = sum(len(group.get("items") or []) for group in bookmarks)
     tabs = [
         ("en-cours", "En cours", len(in_progress), "livre", _in_progress_html(in_progress, csrf)),
         ("termines", "Terminés", len(finished), "livre", _finished_html(finished, csrf)),
         ("favoris", "Favoris", len(favorites), "livre", _favorites_html(favorites, csrf)),
+        ("marque-pages", "Marque-pages", bookmarks_count, "marque-page", _bookmarks_html(bookmarks, csrf)),
         ("listes", "Listes", len(playlists or []), "liste", _playlists_html(playlists or [], csrf)),
     ]
     links = "".join(_tab_link(slug, label, count, unit, index == 0)
