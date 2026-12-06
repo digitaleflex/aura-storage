@@ -280,6 +280,7 @@ def site_header(active: str = "", principal: dict | None = None) -> str:
     ]
     if principal:
         links.append(("/#resume", "En cours", "encours"))
+        links.append(("/profil", "Mon écoute", "profil"))
     nav = "".join(
         f'<a href="{href}"{cur}>{label}</a>'
         for href, label, cur in (
@@ -289,7 +290,7 @@ def site_header(active: str = "", principal: dict | None = None) -> str:
     name = ""
     if principal:
         name = str(principal.get("display_name") or principal.get("email") or "Auditeur").strip()[:1].upper()
-    avatar = (f'<a class="avatar" href="/profil" aria-label="Mon profil">{ESC(name)}</a>'
+    avatar = (f'<a class="avatar" href="/profil" aria-label="Mon écoute">{ESC(name)}</a>'
               if name else "")
     favorites = (
         '<a class="head-icon" href="/#favoris" aria-label="Mes favoris">'
@@ -317,7 +318,7 @@ def mobile_nav(active: str = "Accueil", principal: dict | None = None) -> str:
     ]
     if principal:
         items.append(("/#resume", "En cours", "encours"))
-    items.append(("/profil", "Profil", "profil"))
+    items.append(("/profil", "Mon écoute", "profil"))
     links = "".join(
         f'<a href="{href}"{cur}>{_nav_icon(icon)}<span>{label}</span></a>'
         for href, label, icon, cur in (
@@ -511,6 +512,24 @@ def login_page(with_email: bool = False) -> str:
 </body></html>"""
 
 
+def _greeting_name(principal: dict) -> str:
+    name = str(principal.get("display_name") or "").strip()
+    if not name:
+        name = str(principal.get("name") or "").strip()
+    return name
+
+
+def _greeting_word(now_ts: int | None = None) -> str:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    ts = int(now_ts if now_ts is not None else __import__("time").time())
+    try:
+        hour = datetime.fromtimestamp(ts, tz=ZoneInfo("Europe/Paris")).hour
+    except Exception:
+        hour = datetime.fromtimestamp(ts).hour
+    return "Bonjour" if 5 <= hour < 18 else "Bonsoir"
+
+
 def profile_page(
     principal: dict, message: str = "", error: str = "",
     playlists: list | None = None, stats: dict | None = None,
@@ -523,16 +542,33 @@ def profile_page(
         notice = f'<p class="notice notice-ok" role="status">{ESC(message)}</p>'
     elif error:
         notice = f'<p class="notice notice-err" role="alert">{ESC(error)}</p>'
+    name = _greeting_name(principal)
+    hello = _greeting_word()
+    title_name = f"{hello}, {ESC(name)}" if name else hello
+    measured = int((stats or {}).get("listen_events") or 0) > 0
+    listened_seconds = float(((stats or {}).get("measured_listened_seconds") if measured else (stats or {}).get("estimated_listened_seconds")) or 0)
+    if listened_seconds > 0:
+        summary = f'Vous avez écouté <strong>{_duration_text(listened_seconds)}</strong> au total. <a class="inline-link" href="#stats">Voir mes chiffres</a>.'
+    else:
+        summary = 'Votre espace d’écoute personnel. <a class="inline-link" href="/#tous">Découvrir des livres</a>.'
     return "".join([
-        _head("AURA — Mon profil"),
-        site_header("Profil", principal),
-        '<main class="profile-shell" id="main">',
+        _head("Mon écoute — AURA"),
+        site_header("Mon écoute", principal),
+        '<main class="profile-shell listen-space" id="main">',
         '<a class="back-link" href="/">← Retour à la bibliothèque</a>',
-        '<header class="library-header profile-head"><h1>Mon profil</h1>',
-        '<p class="lede">Gérez vos informations personnelles sur le portail.</p></header>',
+        '<header class="library-header profile-head listen-head">',
+        '<p class="section-tag">MON ÉCOUTE</p>',
+        f'<h1>{title_name}</h1>',
+        f'<p class="lede">{summary}</p>',
+        '</header>',
+        '<nav class="listen-subnav" aria-label="Sections de Mon écoute">',
+        '<a href="#bibliotheque">Ma bibliothèque</a>',
+        '<a href="#stats">Mes chiffres</a>',
+        '<a href="#compte">Mon compte</a>',
+        '</nav>',
         notice,
-        '<section class="profile-card" aria-labelledby="profile-info-title">',
-        '<h2 id="profile-info-title">Informations personnelles</h2>',
+        '<section class="profile-card" id="compte" aria-labelledby="profile-info-title">',
+        '<h2 id="profile-info-title">Mon compte</h2>',
         '<p>L’email est fourni par votre compte Google et reste en lecture seule.</p>',
         '<form class="profile-form" method="post" action="/profil">',
         f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
@@ -542,8 +578,8 @@ def profile_page(
         f'<input id="email" name="email" type="email" value="{ESC(email)}" readonly></div>',
         '<div class="profile-actions"><button class="primary-button" type="submit">Enregistrer</button></div>',
         '</form></section>',
-        '<section class="profile-card" aria-labelledby="stats-title">',
-        '<h2 id="stats-title">Mon écoute</h2>',
+        '<section class="profile-card" id="stats" aria-labelledby="stats-title">',
+        '<h2 id="stats-title">Mes chiffres</h2>',
         ((
             (lambda measured, listened:
                 f'<dl class="stats-grid">'
@@ -566,8 +602,8 @@ def profile_page(
             )
         ) if stats else ''),
         '</section>',
-        '<section class="profile-card" aria-labelledby="playlists-title">',
-        '<h2 id="playlists-title">Mes listes privées</h2>',
+        '<section class="profile-card" id="bibliotheque" aria-labelledby="playlists-title">',
+        '<h2 id="playlists-title">Ma bibliothèque</h2>','<p class="fine">Vos listes privées.</p>',
         '<p>Rangez vos livres dans vos propres listes. Elles ne sont visibles que par vous.</p>',
         '<ul class="playlist-list">' if playlists else '',
         "".join(
@@ -596,7 +632,7 @@ def profile_page(
         f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
         '<div class="profile-actions"><button class="danger-button" type="submit">Supprimer mon compte</button></div>',
         '</form></section>',
-        mobile_nav("Profil", principal),
+        mobile_nav("Mon écoute", principal),
         '</main>', site_footer(principal), '</body></html>',
     ])
 

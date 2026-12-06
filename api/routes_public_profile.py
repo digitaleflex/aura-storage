@@ -138,7 +138,12 @@ async def public_profile_update(request: Request, principal: dict = Depends(requ
     audit_event("public-profile", principal["id"], "success", {"action": "update"})
     headers = _public_profile_headers()
     return HTMLResponse(
-        public_ui.profile_page(principal, message="Profil mis à jour."),
+        public_ui.profile_page(
+            principal,
+            message="Profil mis à jour.",
+            playlists=repo.list_listen_playlists(principal["id"]),
+            stats=_stats_for(principal),
+        ),
         headers=headers,
     )
 

@@ -565,7 +565,8 @@ def test_public_profile_page_and_update():
 
     page = c.get("/profil")
     assert page.status_code == 200
-    assert "Mon profil" in page.text
+    assert "Mon écoute" in page.text
+    assert "Mon compte" in page.text
     assert "reader@example.com" in page.text
     assert 'readonly' in page.text
 
