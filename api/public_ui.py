@@ -533,6 +533,7 @@ def _greeting_word(now_ts: int | None = None) -> str:
 def profile_page(
     principal: dict, message: str = "", error: str = "",
     playlists: list | None = None, stats: dict | None = None,
+    dashboard: dict | None = None,
 ) -> str:
     display_name = str(principal.get("display_name") or "")
     email = str(principal.get("email") or "")
@@ -547,7 +548,10 @@ def profile_page(
     title_name = f"{hello}, {ESC(name)}" if name else hello
     measured = int((stats or {}).get("listen_events") or 0) > 0
     listened_seconds = float(((stats or {}).get("measured_listened_seconds") if measured else (stats or {}).get("estimated_listened_seconds")) or 0)
-    if listened_seconds > 0:
+    week_seconds = int(((dashboard or {}).get("week") or {}).get("listened_seconds") or 0)
+    if week_seconds > 0:
+        summary = f'Vous avez écouté <strong>{_duration_text(week_seconds)}</strong> cette semaine. <a class="inline-link" href="#stats">Voir mes chiffres</a>.'
+    elif listened_seconds > 0:
         summary = f'Vous avez écouté <strong>{_duration_text(listened_seconds)}</strong> au total. <a class="inline-link" href="#stats">Voir mes chiffres</a>.'
     else:
         summary = 'Votre espace d’écoute personnel. <a class="inline-link" href="/#tous">Découvrir des livres</a>.'
