@@ -10,17 +10,41 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 
+_EPOCH_DAY = __import__("datetime").date(1970, 1, 1)
+
+
+def _local_parts(ts: int, zone, offsets: dict, days: dict) -> tuple:
+    """Local (date, hour) for a timestamp, caching DST offsets per UTC hour.
+
+    Europe/Paris offsets only change on exact hour boundaries, so one lookup
+    per UTC hour is exact and turns 50k conversions into a few thousand.
+    """
+    hour_key = int(ts) // 3600
+    offset = offsets.get(hour_key)
+    if offset is None:
+        moment = datetime.fromtimestamp(hour_key * 3600, tz=UTC).astimezone(zone)
+        delta = moment.utcoffset()
+        offset = int(delta.total_seconds()) if delta is not None else 0
+        offsets[hour_key] = offset
+    local = int(ts) + offset
+    day_index = local // 86400
+    day = days.get(day_index)
+    if day is None:
+        day = _EPOCH_DAY + timedelta(days=day_index)
+        days[day_index] = day
+    return day, (local % 86400) // 3600
+
+
 def bucket_by_local_day(rows: list[tuple[int, float]], tz: str = "Europe/Paris") -> dict:
     """Group (created_at, delta_seconds) rows by local calendar day."""
     zone = ZoneInfo(tz)
-    buckets: dict[str, int] = {}
+    offsets: dict = {}
+    days: dict = {}
+    buckets: dict = {}
     for created_at, delta_seconds in rows:
-        day = datetime.fromtimestamp(int(created_at), tz=UTC).astimezone(zone).date()
-        key = day.isoformat()
-        buckets[key] = buckets.get(key, 0) + max(0, int(float(delta_seconds or 0)))
-    # return date objects as keys? issue says dict[date, int] but JSON needs strings later;
-    # keep date keys internally clear; callers can format.
-    return {datetime.fromisoformat(k).date(): v for k, v in buckets.items()}
+        day, _hour = _local_parts(created_at, zone, offsets, days)
+        buckets[day] = buckets.get(day, 0) + max(0, int(float(delta_seconds or 0)))
+    return buckets
 
 
 def _week_start(day):
@@ -116,43 +140,57 @@ def calendar_figures(by_day: dict) -> dict:
     return {"days": days, "active_days": active_days, "longest_daily_streak": longest}
 
 
-def time_figures(rows: list[tuple[int, float]], *, now: int, tz: str = "Europe/Paris") -> dict:
-    """Week/month/all-time totals, 12 weeks and hour histogram (#444)."""
-    from datetime import date, timedelta
-
+def _analyse_rows(rows: list[tuple[int, float]], *, now: int, tz: str = "Europe/Paris") -> tuple:
+    """One pass for the local day buckets and the figures (#438/#444)."""
     zone = ZoneInfo(tz)
     today = datetime.fromtimestamp(int(now), tz=UTC).astimezone(zone).date()
-    week_start = today - timedelta(days=today.weekday())
+    week_start = _week_start(today)
     prev_week = week_start - timedelta(days=7)
     month_start = today.replace(day=1)
     prev_month_start = (month_start - timedelta(days=1)).replace(day=1)
     totals = {"week": 0, "prev_week": 0, "month": 0, "prev_month": 0, "all": 0}
-    weeks: dict[date, int] = {}
+    weeks: dict = {}
     hours = [0] * 24
+    offsets: dict = {}
+    days: dict = {}
+    by_day: dict = {}
+    week_of: dict = {}
+    month_of: dict = {}
     for created_at, delta in rows:
         seconds = max(0, int(float(delta or 0)))
-        local = datetime.fromtimestamp(int(created_at), tz=UTC).astimezone(zone)
-        day = local.date()
+        day, hour = _local_parts(created_at, zone, offsets, days)
+        by_day[day] = by_day.get(day, 0) + seconds
         totals["all"] += seconds
-        hours[local.hour] += seconds
-        weeks_start = day - timedelta(days=day.weekday())
+        hours[hour] += seconds
+        weeks_start = week_of.get(day)
+        if weeks_start is None:
+            weeks_start = week_of[day] = _week_start(day)
         weeks[weeks_start] = weeks.get(weeks_start, 0) + seconds
         if weeks_start == week_start:
             totals["week"] += seconds
         elif weeks_start == prev_week:
             totals["prev_week"] += seconds
-        if day.replace(day=1) == month_start:
+        month = month_of.get(day)
+        if month is None:
+            month = month_of[day] = day.replace(day=1)
+        if month == month_start:
             totals["month"] += seconds
-        elif day.replace(day=1) == prev_month_start:
+        elif month == prev_month_start:
             totals["prev_month"] += seconds
     weeks_12 = [int(weeks.get(week_start - timedelta(days=7 * offset), 0))
                 for offset in range(11, -1, -1)]
-    return {
+    figures = {
         "week": totals["week"], "prev_week": totals["prev_week"],
         "month": totals["month"], "prev_month": totals["prev_month"],
         "all_time_seconds": totals["all"], "weeks_12": weeks_12,
         "hours_24": hours, "moment": _moment_label(hours),
     }
+    return by_day, figures
+
+
+def time_figures(rows: list[tuple[int, float]], *, now: int, tz: str = "Europe/Paris") -> dict:
+    """Week/month/all-time totals, 12 weeks and hour histogram (#444)."""
+    return _analyse_rows(rows, now=now, tz=tz)[1]
 
 
 def favourite_themes(repo, user_id: str, since_ts: int, total_seconds: int) -> list[dict]:
@@ -248,10 +286,14 @@ def _playlists_section(repo, user_id: str) -> list[dict]:
     list_playlists = getattr(repo, "list_listen_playlists", None)
     if not callable(list_playlists):
         return []
-    list_books = getattr(repo, "list_listen_playlist_books", None)
+    list_books = getattr(repo, "list_user_playlist_books", None)
+    by_playlist: dict = {}
+    if callable(list_books):
+        for row in list_books(user_id):
+            by_playlist.setdefault(row.get("playlist_id"), []).append(row)
     out = []
     for playlist in list_playlists(user_id):
-        items = list_books(playlist["id"]) if callable(list_books) else []
+        items = by_playlist.get(playlist["id"], [])
         out.append({
             "id": playlist["id"],
             "name": playlist.get("name") or "Sans titre",
@@ -363,13 +405,16 @@ def listen_dashboard(repo, *, user_id: str, now: int, tz: str = "Europe/Paris") 
     # Read up to 365 days (retention window) once.
     since_dt = datetime.combine(local_today - timedelta(days=365), datetime.min.time(), tzinfo=zone)
     since_ts = int(since_dt.astimezone(UTC).timestamp())
-    rows = repo.listening_seconds_by_day(user_id, since_ts)
-    by_day = bucket_by_local_day(rows, tz=tz)
+    read_hours = getattr(repo, "listening_seconds_by_hour", None)
+    if callable(read_hours):
+        rows = read_hours(user_id, since_ts)
+    else:
+        rows = repo.listening_seconds_by_day(user_id, since_ts)
+    by_day, figures = _analyse_rows(rows, now=now, tz=tz)
     week_seconds = 0
     for offset in range(7):
         day = week_start + timedelta(days=offset)
         week_seconds += int(by_day.get(day, 0))
-    figures = time_figures(rows, now=int(now), tz=tz)
     figures["themes"] = favourite_themes(repo, user_id, since_ts, figures["all_time_seconds"])
     out: dict[str, Any] = {
         "generated_at": int(now),

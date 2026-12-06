@@ -1919,3 +1919,22 @@ def test_playlist_reorder_move_rename_and_listen_all():
     page = c.get("/profil").text
     assert "Tout écouter dans l’ordre" in page
     assert f"/?liste={pid}" in page
+
+
+def test_mon_ecoute_accessible_structure():
+    """#448: the server-rendered Mon écoute keeps its ARIA contract without JS."""
+    _published_pack()
+    c = _sign_in(TestClient(main.app))
+    csrf = c.get("/api/public/me").json()["csrf_token"]
+    item = c.get("/api/public/library").json()["collections"][0]["items"][0]
+    c.post("/api/public/progress", json={"object_id": item["id"], "position_seconds": 30},
+           headers={"X-CSRF-Token": csrf})
+    page = c.get("/profil").text
+    assert 'role="tablist"' in page and 'aria-label="Ma bibliothèque"' in page
+    for tab in ("En cours", "Terminés", "Favoris", "Marque-pages", "Listes"):
+        assert f'>{tab} <span class="tab-count">' in page
+    assert page.count('role="tabpanel"') == 5
+    assert 'role="radiogroup" aria-label="Objectif d’écoute hebdomadaire"' in page
+    assert 'role="progressbar"' in page and "aria-valuenow=" in page
+    assert 'role="region"' in page and "Calendrier défilant" in page
+    assert "Fuseau : Europe/Paris" in page

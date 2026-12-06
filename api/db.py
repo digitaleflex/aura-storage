@@ -310,6 +310,16 @@ class Repository:
         ).fetchone()
         return int(row["t"] or 0)
 
+    def listening_seconds_by_hour(self, user_id: str, since_ts: int) -> list[tuple[int, float]]:
+        """Measured seconds per UTC hour: one bounded read for the dashboard."""
+        rows = self.conn.execute(
+            "SELECT (created_at / 3600) * 3600 AS hour, SUM(delta_seconds) AS seconds "
+            "FROM listen_events WHERE user_id = ? AND created_at >= ? "
+            "GROUP BY hour ORDER BY hour",
+            (user_id, int(since_ts)),
+        ).fetchall()
+        return [(int(r["hour"]), float(r["seconds"] or 0.0)) for r in rows]
+
     def listening_seconds_by_object(self, user_id: str, since_ts: int) -> list[tuple[str, float]]:
         """Measured seconds per book since ``since_ts`` (#444 themes)."""
         rows = self.conn.execute(
@@ -481,15 +491,17 @@ class Repository:
             "WHERE playlist_id = ? ORDER BY position ASC", (pid,),
         ).fetchall()]
 
-    def list_listen_playlist_books(self, pid: str) -> list:
-        """Playlist items joined with their published book, in list order (#447)."""
+    def list_user_playlist_books(self, user_id: str) -> list:
+        """All books of a visitor's playlists in one query, in list order (#447)."""
         rows = self.conn.execute(
-            "SELECT i.object_id, i.position, o.display_name, o.duration_seconds, "
-            "o.public_slug AS slug, o.cover_key "
-            "FROM listen_playlist_items i JOIN objects o ON o.id = i.object_id "
-            "WHERE i.playlist_id = ? AND o.published_at IS NOT NULL AND o.status = 'available' "
-            "ORDER BY i.position ASC",
-            (pid,),
+            "SELECT p.id AS playlist_id, i.object_id, i.position, o.display_name, "
+            "o.duration_seconds, o.public_slug AS slug, o.cover_key "
+            "FROM listen_playlists p "
+            "JOIN listen_playlist_items i ON i.playlist_id = p.id "
+            "JOIN objects o ON o.id = i.object_id "
+            "WHERE p.user_id = ? AND o.published_at IS NOT NULL AND o.status = 'available' "
+            "ORDER BY p.id, i.position",
+            (user_id,),
         ).fetchall()
         return [dict(row) for row in rows]
 
