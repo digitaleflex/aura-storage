@@ -116,6 +116,16 @@ def public_portal(request: Request):
     Anonymous visitors get a sign-in page instead of a JSON 401: the portal is
     the browser entry point, while /api/public/* stays strictly authenticated.
     """
+    return _render_catalog(request, base_path="/")
+
+
+@router.get("/bibliotheque", response_class=HTMLResponse)
+def public_library_page(request: Request):
+    """Full catalogue: search, filters, sort, views and pagination (#527)."""
+    return _render_catalog(request, base_path="/bibliotheque")
+
+
+def _render_catalog(request: Request, base_path: str = "/"):
     if not main._public_host_ok(request):
         raise HTTPException(status_code=404, detail="not found")
     try:
@@ -173,7 +183,7 @@ def public_portal(request: Request):
                 facet_options=facet_options, active_facets=active_facets,
                 filter_error=filter_error,
                 base_url=main._public_base_url(), with_email=magic_link.enabled(main.settings),
-                page=page,
+                page=page, base_path=base_path,
             ),
             headers=main._public_profile_headers(indexable=not filters_active),
         )
@@ -208,7 +218,7 @@ def public_portal(request: Request):
             facet_options=facet_options, active_facets=active_facets,
             filter_error=filter_error,
             premium=str(principal.get("plan") or "free").lower() == "premium",
-            page=page, recommend_fn=recommend_fn,
+            page=page, recommend_fn=recommend_fn, base_path=base_path,
         ),
         headers=main._public_profile_headers(),
     )

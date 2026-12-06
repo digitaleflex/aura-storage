@@ -1938,3 +1938,16 @@ def test_mon_ecoute_accessible_structure():
     assert 'role="progressbar"' in page and "aria-valuenow=" in page
     assert 'role="region"' in page and "Calendrier défilant" in page
     assert "Fuseau : Europe/Paris" in page
+
+
+def test_bibliotheque_route_serves_the_full_catalogue():
+    """#527 step 1: the catalogue moves to /bibliotheque, nav points there."""
+    _published_pack()
+    c = _sign_in(TestClient(main.app))
+    page = c.get("/bibliotheque").text
+    assert 'action="/bibliotheque"' in page or '"/bibliotheque?' in page
+    assert 'href="/bibliotheque"' in page  # navigation + footer
+    # Same content as the historical URL for now.
+    assert c.get("/?q=").status_code == 200
+    anonymous = TestClient(main.app).get("/bibliotheque")
+    assert anonymous.status_code == 200
