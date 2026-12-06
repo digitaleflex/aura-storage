@@ -12,7 +12,7 @@ Empêcher qu'une playlist HLS, un segment vidéo ou un fichier de sous-titres co
 
 1. **Policies centralisées**
    - `/m/{slug}`, `/hls/{slug}.m3u8`, `/hls/{slug}/{segment}` et `/m/{slug}/subtitles.vtt` partagent `_guard_public_media_slug`.
-   - L'authentification ou le contrôle premium a lieu avant toute recherche dans le catalogue.
+   - L'authentification (ou le contrôle premium pour le téléchargement) a lieu avant toute recherche dans le catalogue.
    - Les slugs restreints répondent `404` avant même le contrôle de session, sans consultation du catalogue, présignature ou événement de vue.
    - Les listes de slugs sont normalisées en minuscules au chargement de la configuration.
 
@@ -39,8 +39,9 @@ Empêcher qu'une playlist HLS, un segment vidéo ou un fichier de sous-titres co
 
 | Variable | Défaut | Effet |
 |---|---:|---|
-| `AURA_PUBLIC_MEDIA_REQUIRE_AUTH` | `1` | Exige une session publique pour les médias et leurs dérivés |
-| `AURA_PUBLIC_REQUIRE_PREMIUM` | `1` | Exige un compte premium pour les médias et leurs dérivés |
+| `AURA_PUBLIC_MEDIA_REQUIRE_AUTH` | `1` | Exige une session publique pour écouter les médias et leurs dérivés |
+| `AURA_PUBLIC_DOWNLOAD_REQUIRE_PREMIUM` | `1` | Exige un compte premium pour `/d/{slug}` et les partages d'objets publiés |
+| `AURA_PUBLIC_REQUIRE_PREMIUM` | `1` | Ancien interrupteur global, conservé pour compatibilité : sans effet sur le streaming |
 | `AURA_PUBLIC_MEDIA_OPEN_SLUGS` | vide | Liste de slugs explicitement publics |
 | `AURA_PUBLIC_MEDIA_RESTRICTED_SLUGS` | vide | Liste de slugs interdits sur toutes les routes publiques de média |
 | `AURA_PUBLIC_ACCESS_GRANT_TTL` | `900` | Durée d'un grant service `/a/{token}` |
@@ -69,7 +70,7 @@ La syntaxe nginx a été validée avec `nginx -t`. Lors de cette session, `docke
 Les tests couvrent notamment :
 
 - refus `401` anonyme sur le média et tous ses dérivés ;
-- accès premium cohérent sur le média et tous ses dérivés ;
+- accès streaming pour tout compte connecté (gratuit ou premium) sur le média et tous ses dérivés ;
 - slug explicitement public ;
 - slug restreint bloqué avant consultation du catalogue ;
 - grant révocable, expiré, expirant pendant la lecture DB, temps fractionnaire et TTL de redirection borné ;
@@ -93,7 +94,7 @@ Vérifier ensuite, avec un slug publié et restreint :
 - `/hls/{slug}.m3u8` répond `404` ;
 - `/m/{slug}/subtitles.vtt` répond `404` ;
 - un visiteur anonyme reçoit `401` lorsque le média exige une session ;
-- un compte premium reçoit la playlist ou la redirection attendue.
+- un compte connecté (gratuit ou premium) reçoit la playlist ou la redirection de streaming attendue ; seul le téléchargement `/d/{slug}` exige le plan premium.
 
 Vérifier aussi qu'un token de test `/a/...` n'apparaît dans aucun log Traefik, API ou nginx après une requête. Les logs historiques doivent être traités séparément.
 

@@ -13,7 +13,7 @@ Le portail public reconnaît aujourd'hui un plan `free`/`premium` dans le catalo
 | Modèle | **Abonnement** récurrent comme offre principale. Pas d'achat à l'unité au lancement. |
 | Durée | **Mensuel 9 € TTC** et **annuel 90 € TTC** (deux mois offerts). Renouvellement automatique, résiliation à tout moment depuis le portail du prestataire. |
 | Période d'essai | **7 jours**, conversion automatique ensuite ; rappel e-mail à J-3 géré par le prestataire. |
-| Périmètre premium | Téléchargement hors-ligne des livres publiés (`/d/{slug}`) et écoute illimitée hors extrait. Le catalogue, la recherche, les favoris, listes et marque-pages restent gratuits. |
+| Périmètre premium | Téléchargement hors-ligne des livres publiés (`/d/{slug}`). L'écoute en streaming du livre entier reste ouverte à tout compte connecté ; le catalogue, la recherche, les favoris, listes et marque-pages restent gratuits. |
 | Achat à l'unité | **Écarté pour l'instant** : le catalogue est un abonnement de bibliothèque, pas une boutique de fichiers. Réévaluable si un titre est vendu à l'acte. |
 | Prix et devise | Fixés par l'opérateur dans le prestataire ; AURA ne stocke ni prix, ni TVA, ni historique de facturation. |
 

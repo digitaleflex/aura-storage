@@ -36,7 +36,7 @@ Analyse statique du dépôt au 24 novembre 2026. Les fonctionnalités ci-dessous
 | Couche | Ce qui existe | Limite à connaître |
 |---|---|---|
 | **AURA Storage** | Stockage S3/SeaweedFS, uploads, transferts, intégrité, partage, packs, révisions, administration, aperçus image/PDF/audio/vidéo, HLS 720p et sous-titres | Sauvegarde/restauration implémentées avec E2E local documenté, mais restauration indépendante hors site, reboot réel et acceptance production restent à valider ; le worker d'import actuel est encore un stub |
-| **Portail public historique** | Catalogue et extrait anonymes ; compte public pour favoris/progression ; lecteur avancé, PWA, hors ligne et statistiques administrateur | Écoute complète et hors ligne sont premium par défaut dans le working tree, via un gate manuel local et non un paiement ; recherche filtrée en mémoire, progression simple en `last-write-wins`, profil privé et non social |
+| **Portail public historique** | Catalogue et extrait anonymes ; compte public pour l'écoute complète, les favoris et la progression ; lecteur avancé, PWA, hors ligne et statistiques administrateur | Écoute complète ouverte à tout compte connecté ; téléchargement et hors ligne premium par défaut, via un gate manuel local et non un paiement ; recherche filtrée en mémoire, progression simple en `last-write-wins`, profil privé et non social |
 | **Service `audiobook/`** | Catalogue éditorial, droits, territoires, entitlements, décisions d'accès auditables, progression versionnée, appareils, recommandations et export JSON partiel | Pas de frontend public ni route de production ; identités distinctes ; administration encore liée à un token bootstrap ; l'export exclut progression, historique, entitlements et décisions d'accès |
 | **Formats et usages absents** | — | Lecteur EPUB, modèle de presse, communauté, dépôts de créations publiques, OPDS, IA générative et paiement ne sont pas implémentés |
 
@@ -51,7 +51,7 @@ Le cache audio hors ligne peut survivre à la déconnexion et à la suppression 
 Le premier volet média a été corrigé ; voir [le compte rendu du Lot 0](LOT0-MEDIA-ACCESS.md).
 
 - **Corrigé :** `GET /a/{token}` est routé par Traefik sur les domaines applicatif et public, avec fallback nginx.
-- **Corrigé :** HLS et WebVTT appliquent désormais la même authentification, le même contrôle premium et la même liste de slugs restreints que `/m/{slug}`.
+- **Corrigé :** HLS et WebVTT appliquent désormais la même authentification (et le même contrôle premium pour le téléchargement) ainsi que la même liste de slugs restreints que `/m/{slug}`.
 - **Corrigé :** la durée par défaut d'un grant passe à 15 minutes et l'URL S3 émise ne peut pas dépasser la durée restante du grant.
 - **Limite résiduelle :** une URL S3 déjà émise reste valide jusqu'à son expiration ; les fichiers téléchargés ou mis en cache restent accessibles.
 - **À faire :** valider une restauration indépendante hors site et la persistance après redémarrage réel du VPS.
