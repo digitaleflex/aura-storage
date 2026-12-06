@@ -109,7 +109,7 @@ def test_profile_form_creates_playlist_and_shows_stats():
     assert form.status_code == 303
     page = client.get("/profil", headers=headers)
     assert page.status_code == 200
-    assert "Mes listes privées" in page.text
+    assert "Ma bibliothèque" in page.text
     assert "À relire" in page.text
     assert "Mon écoute" in page.text
     stats = client.get("/api/public/stats", headers=headers)
