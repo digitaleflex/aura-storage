@@ -17,6 +17,9 @@ from .transfer import AVAILABLE
 
 router = APIRouter()
 
+# Above this size a published pack is a catalogue shelf, not a multi-part work.
+MAX_PACK_AS_SERIES = 12
+
 
 class _MainProxy:
     def __getattr__(self, name):
@@ -229,22 +232,33 @@ def public_book_page(oid: str, request: Request):
             status_code=404, headers=main._public_profile_headers(),
         )
     principal = main._optional_public_principal(request)
-    related = [
-        i for i in col["items"] if i["author"] and i["author"] == item["author"] and i["id"] != oid
-    ][:6]
     position = next(n for n, i in enumerate(col["items"]) if i["id"] == oid)
-    shown = {i["id"] for i in related} | {oid}
-    up_next = [i for i in col["items"][position + 1:] if i["id"] not in shown][:6]
-    # A pack with several ordered titles is presented as a series. Its editorial
-    # description is the spoiler-free recap; operators must keep it that way.
-    is_series = len(col["items"]) > 1
+    # A small pack of ordered titles (a work cut in parts) reads as a series:
+    # "Tome 2 sur 4", a spoiler-free recap and the next parts. A large pack is
+    # a catalogue shelf, not a series ("Tome 1 sur 172" meant nothing). There
+    # the book's curated series (public_series), if any, provides "what's next".
+    is_series = 1 < len(col["items"]) <= MAX_PACK_AS_SERIES
+    if is_series:
+        context_title = col["title"]
+        related = []
+        up_next = col["items"][position + 1:][:6]
+    else:
+        context_title = str(item.get("series") or "")
+        related = [
+            i for i in col["items"] if i["author"] and i["author"] == item["author"] and i["id"] != oid
+        ][:6]
+        shown = {i["id"] for i in related} | {oid}
+        up_next = [
+            i for i in col["items"]
+            if context_title and i.get("series") == context_title and i["id"] not in shown
+        ][:6]
     recap = col.get("description") if is_series and up_next else ""
     row = main._as_dict(main.repo.get_object_unscoped(oid) or {})
     if principal is not None:
         item["favorite"] = oid in main.repo.get_favorite_ids(principal["id"], [oid])
     return HTMLResponse(
         main.public_book.book_page(
-            item, col["title"], related, principal, base_url=main._public_base_url(),
+            item, context_title, related, principal, base_url=main._public_base_url(),
             preview_seconds=main.settings.public_preview_seconds if main._preview_bytes(row) else 0,
             up_next=up_next,
             recap=recap,

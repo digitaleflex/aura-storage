@@ -164,8 +164,8 @@ def category_theme_nav(
     parts = []
     if categories:
         all_link = (
-            f'<a class="cat-chip facet-chip" href="{ESC(href(categorie=None, page=None))}" '
-            f'aria-pressed="false">'
+            f'<a class="cat-chip facet-chip" href="{ESC(href(categorie=None, page=None))}"'
+            f'{"" if active_facets.get("category") else " aria-current=\"page\""}>'
             f'<span class="facet-icon">{_nav_icon("grid")}</span><span>Toutes catégories</span></a>'
         )
         chips = [all_link]
@@ -177,15 +177,15 @@ def category_theme_nav(
             active = active_facets.get("category") == value
             chips.append(
                 f'<a class="cat-chip facet-chip" href="{ESC(href(categorie=value, page=None))}" '
-                f'aria-pressed="{str(active).lower()}"{" aria-current=\"page\"" if active else ""}>'
+                f'{" aria-current=\"page\"" if active else ""}>'
                 f'<span class="facet-icon">{_nav_icon(icon)}</span><span>{ESC(label)}</span>'
                 f'<small>{count}</small></a>'
             )
         parts.append('<section class="cat-row" aria-label="Catégories">' + "".join(chips) + '</section>')
     if themes:
         all_link = (
-            f'<a class="cat-chip theme-chip" href="{ESC(href(theme=None, page=None))}" '
-            f'aria-pressed="false">Tous thèmes</a>'
+            f'<a class="cat-chip theme-chip" href="{ESC(href(theme=None, page=None))}"'
+            f'{"" if active_facets.get("theme") else " aria-current=\"page\""}>Tous thèmes</a>'
         )
         chips = [all_link]
         for option in themes:
@@ -194,7 +194,7 @@ def category_theme_nav(
             count = int(option.get("count") or 0)
             chips.append(
                 f'<a class="cat-chip theme-chip" href="{ESC(href(theme=value, page=None))}" '
-                f'aria-pressed="{str(active_facets.get("theme") == value).lower()}">'
+                f'{" aria-current=\"page\"" if active_facets.get("theme") == value else ""}>'
                 f'{ESC(label)} <small>{count}</small></a>'
             )
         parts.append('<section class="cat-row theme-row" aria-label="Thèmes">' + "".join(chips) + '</section>')
@@ -550,14 +550,14 @@ def profile_page(
         '<section class="profile-card" aria-labelledby="playlists-title">',
         '<h2 id="playlists-title">Mes listes privées</h2>',
         '<p>Rangez vos livres dans vos propres listes. Elles ne sont visibles que par vous.</p>',
-        '<ul class="playlist-list">',
+        '<ul class="playlist-list">' if playlists else '',
         "".join(
             '<li><span>' + ESC(p.get("name") or "Sans titre") + '</span>'
             f'<small>{int(p.get("item_count") or 0)} livre(s)</small>'
             '<form method="post" action="/api/public/playlists/'
             + ESC(p["id"]) + '/delete">'
             f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
-            '<button class="text-button" type="submit" aria-label="Supprimer la liste">Supprimer</button>'
+            '<button class="text-button" type="submit" aria-label="Supprimer la liste ' + ESC(p.get("name") or "Sans titre") + '">Supprimer</button>'
             '</form></li>'
             for p in (playlists or [])
         ),
@@ -720,7 +720,8 @@ def _heart_button(item: dict, label: bool = False) -> str:
     return (
         f'<button type="button" class="fav-button{" fav-labeled" if label else ""}" '
         f'data-favorite="{ESC(item.get("id") or "")}" aria-pressed="{"true" if on else "false"}" '
-        f'aria-label="Favori : {ESC(title)}" title="Favori">'
+        + ('' if label else f'aria-label="Favori : {ESC(title)}" ')
+        + 'title="Favori">'
         f'<span aria-hidden="true" class="fav-icon">{_heart_svg(on)}</span>'
         f'{"<span class=\"fav-text\">" + ESC(text) + "</span>" if label else ""}</button>'
     )
@@ -763,7 +764,7 @@ def _track_html(item: dict) -> str:
         f' data-author="{ESC(author)}"',
         f' data-duration="{duration:.0f}"',
         f' data-progress="{progress:.0f}"',
-        f' style="--cover-h:{hue}" aria-label="Écouter {ESC(label)}">',
+        f' style="--cover-h:{hue}">',
         f'<span class="cover" aria-hidden="true">{cover_inner}{real_cover_img(item)}</span>',
         badge,
         '<span class="track-copy">',

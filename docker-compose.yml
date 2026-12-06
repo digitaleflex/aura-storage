@@ -501,7 +501,7 @@ services:
       - traefik.http.routers.aura-public-get.entrypoints=websecure
       - traefik.http.routers.aura-public-get.tls=true
       - traefik.http.routers.aura-public-get.tls.certresolver=le
-      - traefik.http.routers.aura-public-get.middlewares=api-ratelimit,api-secure-headers,api-get-retry
+      - traefik.http.routers.aura-public-get.middlewares=api-ratelimit,api-secure-headers,api-get-retry,public-compress
       - traefik.http.routers.aura-public-get.service=aura-public
     depends_on:
       postgres:
@@ -596,6 +596,10 @@ services:
       # `api-get-retry`: replay only idempotent reads on transient network errors.
       # Attached only to GET/HEAD twin routers below, never to POST/PUT/DELETE.
       - traefik.http.middlewares.api-get-retry.retry.attempts=2
+      # `public-compress`: gzip/brotli for the portal's text responses (HTML is
+      # ~90 KB and portal.css ~95 KB uncompressed). Restricted to text types so
+      # audio, covers and Range responses are never touched.
+      - traefik.http.middlewares.public-compress.compress.includedContentTypes=text/html,text/css,text/javascript,application/javascript,application/json,application/xml,text/xml,text/plain,image/svg+xml,application/manifest+json
       # `api-docs-allowlist`: restriction choix utilisateur (2026-10-16) — docs internes
       # derrière firewall/VPN. Plages privées par défaut; ajoute ton IP publique opérateur
       # via `SWAGGER_ADMIN_IP` dans .env (ex: 203.0.113.10/32) avant go-live si accès distant.
@@ -659,6 +663,16 @@ services:
       - traefik.http.routers.aura-s3-landing-head.tls.certresolver=le
       - traefik.http.routers.aura-s3-landing-head.middlewares=aura-hsts@docker
       - traefik.http.routers.aura-s3-landing-head.service=aura-s3-landing
+      # The landing page's webfonts. `/.aura-landing/` can never be an S3 path:
+      # bucket names cannot start with a dot, so SeaweedFS loses nothing. Without
+      # this router `/fonts/*` went to SeaweedFS and answered 403.
+      - traefik.http.routers.aura-s3-landing-assets.rule=Host(`${S3_DOMAIN:?Set S3_DOMAIN in .env}`) && PathPrefix(`/.aura-landing/`) && Method(`GET`) && !HeaderRegexp(`Authorization`, `.+`)
+      - traefik.http.routers.aura-s3-landing-assets.priority=1000
+      - traefik.http.routers.aura-s3-landing-assets.entrypoints=websecure
+      - traefik.http.routers.aura-s3-landing-assets.tls=true
+      - traefik.http.routers.aura-s3-landing-assets.tls.certresolver=le
+      - traefik.http.routers.aura-s3-landing-assets.middlewares=aura-hsts@docker
+      - traefik.http.routers.aura-s3-landing-assets.service=aura-s3-landing
       - traefik.http.services.aura-s3-landing.loadbalancer.server.port=80
     security_opt:
       - no-new-privileges:true

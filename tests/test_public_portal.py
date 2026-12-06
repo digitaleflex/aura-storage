@@ -909,7 +909,10 @@ def test_book_page_has_share_metadata_chapters_and_the_right_call_to_action(monk
     assert page.status_code == 200, page.text
     t = page.text
     assert '<meta property="og:title" content="Chapitre 1.mp3 — AURA">' in t or "og:title" in t
-    assert 'property="og:image"' not in t and 'name="twitter:image"' not in t
+    # The real artwork of a non-curated book never reaches share previews: the
+    # generic brand card is shown instead.
+    assert "/covers/" not in t.split("</head>")[0]
+    assert 'property="og:image" content="https://testserver/portal-assets/og-card.png?v=' in t
     assert f'rel="canonical" href="https://testserver/livre/{oid}"' in t
     assert '"@type": "Audiobook"' in t and "Ouverture" in t and "La rencontre" in t
     assert "1 h 02 min" in t and "Extrait gratuit" in t
@@ -1644,3 +1647,42 @@ def test_player_ships_the_bookmark_panel_and_resume_prompt():
     assert 'id="bookmark-add"' in page and 'id="bookmarks-list"' in page
     assert 'id="sync-prompt"' in page and "/portal-assets/bookmarks.js?v=" in page
     _assert_strict_markup(page)
+
+
+def _pack_of(count: int, title: str) -> list[str]:
+    """A published pack of ``count`` ordered titles; returns the object ids."""
+    c, headers = _admin()
+    ids = []
+    for n in range(count):
+        oid = c.post("/api/v1/objects/upload-intents", json={
+            "display_name": f"Auteur Pack - Partie {n + 1}.mp3", "size_bytes": 5000,
+            "content_type": "audio/mpeg",
+        }, headers=headers).json()["id"]
+        main.repo.mark_available(oid, 5000, uuid.uuid4().hex)
+        assert c.put(f"/api/v1/objects/{oid}/publication", json={
+            "slug": f"part-{uuid.uuid4().hex[:10]}", "published": True,
+        }, headers=headers).status_code == 200
+        ids.append(oid)
+    col = c.post("/api/v1/collections", json={
+        "slug": f"pack-{uuid.uuid4().hex[:8]}", "title": title, "description": "Sans spoiler.",
+    }, headers=headers).json()["id"]
+    assert c.put(f"/api/v1/collections/{col}/items",
+                 json={"object_ids": ids}, headers=headers).status_code == 200
+    assert c.patch(f"/api/v1/collections/{col}", json={"published": True},
+                   headers=headers).status_code == 200
+    return ids
+
+
+def test_only_a_small_pack_is_presented_as_a_series():
+    small = _pack_of(3, "Une saga en trois parties")
+    page = TestClient(main.app).get(f"/livre/{small[1]}").text
+    assert "Tome 2 sur 3" in page and "Une saga en trois parties" in page
+    assert "Avant de continuer" in page and "À écouter ensuite" in page
+
+    # A large catalogue pack is a shelf, not a series: no "Tome 1 sur 13", no
+    # series recap and no "next" taken from unrelated books.
+    big = _pack_of(13, "Bibliothèque audio")
+    page = TestClient(main.app).get(f"/livre/{big[0]}").text
+    assert "Tome " not in page and "sur 13" not in page
+    assert "Avant de continuer" not in page
+    assert "Bibliothèque audio" not in page
