@@ -510,6 +510,11 @@ body.full-player .mobile-nav{display:none}
 
 /* ---- Profil, listes, dialogues ---------------------------------------- */
 .profile-shell{max-width:760px;margin:0 auto;padding:clamp(24px,4vw,48px) clamp(16px,5vw,32px) 64px}
+.listen-head .section-tag{margin:0 0 8px;font-size:12px;letter-spacing:.14em;font-weight:700;color:var(--brume)}
+.listen-subnav{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+.listen-subnav a{display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);color:var(--craie);text-decoration:none;font-size:14px;background:rgba(255,255,255,.03)}
+.listen-subnav a:hover{border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.06)}
+.inline-link{color:var(--craie);text-decoration:underline;text-underline-offset:3px}
 .profile-card{margin-top:18px;padding:24px;border-radius:var(--r-panel);background:var(--encre)}
 .profile-card h2{margin:0 0 6px;font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:-.02em}
 .profile-card p{margin:4px 0;color:var(--brume)}
