@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .authz import require_public
-from .schemas.portal import BookmarkIn, PlaylistIn
+from .schemas.portal import BookmarkIn, BookmarkNoteIn, PlaylistIn
 from .store import repo
 from .usecases.bookmarks_playlists import (
     BookmarkLimitError,
@@ -85,6 +85,46 @@ def public_bookmark_delete(bookmark_id: str, request: Request, principal: dict =
         return delete_bookmark_uc(repo, user_id=principal["id"], bookmark_id=bookmark_id)
     except Exception as exc:
         raise _map_uc_error(exc) from exc
+
+
+@router.patch("/api/public/bookmarks/{bookmark_id}")
+def public_bookmark_note(
+    bookmark_id: str, body: BookmarkNoteIn, request: Request,
+    principal: dict = Depends(require_public),
+):
+    """Edit a bookmark note (#446); 404 when it belongs to someone else."""
+    _rate_check(request)
+    bookmark = repo.update_bookmark_note(principal["id"], bookmark_id, body.note)
+    if bookmark is None:
+        raise HTTPException(status_code=404, detail="bookmark not found")
+    return bookmark
+
+
+@router.post("/api/public/bookmarks/{bookmark_id}/note")
+async def public_bookmark_note_form(
+    bookmark_id: str, request: Request, principal: dict = Depends(require_public),
+):
+    """No-JavaScript note form used by the Marque-pages tab (#446)."""
+    form = await request.form()
+    note = str(form.get("note") or "")
+    if len(note) > 500:
+        raise HTTPException(status_code=422, detail="note too long")
+    if repo.update_bookmark_note(principal["id"], bookmark_id, note) is None:
+        raise HTTPException(status_code=404, detail="bookmark not found")
+    return RedirectResponse("/profil#bibliotheque", status_code=303)
+
+
+@router.post("/api/public/bookmarks/{bookmark_id}/delete")
+def public_bookmark_delete_form(
+    bookmark_id: str, request: Request, principal: dict = Depends(require_public),
+):
+    """No-JavaScript delete from the Marque-pages tab (#446)."""
+    _rate_check(request)
+    try:
+        delete_bookmark_uc(repo, user_id=principal["id"], bookmark_id=bookmark_id)
+    except Exception as exc:
+        raise _map_uc_error(exc) from exc
+    return RedirectResponse("/profil#bibliotheque", status_code=303)
 
 
 @router.get("/api/public/playlists")

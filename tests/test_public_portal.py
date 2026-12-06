@@ -1825,3 +1825,43 @@ def test_weekly_goal_api_form_and_history():
     page = c.get("/profil").text
     assert 'id="progres"' in page and "Objectif de la semaine" in page
     assert 'role="radiogroup"' in page
+
+
+def test_bookmarks_tab_note_edit_and_listen_at():
+    """#446: all bookmarks grouped, editable note (escaped), listen-at link."""
+    _published_pack()
+    c = _sign_in(TestClient(main.app))
+    csrf = c.get("/api/public/me").json()["csrf_token"]
+    hdr = {"X-CSRF-Token": csrf}
+    item = c.get("/api/public/library").json()["collections"][0]["items"][0]
+    oid = item["id"]
+    created = c.post("/api/public/bookmarks", json={
+        "object_id": oid, "position_seconds": 42, "note": "Début",
+    }, headers=hdr)
+    assert created.status_code == 200, created.text
+    bid = created.json()["id"]
+
+    dash = c.get("/api/public/me/dashboard").json()
+    group = next(g for g in dash["bookmarks"] if g["object_id"] == oid)
+    assert group["items"][0]["id"] == bid
+    assert group["items"][0]["note"] == "Début"
+
+    # JSON note edit, validation and ownership.
+    r = c.patch(f"/api/public/bookmarks/{bid}", json={"note": "<script>alert(1)</script>"}, headers=hdr)
+    assert r.status_code == 200 and r.json()["note"].startswith("<script>")
+    assert c.patch(f"/api/public/bookmarks/{bid}", json={"note": "x" * 501}, headers=hdr).status_code == 422
+    assert c.patch(f"/api/public/bookmarks/{uuid.uuid4()}", json={"note": "x"}, headers=hdr).status_code == 404
+
+    # Escaped at render time, with a listen-at link.
+    page = c.get("/profil").text
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
+    assert "<script>alert(1)</script>" not in page
+    assert f"/?lecture={oid}&amp;t=42" in page
+
+    # No-JS note form and delete form.
+    assert c.post(f"/api/public/bookmarks/{bid}/note", data={"csrf_token": csrf, "note": "Relu"},
+                  follow_redirects=False).status_code == 303
+    assert c.get("/api/public/bookmarks", params={"object_id": oid}).json()["bookmarks"][0]["note"] == "Relu"
+    assert c.post(f"/api/public/bookmarks/{bid}/delete", data={"csrf_token": csrf},
+                  follow_redirects=False).status_code == 303
+    assert c.get("/api/public/bookmarks", params={"object_id": oid}).json()["bookmarks"] == []

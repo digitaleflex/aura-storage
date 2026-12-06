@@ -374,6 +374,31 @@ class Repository:
             (user_id, object_id),
         ).fetchall()]
 
+    def list_all_bookmarks(self, user_id: str, limit: int = 500) -> list:
+        """Every bookmark of one visitor, newest first, joined with its book (#446)."""
+        rows = self.conn.execute(
+            "SELECT b.id, b.object_id, b.position_seconds, b.note, b.created_at, "
+            "o.display_name, o.duration_seconds, o.public_slug AS slug, o.cover_key "
+            "FROM listen_bookmarks b JOIN objects o ON o.id = b.object_id "
+            "WHERE b.user_id = ? AND o.published_at IS NOT NULL AND o.status = 'available' "
+            "ORDER BY b.created_at DESC, b.position_seconds LIMIT ?",
+            (user_id, int(limit)),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def update_bookmark_note(self, user_id: str, bookmark_id: str, note: str) -> dict | None:
+        self.conn.execute(
+            "UPDATE listen_bookmarks SET note = ? WHERE id = ? AND user_id = ?",
+            (note, bookmark_id, user_id),
+        )
+        self.conn.commit()
+        row = self.conn.execute(
+            "SELECT id, object_id, position_seconds, note, created_at FROM listen_bookmarks "
+            "WHERE id = ? AND user_id = ?",
+            (bookmark_id, user_id),
+        ).fetchone()
+        return dict(row) if row else None
+
     def count_bookmarks(self, user_id: str) -> int:
         row = self.conn.execute(
             "SELECT COUNT(*) AS n FROM listen_bookmarks WHERE user_id = ?",

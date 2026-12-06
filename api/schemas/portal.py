@@ -46,6 +46,12 @@ class BookmarkIn(BaseModel):
     note: str = Field(default="", max_length=200)
 
 
+class BookmarkNoteIn(BaseModel):
+    """Editable bookmark note (#446), plain text, escaped at render time."""
+    model_config = ConfigDict(extra="forbid")
+    note: str = Field(default="", max_length=500)
+
+
 class PlaylistIn(BaseModel):
     """A private playlist name (CSRF-protected)."""
     model_config = ConfigDict(extra="forbid")
