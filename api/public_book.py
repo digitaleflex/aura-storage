@@ -269,6 +269,7 @@ def book_page(
     recap: str = "",
     series_position: int = 0,
     series_total: int = 0,
+    start_at: int = 0,
 ) -> str:
     """One book: cover, facts, free preview, chapters, sign-in / listen call to action."""
     label = str(item.get("title") or item.get("display_name") or "Livre")
@@ -357,7 +358,8 @@ def book_page(
             '</div>',
         ]
     if principal:
-        parts.append(f'<p class="book-cta"><a class="primary-button" href="/?lecture={ESC(item["id"])}">'
+        t = f"&t={int(start_at)}" if int(start_at or 0) > 0 else ""
+        parts.append(f'<p class="book-cta"><a class="primary-button" href="/?lecture={ESC(item["id"])}{t}">'
                      'Écouter le livre</a></p>')
     else:
         parts += [
