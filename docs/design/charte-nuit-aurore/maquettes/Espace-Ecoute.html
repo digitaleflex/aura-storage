@@ -46,9 +46,12 @@ main{max-width:1240px;margin:0 auto;padding:28px clamp(16px,4vw,48px) 96px;displ
 .greet{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .greet h1{font-size:clamp(34px,4.4vw,52px)}
 .greet p{margin:6px 0 0;color:var(--brume)}
-.subnav{display:flex;gap:8px;flex-wrap:wrap}
+.subnav{position:sticky;top:70px;z-index:15;display:flex;gap:8px;flex-wrap:wrap;margin:-12px 0 -8px;padding:10px 0;background:rgba(14,13,18,.96)}
 .subnav a{padding:9px 14px;border-radius:var(--r-pill);background:var(--encre);color:var(--brume);text-decoration:none;font-weight:600;font-size:13px}
 .subnav a[aria-current]{background:var(--craie);color:var(--nuit)}
+main>section,main>div{scroll-margin-top:136px}
+.trends summary{display:none}
+.swipe-hint{display:none}
 
 /* ---------- [L1.2] Reprendre ---------- */
 .resume{position:relative;display:grid;grid-template-columns:auto 1fr;gap:clamp(18px,3vw,36px);align-items:center;padding:clamp(18px,3vw,32px);border-radius:var(--r-panel);background:hsl(var(--h) 42% 18%);overflow:hidden}
@@ -149,6 +152,8 @@ main{max-width:1240px;margin:0 auto;padding:28px clamp(16px,4vw,48px) 96px;displ
 .row .sub{color:var(--brume);font-size:13px}
 .row .bar{margin-top:8px;max-width:420px;background:var(--graphite)}
 .row .when{color:var(--brume);font-size:13px;white-space:nowrap}
+.row .acts{display:flex;gap:4px;align-items:center;justify-content:flex-end}
+.row .done-badge.when{color:var(--menthe)}
 .icon-btn{width:40px;height:40px;border-radius:50%;border:0;background:transparent;display:grid;place-items:center;color:var(--brume)}
 .icon-btn:hover{background:var(--graphite);color:var(--craie)}
 .menu{position:relative}
@@ -205,18 +210,43 @@ main{max-width:1240px;margin:0 auto;padding:28px clamp(16px,4vw,48px) 96px;displ
   .insights{grid-template-columns:1fr}
 }
 @media (max-width:720px){
-  .site-nav,.subnav{display:none}
+  .site-nav{display:none}
   .topbar{gap:12px}
+  /* sous-navigation collée sous la barre, défilement horizontal, bord estompé */
+  main{grid-template-columns:minmax(0,1fr)}
+  .greet{display:block}
+  .subnav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:-8px -16px -4px;padding:10px 16px;background:rgba(14,13,18,.96);border-bottom:1px solid var(--graphite);-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+  .subnav::-webkit-scrollbar{display:none}
+  .subnav a{flex:none;min-height:36px;display:inline-flex;align-items:center}
+  main>section,main>div{scroll-margin-top:136px}
+  /* objectif : aligné à gauche, anneau plus compact à côté de la série */
+  .goal{grid-template-columns:116px minmax(0,1fr);gap:14px;align-items:center}
+  .ring{width:116px;height:116px}.ring svg{width:116px;height:116px}
+  .ring .v strong{font-size:22px}.ring .v span{font-size:10px;white-space:nowrap;letter-spacing:-.01em}
+  .streak{padding:8px 10px}.streak b{font-size:20px}
+  /* tendances repliables */
+  .trends summary{display:flex;flex-direction:column;gap:2px;min-height:44px;justify-content:center;padding:10px 14px;border-radius:12px;background:var(--encre-2);font-weight:600;cursor:pointer}
+  .trends[open] summary{margin-bottom:16px}
+  /* calendrier : indice de défilement */
+  .swipe-hint{display:inline}
+  /* onglets : tous visibles, en puces sur deux lignes */
+  .tabs{flex-wrap:wrap;gap:5px;border-bottom:0;overflow:visible}
+  .tabs button{min-height:40px;padding:0 9px;gap:5px;border:0;border-radius:var(--r-pill);background:var(--encre-2);font-size:13px}
+  .tabs .n{padding:1px 6px;font-size:11.5px}
+  .tabs button[aria-selected=true]{background:var(--craie);color:var(--nuit)}
+  .tabs button[aria-selected=true] .n{background:var(--nuit);color:var(--craie)}
+  /* lignes de livres sur deux niveaux : titre pleine largeur, puis date + actions */
+  .row{grid-template-columns:56px minmax(0,1fr) auto;grid-template-areas:"cover info info" "cover when acts";gap:6px 12px;align-items:start;padding:10px 4px}
+  .row>.cover{grid-area:cover;width:56px}
+  .row .info{grid-area:info}
+  .row .when{grid-area:when;display:block;align-self:center;font-size:12.5px;white-space:normal}
+  .row .acts{grid-area:acts}
+  .row .bar{max-width:none}
   main{padding-top:18px;padding-bottom:110px;gap:20px}
   .resume{grid-template-columns:1fr;text-align:left}
   .resume .cover{width:132px}
   .play{flex:1;justify-content:center}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .goal{grid-template-columns:1fr;justify-items:center;text-align:center}
-  .goal-side{justify-items:center}
-  .row{grid-template-columns:56px minmax(0,1fr) auto;gap:12px}
-  .row .cover{width:56px}
-  .row .when{display:none}
   .bm{grid-template-columns:44px minmax(0,1fr)}
   .bm .cover{width:44px}
   .bm-actions{grid-column:1/-1;justify-content:flex-end}
@@ -248,10 +278,12 @@ main{max-width:1240px;margin:0 auto;padding:28px clamp(16px,4vw,48px) 96px;displ
       <h1 id="hello">Bonsoir, Camille</h1>
       <p>Vous avez écouté <strong>1 h 24</strong> cette semaine. Plus que 36 min pour tenir votre objectif.</p>
     </div>
-    <nav class="subnav" aria-label="Sections de la page">
-      <a href="#reprendre" aria-current="true">Reprendre</a><a href="#progres">Progrès</a><a href="#calendrier">Calendrier</a><a href="#bibliotheque">Ma bibliothèque</a><a href="#compte">Compte</a>
-    </nav>
   </section>
+
+  <!-- Sous-navigation collée sous la barre du site [L1.1] -->
+  <nav class="subnav" aria-label="Sections de la page">
+    <a href="#reprendre" aria-current="true">Reprendre</a><a href="#bibliotheque">Ma bibliothèque</a><a href="#progres">Progrès</a><a href="#calendrier">Calendrier</a><a href="#compte">Compte</a>
+  </nav>
 
   <!-- ===== [L1.2] Reprendre ===== -->
   <section id="reprendre" class="resume" style="--h:215" aria-labelledby="resume-title">
@@ -268,61 +300,6 @@ main{max-width:1240px;margin:0 auto;padding:28px clamp(16px,4vw,48px) 96px;displ
       </div>
       <div class="also" aria-hidden="true"><span class="mini" style="--mh:350"></span><span class="mini" style="--mh:175"></span>Aussi en cours : Le pouvoir du moment présent, Les 7 habitudes</div>
     </div>
-  </section>
-
-  <!-- ===== [L1.3] Objectif + chiffres ===== -->
-  <div id="progres" class="grid-2">
-    <section class="card" aria-labelledby="goal-title">
-      <div class="card-head"><h2 id="goal-title">Objectif de la semaine<span class="ref">[L1.3]</span></h2>
-        <button class="link-btn" type="button" id="goal-toggle" aria-expanded="false" aria-controls="goal-edit">Modifier</button></div>
-      <div class="goal">
-        <div class="ring" role="img" id="ring-label" aria-label="1 h 24 sur 2 h, 70 %">
-          <svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true"><circle cx="74" cy="74" r="62" fill="none" stroke="#2E2C37" stroke-width="14"/><circle id="ring" cx="74" cy="74" r="62" fill="none" stroke="#FF7A45" stroke-width="14" stroke-linecap="round" stroke-dasharray="389.6" stroke-dashoffset="116.9"/></svg>
-          <div class="v"><strong id="ring-val">1 h 24</strong><span id="ring-goal">sur 2 h</span></div>
-        </div>
-        <div class="goal-side">
-          <div class="streak"><b>5</b><span>semaines d’affilée<br><small style="color:var(--brume)">Record : 9 semaines</small></span></div>
-          <div class="weeks" role="img" aria-label="8 dernières semaines : 5 objectifs tenus, semaine en cours">
-            <i></i><i></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="now"></i>
-          </div>
-          <p class="desc">Semaine du lundi au dimanche. Une semaine manquée ne remet pas votre record à zéro.</p>
-        </div>
-      </div>
-      <div class="goal-edit" id="goal-edit" role="group" aria-label="Choisir un objectif hebdomadaire">
-        <button class="chip" data-goal="30" aria-pressed="false">30 min</button><button class="chip" data-goal="60" aria-pressed="false">1 h</button><button class="chip" data-goal="120" aria-pressed="true">2 h</button><button class="chip" data-goal="180" aria-pressed="false">3 h</button><button class="chip" data-goal="300" aria-pressed="false">5 h</button><button class="chip" data-goal="0" aria-pressed="false">Sans objectif</button>
-      </div>
-    </section>
-
-    <section class="card" aria-labelledby="stats-title">
-      <div class="card-head"><h2 id="stats-title">Mes chiffres<span class="ref">[L1.3]</span></h2><span class="desc">Mesurés à partir de votre écoute réelle</span></div>
-      <div class="tiles">
-        <div class="tile"><span>Cette semaine</span><strong>1 h 24</strong><small>+18 min vs semaine dernière</small></div>
-        <div class="tile"><span>Ce mois-ci</span><strong>7 h 05</strong><small>+1 h 40 vs novembre</small></div>
-        <div class="tile"><span>Livres terminés</span><strong>12</strong><small class="down">dont 3 ce mois-ci</small></div>
-        <div class="tile"><span>Depuis le début</span><strong>48 h</strong><small class="down">sur 365 jours</small></div>
-      </div>
-      <div class="insights">
-        <div class="insight"><h3>12 dernières semaines</h3>
-          <div class="wbars" id="wbars" role="img" aria-label="Temps d’écoute par semaine sur 12 semaines"></div></div>
-        <div class="insight"><h3>Vos thèmes</h3>
-          <div class="cats">
-            <div><span>Développement personnel</span><span>41 %</span><span class="bar"><i style="width:41%"></i></span></div>
-            <div><span>Leadership &amp; productivité</span><span>27 %</span><span class="bar"><i style="width:27%"></i></span></div>
-            <div><span>Psychologie &amp; relations</span><span>19 %</span><span class="bar"><i style="width:19%"></i></span></div>
-          </div></div>
-        <div class="insight"><h3>Votre moment : <span style="color:var(--menthe)">le soir</span></h3>
-          <div class="clock" id="clock" role="img" aria-label="Répartition de l’écoute par tranche de 2 heures, pic entre 20 h et 22 h"></div>
-          <div class="clock-l"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div></div>
-      </div>
-    </section>
-  </div>
-
-  <!-- ===== [L1.4] Calendrier ===== -->
-  <section id="calendrier" class="card" aria-labelledby="cal-title">
-    <div class="card-head"><h2 id="cal-title">Mon année d’écoute<span class="ref">[L1.4]</span></h2><span class="desc"><strong style="color:var(--craie)">143 jours</strong> d’écoute sur les 12 derniers mois · plus longue série : 16 jours</span></div>
-    <div class="heat-wrap"><div class="heat" id="heat" role="img" aria-label="Calendrier d’écoute des 12 derniers mois, un carré par jour"></div></div>
-    <div class="heat-foot"><span>Survolez ou touchez un jour pour voir le détail. Fuseau : Europe/Paris.</span>
-      <span class="legend">Moins <i style="background:var(--graphite)"></i><i style="background:#4A2A1C"></i><i style="background:#80391F"></i><i style="background:#C25530"></i><i style="background:var(--aurore)"></i> Plus</span></div>
   </section>
 
   <!-- ===== [L1.5] Ma bibliothèque ===== -->
@@ -360,6 +337,63 @@ main{max-width:1240px;margin:0 auto;padding:28px clamp(16px,4vw,48px) 96px;displ
     <div class="panel" role="tabpanel" id="p-listes" aria-labelledby="t-listes" hidden>
       <div class="lists" id="lists"></div>
     </div>
+  </section>
+
+  <!-- ===== [L1.3] Objectif + chiffres ===== -->
+  <div id="progres" class="grid-2">
+    <section class="card" aria-labelledby="goal-title">
+      <div class="card-head"><h2 id="goal-title">Objectif de la semaine<span class="ref">[L1.3]</span></h2>
+        <button class="link-btn" type="button" id="goal-toggle" aria-expanded="false" aria-controls="goal-edit">Modifier</button></div>
+      <div class="goal">
+        <div class="ring" role="img" id="ring-label" aria-label="1 h 24 sur 2 h, 70 %">
+          <svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true"><circle cx="74" cy="74" r="62" fill="none" stroke="#2E2C37" stroke-width="14"/><circle id="ring" cx="74" cy="74" r="62" fill="none" stroke="#FF7A45" stroke-width="14" stroke-linecap="round" stroke-dasharray="389.6" stroke-dashoffset="116.9"/></svg>
+          <div class="v"><strong id="ring-val">1 h 24</strong><span id="ring-goal">sur 2 h</span></div>
+        </div>
+        <div class="goal-side">
+          <div class="streak"><b>5</b><span>semaines d’affilée<br><small style="color:var(--brume)">Record : 9 semaines</small></span></div>
+          <div class="weeks" role="img" aria-label="8 dernières semaines : 5 objectifs tenus, semaine en cours">
+            <i></i><i></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="now"></i>
+          </div>
+          <p class="desc">Semaine du lundi au dimanche. Une semaine manquée ne remet pas votre record à zéro.</p>
+        </div>
+      </div>
+      <div class="goal-edit" id="goal-edit" role="group" aria-label="Choisir un objectif hebdomadaire">
+        <button class="chip" data-goal="30" aria-pressed="false">30 min</button><button class="chip" data-goal="60" aria-pressed="false">1 h</button><button class="chip" data-goal="120" aria-pressed="true">2 h</button><button class="chip" data-goal="180" aria-pressed="false">3 h</button><button class="chip" data-goal="300" aria-pressed="false">5 h</button><button class="chip" data-goal="0" aria-pressed="false">Sans objectif</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="stats-title">
+      <div class="card-head"><h2 id="stats-title">Mes chiffres<span class="ref">[L1.3]</span></h2><span class="desc">Mesurés à partir de votre écoute réelle</span></div>
+      <div class="tiles">
+        <div class="tile"><span>Cette semaine</span><strong>1 h 24</strong><small>+18 min vs semaine dernière</small></div>
+        <div class="tile"><span>Ce mois-ci</span><strong>7 h 05</strong><small>+1 h 40 vs novembre</small></div>
+        <div class="tile"><span>Livres terminés</span><strong>12</strong><small class="down">dont 3 ce mois-ci</small></div>
+        <div class="tile"><span>Depuis le début</span><strong>48 h</strong><small class="down">sur 365 jours</small></div>
+      </div>
+      <details class="trends" id="trends" open><summary>Voir mes tendances <span class="desc">12 semaines, thèmes, moment préféré</span></summary>
+      <div class="insights">
+        <div class="insight"><h3>12 dernières semaines</h3>
+          <div class="wbars" id="wbars" role="img" aria-label="Temps d’écoute par semaine sur 12 semaines"></div></div>
+        <div class="insight"><h3>Vos thèmes</h3>
+          <div class="cats">
+            <div><span>Développement personnel</span><span>41 %</span><span class="bar"><i style="width:41%"></i></span></div>
+            <div><span>Leadership &amp; productivité</span><span>27 %</span><span class="bar"><i style="width:27%"></i></span></div>
+            <div><span>Psychologie &amp; relations</span><span>19 %</span><span class="bar"><i style="width:19%"></i></span></div>
+          </div></div>
+        <div class="insight"><h3>Votre moment : <span style="color:var(--menthe)">le soir</span></h3>
+          <div class="clock" id="clock" role="img" aria-label="Répartition de l’écoute par tranche de 2 heures, pic entre 20 h et 22 h"></div>
+          <div class="clock-l"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div></div>
+      </div>
+      </details>
+    </section>
+  </div>
+
+  <!-- ===== [L1.4] Calendrier ===== -->
+  <section id="calendrier" class="card" aria-labelledby="cal-title">
+    <div class="card-head"><h2 id="cal-title">Mon année d’écoute<span class="ref">[L1.4]</span></h2><span class="desc"><strong style="color:var(--craie)">143 jours</strong> d’écoute sur les 12 derniers mois · plus longue série : 16 jours</span></div>
+    <div class="heat-wrap" id="heat-wrap" tabindex="0" role="region" aria-label="Calendrier défilant, le jour le plus récent est à droite"><div class="heat" id="heat" role="img" aria-label="Calendrier d’écoute des 12 derniers mois, un carré par jour"></div></div>
+    <div class="heat-foot"><span><span class="swipe-hint">← Faites glisser pour remonter le temps. </span>Survolez ou touchez un jour pour voir le détail. Fuseau : Europe/Paris.</span>
+      <span class="legend">Moins <i style="background:var(--graphite)"></i><i style="background:#4A2A1C"></i><i style="background:#80391F"></i><i style="background:#C25530"></i><i style="background:var(--aurore)"></i> Plus</span></div>
   </section>
 
   <!-- ===== [L1.1] Compte ===== -->
@@ -431,6 +465,8 @@ main{max-width:1240px;margin:0 auto;padding:28px clamp(16px,4vw,48px) 96px;displ
   }
   heat.addEventListener('pointermove',e=>{const c=e.target.closest('.d');if(!c){tip.style.opacity=0;return}tip.textContent=c.dataset.t;tip.style.left=Math.min(innerWidth-220,e.clientX+12)+'px';tip.style.top=(e.clientY-36)+'px';tip.style.opacity=1});
   heat.addEventListener('pointerleave',()=>tip.style.opacity=0);
+  /* le calendrier s'ouvre sur aujourd'hui (fin de la grille) */
+  const hw=$('#heat-wrap');requestAnimationFrame(()=>{hw.scrollLeft=hw.scrollWidth});
 
   /* ---- Données de la bibliothèque ---- */
   const cover=(b,cls='')=>`<span class="cover ${cls}" style="--h:${b.h}" aria-hidden="true"><span class="ca">${b.a}</span><span class="ct">${b.t}</span></span>`;
@@ -460,10 +496,10 @@ main{max-width:1240px;margin:0 auto;padding:28px clamp(16px,4vw,48px) 96px;displ
   function renderEnCours(){
     $('#encours-rows').innerHTML=enCours.map((b,i)=>`
       <li class="row">${cover(b)}
-        <div><h3>${b.t}</h3><div class="sub">${b.a} · ${b.ch} · encore ${b.rest}</div>
+        <div class="info"><h3>${b.t}</h3><div class="sub">${b.a} · ${b.ch} · encore ${b.rest}</div>
           <div class="bar" role="progressbar" aria-label="Progression de ${b.t}" aria-valuenow="${b.p}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.p}%"></i></div></div>
         <span class="when">${b.when}</span>
-        <div style="display:flex;gap:4px;align-items:center">
+        <div class="acts">
           <button class="icon-btn" aria-label="Reprendre ${b.t}" data-toast="Lecture de « ${b.t} »" style="background:var(--aurore);color:var(--nuit)"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button>
           <div class="menu"><button class="icon-btn" aria-haspopup="true" aria-expanded="false" aria-label="Plus d’actions pour ${b.t}" data-menu><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
             <div class="menu-list" role="menu">
@@ -477,9 +513,9 @@ main{max-width:1240px;margin:0 auto;padding:28px clamp(16px,4vw,48px) 96px;displ
   }
   function renderTermines(){
     $('#termines-rows').innerHTML=termines.map(b=>`
-      <li class="row">${cover(b)}<div><h3>${b.t}</h3><div class="sub">${b.a}</div></div>
-        <span class="done-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12l5 5 9-11"/></svg>${b.when}</span>
-        <button class="ghost" data-toast="« ${b.t} » repart du début">Réécouter</button></li>`).join('');
+      <li class="row">${cover(b)}<div class="info"><h3>${b.t}</h3><div class="sub">${b.a}</div></div>
+        <span class="done-badge when"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12l5 5 9-11"/></svg>${b.when}</span>
+        <div class="acts"><button class="ghost" data-toast="« ${b.t} » repart du début">Réécouter</button></div></li>`).join('');
     $('#t-termines .n').textContent=12+(termines.length-3);
   }
   $('#encours-rows').addEventListener('click',e=>{
@@ -546,6 +582,15 @@ main{max-width:1240px;margin:0 auto;padding:28px clamp(16px,4vw,48px) 96px;displ
   function select(t){tabs.forEach(x=>{const on=x===t;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;$('#'+x.getAttribute('aria-controls')).hidden=!on});t.focus()}
   tabs.forEach((t,i)=>{t.onclick=()=>select(t);t.onkeydown=e=>{if(e.key==='ArrowRight')select(tabs[(i+1)%tabs.length]);if(e.key==='ArrowLeft')select(tabs[(i-1+tabs.length)%tabs.length])}});
   $$('[data-goto]').forEach(b=>b.onclick=()=>{select($('#t-'+b.dataset.goto));$('#bibliotheque').scrollIntoView({behavior:'smooth'})});
+
+  /* mobile : tendances repliées au chargement */
+  if(matchMedia('(max-width:720px)').matches)$('#trends').open=false;
+
+  /* sous-navigation : section courante (aria-current) + puce visible */
+  const links=$$('.subnav a');
+  const spy=new IntersectionObserver(es=>es.forEach(en=>{if(!en.isIntersecting)return;
+    links.forEach(a=>{const on=a.getAttribute('href')==='#'+en.target.id;a.toggleAttribute('aria-current',on);if(on)a.setAttribute('aria-current','true');if(on&&a.parentElement.scrollWidth>a.parentElement.clientWidth)a.parentElement.scrollTo({left:a.offsetLeft-16,behavior:'smooth'})})}),{rootMargin:'-140px 0px -60% 0px'});
+  links.forEach(a=>{const t=document.querySelector(a.getAttribute('href'));if(t)spy.observe(t)});
 
   renderEnCours();renderTermines();renderMarques();renderListes();
 })();
