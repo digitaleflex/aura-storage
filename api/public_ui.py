@@ -633,6 +633,90 @@ def _goal_rules_html() -> str:
     )
 
 
+_CAL_LEVELS = (900, 2700, 5400)  # 15 min, 45 min, 90 min (#445 fixed thresholds)
+
+
+def _cal_level(seconds: int) -> int:
+    if seconds <= 0:
+        return 0
+    for level, limit in enumerate(_CAL_LEVELS, start=1):
+        if seconds < limit:
+            return level
+    return 4
+
+
+def _calendar_html(calendar: dict) -> str:
+    """53-week listening calendar with month table and scroll region (#445)."""
+    from datetime import date, datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    days = {date.fromisoformat(key): int(value)
+            for key, value in (calendar.get("days") or {}).items()}
+    today = datetime.now(ZoneInfo("Europe/Paris")).date()
+    first_monday = today - timedelta(days=today.weekday(), weeks=52)
+    active_days = int(calendar.get("active_days") or 0)
+    longest = int(calendar.get("longest_daily_streak") or 0)
+    total = sum(days.values())
+
+    cells: list[str] = []
+    month_cells: list[str] = []
+    seen_months: set[tuple[int, int]] = set()
+    for week in range(53):
+        monday = first_monday + timedelta(weeks=week)
+        label = ""
+        for offset in range(7):
+            day = monday + timedelta(days=offset)
+            first_of_month = (day.month, day.year)
+            if day.day == 1 and first_of_month not in seen_months:
+                seen_months.add(first_of_month)
+                label = _MONTHS_FR[day.month - 1]
+        month_cells.append(f'<span>{ESC(label)}</span>' if label else '<span></span>')
+        for offset in range(7):
+            day = monday + timedelta(days=offset)
+            if day > today or day < today - timedelta(days=364):
+                cells.append('<li class="cal-day is-empty" aria-hidden="true"></li>')
+                continue
+            seconds = days.get(day, 0)
+            text = f"{_WEEKDAYS_FR[day.weekday()].capitalize()} {day.day} {_MONTHS_FR[day.month - 1]}"
+            text += f" · {_duration_text(seconds)}" if seconds else " · aucune écoute"
+            cells.append(
+                f'<li class="cal-day level-{_cal_level(seconds)}" data-cal-day '
+                f'data-label="{ESC(text)}" title="{ESC(text)}" aria-hidden="true"></li>'
+            )
+
+    month_totals: dict[tuple[int, int], list[int]] = {}
+    for day, seconds in days.items():
+        bucket = month_totals.setdefault((day.year, day.month), [0, 0])
+        bucket[0] += seconds
+        bucket[1] += 1
+    month_rows = "".join(
+        f'<tr><td>{_MONTHS_FR[month - 1].capitalize()} {year}</td>'
+        f'<td>{_duration_text(seconds)}</td><td>{count}</td></tr>'
+        for (year, month), (seconds, count) in sorted(month_totals.items(), reverse=True)
+    )
+    aria = (f"Calendrier d’écoute sur 12 mois : {active_days} jours actifs, "
+            f"plus longue série {longest} jours, total {_duration_text(total)}")
+    legend = "".join(f'<li class="cal-day level-{level}" aria-hidden="true"></li>' for level in range(5))
+    return "".join([
+        '<div class="calendar-block">',
+        f'<p class="calendar-head"><strong>{active_days} jours</strong> d’écoute sur les 12 derniers mois'
+        f' · plus longue série : {longest} jours</p>',
+        '<div class="calendar-scroll" tabindex="0" role="region" data-calendar-scroll '
+        'aria-label="Calendrier défilant, le jour le plus récent est à droite">',
+        f'<div class="calendar-months" aria-hidden="true">{"".join(month_cells)}</div>',
+        f'<ol class="calendar-grid" role="img" aria-label="{ESC(aria)}">{"".join(cells)}</ol>',
+        '</div>',
+        '<p class="fine calendar-mobile-hint">← Faites glisser pour remonter le temps.</p>',
+        '<p class="fine" id="calendar-hint" role="status">Survolez ou touchez un jour pour voir le détail. Fuseau : Europe/Paris.</p>',
+        '<div class="calendar-legend" aria-hidden="true"><span>Moins</span><ol>', legend,
+        '</ol><span>Plus</span></div>',
+        '<details class="calendar-table"><summary>Voir le détail par mois</summary>',
+        '<table><thead><tr><th>Mois</th><th>Temps</th><th>Jours actifs</th></tr></thead>',
+        f'<tbody>{month_rows}</tbody></table></details>',
+        '</div>',
+    ])
+
+
 def _delta_text(current: int, previous: int, label: str) -> str:
     diff = int(current) - int(previous)
     if not current and not previous:
@@ -995,6 +1079,7 @@ def profile_page(
         '<h2 id="stats-title">Mes chiffres</h2>',
         _goal_html((dashboard or {}).get("goal") or {}, (dashboard or {}).get("streak") or {}, csrf),
         _figures_html((dashboard or {}).get("figures") or {}, stats),
+        _calendar_html((dashboard or {}).get("calendar") or {}),
 
         '</section>',
         '<section class="profile-card" id="bibliotheque" aria-labelledby="library-title">',
@@ -1010,6 +1095,7 @@ def profile_page(
         '<div class="profile-actions"><button class="danger-button" type="submit">Supprimer mon compte</button></div>',
         '</form></section>',
         '<script defer src="' + asset_url("library-tabs.js") + '"></script>',
+        '<script defer src="' + asset_url("calendar.js") + '"></script>',
         mobile_nav("Mon écoute", principal),
         '</main>', site_footer(principal), '</body></html>',
     ])

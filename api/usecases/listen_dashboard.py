@@ -100,6 +100,22 @@ def _moment_label(hours: list[int]) -> str:
     return max(groups, key=lambda label: groups[label])
 
 
+def calendar_figures(by_day: dict) -> dict:
+    """Compact year calendar and daily streak (#445)."""
+    from datetime import date, timedelta
+
+    days = {day.isoformat(): int(seconds) for day, seconds in by_day.items() if seconds}
+    active_days = len(days)
+    longest = run = 0
+    previous = None
+    for key in sorted(days):
+        day = date.fromisoformat(key)
+        run = run + 1 if previous is not None and day == previous + timedelta(days=1) else 1
+        longest = max(longest, run)
+        previous = day
+    return {"days": days, "active_days": active_days, "longest_daily_streak": longest}
+
+
 def time_figures(rows: list[tuple[int, float]], *, now: int, tz: str = "Europe/Paris") -> dict:
     """Week/month/all-time totals, 12 weeks and hour histogram (#444)."""
     from datetime import date, timedelta
@@ -332,6 +348,7 @@ def listen_dashboard(repo, *, user_id: str, now: int, tz: str = "Europe/Paris") 
         ).astimezone(zone).timetuple()[:2] == month_key
     )
     out["figures"] = figures
+    out["calendar"] = calendar_figures(by_day)
     if in_progress:
         out["resume"] = in_progress[0]
         out["in_progress"] = in_progress
