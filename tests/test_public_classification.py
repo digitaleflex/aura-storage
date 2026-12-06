@@ -20,28 +20,45 @@ def test_classification_uses_private_folder_only_as_a_proposal_source():
     assert "meditation" in meditation["themes"]
 
 
-def test_classification_falls_back_to_development_and_keeps_tags_valid():
+def test_classification_without_match_stays_unclassified_and_adds_no_default_theme():
     unknown = public_classification.classify_public_item("Documentaire inédit.mp3", "Dossier privé")
-    assert unknown["category"] == "developpement"
+    assert unknown["category"] is None
+    assert unknown["themes"] == []
+    assert unknown["needs_review"] is True
     tags = public_classification.classification_tags(unknown)
-    assert tags == [
-        "categorie-developpement", "theme-motivation", "theme-bien-etre", "langue-fr",
-    ]
+    assert tags == ["langue-fr"]
     assert all(len(tag) <= 32 and public_classification.TAG_RE.fullmatch(tag) for tag in tags)
 
 
 def test_merge_preserves_private_and_manual_public_tags_unless_replacing():
-    proposal = public_classification.classify_public_item("Un livre", "Robert Kiyosaki")
+    # Folder alone is only a prior: low confidence, no category written.
+    weak = public_classification.classify_public_item("Un livre", "Robert Kiyosaki")
+    assert weak["category"] == "finance"
+    assert weak["needs_review"] is True
+    # A strong title match does become a proposal.
+    strong = public_classification.classify_public_item("Devenir riche en investissant", "")
+    assert strong["category"] == "finance"
+    assert strong["needs_review"] is False
     existing = ["interne", "categorie-roman", "theme-histoire", "langue-en"]
-    assert public_classification.merge_public_tags(existing, proposal) == existing
+    assert public_classification.merge_public_tags(existing, strong) == existing
 
-    replaced = public_classification.merge_public_tags(existing, proposal, replace=True)
+    replaced = public_classification.merge_public_tags(existing, strong, replace=True)
     assert "interne" in replaced
     assert "categorie-finance" in replaced
     assert "categorie-roman" not in replaced
     assert "theme-histoire" not in replaced
     assert "langue-en" not in replaced
     assert len(replaced) <= 20
+
+
+def test_whole_words_only():
+    """#476: substrings inside other words no longer trigger a topic."""
+    fois = public_classification.classify_public_item("Il était une fois un leader", "")
+    assert fois["category"] != "spiritualite"
+    printemps = public_classification.classify_public_item("Le printemps de l'âme", "")
+    assert "productivite" not in printemps["themes"]
+    pouvoir = public_classification.classify_public_item("Le pouvoir du moment présent", "")
+    assert pouvoir["category"] == "leadership"
 
 
 def test_editorial_labels_are_used_for_categories_and_themes():
@@ -156,3 +173,62 @@ def test_anonymous_landing_renders_the_shared_category_navigation():
     assert "categorie=finance" in html and "q=argent" in html and "auteur=Alice" in html
     assert 'class="carousel-shelf"' in html and 'class="carousel-track"' in html
     assert "carousel.js" in html
+
+
+CLASSIFICATION_CASES = [
+    # (titre, dossier, catégorie attendue, thème attendu, thème interdit)
+    ("Cybercriminalité et IA : rançongiciel furtif", "Podcast_cyber_substack", "cybersecurite", "intelligence-artificielle", None),
+    ("Les Méditations guidées : respirez", "", "meditation", "meditation", None),
+    ("Finance personnelle : sortir des dettes", "", "finance", None, None),
+    ("Devenir riche en investissant", "", "finance", None, None),
+    ("Le pouvoir du moment présent", "", "leadership", None, None),
+    ("Il était une fois un leader", "", None, None, "spiritualite"),
+    ("Le printemps de l'âme", "", None, None, "productivite"),
+    ("ÉMOTIONS NÉGATIVES : apprivoiser le stress", "", "psychologie", "stress", None),
+    ("La confiance en soi des enfants", "", "psychologie", "confiance-en-soi", None),
+    ("Philosopher avec Spinoza", "", "litterature", "philosophie", None),
+    ("Histoire de l'humanité, tome 2", "", "litterature", "histoire", None),
+    ("Guerre et stratégie", "", "leadership", "strategie", None),
+    ("Les lois de la persuasion", "", "leadership", "influence", None),
+    ("Charisme : convaincre sans manipuler", "", "leadership", "influence", None),
+    ("Le mariage heureux", "", "psychologie", "relations", None),
+    ("Blessures de l'enfance", "", "psychologie", "psychologie", None),
+    ("Karma et réincarnation", "", "spiritualite", "spiritualite", None),
+    ("L'éveil spirituel", "", "spiritualite", "spiritualite", None),
+    ("Vibration de l'univers", "", "spiritualite", "spiritualite", None),
+    ("La lumière intérieure", "", "spiritualite", "spiritualite", None),
+    ("Le subconscient explique tout", "", "spiritualite", "confiance-en-soi", None),
+    ("Méditez 10 minutes par jour", "", "meditation", "meditation", None),
+    ("Respirez mieux", "", "meditation", "meditation", None),
+    ("Podcast cyber : identité numérique", "", "cybersecurite", "cybersecurite", None),
+    ("Rançongiciel : comment réagir", "", "cybersecurite", "cybersecurite", None),
+    ("Piratage éthique", "", "cybersecurite", "cybersecurite", None),
+    ("Passkeys et sécurité", "", "cybersecurite", "cybersecurite", None),
+    ("Intelligence artificielle pour tous", "", None, "intelligence-artificielle", None),
+    ("Numérique responsable", "", None, "intelligence-artificielle", None),
+    ("Le Tao Te King", "", "litterature", "philosophie", None),
+    ("La Divine Comédie", "", "litterature", "histoire", None),
+    ("Culture générale en 100 questions", "", "litterature", "culture-generale", None),
+    ("Argent : les bases", "", "finance", "argent", None),
+    ("Millionnaire malgré moi", "", "finance", "argent", None),
+    ("Cashflow quadrant", "", "finance", "argent", None),
+    ("Entrepreneuriat au quotidien", "", "finance", None, None),
+    ("Gestion du temps pour parents", "", None, "productivite", None),
+    ("Objectifs : la méthode simple", "", "leadership", "productivite", None),
+    ("Sprint de 5 jours", "", None, "productivite", None),
+    ("Relations apaisées", "", None, "relations", None),
+    ("LES SECRETS DU SUCCÈS, PARTIE 1-2", "", "spiritualite", "motivation", None),
+]
+
+
+def test_classification_table_of_forty_titles():
+    """#476: whole words, accents, caps, digits and series titles."""
+    assert len(CLASSIFICATION_CASES) >= 40
+    for title, folder, category, theme, forbidden in CLASSIFICATION_CASES:
+        result = public_classification.classify_public_item(title, folder)
+        assert result["category"] == category, (title, result)
+        if theme:
+            assert theme in result["themes"], (title, result)
+        if forbidden:
+            assert forbidden not in result["themes"], (title, result)
+        assert all(len(tag) <= 32 for tag in public_classification.classification_tags(result))

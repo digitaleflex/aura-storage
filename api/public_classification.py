@@ -114,46 +114,35 @@ TITLE_CATEGORY_OVERRIDES = {
 }
 
 CATEGORY_RULES = (
-    ("cybersecurite", ("cybercriminal", "cybersecur", "cybercrime", "cyberguerre", "piratage", "rancongiciel", "passkeys")),
-    ("meditation", ("meditation", "meditez", "respirez", "audio guide")),
-    ("finance", ("finance", "financier", "argent", "riche", "richesse", "cashflow", "millionnaire", "entrepreneuriat")),
-    ("psychologie", ("emotion", "stress", "conflit", "amour", "mariage", "blessure", "manipuler", "psychologie", "confiance")),
-    ("spiritualite", ("spiritu", "eveil", "dieu", "karma", "secret", "intention", "vibration", "lumiere", "subconscient", "foi")),
-    ("litterature", ("philosoph", "spinoza", "tao te king", "culture generale", "divine comedie", "xxe siecle", "histoire")),
-    ("leadership", ("leadership", "strategie", "guerre", "pouvoir", "persuasion", "convaincre", "charisme", "seduction", "productivite", "objectif", "succes", "reussite", "excellence", "projet", "vente")),
+    ("cybersecurite", ("cyber", "cybercriminalite", "cybersecurite", "cybercrime", "cyberguerre", "piratage", "rancongiciel", "passkeys")),
+    ("meditation", ("meditation", "meditations", "meditez", "respirez", "audio guide")),
+    ("finance", ("finance", "finances", "financier", "financiere", "argent", "riche", "riches", "richesse", "richesses", "cashflow", "millionnaire", "millionnaires", "entrepreneuriat")),
+    ("psychologie", ("emotion", "emotions", "stress", "conflit", "conflits", "amour", "mariage", "blessure", "blessures", "manipuler", "psychologie", "psychologique", "confiance")),
+    ("spiritualite", ("spirituel", "spirituelle", "spiritualite", "eveil", "dieu", "karma", "secret", "secrets", "intention", "intentions", "vibration", "vibrations", "lumiere", "subconscient", "foi")),
+    ("litterature", ("philosophie", "philosophique", "spinoza", "tao te king", "culture generale", "divine comedie", "xxe siecle", "histoire")),
+    ("leadership", ("leadership", "strategie", "strategies", "guerre", "guerres", "pouvoir", "pouvoirs", "persuasion", "convaincre", "charisme", "seduction", "productivite", "objectif", "objectifs", "succes", "reussite", "excellence", "projet", "projets", "vente")),
 )
 
 THEME_RULES = (
-    ("intelligence-artificielle", ("intelligence artificielle", "cybercriminal", "cybersecur", "cybercrime", "cyberguerre", "ia_", "_ia", "numerique", "post-quantique")),
-    ("cybersecurite", ("cybercriminal", "cybersecur", "cybercrime", "cyberguerre", "piratage", "rancongiciel", "passkeys", "identite", "securite")),
-    ("strategie", ("strategie", "guerre", "lois du pouvoir", "ocean bleu")),
+    ("intelligence-artificielle", ("intelligence artificielle", "cybercriminalite", "cybersecurite", "cybercrime", "cyberguerre", "ia", "numerique", "post-quantique")),
+    ("cybersecurite", ("cyber", "cybercriminalite", "cybersecurite", "cybercrime", "cyberguerre", "piratage", "rancongiciel", "passkeys", "identite", "securite")),
+    ("strategie", ("strategie", "strategies", "guerre", "guerres", "lois du pouvoir", "ocean bleu")),
     ("influence", ("persuasion", "convaincre", "charisme", "seduction", "influencer", "manipuler", "plus grand vendeur")),
-    ("productivite", ("productivite", "gestion du temps", "objectif", "sprint", "projet", "temps")),
+    ("productivite", ("productivite", "gestion du temps", "objectif", "objectifs", "sprint", "projet", "projets", "temps")),
     ("memoire", ("memoire",)),
-    ("motivation", ("motivation", "succes", "reussite", "reussir", "limites", "determination", "rage de reussir", "potentiel")),
+    ("motivation", ("motivation", "succes", "reussite", "reussir", "limite", "limites", "determination", "rage de reussir", "potentiel")),
     ("stress", ("stress", "stressant")),
     ("emotions", ("emotion", "emotions", "negatives")),
-    ("psychologie", ("psychologie", "psycho", "blessure", "auto-sabotage")),
-    ("relations", ("amour", "mariage", "relation", "conflit")),
+    ("psychologie", ("psychologie", "psychologique", "blessure", "blessures", "auto-sabotage")),
+    ("relations", ("amour", "mariage", "relation", "relations", "conflit", "conflits")),
     ("confiance-en-soi", ("confiance", "estime", "subconscient", "auto-hypnose", "croyez en vous")),
-    ("spiritualite", ("spiritu", "eveil", "dieu", "karma", "secret", "intention", "vibration", "lumiere", "foi", "guerrier de la lumiere")),
-    ("philosophie", ("philosoph", "spinoza", "tao te king", "lois de l'esprit", "sens du bonheur")),
-    ("argent", ("finance", "financier", "argent", "riche", "richesse", "cashflow", "millionnaire", "prosperite")),
+    ("spiritualite", ("spirituel", "spirituelle", "spiritualite", "eveil", "dieu", "karma", "secret", "intention", "vibration", "lumiere", "foi", "guerrier de la lumiere")),
+    ("philosophie", ("philosophie", "philosophique", "spinoza", "tao te king", "lois de l'esprit", "sens du bonheur")),
+    ("argent", ("finance", "finances", "financier", "financiere", "argent", "riche", "riches", "richesse", "cashflow", "millionnaire", "prosperite")),
     ("histoire", ("histoire", "divine comedie", "xxe siecle")),
     ("culture-generale", ("culture generale",)),
-    ("meditation", ("meditation", "meditez", "respirez")),
+    ("meditation", ("meditation", "meditations", "meditez", "respirez")),
 )
-
-DEFAULT_THEMES = {
-    "developpement": ("motivation", "bien-etre"),
-    "finance": ("argent", "entrepreneuriat"),
-    "leadership": ("leadership", "productivite"),
-    "psychologie": ("psychologie", "relations"),
-    "spiritualite": ("spiritualite", "bien-etre"),
-    "cybersecurite": ("cybersecurite", "intelligence-artificielle"),
-    "litterature": ("philosophie", "culture-generale"),
-    "meditation": ("meditation", "bien-etre"),
-}
 
 PUBLIC_PREFIXES = ("categorie-", "theme-", "langue-")
 TAG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
@@ -165,35 +154,85 @@ def _fold(value: str) -> str:
     return " ".join(value.lower().replace("_", " ").split())
 
 
+def _contains(needle: str, text: str) -> bool:
+    """Whole-word match on folded text (#476): no substring surprises."""
+    if not needle or not text:
+        return False
+    return re.search(r"(?<!\w)" + re.escape(needle) + r"(?!\w)", text) is not None
+
+
+def _score_rules(rules, title: str, folder: str) -> tuple[dict, dict]:
+    """Weighted rule hits: title 3, folder 1 (#476)."""
+    scores: dict[str, int] = {}
+    reasons: dict[str, list[str]] = {}
+    for slug, needles in rules:
+        for needle in needles:
+            if _contains(needle, title):
+                scores[slug] = scores.get(slug, 0) + 3
+                reasons.setdefault(slug, []).append(f"titre: {needle}")
+            elif _contains(needle, folder):
+                scores[slug] = scores.get(slug, 0) + 1
+                reasons.setdefault(slug, []).append(f"dossier: {needle}")
+    return scores, reasons
+
+
+def _confidence(score: int) -> str:
+    if score >= 6:
+        return "high"
+    if score >= 3:
+        return "medium"
+    return "low"
+
+
 def classify_public_item(display_name: str, folder_name: str = "") -> dict:
-    """Return one primary category, up to three themes and the main language."""
+    """Return one proposed category, up to three themes and the language.
+
+    The folder is only a prior (weight 2), never a decision: a strong title
+    match wins.  Under the confidence threshold the proposal needs a human
+    review (#477) instead of falling back to a default category.
+    """
     folder = _fold(folder_name)
     title = _fold(display_name)
-    text = f"{folder} {title}"
-    category = next(
-        (slug for phrase, slug in TITLE_CATEGORY_OVERRIDES.items() if phrase in title),
-        None,
-    ) or FOLDER_CATEGORIES.get(folder)
-    if not category:
-        for candidate, needles in CATEGORY_RULES:
-            if any(needle in text for needle in needles):
-                category = candidate
-                break
-    category = category or "developpement"
+    category_scores, category_reasons = _score_rules(CATEGORY_RULES, title, folder)
+    prior = FOLDER_CATEGORIES.get(folder)
+    if prior:
+        category_scores[prior] = category_scores.get(prior, 0) + 2
+        category_reasons.setdefault(prior, []).append(f"dossier auteur: {folder}")
+    for phrase, slug in TITLE_CATEGORY_OVERRIDES.items():
+        if _contains(phrase, title):
+            category_scores[slug] = category_scores.get(slug, 0) + 6
+            category_reasons.setdefault(slug, []).append(f"titre éditorial: {phrase}")
 
-    themes: list[str] = []
-    for theme, needles in THEME_RULES:
-        if any(needle in text for needle in needles):
-            themes.append(theme)
-        if len(themes) == 3:
-            break
-    if not themes:
-        themes.extend(DEFAULT_THEMES[category][:2])
-    return {"category": category, "themes": themes[:3], "language": "fr"}
+    category = None
+    best_score = 0
+    for slug, score in category_scores.items():
+        if score > best_score:
+            category, best_score = slug, score
+    confidence = _confidence(best_score) if category else "low"
+
+    theme_scores, theme_reasons = _score_rules(THEME_RULES, title, folder)
+    themes = [
+        slug for slug, _score in sorted(
+            theme_scores.items(), key=lambda pair: (-pair[1], pair[0])
+        )[:3]
+    ]
+    reasons = (category_reasons.get(category, []) if category else [])[:4]
+    for theme in themes:
+        reasons.extend(theme_reasons.get(theme, [])[:1])
+    return {
+        "category": category,
+        "themes": themes,
+        "language": "fr",
+        "confidence": confidence,
+        "needs_review": confidence == "low",
+        "reasons": reasons[:6],
+    }
 
 
 def classification_tags(classification: dict) -> list[str]:
-    tags = [f"categorie-{classification['category']}"]
+    tags = []
+    if classification.get("category") and not classification.get("needs_review"):
+        tags.append(f"categorie-{classification['category']}")
     tags.extend(f"theme-{theme}" for theme in classification.get("themes", []))
     tags.append(f"langue-{classification.get('language') or 'fr'}")
     return tags

@@ -72,30 +72,35 @@ def _fetch_rows(space_id: str, args) -> list:
 
 def _collect_changes(rows: list, replace_public_tags: bool) -> tuple[list[tuple[dict, list[str]]], Counter]:
     tags_by_object = repo.list_tags_for_objects([row["id"] for row in rows])
-    changes: list[tuple[dict, list[str]]] = []
+    changes: list[tuple[dict, list[str], dict]] = []
     categories: Counter = Counter()
     for row in rows:
         item = dict(row)
         classification = classify_public_item(item["display_name"], item["folder_name"])
         existing = tags_by_object.get(item["id"], [])
         merged = merge_public_tags(existing, classification, replace=replace_public_tags)
-        categories[classification["category"]] += 1
+        categories[classification["category"] or "a-valider"] += 1
         if set(merged) != set(existing):
-            changes.append((item, merged))
+            changes.append((item, merged, classification))
     return changes, categories
 
 
-def _print_report(args, rows: list, changes: list[tuple[dict, list[str]]], categories: Counter) -> None:
+def _print_report(args, rows: list, changes: list, categories: Counter) -> None:
     print(
         f"espace={args.space} livres={len(rows)} modifications={len(changes)} "
         f"mode={'remplacement' if args.replace_public_tags else 'preservation'}"
     )
     for slug, count in categories.most_common():
-        print(f"  {CATEGORY_LABELS[slug]} : {count}")
+        print(f"  {CATEGORY_LABELS.get(slug, 'À valider')} : {count}")
     if args.verbose:
-        for item, tags in changes:
+        for item, tags, classification in changes:
             public = [tag for tag in tags if tag.startswith(("categorie-", "theme-", "langue-"))]
-            print(f"  - {item['display_name']} | {', '.join(public)}")
+            print(
+                f"  - {item['display_name']} | {', '.join(public) or '-'} "
+                f"| confiance={classification['confidence']}"
+                + (f" | à valider" if classification.get("needs_review") else "")
+                + (f" | raisons: {', '.join(classification.get('reasons') or [])}" if classification.get("reasons") else "")
+            )
 
 
 def main() -> int:
@@ -124,7 +129,7 @@ def main() -> int:
         print("DRY-RUN : aucune ecriture. Relancer avec --apply pour classer.")
         return 0
 
-    for item, tags in changes:
+    for item, tags, _classification in changes:
         repo.set_object_tags(item["id"], tags)
     print(f"classification appliquee : {len(changes)} livres")
     return 0
