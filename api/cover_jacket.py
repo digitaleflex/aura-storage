@@ -16,6 +16,7 @@ The palette is kept in sync with ``public_ui.COVER_HUES`` (a test asserts it).
 from __future__ import annotations
 
 import colorsys
+import contextlib
 import io
 import random
 import unicodedata
@@ -58,10 +59,8 @@ def _font(size: int, *, weight: str = "ExtraBold") -> ImageFont.FreeTypeFont:
     if _BUNDLED_DISPLAY.is_file():
         try:
             font = ImageFont.truetype(str(_BUNDLED_DISPLAY), size)
-            try:
+            with contextlib.suppress(OSError, ValueError):
                 font.set_variation_by_name(weight)
-            except (OSError, ValueError):
-                pass
             return font
         except OSError:
             pass
