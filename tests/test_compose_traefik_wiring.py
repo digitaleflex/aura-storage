@@ -113,6 +113,43 @@ def test_public_router_exposes_only_portal_paths(
     assert public.get("service") == "aura-public"
 
 
+def test_public_host_has_a_low_priority_maintenance_fallback(
+    services: dict[str, list[str]],
+) -> None:
+    """The stable app container must catch the public host during an API restart.
+
+    During `docker compose up -d` the API container is recreated, its Traefik
+    routers disappear for ~20-30 s, and the public host used to answer a bare
+    404. A low-priority router on the app service keeps the host reachable and
+    lets nginx return an explicit 503 maintenance page instead.
+    """
+    fallback = _index(services["app"], ROUTER).get("aura-public-fallback")
+    assert fallback is not None, "the public-host maintenance fallback disappeared"
+    assert "PUBLIC_DOMAIN" in fallback.get("rule", "")
+    assert int(fallback.get("priority", "0")) == 1
+    assert fallback.get("service") == "aura-app"
+    assert fallback.get("entrypoints") == "websecure"
+    assert fallback.get("tls") == "true"
+
+
+def test_nginx_public_fallback_is_503_but_the_app_remains_the_default() -> None:
+    nginx = COMPOSE.with_name("app") / "nginx.conf"
+    source = nginx.read_text(encoding="utf-8")
+
+    public_block = source.split("server_name ${PUBLIC_DOMAIN};", 1)[1].split(
+        "# AURA app frontend", 1
+    )[0]
+    assert "return 503" in public_block
+    assert 'add_header Cache-Control "no-store" always;' in public_block
+    assert 'add_header Retry-After "15" always;' in public_block
+    # The public block must not become the catch-all for the app domain or the
+    # container healthcheck (both send a Host that is not PUBLIC_DOMAIN).
+    assert "default_server" not in public_block
+
+    app_block = source.split("# AURA app frontend", 1)[1]
+    assert "listen 80 default_server;" in app_block
+
+
 def test_nginx_fallback_forwards_service_media_grants() -> None:
     nginx = COMPOSE.with_name("app") / "nginx.conf"
     source = nginx.read_text(encoding="utf-8")

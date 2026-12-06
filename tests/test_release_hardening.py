@@ -80,6 +80,18 @@ def test_deploy_reconciles_all_services_before_conditional_recreates() -> None:
     assert "${AURA_WEB_DIST_DIR}${ASSET_PATH}" in script
 
 
+def test_deploy_refreshes_the_app_before_the_api_restart_for_the_fallback() -> None:
+    """The deploy that introduces the fallback must not still show the 404."""
+    script = DEPLOY.read_text(encoding="utf-8")
+    assert "aura-public-fallback.rule" in script
+    assert "--no-deps app" in script
+    refresh = script.index("Public-host fallback router missing")
+    reconcile = script.index(
+        "docker compose up -d --wait --wait-timeout 180 --remove-orphans"
+    )
+    assert refresh < reconcile
+
+
 def test_generate_config_requires_dedicated_credentials() -> None:
     script = GENERATE_CONFIG.read_text(encoding="utf-8")
 

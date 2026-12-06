@@ -534,6 +534,8 @@ services:
       - ./app/nginx.conf:/etc/nginx/templates/default.conf.template:ro
     environment:
       S3_DOMAIN: ${S3_DOMAIN:?Set S3_DOMAIN in .env}
+      # Rendered into the public-host maintenance server block (app/nginx.conf).
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?Set PUBLIC_DOMAIN in .env}
     networks:
       - storage
       - edge
@@ -558,6 +560,22 @@ services:
       - traefik.http.routers.aura-app.tls.certresolver=le
       - traefik.http.routers.aura-app.middlewares=aura-hsts@docker
       - traefik.http.services.aura-app.loadbalancer.server.port=80
+      # Public-portal maintenance fallback. The public host normally goes to the
+      # API (routers aura-public/aura-public-get, priority 210/215). While the
+      # API container is being recreated its routers disappear for ~20-30 s, and
+      # Traefik used to answer a bare 404. This low-priority router lives on the
+      # stable app container, so the public host falls back to it instead; the
+      # app nginx answers 503 with a short "mise à jour en cours" page. It never
+      # serves the admin SPA on the public host. The rule intentionally matches
+      # every path on the public host: during an outage a maintenance page is
+      # better than a 404, and the block has no proxy or SPA fallback.
+      - traefik.http.routers.aura-public-fallback.rule=Host(`${PUBLIC_DOMAIN:?Set PUBLIC_DOMAIN in .env}`)
+      - traefik.http.routers.aura-public-fallback.priority=1
+      - traefik.http.routers.aura-public-fallback.entrypoints=websecure
+      - traefik.http.routers.aura-public-fallback.tls=true
+      - traefik.http.routers.aura-public-fallback.tls.certresolver=le
+      - traefik.http.routers.aura-public-fallback.middlewares=aura-hsts@docker
+      - traefik.http.routers.aura-public-fallback.service=aura-app
       # Dashboard router (api@internal) must live on a regular container too.
       - traefik.http.routers.traefik-dashboard.rule=Host(`${DASHBOARD_DOMAIN:?Set DASHBOARD_DOMAIN in .env}`)
       - traefik.http.routers.traefik-dashboard.entrypoints=websecure

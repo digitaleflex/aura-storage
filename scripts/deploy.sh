@@ -102,6 +102,21 @@ if [[ ! -f "${ROOT_DIR}/config/seaweedfs/s3.json" ]]; then
 fi
 S3_CONFIG_HASH_FILE="${ROOT_DIR}/.deploy-s3-config-hash"
 CURRENT_S3_CONFIG_HASH="$(sha256sum "${ROOT_DIR}/config/seaweedfs/s3.json" | awk '{print $1}')"
+# The public-host maintenance fallback lives on the app container. If that
+# container predates the fallback router, refresh it now, before the API is
+# recreated below. Otherwise the very deploy that introduces the fallback would
+# still show Traefik's bare 404 during the API restart window. The check is by
+# label so a deploy that changes nothing does not restart the app needlessly.
+APP_CONTAINER="$(docker compose ps -q app 2>/dev/null || true)"
+if [[ -n "${APP_CONTAINER}" ]]; then
+  APP_FALLBACK_RULE="$(docker inspect \
+    --format '{{ index .Config.Labels "traefik.http.routers.aura-public-fallback.rule" }}' \
+    "${APP_CONTAINER}" 2>/dev/null || true)"
+  if [[ -z "${APP_FALLBACK_RULE}" || "${APP_FALLBACK_RULE}" == "<no value>" ]]; then
+    echo "Public-host fallback router missing: refreshing app before the API restart"
+    docker compose up -d --wait --wait-timeout 180 --no-deps app
+  fi
+fi
 # Reconcile the whole stack first. A changed image tag (e.g. the reviewed
 # Traefik upgrade) or compose file must not be skipped when the bind-mounted
 # nginx templates also change and the branch below targets only two services.
