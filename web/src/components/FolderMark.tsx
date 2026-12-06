@@ -19,7 +19,7 @@ export function FolderMark({ size = 18 }: { size?: number }) {
       />
       <path
         d="M3 10h18"
-        stroke="#ffffff"
+        stroke="#F4F1EA"
         strokeOpacity="0.55"
         strokeWidth="1.2"
       />

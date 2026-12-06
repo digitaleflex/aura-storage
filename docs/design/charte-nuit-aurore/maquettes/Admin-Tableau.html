@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AURA Vault · Tableau de bord</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0D12}
+a{color:#F4F1EA;text-decoration:none}a:hover{color:#FF8A5C}
+</style>
+</head>
+<body style="margin:0;background:#0E0D12">
+<div style="min-height: 100vh; background: #0E0D12; color: #F4F1EA; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+  
+
+<nav aria-label="Navigation console" style="flex: 1 1 240px; max-width: 260px; min-height: 100%; box-sizing: border-box; padding: 28px 16px; display: flex; flex-direction: column; gap: 28px; background: #0A090D; color: #F4F1EA; font-family: Inter, system-ui, sans-serif">
+  <a href="Admin-Tableau.html" style="display: flex; align-items: center; gap: 10px; padding: 0 10px; color: #F4F1EA; text-decoration: none">
+    <svg width="30" height="30" viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="27" fill="#FF7A45"></circle><path d="M14 36 A16 16 0 0 1 42 36" fill="none" stroke="#0E0D12" stroke-width="5" stroke-linecap="round"></path><circle cx="28" cy="36" r="4.5" fill="#0E0D12"></circle></svg>
+    <span style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -0.03em">aura <span style="color: #A9A6B4; font-weight: 700">vault</span></span>
+  </a>
+  <div style="display: flex; flex-direction: column; gap: 2px">
+    <span style="padding: 0 12px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #A9A6B4">Pilotage</span>
+    
+      <a href="Admin-Tableau.html" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; background: #1C1B22; color: #F4F1EA; font-size: 14px; font-weight: 600">
+        <span style="width: 8px; height: 8px; border-radius: 999px; background: #FF7A45"></span>Tableau de bord
+      </a>
+    
+      <a href="Admin-Fichiers.html" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; background: transparent; color: #A9A6B4; font-size: 14px; font-weight: 500">
+        <span style="width: 8px; height: 8px; border-radius: 999px; background: transparent"></span>Bibliothèque
+      </a>
+    
+      <a href="#" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; background: transparent; color: #A9A6B4; font-size: 14px; font-weight: 500">
+        <span style="width: 8px; height: 8px; border-radius: 999px; background: transparent"></span>Transferts
+      </a>
+    
+      <a href="#" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; background: transparent; color: #A9A6B4; font-size: 14px; font-weight: 500">
+        <span style="width: 8px; height: 8px; border-radius: 999px; background: transparent"></span>Couvertures
+      </a>
+    
+      <a href="#" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; background: transparent; color: #A9A6B4; font-size: 14px; font-weight: 500">
+        <span style="width: 8px; height: 8px; border-radius: 999px; background: transparent"></span>Portail et auditeurs
+      </a>
+    
+  </div>
+  <div style="display: flex; flex-direction: column; gap: 2px">
+    <span style="padding: 0 12px 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #A9A6B4">Système</span>
+    
+      <a href="#" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; background: transparent; color: #A9A6B4; font-size: 14px; font-weight: 500">
+        <span style="width: 8px; height: 8px; border-radius: 999px; background: transparent"></span>Partages
+      </a>
+    
+      <a href="#" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; background: transparent; color: #A9A6B4; font-size: 14px; font-weight: 500">
+        <span style="width: 8px; height: 8px; border-radius: 999px; background: transparent"></span>Réglages
+      </a>
+    
+      <a href="#" style="display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 12px; border-radius: 10px; text-decoration: none; background: transparent; color: #A9A6B4; font-size: 14px; font-weight: 500">
+        <span style="width: 8px; height: 8px; border-radius: 999px; background: transparent"></span>Administration
+      </a>
+    
+  </div>
+  <div style="margin-top: auto; display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 14px; background: #17161D">
+    <span style="font-size: 12px; color: #A9A6B4">Stockage</span>
+    <span style="height: 6px; border-radius: 6px; background: #2E2C37; display: block"><span style="display: block; width: 46%; height: 6px; border-radius: 6px; background: #FF7A45"></span></span>
+    <span style="font-size: 12px; color: #A9A6B4">[X] Go sur [Y] Go</span>
+  </div>
+  <div style="display: flex; align-items: center; gap: 10px; padding: 0 8px">
+    <span style="width: 36px; height: 36px; border-radius: 999px; background: #24222C; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px">A</span>
+    <span style="flex: 1; display: flex; flex-direction: column; font-size: 13px"><strong>Administrateur</strong><span style="color: #A9A6B4">Se déconnecter</span></span>
+  </div>
+</nav>
+
+
+  <main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px clamp(16px, 3vw, 40px) 48px; display: flex; flex-direction: column; gap: 28px">
+    <div style="display: flex; align-items: center; gap: 16px; flex-wrap: wrap">
+      <div style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 4px">
+        <h1 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 34px; letter-spacing: -0.03em">Tableau de bord</h1>
+        <span style="font-size: 14px; color: #A9A6B4">Activité du portail et de la bibliothèque · 30 derniers jours</span>
+      </div>
+      <div style="display: flex; gap: 6px; padding: 4px; border-radius: 999px; background: #17161D">
+        <button type="button" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: #A9A6B4; font: 600 13px Inter, sans-serif">7 j</button>
+        <button type="button" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: #F4F1EA; color: #0E0D12; font: 600 13px Inter, sans-serif">30 j</button>
+        <button type="button" style="height: 36px; padding: 0 14px; border-radius: 999px; border: 0; background: transparent; color: #A9A6B4; font: 600 13px Inter, sans-serif">12 mois</button>
+      </div>
+      <a href="Admin-Fichiers.html" style="height: 44px; padding: 0 20px; border-radius: 999px; background: #FF7A45; color: #0E0D12; font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 8px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0E0D12" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Ajouter un livre</a>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px">
+      
+        <div style="background: #17161D; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 13px; color: #A9A6B4">Heures écoutées</span>
+          <strong style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 34px; letter-spacing: -0.02em">[N] h</strong>
+          <span style="font-size: 12px; color: #9EE6D6">+[X] % sur la période</span>
+        </div>
+      
+        <div style="background: #17161D; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 13px; color: #A9A6B4">Auditeurs actifs</span>
+          <strong style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 34px; letter-spacing: -0.02em">[N]</strong>
+          <span style="font-size: 12px; color: #A9A6B4">[N] nouveaux comptes</span>
+        </div>
+      
+        <div style="background: #17161D; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 13px; color: #A9A6B4">Abonnés Premium</span>
+          <strong style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 34px; letter-spacing: -0.02em">[N]</strong>
+          <span style="font-size: 12px; color: #FFB08F">Revenu mensuel : [MONTANT]</span>
+        </div>
+      
+        <div style="background: #17161D; border-radius: 18px; padding: 20px; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 13px; color: #A9A6B4">Stockage utilisé</span>
+          <strong style="font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 34px; letter-spacing: -0.02em">[X] Go</strong>
+          <span style="font-size: 12px; color: #A9A6B4">sur [Y] Go disponibles</span>
+        </div>
+      
+    </div>
+
+    <div style="display: flex; gap: 14px; flex-wrap: wrap">
+      <section style="flex: 2 1 480px; background: #17161D; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+          <h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; letter-spacing: -0.01em">Heures écoutées par jour</h2>
+          <span style="font-size: 12px; color: #A9A6B4">Aperçu de mise en page · données réelles branchées sur /admin/portal-stats</span>
+        </div>
+        <div style="height: 200px; display: flex; align-items: flex-end; gap: 6px; border-bottom: 1px solid #2E2C37">
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 38%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 44%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 40%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 52%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 47%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 60%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 72%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 55%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 49%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 58%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 63%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 70%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 66%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 81%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 74%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 59%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 62%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 68%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 77%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 85%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 71%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 64%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 69%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 80%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 88%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 76%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 72%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 83%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #3A3845; height: 90%"></span>
+          
+            <span style="flex: 1; border-radius: 4px 4px 0 0; background: #FF7A45; height: 94%"></span>
+          
+        </div>
+        <div style="display: flex; justify-content: space-between; font-size: 12px; color: #A9A6B4"><span>il y a 30 j</span><span>il y a 15 j</span><span>aujourd'hui</span></div>
+      </section>
+
+      <section style="flex: 1 1 300px; background: #17161D; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; letter-spacing: -0.01em">À traiter</h2>
+        <a href="#" style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: #1F1E26"><span style="width: 10px; height: 10px; border-radius: 999px; background: #FF7A45; flex: none"></span><span style="flex: 1; font-size: 14px">Couvertures à valider</span><strong>[N]</strong></a>
+        <a href="#" style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: #1F1E26"><span style="width: 10px; height: 10px; border-radius: 999px; background: #B9A6FF; flex: none"></span><span style="flex: 1; font-size: 14px">Doublons détectés</span><strong>[N]</strong></a>
+        <a href="#" style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: #1F1E26"><span style="width: 10px; height: 10px; border-radius: 999px; background: #F2C14E; flex: none"></span><span style="flex: 1; font-size: 14px">Livres sans catégorie</span><strong>[N]</strong></a>
+        <a href="#" style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; background: #1F1E26"><span style="width: 10px; height: 10px; border-radius: 999px; background: #9EE6D6; flex: none"></span><span style="flex: 1; font-size: 14px">Transferts interrompus</span><strong>[N]</strong></a>
+      </section>
+    </div>
+
+    <section style="background: #17161D; border-radius: 18px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-family: 'Bricolage Grotesque', sans-serif; font-size: 20px; letter-spacing: -0.01em">Livres les plus écoutés</h2><a href="#" style="font-size: 13px; color: #A9A6B4">Tout voir</a></div>
+      <div style="overflow-x: auto">
+        <table style="width: 100%; min-width: 620px; border-collapse: collapse; font-size: 14px">
+          <thead><tr style="text-align: left; color: #A9A6B4; font-size: 12px"><th style="padding: 8px 10px; font-weight: 600">Livre</th><th style="padding: 8px 10px; font-weight: 600">Auditeurs</th><th style="padding: 8px 10px; font-weight: 600">Heures</th><th style="padding: 8px 10px; font-weight: 600">Achèvement</th><th style="padding: 8px 10px; font-weight: 600">Statut</th></tr></thead>
+          <tbody>
+            
+              <tr style="border-top: 1px solid #24222C">
+                <td style="padding: 10px"><span style="display: flex; align-items: center; gap: 12px"><span style="width: 36px; height: 36px; border-radius: 6px; background: #1F3A5F; flex: none"></span><span style="display: flex; flex-direction: column"><strong style="font-weight: 600">Le Comte de Monte-Cristo</strong><span style="font-size: 12px; color: #A9A6B4">Alexandre Dumas</span></span></span></td>
+                <td style="padding: 10px; font-variant-numeric: tabular-nums">[N]</td>
+                <td style="padding: 10px; font-variant-numeric: tabular-nums">[N] h</td>
+                <td style="padding: 10px; font-variant-numeric: tabular-nums">[X] %</td>
+                <td style="padding: 10px"><span style="padding: 4px 10px; border-radius: 999px; background: #16302C; color: #9EE6D6; font-size: 12px; font-weight: 600">Publié</span></td>
+              </tr>
+            
+              <tr style="border-top: 1px solid #24222C">
+                <td style="padding: 10px"><span style="display: flex; align-items: center; gap: 12px"><span style="width: 36px; height: 36px; border-radius: 6px; background: #6B2E3A; flex: none"></span><span style="display: flex; flex-direction: column"><strong style="font-weight: 600">Madame Bovary</strong><span style="font-size: 12px; color: #A9A6B4">Gustave Flaubert</span></span></span></td>
+                <td style="padding: 10px; font-variant-numeric: tabular-nums">[N]</td>
+                <td style="padding: 10px; font-variant-numeric: tabular-nums">[N] h</td>
+                <td style="padding: 10px; font-variant-numeric: tabular-nums">[X] %</td>
+                <td style="padding: 10px"><span style="padding: 4px 10px; border-radius: 999px; background: #16302C; color: #9EE6D6; font-size: 12px; font-weight: 600">Publié</span></td>
+              </tr>
+            
+              <tr style="border-top: 1px solid #24222C">
+                <td style="padding: 10px"><span style="display: flex; align-items: center; gap: 12px"><span style="width: 36px; height: 36px; border-radius: 6px; background: #0F4C4A; flex: none"></span><span style="display: flex; flex-direction: column"><strong style="font-weight: 600">Vingt mille lieues sous les mers</strong><span style="font-size: 12px; color: #A9A6B4">Jules Verne</span></span></span></td>
+                <td style="padding: 10px; font-variant-numeric: tabular-nums">[N]</td>
+                <td style="padding: 10px; font-variant-numeric: tabular-nums">[N] h</td>
+                <td style="padding: 10px; font-variant-numeric: tabular-nums">[X] %</td>
+                <td style="padding: 10px"><span style="padding: 4px 10px; border-radius: 999px; background: #16302C; color: #9EE6D6; font-size: 12px; font-weight: 600">Publié</span></td>
+              </tr>
+            
+              <tr style="border-top: 1px solid #24222C">
+                <td style="padding: 10px"><span style="display: flex; align-items: center; gap: 12px"><span style="width: 36px; height: 36px; border-radius: 6px; background: #4A2F1F; flex: none"></span><span style="display: flex; flex-direction: column"><strong style="font-weight: 600">Germinal</strong><span style="font-size: 12px; color: #A9A6B4">Émile Zola</span></span></span></td>
+                <td style="padding: 10px; font-variant-numeric: tabular-nums">[N]</td>
+                <td style="padding: 10px; font-variant-numeric: tabular-nums">[N] h</td>
+                <td style="padding: 10px; font-variant-numeric: tabular-nums">[X] %</td>
+                <td style="padding: 10px"><span style="padding: 4px 10px; border-radius: 999px; background: #16302C; color: #9EE6D6; font-size: 12px; font-weight: 600">Publié</span></td>
+              </tr>
+            
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

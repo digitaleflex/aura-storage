@@ -11,7 +11,7 @@
     <title>AURA Vault — endpoint S3</title>
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='0.5' y='0.5' width='31' height='31' rx='7' fill='%23060d1a' stroke='%231a2f52'/%3E%3Cpath d='M26.8 22.2 A12.5 12.5 0 1 1 22.3 5.2' fill='none' stroke='%232e7cf6' stroke-width='1.5' stroke-linecap='round'/%3E%3Ccircle cx='22.3' cy='5.2' r='1.6' fill='%23c5f441'/%3E%3Cpath d='M16 7 L25 25 H20.5 L16 13.5 L11.5 25 H7 Z' fill='%23dbe4f3'/%3E%3Crect x='9.5' y='19' width='13' height='2.3' rx='1.15' fill='%23c5f441'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230E0D12'/%3E%3Ccircle cx='16' cy='16' r='11.5' fill='%23FF7A45'/%3E%3Cpath d='M10.4 19.4a5.6 5.6 0 0 1 11.2 0' fill='none' stroke='%230E0D12' stroke-width='2.2' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='19.4' r='1.9' fill='%230E0D12'/%3E%3C/svg%3E"
     />
     <style>
       /* AURA Vault — page publique de l'endpoint S3.
@@ -19,37 +19,34 @@
        * JavaScript : les deux chemins (interface / client S3) sont visibles
        * avant l'explication technique, repliée dans <details>. */
       @font-face {
-        font-family: "Plus Jakarta Sans";
-        src: url("/fonts/plus-jakarta-sans-v12-latin-regular.woff2") format("woff2");
-        font-weight: 400;
+        font-family: "Bricolage Grotesque";
+        src: url("/fonts/bricolage-grotesque-var.woff2") format("woff2");
+        font-weight: 200 800;
+        font-stretch: 75% 100%;
         font-display: swap;
       }
       @font-face {
-        font-family: "Plus Jakarta Sans";
-        src: url("/fonts/plus-jakarta-sans-v12-latin-600.woff2") format("woff2");
-        font-weight: 600;
-        font-display: swap;
-      }
-      @font-face {
-        font-family: "Plus Jakarta Sans";
-        src: url("/fonts/plus-jakarta-sans-v12-latin-700.woff2") format("woff2");
-        font-weight: 700;
+        font-family: "Inter";
+        src: url("/fonts/inter-var.woff2") format("woff2");
+        font-weight: 100 900;
         font-display: swap;
       }
 
+      /* Charte « Nuit & Aurore » (docs/design/charte-nuit-aurore/README.md). */
       :root {
-        --night-950: #060d1a;
-        --night-900: #0a1628;
-        --night-800: #10203a;
-        --night-700: #1a2f52;
-        --ink-on-dark: #dbe4f3;
-        --muted-on-dark: #aeb9cf;
-        --faint-on-dark: #8b96ac;
-        --electric: #2e7cf6;
-        --lime: #c5f441;
-        --lime-ink: #3d5203;
-        --radius: 10px;
-        --font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+        color-scheme: dark;
+        --nuit: #0E0D12;
+        --encre: #17161D;
+        --graphite: #24222C;
+        --graphite-2: #2E2C37;
+        --craie: #F4F1EA;
+        --brume: #A9A6B4;
+        --brume-2: #9C99A7;
+        --aurore: #FF7A45;
+        --aurore-vif: #FF8A5C;
+        --radius: 16px;
+        --display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+        --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
         --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
       }
 
@@ -63,10 +60,8 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        background:
-          radial-gradient(1100px 560px at 50% -14%, rgba(46, 124, 246, 0.18), transparent 62%),
-          linear-gradient(180deg, var(--night-950) 0%, var(--night-900) 58%, var(--night-800) 100%);
-        color: var(--ink-on-dark);
+        background: var(--nuit);
+        color: var(--craie);
         font-family: var(--font);
         font-size: 15px;
         line-height: 1.6;
@@ -98,20 +93,21 @@
       .wordmark svg { display: block; }
 
       .wordmark span {
-        font-size: 15px;
+        font-family: var(--display);
+        font-size: 17px;
         font-weight: 700;
-        letter-spacing: 0.02em;
+        letter-spacing: -0.02em;
       }
 
       .wordmark em {
         font-style: normal;
         font-weight: 400;
-        color: var(--faint-on-dark);
+        color: var(--brume-2);
       }
 
       .eyebrow {
         margin: 0 0 8px;
-        color: var(--lime);
+        color: var(--aurore);
         font-size: 12px;
         font-weight: 700;
         letter-spacing: 0.12em;
@@ -119,6 +115,7 @@
       }
 
       h1 {
+        font-family: var(--display);
         margin: 0 0 12px;
         font-size: clamp(26px, 4.4vw, 34px);
         line-height: 1.18;
@@ -129,10 +126,10 @@
       .lead {
         margin: 0 0 28px;
         max-width: 56ch;
-        color: var(--muted-on-dark);
+        color: var(--brume);
       }
 
-      .lead strong { color: var(--ink-on-dark); font-weight: 600; }
+      .lead strong { color: var(--craie); font-weight: 600; }
 
       .paths {
         display: grid;
@@ -145,15 +142,15 @@
         display: flex;
         flex-direction: column;
         gap: 10px;
-        border: 1px solid var(--night-700);
+        border: 1px solid var(--graphite-2);
         border-radius: var(--radius);
-        background: rgba(6, 13, 26, 0.55);
+        background: var(--encre);
         padding: 20px;
       }
 
       .path-primary {
-        border-color: rgba(197, 244, 65, 0.45);
-        background: linear-gradient(180deg, rgba(197, 244, 65, 0.07), rgba(6, 13, 26, 0.55));
+        border-color: rgba(255, 122, 69, 0.45);
+        background: linear-gradient(180deg, rgba(255, 122, 69, 0.08), var(--encre));
       }
 
       .path h2 {
@@ -166,29 +163,29 @@
       .path p {
         margin: 0;
         flex: 1;
-        color: var(--muted-on-dark);
+        color: var(--brume);
         font-size: 14px;
       }
 
       .btn {
         display: inline-block;
         padding: 11px 18px;
-        border: 1px solid var(--lime);
-        border-radius: var(--radius);
-        background: var(--lime);
-        color: var(--lime-ink);
+        border: 1px solid var(--aurore);
+        border-radius: 999px;
+        background: var(--aurore);
+        color: var(--nuit);
         font-family: var(--font);
         font-size: 14px;
         font-weight: 700;
         text-decoration: none;
       }
 
-      .btn:hover { border-color: var(--lime-ink); }
+      .btn:hover { background: var(--aurore-vif); border-color: var(--aurore-vif); }
       .btn:active { transform: translateY(1px); }
 
       .btn:focus-visible,
       summary:focus-visible {
-        outline: 2px solid var(--ink-on-dark);
+        outline: 2px solid var(--craie);
         outline-offset: 2px;
       }
 
@@ -197,9 +194,9 @@
       code {
         font-family: var(--mono);
         font-size: 0.92em;
-        color: var(--ink-on-dark);
-        background: var(--night-800);
-        border: 1px solid var(--night-700);
+        color: var(--craie);
+        background: var(--encre);
+        border: 1px solid var(--graphite-2);
         border-radius: 6px;
         padding: 1px 6px;
         user-select: all;
@@ -207,16 +204,16 @@
       }
 
       details {
-        border: 1px solid var(--night-700);
+        border: 1px solid var(--graphite-2);
         border-radius: var(--radius);
-        background: rgba(6, 13, 26, 0.55);
+        background: var(--encre);
         padding: 0 18px;
       }
 
       summary {
         padding: 14px 0;
         cursor: pointer;
-        color: var(--muted-on-dark);
+        color: var(--brume);
         font-size: 14px;
         font-weight: 600;
         list-style: none;
@@ -227,7 +224,7 @@
       summary::after {
         content: "+";
         float: right;
-        color: var(--lime);
+        color: var(--aurore);
         font-weight: 700;
       }
 
@@ -235,11 +232,11 @@
 
       .technical-body {
         margin: 0 0 18px;
-        color: var(--muted-on-dark);
+        color: var(--brume);
         font-size: 14px;
       }
 
-      .technical-body strong { color: var(--ink-on-dark); font-weight: 600; }
+      .technical-body strong { color: var(--craie); font-weight: 600; }
 
       pre {
         margin: 12px 0 0;
@@ -247,14 +244,14 @@
         font-family: var(--mono);
         font-size: 12.5px;
         line-height: 1.7;
-        color: var(--faint-on-dark);
+        color: var(--brume-2);
       }
 
-      pre b { color: var(--muted-on-dark); font-weight: 400; }
+      pre b { color: var(--brume); font-weight: 400; }
 
       .footer {
         margin: 20px 0 0;
-        color: var(--faint-on-dark);
+        color: var(--brume-2);
         font-size: 12px;
       }
 
@@ -268,14 +265,12 @@
   <body>
     <main>
       <p class="wordmark">
-        <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-          <rect x="1" y="1" width="62" height="62" rx="17" fill="#10203a" stroke="#1a2f52"/>
-          <path d="M53.7 44.5 A25 25 0 1 1 44.5 10.4" stroke="#2e7cf6" stroke-width="2.6" stroke-linecap="round"/>
-          <circle cx="44.5" cy="10.4" r="3.2" fill="#c5f441"/>
-          <path d="M32 14 L50 50 H41 L32 27 L23 50 H14 Z" fill="#dbe4f3"/>
-          <rect x="19" y="38" width="26" height="4.6" rx="2.3" fill="#c5f441"/>
+        <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
+          <circle cx="16" cy="16" r="15.5" fill="#FF7A45"/>
+          <path d="M8 20.6a8 8 0 0 1 16 0" fill="none" stroke="#0E0D12" stroke-width="2.9" stroke-linecap="round"/>
+          <circle cx="16" cy="20.6" r="2.6" fill="#0E0D12"/>
         </svg>
-        <span>AURA Vault <em>· stockage privé</em></span>
+        <span>aura vault <em>· stockage privé</em></span>
       </p>
 
       <p class="eyebrow">Endpoint S3</p>

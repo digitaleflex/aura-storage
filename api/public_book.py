@@ -291,7 +291,7 @@ def book_page(
     parts.append('<script type="application/ld+json">' + json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") + '</script>')
     parts += ['</head><body>', _SKIP_LINK, _brand_bar(principal, "Bibliothèque"), '<main class="library book" id="main">',
               '<p class="crumbs"><a href="/">← Toute la bibliothèque</a></p>',
-              '<article class="book-hero">', _cover(item), '<div class="book-info">',
+              f'<article class="book-hero" style="--cover-h:{cover_hue(label)}">', _cover(item), '<div class="book-info">',
               f'<h1>{ESC(label)}</h1>']
     if author:
         parts.append(f'<p class="book-author"><a href="/?{ESC(urlencode({"auteur": author}))}">{ESC(author)}</a></p>')

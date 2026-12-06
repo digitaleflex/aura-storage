@@ -1,51 +1,44 @@
-# Design system AURA Vault — v2.1 (brique « tokens », prompt 02)
+# Design system AURA Vault — v3 (charte « Nuit & Aurore »)
 
-Système réutilisable pour les pages existantes (`ObjectsPage`, `AdminPage`,
-`LoginPage`) et leurs composants partagés. **Source unique : `styles.css`
-(racine `:root`)**. La couche concurrente historique (`vault-tokens.css`,
-palette vert/bleu d'une maquette S16 sans consommateurs) a été supprimée :
-plus un seul jeu de variables.
+Système réutilisable de la console (`ObjectsPage`, `AdminPage`,
+`LoginPage`…). **Source unique : `styles.css` (racine `:root`)**, avec un
+thème clair « Papier » sous `:root[data-theme="light"]`. La charte complète
+(palette, logo, maquettes) se trouve dans
+[`docs/design/charte-nuit-aurore/`](../../docs/design/charte-nuit-aurore/README.md).
 
 ## Principe de consommation
 
 Les composants ne consomment **que des jetons nommés**, jamais de valeur
-brute. Contrastes et états `sélection / avertissement` explicitement
-corrigés (voir ci-dessous) : le diff de
-prompt 02 est un changement de **vocabulaire** (tokens) et une harmonisation
-sémantique, pas un redessin.
+brute. Changer de charte revient donc à changer les valeurs de `:root`, sans
+toucher aux composants.
 
-## Palette (verrouillée, contrastes vérifiés WCAG 2.1)
+## Palette (contrastes vérifiés WCAG 2.1)
 
-| Rôle | Jeton | Valeur | Contraste |
+Les noms sémantiques historiques sont conservés pour que les composants n'aient
+pas à changer. Seules leurs valeurs suivent la charte. Le thème sombre est le
+thème par défaut.
+
+| Rôle | Jeton | Sombre (défaut) | Clair « Papier » |
 |---|---|---|---|
-| Sidebar sombre | `--side` | `#10151d` | — |
-| Texte sur sidebar | `--side-ink` | `#d5dbe3` | 13.1:1 |
-| Texte secondaire sidebar | `--side-muted` | `#8e99a8` | 6.3:1 |
-| Fond de l'espace de travail | `--steel-0` | `#f5f7fa` | — |
-| Surface principale | `--steel-1` | `#ffffff` | — |
-| Surface altérée (hover/object-level) | `--steel-2` / `--steel-3` | `#eef0f3` / `#e3e6eb` | — |
-| Texte principal | `--ink` | `#172033` | 16.3:1 sur blanc |
-| Texte secondaire | `--ink-2` / `--muted` / `--faint` | `#3d4654` / `#5b6472` / `#6b7480` | 9.5 / 6.0 / 4.7 |
-| Accent DORÉ (seule couleur d'action) | `--signal` | `#9d660d` | 4.8:1 sur blanc |
-| Accent : survol (foncé) | `--signal-2` | `#7a4d07` | > 4.8 |
-| Accent : fond doux / bord | `--signal-soft` / `--signal-line` | `#fbf1e0` / `#e6c893` | — |
-| Accent sur fond sombre (marques, focus latéral) | `--signal-bright` | `#e0a33a` | 8.3:1 |
-| Succès | `--ok` / `--ok-bg` | `#1e6b44` / `#e6f3ec` | 5.7:1 |
-| En cours | `--run` / `--run-bg` | `#2350ae` / `#e7eefb` | 6.4:1 |
-| Avertissement | `--warn` / `--warn-bg` | `#8a6410` / `#f8f0dc` | 4.7:1 |
-| Danger | `--danger` / `--danger-bg` | `#a8291f` / `#fbeae8` | 6.0:1 |
-| Danger : survol fond plein | `--danger-strong` | `#8f2c22` | — |
-
-> Note DA : la consigne demandait `#A96B13` ; à contrastes réels, ce doré ne
-> passe pas 4.5:1 en texte blanc de bouton primaire (4.38:1). Adoption de la
-> même teinte assombrie `#9d660d` (4.84:1). Le fond sombre `#10151d` et
-> l'éclairage `#f5f7fa` ont été pris telles que fournis.
+| Barre latérale (toujours sombre) | `--side` / `--side-2` / `--side-3` | `#0A090D` / `#17161D` / `#24222C` | idem |
+| Texte barre latérale | `--side-ink` / `--side-muted` | `#F4F1EA` / `#A9A6B4` | idem |
+| Fond de l'espace de travail | `--steel-0` | `#0E0D12` Nuit | `#F7F5F0` Papier |
+| Surfaces | `--steel-1` / `--steel-2` / `--steel-3` | `#17161D` / `#1C1B22` / `#24222C` | `#FFFFFF` / `#EFECE5` / `#E4E0D7` |
+| Texte principal | `--ink` | `#F4F1EA` (17,2:1) | `#16151B` (16,7:1) |
+| Texte secondaire | `--ink-2` / `--muted` / `--faint` | `#DAD7E0` / `#A9A6B4` / `#9C99A7` | `#3A3842` / `#5E5B66` / `#66636E` |
+| Traits | `--line` / `--line-2` / `--field-line` | `#24222C` / `#2E2C37` / `#4A4754` | `#E4E0D7` / `#D6D1C6` / `#8A8693` |
+| **Action (seule couleur d'action)** | `--signal` | `#FF7A45` Aurore | `#B4400F` Aurore foncée |
+| Action : survol | `--signal-2` | `#FF8A5C` | `#8F320B` |
+| Action : fond doux / bord | `--signal-soft` / `--signal-line` | `#2A1A12` / `#5A2E1C` | `#FCE9DF` / `#F2B896` |
+| Texte sur action | `--on-signal` | `#0E0D12` (7,5:1) | `#FFFFFF` (5,7:1) |
+| Succès | `--ok` / `--ok-bg` | `#9EE6D6` / `#16302C` | `#1E6B5C` / `#DDF3EE` |
+| En cours | `--run` / `--run-bg` | `#B9A6FF` / `#22213A` | `#5B45C9` / `#ECE8FF` |
+| Avertissement | `--warn` / `--warn-bg` | `#F2C14E` / `#2E2612` | `#8A5A00` / `#FBEFD0` |
+| Danger | `--danger` / `--danger-bg` / `--danger-strong` | `#FF8A80` / `#3A1D1D` / `#FFB0A9` | `#B42318` / `#FDE8E6` / `#8F1D14` |
 
 ### Correction sémantique
-- `.alert-warn` (bannière « Import interrompu ») consomme désormais
-  `--warn/--warn-bg` ; elle utilisait l'**accent d'action** ambré,
-  confondant « avertissement » et « action principale ». Aucun sélecteur
-  e2e ne dépendait de l'ancien rendu (vérifié).
+- La bannière `.alert-warn` consomme `--warn/--warn-bg` et non l'accent
+  d'action.
 
 ## Échelles ajoutées (toutes consommées par les sections partagées)
 
@@ -63,14 +56,15 @@ sémantique, pas un redessin.
 - **Transitions** `--dur-fast(70)/--dur-std(110)/--dur-slow(160)` +
   `--ease-std/--ease-press`. Press < settle.
 - **Typographie** `--fs-2xs..xl` (11→26 px), `--lh-tight/std`,
-  `--track-tight`. Familles : `--font-ui` (IBM Plex Sans),
-  `--font-mono` (anything you compare). Un seul poids de titre (600).
+  `--track-tight`. Familles : `--font-ui` (Inter),
+  `--font-display` (Bricolage Grotesque, pour `h1`, `h2`, `.page-title`,
+  `.card-title` et le wordmark), `--font-mono` (`ui-monospace`).
 
 ## Typographie (règle d'usage)
 
 | Rôle | Token | Poids |
 |---|---|---|
-| Titre de page | `--fs-xl`, `--track-tight` | 600 |
+| Titre de page | `--fs-xl`, Bricolage (`--font-display`) | 700–800 |
 | Titre section h2 | 16px (`--fs-lg`) | 600 |
 | Titre fiche/drawer h2 | 17px (chiffre dur, local) | 600 |
 | Corps | `--fs-md` | 400 |
@@ -123,6 +117,10 @@ restent des valeurs locales documentées : les tokeniser à ce stade
 n'apporterait aucune réutilisation réelle.
 
 ## Historique
+- **v3 (2026-12-06)** : refonte « Nuit & Aurore ». Le thème sombre devient le thème par défaut,
+  avec un thème clair Papier. L'accent Aurore remplace le doré. Inter et Bricolage Grotesque
+  remplacent IBM Plex. Les anciens blocs `prefers-color-scheme` sont supprimés. Le wordmark
+  « aura vault » et le nouveau monogramme sont en place.
 - **v2.1 (2026-10-21, prompt 02)** : palette cible (#10151d / #f5f7fa /
   #172033), accent doré AA `#9d660d`, alias `--graphite` alignés, échelles
   espacement/contrôles/ombres/z/durées/typo ajoutées et consommées par

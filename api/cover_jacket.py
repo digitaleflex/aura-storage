@@ -23,19 +23,24 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-# Keep in sync with api/public_ui.COVER_HUES (curated, brand-safe hues).
-COVER_HUES = (28, 152, 205, 262)
-WIDTH = 480
-HEIGHT = 640
+# Keep in sync with api/public_ui.COVER_HUES (charte « Nuit & Aurore »):
+# navy, burgundy, teal, olive, plum, umber — deep tones that carry light text.
+COVER_HUES = (215, 350, 175, 85, 265, 25)
+# Square, like the portal's jackets and most audiobook stores.
+WIDTH = 600
+HEIGHT = 600
 
-# The portal ships Instrument Serif (OFL) with its assets: use that bundled
-# font first so generation works in a slim image and keeps the portal's look.
-_BUNDLED_SERIF = Path(__file__).with_name("portal_assets") / "instrument-serif.ttf"
+# Bricolage Grotesque (OFL, variable) ships with the API so generation works in
+# a slim image and matches the portal's display face. DejaVu stays as fallback.
+_BUNDLED_DISPLAY = Path(__file__).with_name("fonts") / "bricolage-grotesque.ttf"
 _FONT_DIRS = (
     "/usr/share/fonts/truetype/dejavu",
     "/usr/share/fonts/truetype/freefont",
     "/usr/share/fonts/truetype/liberation",
 )
+
+# Charte colours shared with api/portal_assets/portal.css.
+CRAIE = (0xF4, 0xF1, 0xEA)
 
 
 def cover_hue(label: str) -> int:
@@ -48,18 +53,20 @@ def _hsl(hue: int, saturation: float, lightness: float) -> tuple[int, int, int]:
     return (round(red * 255), round(green * 255), round(blue * 255))
 
 
-def _font(size: int, *, serif: bool = False, bold: bool = False) -> ImageFont.FreeTypeFont:
-    names = (
-        ("DejaVuSerif.ttf", "DejaVuSerif-Bold.ttf") if serif
-        else ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf")
-    )
-    name = names[1] if bold else names[0]
-    paths = ([_BUNDLED_SERIF] if serif else [])
-    paths += [Path(directory) / name for directory in _FONT_DIRS]
-    if not serif:
-        # Last Unicode-capable fallback before Pillow's (Latin-only) default.
-        paths.append(_BUNDLED_SERIF)
-    for path in paths:
+def _font(size: int, *, weight: str = "ExtraBold") -> ImageFont.FreeTypeFont:
+    """Bricolage Grotesque at ``weight``; DejaVu Sans Bold if it is missing."""
+    if _BUNDLED_DISPLAY.is_file():
+        try:
+            font = ImageFont.truetype(str(_BUNDLED_DISPLAY), size)
+            try:
+                font.set_variation_by_name(weight)
+            except (OSError, ValueError):
+                pass
+            return font
+        except OSError:
+            pass
+    for directory in _FONT_DIRS:
+        path = Path(directory) / "DejaVuSans-Bold.ttf"
         if path.is_file():
             try:
                 return ImageFont.truetype(str(path), size)
@@ -117,65 +124,41 @@ def render_jacket(title: str, author: str = "", *, hue: int | None = None) -> by
     byline = " ".join(str(author or "").split())
     colour = hue if hue in COVER_HUES else cover_hue(label)
 
-    image = Image.new("RGB", (WIDTH, HEIGHT), _hsl(colour, 0.30, 0.94))
+    # Flat field of the book's hue, as in the portal (.cover-fallback).
+    background = _hsl(colour, 0.42, 0.22)
+    image = Image.new("RGB", (WIDTH, HEIGHT), background)
     draw = ImageDraw.Draw(image)
+    margin = 56
 
-    # Soft paper gradient, from the same light tones as the portal CSS.
-    top = _hsl(colour, 0.30, 0.94)
-    bottom = _hsl(colour, 0.22, 0.86)
-    for y in range(HEIGHT):
-        ratio = y / max(1, HEIGHT - 1)
-        tone = tuple(round(a + (b - a) * ratio) for a, b in zip(top, bottom))
-        draw.line((0, y, WIDTH, y), fill=tone)
-
-    # Quiet geometric motif: one large arc and a small dot, low contrast.
-    motif = _hsl(colour, 0.32, 0.80)
-    draw.arc((210, 70, 610, 470), 205, 335, fill=motif, width=3)
-    draw.arc((250, 110, 570, 430), 205, 335, fill=motif, width=1)
-    draw.ellipse((398, 132, 410, 144), fill=_hsl(colour, 0.38, 0.62))
-
-    # Spine, like the portal's .cover-spine.
-    spine = _hsl(colour, 0.30, 0.82)
-    draw.rectangle((0, 0, 17, HEIGHT), fill=spine)
-    draw.line((18, 0, 18, HEIGHT), fill=_hsl(colour, 0.30, 0.74), width=1)
-
-    ink = _hsl(colour, 0.38, 0.28)
-    muted = _hsl(colour, 0.34, 0.36)
-
-    monogram = unicodedata.normalize("NFKC", label[:1]).upper() or "L"
-    draw.text((44, 48), monogram, font=_font(190, serif=True), fill=ink)
-
-    # Kicker with a short rule, mirroring .cover-kicker::before.
-    kicker_font = _font(17, bold=True)
-    draw.line((46, 308, 66, 308), fill=muted, width=1)
-    _spaced(draw, "LIVRE AUDIO", kicker_font, (74, 298), muted, spacing=3)
-
-    title_font = _font(38, serif=True)
-    lines = _wrap(draw, label, title_font, WIDTH - 96, 4)
-    y = 352
-    for line in lines:
-        draw.text((46, y), line, font=title_font, fill=_hsl(colour, 0.35, 0.24))
-        y += 46
-
+    # Author in spaced capitals at the top, tinted with the hue.
+    kicker = _hsl(colour, 0.75, 0.80)
     if byline:
-        author_font = _font(21)
-        author_lines = _wrap(draw, byline, author_font, WIDTH - 96, 2)
-        y = max(y + 16, 520)
-        for line in author_lines:
-            draw.text((46, y), line, font=author_font, fill=_hsl(colour, 0.25, 0.35))
-            y += 28
+        caps = unicodedata.normalize("NFKC", byline).upper()
+        kicker_font = _font(24, weight="Bold")
+        kicker_line = _wrap(draw, caps, kicker_font, WIDTH - 2 * margin - 40, 1)[0]
+        _spaced(draw, kicker_line, kicker_font, (margin, margin), kicker, spacing=4)
 
-    # Very light grain keeps the flat gradient from looking synthetic. A seeded
+    # Title in Bricolage ExtraBold, anchored to the bottom left.
+    size = 72 if len(label) <= 28 else 60 if len(label) <= 48 else 50
+    title_font = _font(size)
+    lines = _wrap(draw, label, title_font, WIDTH - 2 * margin, 4)
+    step = round(size * 1.02)
+    y = HEIGHT - margin - step * len(lines) + round(size * 0.12)
+    for line in lines:
+        draw.text((margin, y), line, font=title_font, fill=CRAIE)
+        y += step
+
+    # Brand mark (the Aurore disc) in the top right corner.
+    cx, cy, radius = WIDTH - margin - 14, margin + 14, 14
+    draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=(0xFF, 0x7A, 0x45))
+
+    # Very light grain keeps the flat colour from looking synthetic. A seeded
     # generator (not Image.effect_noise) keeps the JPEG byte-for-byte stable.
     seed = sum(ord(char) for char in label) ^ (colour << 8)
     rng = random.Random(seed)
     grain = bytes(rng.randrange(256) for _ in range(WIDTH * HEIGHT))
     noise = Image.frombytes("L", (WIDTH, HEIGHT), grain).convert("RGB")
-    image = Image.blend(image, noise, 0.035)
-
-    wordmark = _font(15, bold=True)
-    _spaced(ImageDraw.Draw(image), "AURA", wordmark,
-            (WIDTH - 76, HEIGHT - 34), muted, spacing=3)
+    image = Image.blend(image, noise, 0.03)
 
     buffer = io.BytesIO()
     image.save(buffer, format="JPEG", quality=88, optimize=True)

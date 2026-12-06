@@ -4,79 +4,9 @@
  * of truth and enhances hierarchy, spacing, surfaces, and dark-mode contrast.
  */
 
-:root[data-theme="dark"] {
-  --side: #080b10;
-  --side-2: #151b24;
-  --side-3: #202936;
-  --side-ink: #e0e6ef;
-  --side-muted: #98a5b7;
-  --steel-0: #0a0d12;
-  --steel-1: #111720;
-  --steel-2: #18212c;
-  --steel-3: #222e3b;
-  --steel-raised: #141b24;
-  --ink: #eef2f7;
-  --ink-2: #c2ccda;
-  --muted: #96a3b4;
-  --faint: #8794a5;
-  --line: #273342;
-  --line-2: #354252;
-  --field-line: #5d6e83;
-  --signal: #d49a32;
-  --signal-2: #efb64f;
-  --signal-soft: #292113;
-  --signal-line: #574321;
-  --signal-bright: #f0bd5b;
-  --on-signal: #11151b;
-  --ok: #75d5a5;
-  --ok-bg: #10271f;
-  --run: #8db3ff;
-  --run-bg: #111f34;
-  --warn: #f4b36e;
-  --warn-bg: #2b1d0f;
-  --danger: #ff968e;
-  --danger-bg: #2b1719;
-  --danger-strong: #ffb0a9;
-  --on-danger: #16080a;
-}
 
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --side: #080b10;
-    --side-2: #151b24;
-    --side-3: #202936;
-    --side-ink: #e0e6ef;
-    --side-muted: #98a5b7;
-    --steel-0: #0a0d12;
-    --steel-1: #111720;
-    --steel-2: #18212c;
-    --steel-3: #222e3b;
-    --steel-raised: #141b24;
-    --ink: #eef2f7;
-    --ink-2: #c2ccda;
-    --muted: #96a3b4;
-    --faint: #8794a5;
-    --line: #273342;
-    --line-2: #354252;
-    --field-line: #5d6e83;
-    --signal: #d49a32;
-    --signal-2: #efb64f;
-    --signal-soft: #292113;
-    --signal-line: #574321;
-    --signal-bright: #f0bd5b;
-    --on-signal: #11151b;
-    --ok: #75d5a5;
-    --ok-bg: #10271f;
-    --run: #8db3ff;
-    --run-bg: #111f34;
-    --warn: #f4b36e;
-    --warn-bg: #2b1d0f;
-    --danger: #ff968e;
-    --danger-bg: #2b1719;
-    --danger-strong: #ffb0a9;
-    --on-danger: #16080a;
-  }
-}
+
+
 
 /* App chrome */
 .shell {
@@ -118,7 +48,7 @@
 .nav a.nav-link-active,
 .nav-link-active {
   background: var(--side-2);
-  color: #f5f7fb;
+  color: var(--side-ink);
   border: 1px solid var(--side-3);
   box-shadow: inset 2px 0 var(--signal-bright);
 }

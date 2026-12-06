@@ -5,25 +5,20 @@
  * rouge échec) et ne reposent jamais sur la seule couleur : pastille + mot.
  */
 
-/* IBM Plex Sans (fichier variable, 400–600) et IBM Plex Mono, self-hosted (OFL). */
+/* Charte « Nuit & Aurore » : Inter (texte) et Bricolage Grotesque (titres),
+ * fichiers variables self-hosted (OFL). */
 @font-face {
-  font-family: "IBM Plex Sans";
-  src: url("/fonts/ibm-plex-sans-var.woff2") format("woff2");
-  font-weight: 400 600;
+  font-family: "Inter";
+  src: url("/fonts/inter-var.woff2") format("woff2");
+  font-weight: 100 900;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
-  font-family: "IBM Plex Mono";
-  src: url("/fonts/ibm-plex-mono-400.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  src: url("/fonts/ibm-plex-mono-500.woff2") format("woff2");
-  font-weight: 500;
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/bricolage-grotesque-var.woff2") format("woff2");
+  font-weight: 200 800;
+  font-stretch: 75% 100%;
   font-style: normal;
   font-display: swap;
 }
@@ -42,69 +37,68 @@
      - ok/warn/danger/run sur leurs fonds doux : 5.7/4.7/6.0/6.4:1
      ------------------------------------------------------------------ */
 
-  /* Structure : barre latérale sombre, surface de travail claire. */
-  --side: #10151d;
-  --side-2: #1c2531;
-  --side-3: #222c38;
-  --side-ink: #d5dbe3;
-  --side-muted: #8e99a8;
-  /* Historique : anciens noms encore lus par l'administration et le login. */
-  --graphite: #10151d;
-  --graphite-2: #1c2531;
-  --graphite-3: #2a3442;
+  /* Charte « Nuit & Aurore » (docs/design/charte-nuit-aurore/) : la nuit
+     d'abord. Thème par défaut = Nuit ; [data-theme="light"] = Papier.
+     Contrastes (WCAG 2.1) : craie/nuit 17:1, brume/nuit 8:1,
+     brume/encre 7:1, nuit sur aurore 7,4:1. */
+  --side: #0A090D;
+  --side-2: #17161D;
+  --side-3: #24222C;
+  --side-ink: #F4F1EA;
+  --side-muted: #A9A6B4;
+  /* Anciens noms encore lus par l'administration et le login. */
+  --graphite: #0A090D;
+  --graphite-2: #17161D;
+  --graphite-3: #24222C;
 
-  --steel-0: #f5f7fa;
-  --steel-1: #ffffff;
-  --steel-2: #eef0f3;
-  --steel-3: #e3e6eb;
-  --steel-raised: #ffffff;
+  --steel-0: #0E0D12;
+  --steel-1: #17161D;
+  --steel-2: #1C1B22;
+  --steel-3: #24222C;
+  --steel-raised: #1C1B22;
 
-  --ink: #172033;
-  --ink-2: #3d4654;
-  --muted: #5b6472;
-  /* Plus clair que --muted mais toujours ≥ 4,5:1 sur blanc. */
-  --faint: #5e6773;
+  --ink: #F4F1EA;
+  --ink-2: #DAD7E0;
+  --muted: #A9A6B4;
+  --faint: #9C99A7;
 
-  --line: #e3e6eb;
-  --line-2: #d3d8df;
-  --field-line: #7b8594;
+  --line: #24222C;
+  --line-2: #2E2C37;
+  --field-line: #4A4754;
 
   /* Alias de surface utilisés par certains composants (ex. fil d’Ariane). */
   --surface-raised: var(--steel-raised);
   --surface-light: var(--steel-1);
   --border-light: var(--line);
 
-  /* Accent : la seule couleur d'action du produit. TEINTE dorée demandée
-     (#A96B13) assombrie à #9d660d : la proposition brute ne passait pas
-     4.5:1 avec le blanc de texte des boutons primaires (4.38:1). */
-  --signal: #9d660d;
-  --signal-2: #7a4d07;
-  --signal-soft: #f6ecd0;
-  --signal-line: #e6c893;
-  /* Ambre clair pour les marques sur fond sombre (logo, focus latéral). */
-  --signal-bright: #e0a33a;
-  /* Texte sur un aplat --signal : blanc sur le doré sombre clair, encre sur
-     le doré clair du thème sombre (AA dans les deux thèmes). */
-  --on-signal: #ffffff;
-  /* Idem pour les aplats de danger. */
-  --on-danger: #ffffff;
+  /* Aurore : la seule couleur d'action, une par écran. Texte Nuit dessus. */
+  --signal: #FF7A45;
+  --signal-2: #FF8A5C;
+  --signal-soft: #2A1A12;
+  --signal-line: #5A2E1C;
+  --signal-bright: #FF7A45;
+  --on-signal: #0E0D12;
+  --on-danger: #0E0D12;
 
-  --ok: #1e6b44;
-  --ok-bg: #e6f3ec;
-  --run: #2350ae;
-  --run-bg: #e7eefb;
-  --warn: #a34a0a;
-  --warn-bg: #fde7d0;
-  --danger: #a8291f;
-  --danger-bg: #fbeae8;
-  --danger-strong: #8f2c22; /* survol sur fond plein danger */
+  --ok: #9EE6D6;
+  --ok-bg: #16302C;
+  --run: #B9A6FF;
+  --run-bg: #22213A;
+  --warn: #F2C14E;
+  --warn-bg: #2E2612;
+  --danger: #FF8A80;
+  --danger-bg: #3A1D1D;
+  --danger-strong: #FFB0A9;
+  /* Menthe : pastille « en ligne » sur la barre latérale (toujours Nuit). */
+  --mint: #9EE6D6;
 
-  --radius: 8px;
-  --radius-small: 6px;
-  --radius-card: 12px;
+  --radius: 10px;
+  --radius-small: 8px;
+  --radius-card: 16px;
 
-  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   --band-h: 60px;
   --side-w: 248px;
@@ -148,10 +142,10 @@
 
   /* OMBRES : élévations nommées, une par rangée d'interface ; aucune
      ombre décorative hors de ces usages. */
-  --shadow-1: 0 1px 2px rgba(15, 21, 29, 0.08);        /* repos discret */
-  --shadow-2: 0 10px 26px rgba(15, 21, 29, 0.16);       /* menu / popover */
-  --shadow-3: 0 20px 50px rgba(15, 21, 29, 0.30);       /* modale */
-  --shadow-tray: 0 12px 32px rgba(15, 21, 29, 0.18);    /* plateau flottant */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.08);        /* repos discret */
+  --shadow-2: 0 10px 26px rgba(0, 0, 0, 0.16);       /* menu / popover */
+  --shadow-3: 0 20px 50px rgba(0, 0, 0, 0.30);       /* modale */
+  --shadow-tray: 0 12px 32px rgba(0, 0, 0, 0.18);    /* plateau flottant */
   --shadow-toast: 0 8px 24px rgb(0 0 0 / 0.18);
   --shadow-focus: 0 0 0 3px color-mix(in srgb, var(--signal) 35%, transparent);
 
@@ -186,11 +180,52 @@
   --lh-mono: 1.4;
   --track-tight: -0.012em;
   --track-loose: 0.06em;
-  /* Poids typographiques (IBM Plex Sans 400–600). */
+  /* Poids typographiques (Inter variable). */
   --fw-regular: 400;
   --fw-medium: 500;
   --fw-semibold: 600;
 }
+
+/* Mode clair « Papier » (choisi explicitement dans la console). La barre
+   latérale reste Nuit ; l'Aurore foncée remplace l'Aurore pour le texte et
+   les aplats d'action (blanc dessus, 5,7:1). */
+:root[data-theme="light"] {
+  --steel-0: #F7F5F0;
+  --steel-1: #FFFFFF;
+  --steel-2: #EFECE5;
+  --steel-3: #E4E0D7;
+  --steel-raised: #FFFFFF;
+  --ink: #16151B;
+  --ink-2: #3A3842;
+  --muted: #5E5B66;
+  --faint: #66636E;
+  --line: #E4E0D7;
+  --line-2: #D6D1C6;
+  --field-line: #8A8693;
+  --signal: #B4400F;
+  --signal-2: #8F320B;
+  --signal-soft: #FCE9DF;
+  --signal-line: #F2B896;
+  --signal-bright: #FF7A45;
+  --on-signal: #FFFFFF;
+  --on-danger: #FFFFFF;
+  --ok: #1E6B5C;
+  --ok-bg: #DDF3EE;
+  --run: #5B45C9;
+  --run-bg: #ECE8FF;
+  --warn: #8A5A00;
+  --warn-bg: #FBEFD0;
+  --danger: #B42318;
+  --danger-bg: #FDE8E6;
+  --danger-strong: #8F1D14;
+}
+
+/* Titres : Bricolage Grotesque, interlettrage serré. */
+h1, h2, .page-title, .card-title, .brand-word {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
+
 
 * {
   box-sizing: border-box;
@@ -359,7 +394,7 @@ h3 {
   padding: 4px 8px;
   font-size: 16px;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--side-ink);
   text-decoration: none;
   transition: margin-left var(--dur-std) var(--ease-std);
 }
@@ -397,7 +432,7 @@ h3 {
 .mobile-drawer-scrim {
   position: fixed;
   inset: 0;
-  background: rgba(20, 24, 31, 0.5);
+  background: rgba(5, 4, 8, 0.5);
   z-index: var(--z-drawer);
   animation: fade-in 150ms ease-out;
 }
@@ -448,12 +483,12 @@ h3 {
 
 .mobile-drawer-nav .nav-link:hover {
   background: var(--side-3);
-  color: #ffffff;
+  color: var(--side-ink);
 }
 
 .mobile-drawer-nav .nav-link-active {
   background: var(--side-2);
-  color: #ffffff;
+  color: var(--side-ink);
 }
 
 /* Afficher le hamburger sur mobile */
@@ -504,12 +539,12 @@ h3 {
 
 .nav-link:hover {
   background: var(--side-3);
-  color: #ffffff;
+  color: var(--side-ink);
 }
 
 .nav-link-active {
   background: var(--side-2);
-  color: #ffffff;
+  color: var(--side-ink);
 }
 
 /* Lien admin séparé visuellement */
@@ -544,12 +579,12 @@ h3 {
 
 .nav a:hover {
   background: var(--side-3);
-  color: #ffffff;
+  color: var(--side-ink);
 }
 
 .nav a[aria-current="page"] {
   background: var(--side-2);
-  color: #ffffff;
+  color: var(--side-ink);
 }
 
 .nav a svg {
@@ -570,7 +605,7 @@ h3 {
 .sidebar-foot svg {
   flex: none;
   margin-top: 1px;
-  color: #7fc8a0;
+  color: var(--mint);
 }
 
 .main {
@@ -757,7 +792,7 @@ select:focus-visible {
   background: var(--danger-strong);
   border-color: var(--danger-strong);
   /* --danger-strong stays dark in both themes, so white remains AA. */
-  color: #ffffff;
+  color: var(--on-danger);
 }
 
 /* A disabled danger button must stay readable: the generic 0.45 opacity
@@ -1660,7 +1695,7 @@ select:focus-visible {
   gap: 8px;
   padding: 12px 12px 12px 16px;
   background: var(--side);
-  color: #ffffff;
+  color: var(--side-ink);
 }
 
 .tray-head h2 {
@@ -1678,7 +1713,7 @@ select:focus-visible {
 
 .tray-head .btn-ghost:hover {
   background: var(--side-3);
-  color: #ffffff;
+  color: var(--side-ink);
 }
 
 .sort-head {
@@ -2385,7 +2420,7 @@ p .chip {
 }
 
 .dialog::backdrop {
-  background: rgba(20, 24, 31, 0.45);
+  background: rgba(5, 4, 8, 0.45);
 }
 
 .dialog-head {
@@ -2469,7 +2504,7 @@ p .chip {
 .drawer-scrim {
   position: fixed;
   inset: 0;
-  background: rgba(20, 24, 31, 0.32);
+  background: rgba(5, 4, 8, 0.32);
   z-index: var(--z-drawer);
 }
 
@@ -2638,7 +2673,7 @@ p .chip {
   gap: 10px;
   font-size: 18px;
   font-weight: 600;
-  color: #ffffff;
+  color: var(--side-ink);
 }
 
 .login-brand svg {
@@ -2655,14 +2690,14 @@ p .chip {
   font-size: 34px;
   line-height: 1.15;
   letter-spacing: -0.01em;
-  color: #ffffff;
+  color: var(--side-ink);
 }
 
 .login-pitch p {
   margin: 0;
   font-size: 16px;
   line-height: 1.5;
-  color: #b8c1cd;
+  color: var(--side-muted);
 }
 
 .login-points {
@@ -2686,7 +2721,7 @@ p .chip {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #7fc8a0;
+  background: var(--mint);
 }
 
 .login-card {
@@ -2922,7 +2957,7 @@ p .chip {
   margin: 10px 0;
   padding: 10px 12px;
   background: var(--graphite);
-  color: #e6ecf2;
+  color: var(--side-ink);
   border-radius: var(--radius-small);
   font-family: var(--font-mono);
   font-size: 12.5px;
@@ -3053,109 +3088,12 @@ p .chip {
 /* ------------------------------------------------------------------ */
 /* Thème manuel (override de la préférence système).                  */
 /* ------------------------------------------------------------------ */
-:root[data-theme="dark"] {
-  --side: #0a0e14;
-  --side-2: #141a22;
-  --side-3: #1c2430;
-  --side-ink: #d5dbe3;
-  --side-muted: #8e99a8;
 
-  --steel-0: #0f1419;
-  --steel-1: #1a2028;
-  --steel-2: #222a34;
-  --steel-3: #2a3442;
-
-  --ink: #e8ecf2;
-  --ink-2: #b8c1cd;
-  --muted: #8e99a8;
-  --faint: #6b7480;
-
-  --line: #2a3442;
-  --line-2: #3a4654;
-  --field-line: #4a5664;
-
-  --signal: #c48a2a;
-  --signal-2: #d99a34;
-  --signal-soft: #2a1f0a;
-  --signal-line: #4a3a1a;
-  --signal-bright: #e0a33a;
-  --on-signal: #10151d;
-  --on-danger: #10151d;
-
-  --ok: #4ade80;
-  --ok-bg: #0a2a14;
-  --run: #60a5fa;
-  --run-bg: #0a1a2a;
-  --warn: #fb923c;
-  --warn-bg: #2a1508;
-  --danger: #f87171;
-  --danger-bg: #2a0a0a;
-  --danger-strong: #dc2626;
-}
 
 /* ------------------------------------------------------------------ */
 /* Dark mode : respecte les preferences systeme.                      */
 /* ------------------------------------------------------------------ */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --side: #0a0e14;
-    --side-2: #141a22;
-    --side-3: #1c2430;
-    --side-ink: #d5dbe3;
-    --side-muted: #8e99a8;
 
-    --steel-0: #0f1419;
-    --steel-1: #1a2028;
-    --steel-2: #222a34;
-    --steel-3: #2a3442;
-
-    --ink: #e8ecf2;
-    --ink-2: #b8c1cd;
-    --muted: #8e99a8;
-    --faint: #6b7480;
-
-    --line: #2a3442;
-    --line-2: #3a4654;
-    --field-line: #4a5664;
-
-    --signal: #c48a2a;
-    --signal-2: #d99a34;
-    --signal-soft: #2a1f0a;
-    --signal-line: #4a3a1a;
-    --signal-bright: #e0a33a;
-    --on-signal: #10151d;
-    --on-danger: #10151d;
-
-    --ok: #4ade80;
-    --ok-bg: #0a2a14;
-    --run: #60a5fa;
-    --run-bg: #0a1a2a;
-    --warn: #fb923c;
-    --warn-bg: #2a1508;
-    --danger: #f87171;
-    --danger-bg: #2a0a0a;
-    --danger-strong: #dc2626;
-  }
-
-  body {
-    background: var(--steel-0);
-    color: var(--ink);
-  }
-
-  .topbar {
-    background: var(--steel-1);
-    border-bottom-color: var(--line);
-  }
-
-  .dialog::backdrop {
-    background: rgba(0, 0, 0, 0.6);
-  }
-
-  .toast {
-    background: var(--steel-1);
-    border-color: var(--line-2);
-  }
-}
 
 /* ------------------------------------------------------------------ */
 /* Tablette : sidebar réduite aux icônes (760–1024px).               */
@@ -3895,10 +3833,10 @@ body.density-compact .overview-tile {
    The top bar is dark in both themes (--side), but its text inherited the page
    ink: in the light theme the account name was dark on dark. */
 .topbar {
-  color: #e8ecf2;
+  color: var(--side-ink);
 }
 .topbar .whoami-role {
-  color: #b8c1cd;
+  color: var(--side-muted);
 }
 
 /* The global bar sat in a flex row without a width, so it collapsed to nothing:
@@ -3955,14 +3893,14 @@ body.density-compact .overview-tile {
 .topbar .topbar-sidebar-toggle,
 .topbar .topbar-mobile-toggle,
 .topbar .session a {
-  color: #d5dbe4;
+  color: var(--side-ink);
 }
 
 .topbar .btn-ghost:hover,
 .topbar .topbar-sidebar-toggle:hover,
 .topbar .topbar-mobile-toggle:hover {
   background: var(--side-3);
-  color: #ffffff;
+  color: var(--side-ink);
 }
 
 /* =========================================================================
@@ -4149,18 +4087,12 @@ body.density-compact .overview-tile {
   align-items: center;
 }
 
-/* Native controls (checkboxes, selects, scrollbars) follow the active theme:
-   without this they stayed bright white inside the dark theme. */
+/* Native controls (checkboxes, selects, scrollbars) follow the active theme. */
 :root {
-  color-scheme: light;
-}
-:root[data-theme="dark"] {
   color-scheme: dark;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-  }
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 /* -- Route error page ---------------------------------------------------- */
@@ -4195,7 +4127,7 @@ body.density-compact .overview-tile {
   margin-bottom: 12px;
   border-radius: 16px;
   background: var(--side);
-  color: #ffffff;
+  color: var(--side-ink);
 }
 .route-error-card h1 {
   margin: 0 0 8px;
@@ -4400,7 +4332,7 @@ html {
   box-shadow: var(--shadow-3);
 }
 .dialog::backdrop {
-  background: color-mix(in srgb, #05080d 55%, transparent);
+  background: color-mix(in srgb, #050408 55%, transparent);
   backdrop-filter: blur(3px);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -4952,44 +4884,14 @@ html {
 /* Cover review: typographic jacket whenever artwork is missing or broken. */
 .admin-cover-thumb,
 .admin-cover-fallback {
-  display: inline-grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 64px;
-  height: 80px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-}
-.admin-cover-thumb {
-  object-fit: cover;
-  background: var(--surface-2, #f3f1ec);
-}
-.admin-cover-thumb.admin-cover-proposal {
-  cursor: zoom-in;
-}
-.admin-cover-fallback {
   position: relative;
   overflow: hidden;
-  color: #6e542e;
-  font-family: Georgia, "Iowan Old Style", serif;
-  font-size: 30px;
+  color: #F4F1EA;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 28px;
   line-height: 1;
-  background:
-    repeating-linear-gradient(
-      135deg,
-      transparent 0 8px,
-      rgba(29, 43, 57, 0.04) 8px 9px
-    ),
-    linear-gradient(150deg, #f7f1e7, #e7dcc8);
-}
-.admin-cover-fallback::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 4px;
-  background: linear-gradient(180deg, rgba(149, 109, 53, 0.55), rgba(149, 109, 53, 0.15));
+  background: #213552;
 }
 
 /* Cover review: single click zooms, double click validates. */
@@ -5015,59 +4917,43 @@ html {
   object-fit: contain;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: var(--surface-2, #f3f1ec);
+  background: var(--steel-2);
 }
-/* Typographic jacket, mirroring the public portal's .cover-fallback. */
+/* Typographic jacket, mirroring the public portal's .cover-fallback
+   (charte « Nuit & Aurore » : aplat, auteur en capitales, titre Bricolage). */
 .admin-jacket {
   position: relative;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-end;
-  gap: 0.35rem;
+  justify-content: space-between;
   width: 240px;
-  aspect-ratio: 3 / 4;
-  padding: 1rem;
+  aspect-ratio: 1;
+  padding: 1.25rem;
   overflow: hidden;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  color: #63462c;
-  font-family: Georgia, "Iowan Old Style", serif;
-  background: linear-gradient(150deg, #f4efeb, #e3dbd3);
-}
-.admin-jacket::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(circle at 12% 10%, rgba(255, 255, 255, 0.55), transparent 48%);
+  border-radius: 12px;
+  color: #F4F1EA;
+  background: #213552;
 }
 .admin-jacket > [aria-hidden="true"] {
-  position: absolute;
-  right: 12px;
-  bottom: 8px;
-  font-size: 3.2rem;
-  line-height: 1;
-  opacity: 0.14;
+  display: none;
 }
 .admin-jacket-copy {
-  position: relative;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 0.28rem;
+  justify-content: space-between;
+  gap: 0.5rem;
   width: 100%;
 }
 .admin-jacket-kicker {
-  font-family: system-ui, sans-serif;
-  font-size: 0.55rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #7b5a3d;
+  display: none;
 }
 .admin-jacket-title {
-  font-size: 1.05rem;
-  line-height: 1.12;
+  margin-top: auto;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.5rem;
+  line-height: 1.02;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -5075,9 +4961,12 @@ html {
   overflow: hidden;
 }
 .admin-jacket-author {
-  font-family: system-ui, sans-serif;
-  font-size: 0.68rem;
-  color: #705843;
+  order: -1;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #A9C4EC;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5094,4 +4983,18 @@ html {
 .cover-zoom p {
   margin: 0;
   text-align: center;
+}
+
+/* Marque : « aura vault » en Bricolage, « vault » en Brume (charte). */
+.brand-word {
+  font-weight: 800;
+  font-size: 21px;
+  letter-spacing: -0.03em;
+}
+.brand-sub {
+  color: var(--side-muted);
+  font-weight: 700;
+}
+.brand-name-hidden .brand-sub {
+  font-size: 0;
 }

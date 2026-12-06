@@ -721,7 +721,7 @@ def test_portal_assets_are_served_immutable_and_only_from_the_public_host(monkey
     assert css.headers["content-type"].startswith("text/css")
     assert "immutable" in css.headers["cache-control"]
     assert css.headers["x-content-type-options"] == "nosniff"
-    assert "--bronze" in css.text
+    assert "--aurore" in css.text
     assert c.get(js_url).headers["content-type"].startswith("text/javascript")
     again = c.get(css_url, headers={"If-None-Match": css.headers["etag"]})
     assert again.status_code == 304
@@ -1055,11 +1055,16 @@ def test_deleting_the_account_removes_the_favorites():
     assert main.repo.get_favorite_ids(uid, [oid]) == set()
 
 
-def test_stylesheet_stays_light_regardless_of_the_system_setting():
+def test_stylesheet_follows_the_nuit_aurore_charter():
     css = main.public_ui.ASSETS["portal.css"][0].decode()
-    assert "color-scheme:light;" in css
+    # Dark by design, whatever the system setting.
+    assert "color-scheme:dark;" in css
     assert "prefers-color-scheme" not in css
-    assert "--bg:#F8F6F1" in css and "--ink:#1D2B39" in css
+    assert "--nuit:#0E0D12" in css and "--craie:#F4F1EA" in css and "--aurore:#FF7A45" in css
+    # Only the two charter families, served locally.
+    assert 'font-family:"Bricolage Grotesque"' in css and 'font-family:"Inter"' in css
+    for legacy in ("Georgia", "Instrument Serif", "Jakarta", "--bronze", "--serif"):
+        assert legacy not in css
 
 
 def test_fallback_cover_shows_the_title_and_author():
@@ -1130,7 +1135,7 @@ def test_pages_declare_the_manifest_icons_and_theme_colours():
     for html in (TestClient(main.app).get("/").text, c.get("/").text, c.get("/profil").text):
         assert 'rel="manifest" href="/portal-assets/manifest.webmanifest?v=' in html
         assert 'rel="apple-touch-icon"' in html and 'rel="icon"' in html
-        assert 'name="theme-color" content="#F7F4ED"' in html
+        assert 'name="theme-color" content="#0E0D12"' in html
         assert "prefers-color-scheme" not in html
     manifest = c.get(re.search(r'href="(/portal-assets/manifest\.webmanifest\?v=[0-9a-f]+)"',
                                c.get("/").text).group(1))
