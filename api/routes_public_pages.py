@@ -15,10 +15,9 @@ from . import magic_link, portal_search, public_facets, public_info
 from .audit import set_request_principal
 from .transfer import AVAILABLE
 
-router = APIRouter()
+from .public_catalog_rules import MAX_PACK_AS_SERIES
 
-# Above this size a published pack is a catalogue shelf, not a multi-part work.
-MAX_PACK_AS_SERIES = 12
+router = APIRouter()
 
 
 class _MainProxy:

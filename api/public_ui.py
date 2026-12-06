@@ -544,23 +544,27 @@ def profile_page(
         '</form></section>',
         '<section class="profile-card" aria-labelledby="stats-title">',
         '<h2 id="stats-title">Mon écoute</h2>',
-        (f'<dl class="stats-grid">'
-         f'<div><dt>'
-         + ("Temps écouté mesuré" if int(stats.get("listen_events") or 0) > 0
-            else "Temps écouté estimé")
-         + f'</dt><dd>{_duration_text(float(stats.get("measured_listened_seconds") or stats.get("estimated_listened_seconds") or 0))}</dd></div>'
-         f'<div><dt>Livres terminés</dt><dd>{int(stats.get("completed") or 0)}</dd></div>'
-         f'<div><dt>Favoris</dt><dd>{int(stats.get("favorites") or 0)}</dd></div>'
-         f'<div><dt>Marque-pages</dt><dd>{int(stats.get("bookmarks") or 0)}</dd></div>'
-         '</dl>'
-         + (f'<p class="fine">Auteurs les plus écoutés : '
-            + ", ".join(ESC(a["name"]) for a in stats.get("top_authors") or []) + '.</p>'
-            if stats.get("top_authors") else '')
-         + (f'<p class="fine">Séries en cours : '
-            + ", ".join(ESC(s["title"]) for s in stats.get("series_in_progress") or []) + '.</p>'
-            if stats.get("series_in_progress") else '')
-         + '<p class="fine">Estimation calculée à partir des dernières positions enregistrées.</p>'
-         if stats else ''),
+        ((
+            (lambda measured, listened:
+                f'<dl class="stats-grid">'
+                f'<div><dt>{"Temps écouté" if measured else "Temps écouté (estimé)"}</dt>'
+                f'<dd>{_duration_text(listened)}</dd></div>'
+                f'<div><dt>Livres terminés</dt><dd>{int(stats.get("completed") or 0)}</dd></div>'
+                f'<div><dt>Favoris</dt><dd>{int(stats.get("favorites") or 0)}</dd></div>'
+                f'<div><dt>Marque-pages</dt><dd>{int(stats.get("bookmarks") or 0)}</dd></div>'
+                '</dl>'
+                + (f'<p class="fine">Auteurs les plus écoutés : '
+                   + ", ".join(ESC(a["name"]) for a in stats.get("top_authors") or []) + '.</p>'
+                   if stats.get("top_authors") else '')
+                + (f'<p class="fine">Séries en cours : '
+                   + ", ".join(ESC(s["title"]) for s in (stats.get("series_in_progress") or stats.get("series") or [])) + '.</p>'
+                   if (stats.get("series_in_progress") or stats.get("series")) else '')
+                + (f'<p class="fine">{"Mesuré à partir de votre écoute réelle." if measured else "Estimé à partir de vos positions de lecture."}</p>')
+            )(
+                int(stats.get("listen_events") or 0) > 0,
+                float((stats.get("measured_listened_seconds") if int(stats.get("listen_events") or 0) > 0 else stats.get("estimated_listened_seconds")) or 0),
+            )
+        ) if stats else ''),
         '</section>',
         '<section class="profile-card" aria-labelledby="playlists-title">',
         '<h2 id="playlists-title">Mes listes privées</h2>',
@@ -586,9 +590,9 @@ def profile_page(
         '</form></section>',
         '<section class="profile-card danger-card" aria-labelledby="profile-delete-title">',
         '<h2 id="profile-delete-title">Supprimer mon compte</h2>',
-        '<p>Cette action supprime votre compte public, vos sessions et votre progression d’écoute sur ce portail. Cette action est irréversible.</p>',
+        '<p>Efface immédiatement votre compte, vos sessions, votre progression, vos favoris, vos marque-pages et vos listes. Votre historique d’écoute est anonymisé. Cette action est irréversible.</p>',
         '<form class="profile-form" method="post" action="/profil/supprimer" ',
-        'data-confirm="Supprimer définitivement votre compte et votre progression ?">',
+        'data-confirm="Supprimer définitivement votre compte, vos sessions, votre progression, vos favoris, vos marque-pages et vos listes ? Votre historique d’écoute sera anonymisé.">',
         f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
         '<div class="profile-actions"><button class="danger-button" type="submit">Supprimer mon compte</button></div>',
         '</form></section>',
