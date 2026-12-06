@@ -1,7 +1,13 @@
 from datetime import date, datetime, UTC
 from zoneinfo import ZoneInfo
 
-from api.usecases.listen_dashboard import bucket_by_local_day, listen_dashboard, week_streak
+from api.usecases.listen_dashboard import (
+    bucket_by_local_day,
+    favourite_themes,
+    listen_dashboard,
+    time_figures,
+    week_streak,
+)
 
 
 class FakeRepo:
@@ -153,3 +159,40 @@ def test_week_streak_without_goal_is_empty():
     assert week_streak({}, [], "2026-01-05") == {
         "current_weeks": 0, "best_weeks": 0, "last_8": [],
     }
+
+
+def test_time_figures_totals_weeks_and_hours():
+    # Wednesday 2026-06-03, 12:00 Paris.
+    now = _ts(2026, 6, 3, 12, 0)
+    rows = [
+        (_ts(2026, 6, 1, 9, 0), 600),    # this week, this month
+        (_ts(2026, 6, 3, 20, 0), 300),   # this week, this month
+        (_ts(2026, 5, 27, 10, 0), 120),  # last week, last month
+        (_ts(2026, 1, 5, 23, 30), 60),   # old week
+    ]
+    figures = time_figures(rows, now=now)
+    assert figures["week"] == 900
+    assert figures["prev_week"] == 120
+    assert figures["month"] == 900
+    assert figures["prev_month"] == 120
+    assert figures["all_time_seconds"] == 1080
+    assert len(figures["weeks_12"]) == 12
+    assert figures["weeks_12"][-1] == 900
+    assert figures["weeks_12"][-2] == 120
+    assert figures["hours_24"][9] == 600
+    assert figures["hours_24"][20] == 300
+    assert figures["hours_24"][23] == 60
+    assert figures["moment"] == "le matin"
+
+
+def test_favourite_themes_uses_book_categories():
+    class TagRepo(FakeRepo):
+        def listening_seconds_by_object(self, user_id, since_ts):
+            return [("o1", 600.0), ("o2", 300.0), ("o3", 100.0)]
+
+        def list_tags_for_objects(self, ids):
+            return {"o1": ["categorie-roman"], "o2": ["categorie-roman"], "o3": ["categorie-essai"]}
+
+    themes = favourite_themes(TagRepo([]), "u1", 0, 1000)
+    assert themes[0] == {"name": "Roman", "percent": 90}
+    assert themes[1]["percent"] == 10

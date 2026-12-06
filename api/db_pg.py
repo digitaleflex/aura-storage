@@ -392,6 +392,15 @@ class Repository:
         )
         return int(row["t"] or 0)
 
+    def listening_seconds_by_object(self, user_id: str, since_ts: int) -> list[tuple[str, float]]:
+        """Measured seconds per book since ``since_ts`` (#444 themes)."""
+        rows = self._all(
+            "SELECT object_id, SUM(delta_seconds) AS seconds FROM listen_events "
+            "WHERE user_id = %s AND created_at >= %s GROUP BY object_id",
+            (user_id, int(since_ts)),
+        )
+        return [(str(r["object_id"]), float(r["seconds"] or 0.0)) for r in rows]
+
     def listening_seconds_by_day(self, user_id: str, since_ts: int) -> list[tuple[int, float]]:
         rows = self._all(
             "SELECT created_at, delta_seconds FROM listen_events "

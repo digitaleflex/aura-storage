@@ -88,6 +88,81 @@ def _resume_item(row: dict, chapters: list[dict] | None = None) -> dict:
     }
 
 
+def _moment_label(hours: list[int]) -> str:
+    if not any(hours):
+        return ""
+    groups = {
+        "le matin": sum(hours[5:12]),
+        "l’après-midi": sum(hours[12:18]),
+        "le soir": sum(hours[18:23]),
+        "la nuit": sum(hours[23:24]) + sum(hours[0:5]),
+    }
+    return max(groups, key=lambda label: groups[label])
+
+
+def time_figures(rows: list[tuple[int, float]], *, now: int, tz: str = "Europe/Paris") -> dict:
+    """Week/month/all-time totals, 12 weeks and hour histogram (#444)."""
+    from datetime import date, timedelta
+
+    zone = ZoneInfo(tz)
+    today = datetime.fromtimestamp(int(now), tz=UTC).astimezone(zone).date()
+    week_start = today - timedelta(days=today.weekday())
+    prev_week = week_start - timedelta(days=7)
+    month_start = today.replace(day=1)
+    prev_month_start = (month_start - timedelta(days=1)).replace(day=1)
+    totals = {"week": 0, "prev_week": 0, "month": 0, "prev_month": 0, "all": 0}
+    weeks: dict[date, int] = {}
+    hours = [0] * 24
+    for created_at, delta in rows:
+        seconds = max(0, int(float(delta or 0)))
+        local = datetime.fromtimestamp(int(created_at), tz=UTC).astimezone(zone)
+        day = local.date()
+        totals["all"] += seconds
+        hours[local.hour] += seconds
+        weeks_start = day - timedelta(days=day.weekday())
+        weeks[weeks_start] = weeks.get(weeks_start, 0) + seconds
+        if weeks_start == week_start:
+            totals["week"] += seconds
+        elif weeks_start == prev_week:
+            totals["prev_week"] += seconds
+        if day.replace(day=1) == month_start:
+            totals["month"] += seconds
+        elif day.replace(day=1) == prev_month_start:
+            totals["prev_month"] += seconds
+    weeks_12 = [int(weeks.get(week_start - timedelta(days=7 * offset), 0))
+                for offset in range(11, -1, -1)]
+    return {
+        "week": totals["week"], "prev_week": totals["prev_week"],
+        "month": totals["month"], "prev_month": totals["prev_month"],
+        "all_time_seconds": totals["all"], "weeks_12": weeks_12,
+        "hours_24": hours, "moment": _moment_label(hours),
+    }
+
+
+def favourite_themes(repo, user_id: str, since_ts: int, total_seconds: int) -> list[dict]:
+    """Top 3 book categories by measured time (#444), one tags query."""
+    list_objects = getattr(repo, "listening_seconds_by_object", None)
+    list_tags = getattr(repo, "list_tags_for_objects", None)
+    if not callable(list_objects) or not callable(list_tags) or total_seconds <= 0:
+        return []
+    by_object = sorted(list_objects(user_id, since_ts), key=lambda pair: -pair[1])[:20]
+    if not by_object:
+        return []
+    tags = list_tags([oid for oid, _ in by_object])
+    from ..public_facets import facet_label, split_public_tags
+    per_category: dict[str, int] = {}
+    for oid, seconds in by_object:
+        categories = split_public_tags(tags.get(oid) or [])["categories"]
+        if categories:
+            key = categories[0]
+            per_category[key] = per_category.get(key, 0) + int(seconds)
+    ranked = sorted(per_category.items(), key=lambda pair: -pair[1])[:3]
+    return [
+        {"name": facet_label("category", key), "percent": int(round(seconds * 100 / total_seconds))}
+        for key, seconds in ranked
+    ]
+
+
 def _goal_in_force(week: str, goals: list[dict]) -> int | None:
     """Goal of a week: the latest row with week_start <= week (#442 history)."""
     minutes = None
@@ -211,6 +286,8 @@ def listen_dashboard(repo, *, user_id: str, now: int, tz: str = "Europe/Paris") 
     for offset in range(7):
         day = week_start + timedelta(days=offset)
         week_seconds += int(by_day.get(day, 0))
+    figures = time_figures(rows, now=int(now), tz=tz)
+    figures["themes"] = favourite_themes(repo, user_id, since_ts, figures["all_time_seconds"])
     out: dict[str, Any] = {
         "generated_at": int(now),
         "timezone": tz,
@@ -246,6 +323,15 @@ def listen_dashboard(repo, *, user_id: str, now: int, tz: str = "Europe/Paris") 
     streak["best_weeks"] = stored_best
     out["streak"] = streak
     in_progress, finished, favorites = _progress_sections(repo, user_id)
+    figures["finished_total"] = len(finished)
+    month_key = (now_dt.year, now_dt.month)
+    figures["finished_month"] = sum(
+        1 for item in finished
+        if datetime.fromtimestamp(
+            int(item.get("finished_at") or item.get("updated_at") or 0), tz=UTC
+        ).astimezone(zone).timetuple()[:2] == month_key
+    )
+    out["figures"] = figures
     if in_progress:
         out["resume"] = in_progress[0]
         out["in_progress"] = in_progress

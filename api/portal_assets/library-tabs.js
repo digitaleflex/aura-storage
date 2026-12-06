@@ -47,4 +47,10 @@
     if (tab.getAttribute('href') === hash) initial = i;
   });
   activate(initial, false);
+
+  // Keep "Mes tendances" folded on small screens (#444); desktop stays open.
+  var trends = document.querySelector('.figures-details');
+  if (trends && window.matchMedia && window.matchMedia('(max-width: 640px)').matches) {
+    trends.removeAttribute('open');
+  }
 })();
