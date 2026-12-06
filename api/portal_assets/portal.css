@@ -598,6 +598,23 @@ body.full-player .mobile-nav{display:none}
 .library-tabs .tab-count{font-variant-numeric:tabular-nums;font-size:12.5px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.12)}
 .library-tabs .tab[aria-selected="true"] .tab-count{background:rgba(0,0,0,.14)}
 .library-tabs .tab-panel:focus-visible{outline:2px solid var(--craie);outline-offset:3px;border-radius:10px}
+.playlist-cards{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:12px}
+.playlist-card{border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02);padding:10px 12px}
+.playlist-card summary{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;cursor:pointer;min-height:44px;list-style:none}
+.playlist-card summary::-webkit-details-marker{display:none}
+.playlist-covers{display:flex}
+.playlist-cover{width:38px;height:38px;border-radius:8px;object-fit:cover;background:rgba(255,255,255,.08);margin-left:-10px;border:2px solid var(--encre)}
+.playlist-cover:first-child{margin-left:0}
+.playlist-cover-fallback{display:block;background:linear-gradient(160deg, rgba(255,140,90,.45), rgba(255,255,255,.06))}
+.playlist-summary{display:grid;gap:2px;min-width:0}
+.playlist-items{list-style:none;margin:10px 0;padding:0;display:grid;gap:8px}
+.playlist-items li{display:grid;gap:2px;padding:8px 0;border-bottom:1px solid var(--line)}
+.playlist-items a{color:var(--craie)}
+.playlist-item-actions{display:flex;gap:6px;flex-wrap:wrap}
+.playlist-item-actions .text-button{min-height:36px;padding:4px 10px;border:1px solid var(--line);border-radius:999px}
+.playlist-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;font-size:13.5px}
+.playlist-actions form{display:flex;gap:6px;align-items:center;margin:0}
+.playlist-actions input{min-height:36px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:rgba(0,0,0,.2);color:var(--craie)}
 .bookmarks-groups{display:grid;gap:14px}
 .bookmark-group h4{margin:0 0 6px;font-size:15px}
 .bookmark-group h4 a{color:var(--craie);text-decoration:none}

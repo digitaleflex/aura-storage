@@ -243,6 +243,36 @@ def week_streak(
     return {"current_weeks": current_weeks, "best_weeks": best, "last_8": last_8}
 
 
+def _playlists_section(repo, user_id: str) -> list[dict]:
+    """Playlist cards with ordered books, covers and total duration (#447)."""
+    list_playlists = getattr(repo, "list_listen_playlists", None)
+    if not callable(list_playlists):
+        return []
+    list_books = getattr(repo, "list_listen_playlist_books", None)
+    out = []
+    for playlist in list_playlists(user_id):
+        items = list_books(playlist["id"]) if callable(list_books) else []
+        out.append({
+            "id": playlist["id"],
+            "name": playlist.get("name") or "Sans titre",
+            "updated_at": int(playlist.get("updated_at") or 0),
+            "item_count": len(items),
+            "total_seconds": int(sum(float(item.get("duration_seconds") or 0) for item in items)),
+            "covers": [item.get("cover_key") for item in items if item.get("cover_key")][:3],
+            "items": [
+                {
+                    "object_id": item.get("object_id"),
+                    "title": item.get("display_name") or "Livre audio",
+                    "slug": str(item.get("slug") or item.get("object_id") or ""),
+                    "duration_seconds": int(float(item.get("duration_seconds") or 0)),
+                    "cover_key": item.get("cover_key") or "",
+                }
+                for item in items
+            ],
+        })
+    return out
+
+
 def _bookmarks_section(repo, user_id: str) -> list[dict]:
     """All bookmarks grouped by book, most recently marked first (#446)."""
     list_all = getattr(repo, "list_all_bookmarks", None)
@@ -387,6 +417,7 @@ def listen_dashboard(repo, *, user_id: str, now: int, tz: str = "Europe/Paris") 
     out["figures"] = figures
     out["calendar"] = calendar_figures(by_day)
     out["bookmarks"] = _bookmarks_section(repo, user_id)
+    out["playlists"] = _playlists_section(repo, user_id)
     if in_progress:
         out["resume"] = in_progress[0]
         out["in_progress"] = in_progress

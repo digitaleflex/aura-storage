@@ -1865,3 +1865,57 @@ def test_bookmarks_tab_note_edit_and_listen_at():
     assert c.post(f"/api/public/bookmarks/{bid}/delete", data={"csrf_token": csrf},
                   follow_redirects=False).status_code == 303
     assert c.get("/api/public/bookmarks", params={"object_id": oid}).json()["bookmarks"] == []
+
+
+def test_playlist_reorder_move_rename_and_listen_all():
+    """#447: order is persisted, invalid permutations are refused with 409."""
+    _published_pack()
+    _published_pack()
+    c = _sign_in(TestClient(main.app))
+    csrf = c.get("/api/public/me").json()["csrf_token"]
+    hdr = {"X-CSRF-Token": csrf}
+    books = c.get("/api/public/library").json()["collections"]
+    first = books[0]["items"][0]["id"]
+    second = books[1]["items"][0]["id"]
+
+    pid = c.post("/api/public/playlists", json={"name": "Voyage"},
+                 headers=hdr).json()["playlist"]["id"]
+    assert c.put(f"/api/public/playlists/{pid}/items/{first}", headers=hdr).status_code == 200
+    assert c.put(f"/api/public/playlists/{pid}/items/{second}", headers=hdr).status_code == 200
+    items = c.get(f"/api/public/playlists/{pid}/items").json()["items"]
+    assert [row["object_id"] for row in items] == [first, second]
+
+    # Exact permutation persists; anything else is a 409 and changes nothing.
+    r = c.put(f"/api/public/playlists/{pid}/order", json={"object_ids": [second, first]}, headers=hdr)
+    assert r.status_code == 200
+    items = c.get(f"/api/public/playlists/{pid}/items").json()["items"]
+    assert [row["object_id"] for row in items] == [second, first]
+    assert c.put(f"/api/public/playlists/{pid}/order", json={"object_ids": [second]},
+                 headers=hdr).status_code == 409
+    assert c.put(f"/api/public/playlists/{pid}/order", json={"object_ids": [second, first, second]},
+                 headers=hdr).status_code == 409  # duplicate is not a permutation
+
+    # No-JS move down then up.
+    assert c.post(f"/api/public/playlists/{pid}/items/{second}/move",
+                  data={"csrf_token": csrf, "direction": "down"},
+                  follow_redirects=False).status_code == 303
+    items = c.get(f"/api/public/playlists/{pid}/items").json()["items"]
+    assert [row["object_id"] for row in items] == [first, second]
+    assert c.post(f"/api/public/playlists/{pid}/items/{second}/move",
+                  data={"csrf_token": csrf, "direction": "up"},
+                  follow_redirects=False).status_code == 303
+    items = c.get(f"/api/public/playlists/{pid}/items").json()["items"]
+    assert [row["object_id"] for row in items] == [second, first]
+
+    # Rename form + dashboard card.
+    assert c.post(f"/api/public/playlists/{pid}/rename",
+                  data={"csrf_token": csrf, "name": "Escapade"},
+                  follow_redirects=False).status_code == 303
+    dash = c.get("/api/public/me/dashboard").json()
+    card = next(p for p in dash["playlists"] if p["id"] == pid)
+    assert card["name"] == "Escapade"
+    assert card["item_count"] == 2
+    assert [item["object_id"] for item in card["items"]] == [second, first]
+    page = c.get("/profil").text
+    assert "Tout écouter dans l’ordre" in page
+    assert f"/?liste={pid}" in page

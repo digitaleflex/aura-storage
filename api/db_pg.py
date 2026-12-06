@@ -548,6 +548,36 @@ class Repository:
             "WHERE playlist_id = %s ORDER BY position ASC", (pid,),
         )
 
+    def list_listen_playlist_books(self, pid: str) -> list:
+        """Playlist items joined with their published book, in list order (#447)."""
+        rows = self._all(
+            "SELECT i.object_id, i.position, o.display_name, o.duration_seconds, "
+            "o.public_slug AS slug, o.cover_key "
+            "FROM listen_playlist_items i JOIN objects o ON o.id = i.object_id "
+            "WHERE i.playlist_id = %s AND o.published_at IS NOT NULL AND o.status = 'available' "
+            "ORDER BY i.position ASC",
+            (pid,),
+        )
+        return [dict(row) for row in rows]
+
+    def reorder_listen_playlist_items(self, pid: str, object_ids: list, now: int) -> bool:
+        """Rewrite positions when object_ids is exactly the current set (#447)."""
+        current = [row["object_id"] for row in self.list_listen_playlist_items(pid)]
+        if sorted(current) != sorted(object_ids) or len(set(object_ids)) != len(object_ids):
+            return False
+        with self.conn.transaction():
+            for position, oid in enumerate(object_ids):
+                self._run(
+                    "UPDATE listen_playlist_items SET position = %s "
+                    "WHERE playlist_id = %s AND object_id = %s",
+                    (position, pid, oid),
+                )
+            self._run(
+                "UPDATE listen_playlists SET updated_at = %s WHERE id = %s", (now, pid)
+            )
+        return True
+
+        
     def add_listen_playlist_item(self, pid: str, object_id: str, position: int, now: int) -> bool:
         added = self._run(
             "INSERT INTO listen_playlist_items (playlist_id, object_id, position) "
