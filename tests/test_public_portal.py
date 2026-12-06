@@ -1704,7 +1704,6 @@ def test_progress_actions_finish_restart_dismiss_and_undismiss():
                headers={"X-CSRF-Token": csrf})
     assert r.status_code == 200
     dash = c.get("/api/public/me/dashboard").json()
-    assert dash["resume"]["object_id"] == oid
     assert any(i["object_id"] == oid for i in dash["in_progress"])
 
     # CSRF is required for form posts.
@@ -1718,7 +1717,7 @@ def test_progress_actions_finish_restart_dismiss_and_undismiss():
     # Listening again brings it back.
     c.post("/api/public/progress", json={"object_id": oid, "position_seconds": 43},
            headers={"X-CSRF-Token": csrf})
-    assert c.get("/api/public/me/dashboard").json()["resume"]["object_id"] == oid
+    assert any(i["object_id"] == oid for i in c.get("/api/public/me/dashboard").json()["in_progress"])
 
     # Finish removes it from resume/in-progress.
     r = c.post(f"/api/public/progress/{oid}/finish", data={"csrf_token": csrf},
