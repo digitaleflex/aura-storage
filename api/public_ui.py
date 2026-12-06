@@ -549,12 +549,66 @@ def profile_page(
     measured = int((stats or {}).get("listen_events") or 0) > 0
     listened_seconds = float(((stats or {}).get("measured_listened_seconds") if measured else (stats or {}).get("estimated_listened_seconds")) or 0)
     week_seconds = int(((dashboard or {}).get("week") or {}).get("listened_seconds") or 0)
+    resume = (dashboard or {}).get("resume") if isinstance((dashboard or {}).get("resume"), dict) else None
     if week_seconds > 0:
         summary = f'Vous avez écouté <strong>{_duration_text(week_seconds)}</strong> cette semaine. <a class="inline-link" href="#stats">Voir mes chiffres</a>.'
     elif listened_seconds > 0:
         summary = f'Vous avez écouté <strong>{_duration_text(listened_seconds)}</strong> au total. <a class="inline-link" href="#stats">Voir mes chiffres</a>.'
     else:
         summary = 'Votre espace d’écoute personnel. <a class="inline-link" href="/#tous">Découvrir des livres</a>.'
+
+    subnav = ['<nav class="listen-subnav" aria-label="Sections de Mon écoute">']
+    if resume:
+        subnav.append('<a href="#reprendre">Reprendre</a>')
+    subnav.extend([
+        '<a href="#bibliotheque">Ma bibliothèque</a>',
+        '<a href="#stats">Mes chiffres</a>',
+        '<a href="#compte">Mon compte</a>',
+        '</nav>',
+    ])
+
+    resume_html = ""
+    if resume:
+        pos = int(resume.get("position_seconds") or 0)
+        dur = int(resume.get("duration_seconds") or 0)
+        percent = int(resume.get("percent") or 0)
+        remaining = int(resume.get("remaining_seconds") or 0)
+        oid = str(resume.get("object_id") or "")
+        href = f"/?lecture={ESC(oid)}" if oid else "/"
+        cover = ""
+        if resume.get("cover_key") and oid:
+            cover = f'<img class="resume-cover" src="/covers/{ESC(oid)}.jpg" alt="" loading="lazy" decoding="async">'
+        else:
+            cover = '<div class="resume-cover resume-cover-fallback" aria-hidden="true"></div>'
+        others = (dashboard or {}).get("in_progress_others") or []
+        others_html = ""
+        if others:
+            links = ", ".join(
+                f'<a class="inline-link" href="/livre/{ESC(str(o.get("slug") or o.get("object_id") or ""))}?t={int(o.get("position_seconds") or 0)}">{ESC(str(o.get("title") or "Livre audio"))}</a>'
+                for o in others[:2]
+            )
+            others_html = f'<p class="fine resume-others">Aussi en cours : {links}</p>'
+        count = int((dashboard or {}).get("in_progress_count") or 0)
+        more = f'<a class="button-secondary" href="#bibliotheque">Voir mes {count} livres en cours</a>' if count >= 2 else ''
+        resume_html = "".join([
+            '<section class="profile-card resume-card" id="reprendre" aria-labelledby="resume-title">',
+            '<p class="section-tag">REPRENDRE L’ÉCOUTE</p>',
+            '<div class="resume-layout">',
+            cover,
+            '<div class="resume-main">',
+            f'<h2 id="resume-title">{ESC(str(resume.get("title") or "Livre audio"))}</h2>',
+            f'<p class="fine">{ESC(str(resume.get("author") or ""))}</p>' if resume.get("author") else '',
+            f'<p class="fine">Arrêté à {_duration_text(pos)}</p>',
+            f'<div class="resume-progress" role="progressbar" aria-label="Progression d’écoute" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percent}"><span style="width:{percent}%"></span></div>',
+            f'<p class="fine">{percent} % écoutés · encore {_duration_text(remaining)}</p>' if dur > 0 else '',
+            '<div class="resume-actions">',
+            f'<a class="primary-button" href="{href}" data-resume-object-id="{ESC(oid)}" data-resume-position="{pos}">▶ Reprendre à {_duration_text(pos)}</a>',
+            more,
+            '</div>',
+            others_html,
+            '</div></div></section>',
+        ])
+
     return "".join([
         _head("Mon écoute — AURA"),
         site_header("Mon écoute", principal),
@@ -565,12 +619,9 @@ def profile_page(
         f'<h1>{title_name}</h1>',
         f'<p class="lede">{summary}</p>',
         '</header>',
-        '<nav class="listen-subnav" aria-label="Sections de Mon écoute">',
-        '<a href="#bibliotheque">Ma bibliothèque</a>',
-        '<a href="#stats">Mes chiffres</a>',
-        '<a href="#compte">Mon compte</a>',
-        '</nav>',
+        "".join(subnav),
         notice,
+        resume_html,
         '<section class="profile-card" id="compte" aria-labelledby="profile-info-title">',
         '<h2 id="profile-info-title">Mon compte</h2>',
         '<p>L’email est fourni par votre compte Google et reste en lecture seule.</p>',

@@ -1,10 +1,9 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 from zoneinfo import ZoneInfo
 
 from fastapi.testclient import TestClient
 
 from api.main import app
-from api.routes_public_profile import authenticate_public
 from api.usecases.listen_dashboard import bucket_by_local_day, listen_dashboard
 
 
@@ -19,7 +18,7 @@ class FakeRepo:
 
 
 def _ts(y, m, d, hh, mm, tz="Europe/Paris"):
-    return int(datetime(y, m, d, hh, mm, tzinfo=ZoneInfo(tz)).astimezone(timezone.utc).timestamp())
+    return int(datetime(y, m, d, hh, mm, tzinfo=ZoneInfo(tz)).astimezone(UTC).timestamp())
 
 
 def test_bucket_by_local_day_groups_by_paris_day():
@@ -100,3 +99,26 @@ def test_dashboard_endpoint_requires_auth_and_returns_no_store(monkeypatch):
     # keys not delivered yet must be absent
     assert "resume" not in body
     assert "in_progress" not in body
+
+
+def test_listen_dashboard_includes_resume_when_in_progress(monkeypatch):
+    repo = FakeRepo([(_ts(2026, 6, 7, 12, 0), 10)])
+    repo.list_listen_progress = lambda user_id, limit=10: [
+        {"object_id": "o1", "position_seconds": 120.0, "updated_at": 100, "display_name": "Livre 1", "author": "A", "duration_seconds": 600.0, "slug": "livre-1", "cover_key": "covers/o1.jpg"},
+        {"object_id": "o2", "position_seconds": 30.0, "updated_at": 90, "display_name": "Livre 2", "author": "B", "duration_seconds": 600.0, "slug": "livre-2", "cover_key": ""},
+    ]
+    dash = listen_dashboard(repo, user_id="u1", now=_ts(2026, 6, 7, 12, 0), tz="Europe/Paris")
+    assert dash["resume"]["object_id"] == "o1"
+    assert dash["resume"]["position_seconds"] == 120
+    assert dash["resume"]["percent"] == 20
+    assert dash["in_progress_count"] == 2
+    assert dash["in_progress_others"][0]["object_id"] == "o2"
+
+
+def test_listen_dashboard_omits_resume_when_finished():
+    repo = FakeRepo([])
+    repo.list_listen_progress = lambda user_id, limit=10: [
+        {"object_id": "o1", "position_seconds": 590.0, "updated_at": 100, "display_name": "Livre 1", "author": "A", "duration_seconds": 600.0, "slug": "livre-1", "cover_key": ""},
+    ]
+    dash = listen_dashboard(repo, user_id="u1", now=_ts(2026, 6, 7, 12, 0), tz="Europe/Paris")
+    assert "resume" not in dash
