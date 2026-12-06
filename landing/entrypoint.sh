@@ -16,13 +16,13 @@ out=/usr/share/nginx/html
   exit 1
 }
 
-mkdir -p "$out/fonts"
+mkdir -p "$out/.aura-landing/fonts"
 envsubst '${S3_DOMAIN} ${APP_DOMAIN}' <"$template" >"$out/index.html"
 
 # Optional: webfonts are a progressive enhancement, a missing build must not
 # take the page down (the CSS falls back to system-ui).
-if ls "$fonts_src"/*.woff2 >/dev/null 2>&1; then
-  cp -f "$fonts_src"/*.woff2 "$out/fonts/"
+if [ -f "$fonts_src/inter-var.woff2" ] && [ -f "$fonts_src/bricolage-grotesque-var.woff2" ]; then
+  cp -f "$fonts_src"/inter-var.woff2 "$fonts_src"/bricolage-grotesque-var.woff2 "$out/.aura-landing/fonts/"
 else
   echo "s3-landing: no webfonts in $fonts_src, using system fonts" >&2
 fi

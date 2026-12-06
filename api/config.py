@@ -301,6 +301,14 @@ class Settings:
     # SameSite=Lax is required for the redirect back from Google (Strict would
     # drop the cookie on a cross-site top-level navigation).
     public_session_cookie: str = "aura_public_session"
+    # Information pages of the portal (/aide, /confidentialite, /conditions,
+    # /mentions-legales). The legal notice is published only once the publisher
+    # is configured: the portal never shows invented or placeholder identities.
+    public_contact_email: str = os.environ.get("AURA_PUBLIC_CONTACT_EMAIL", "").strip()
+    legal_publisher: str = os.environ.get("AURA_LEGAL_PUBLISHER", "").strip()
+    legal_address: str = os.environ.get("AURA_LEGAL_ADDRESS", "").strip()
+    legal_director: str = os.environ.get("AURA_LEGAL_DIRECTOR", "").strip()
+    legal_host: str = os.environ.get("AURA_LEGAL_HOST", "").strip()
     public_session_ttl: int = _int("AURA_PUBLIC_SESSION_TTL", 7 * 24 * 3600)
     # A book is hours long; the 15-minute upload intent TTL would break seeks
     # and buffered playback once the browser followed the /m/<slug> redirect.

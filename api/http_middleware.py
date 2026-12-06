@@ -12,7 +12,42 @@ def _incoming_request_id(request: Request) -> str:
     return ids.new_id()
 
 
+# Public HTML pages declared as GET only. FastAPI answers 405 to a HEAD on
+# them, which link checkers, uptime probes and social previews send first.
+_HEAD_AS_GET_EXACT = frozenset({
+    "/", "/hors-ligne", "/profil", "/sitemap.xml", "/robots.txt", "/sw.js",
+    "/aide", "/confidentialite", "/conditions", "/mentions-legales",
+})
+_HEAD_AS_GET_PREFIXES = ("/livre/", "/portal-assets/")
+
+
+class HeadAsGetMiddleware:
+    """Serve HEAD on the public HTML pages as a GET without a body."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        path = scope.get("path", "")
+        if scope.get("type") != "http" or scope.get("method") != "HEAD" or not (
+            path in _HEAD_AS_GET_EXACT or path.startswith(_HEAD_AS_GET_PREFIXES)
+        ):
+            await self.app(scope, receive, send)
+            return
+
+        async def send_without_body(message):
+            if message["type"] == "http.response.body":
+                if message.get("more_body"):
+                    return
+                message = {"type": "http.response.body", "body": b"", "more_body": False}
+            await send(message)
+
+        await self.app(dict(scope, method="GET"), receive, send_without_body)
+
+
 def register_http_middlewares(app):
+    app.add_middleware(HeadAsGetMiddleware)
+
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         response = await call_next(request)

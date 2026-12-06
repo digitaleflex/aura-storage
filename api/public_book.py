@@ -18,6 +18,17 @@ from .public_ui import (
 SITE_NAME = "AURA"
 
 
+def _share_card_meta(base_url: str) -> list[tuple[str, str, str]]:
+    """Image de partage par défaut (1200x630, charte « Nuit & Aurore »)."""
+    image_url = base_url + asset_url("og-card.png")
+    return [
+        ("property", "og:image", image_url),
+        ("property", "og:image:width", "1200"), ("property", "og:image:height", "630"),
+        ("property", "og:image:alt", "AURA — Des histoires qui vous suivent."),
+        ("name", "twitter:image", image_url),
+    ]
+
+
 def book_path(item: dict) -> str:
     return f"/livre/{item['id']}"
 
@@ -121,10 +132,11 @@ def landing_page(
         ("property", "og:type", "website"), ("property", "og:site_name", SITE_NAME),
         ("property", "og:title", "AURA — Bibliothèque de livres audio"),
         ("property", "og:description", description), ("property", "og:locale", "fr_FR"),
-        ("name", "twitter:card", "summary"),
+        ("name", "twitter:card", "summary_large_image"),
     ]
     if base_url:
         meta.append(("property", "og:url", base_url + "/"))
+        meta += _share_card_meta(base_url)
     hero_items = items[:3]
     hero_figure = ""
     if hero_items:
@@ -143,6 +155,8 @@ def landing_page(
     )
     parts = [
         page_head("AURA — Bibliothèque de livres audio", description, meta),
+        (f'<link rel="canonical" href="{ESC(base_url)}/">'
+         if base_url and _href() == "/" else ''),
         '</head><body>', _SKIP_LINK, _brand_bar(None),
         f'<main class="library view-grille{" searching" if query else ""}" id="main">',
         '<section class="welcome"><div class="hero-grid"><div class="hero-copy">',
@@ -283,6 +297,8 @@ def book_page(
         image_url = base_url + str(item["cover_url"])
         meta.append(("property", "og:image", image_url))
         meta.append(("name", "twitter:image", image_url))
+    elif base_url:
+        meta += _share_card_meta(base_url)
     facets = public_facets.item_facets(item)
     classifications = [
         public_facets.facet_label("category", value) for value in facets["categories"]

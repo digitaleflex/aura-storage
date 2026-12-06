@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AURA · Mon écoute (lot 1)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<!--
+  Maquette du lot 1 de l'espace utilisateur « Mon écoute » (charte Nuit & Aurore).
+  Page autonome : données fictives, comportements simulés en JavaScript.
+  Repères [L1.x] = numéro de l'issue GitHub qui implémente le bloc.
+  Responsive : ouvrir à 1440 px (bureau) et 390 px (mobile).
+-->
+<style>
+:root{
+  --nuit:#0E0D12;--nuit-2:#0A090D;--encre:#17161D;--encre-2:#1C1B22;--graphite:#24222C;--graphite-2:#2E2C37;--graphite-3:#3A3845;
+  --brume:#A9A6B4;--brume-2:#9C99A7;--craie:#F4F1EA;--aurore:#FF7A45;--aurore-vif:#FF8A5C;--aurore-pale:#FFB08F;
+  --lilas:#B9A6FF;--menthe:#9EE6D6;--menthe-fond:#16302C;--or:#F2C14E;--alerte:#FF8A80;
+  --display:"Bricolage Grotesque","Inter",system-ui,sans-serif;--sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r-badge:6px;--r-cover:12px;--r-card:16px;--r-panel:20px;--r-pill:999px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--nuit);color:var(--craie);font:400 15px/1.5 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--aurore);outline-offset:2px}
+h1,h2,h3{font-family:var(--display);font-weight:800;letter-spacing:-0.02em;margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.tag{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:var(--r-pill);background:var(--graphite-2);color:var(--brume);font:700 11px var(--sans);letter-spacing:.06em;text-transform:uppercase}
+.tag.l{background:#2A1A12;color:var(--aurore-pale)}
+.ref{font:600 11px var(--sans);color:var(--lilas);letter-spacing:.04em;margin-left:8px;opacity:.9}
+
+/* ---------- barre du site (identique au portail) ---------- */
+.topbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:32px;padding:14px clamp(16px,4vw,48px);background:rgba(14,13,18,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--graphite)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:800 24px var(--display);letter-spacing:-0.03em}
+.site-nav{display:flex;gap:24px;font-weight:600;font-size:14px;color:var(--brume)}
+.site-nav a{text-decoration:none}.site-nav a[aria-current]{color:var(--craie)}
+.head-end{margin-left:auto;display:flex;gap:10px;align-items:center}
+.head-icon{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--encre);border:0}
+.avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--lilas);color:var(--nuit);font-weight:700;text-decoration:none}
+
+/* ---------- page ---------- */
+main{max-width:1240px;margin:0 auto;padding:28px clamp(16px,4vw,48px) 96px;display:grid;gap:28px}
+.greet{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.greet h1{font-size:clamp(34px,4.4vw,52px)}
+.greet p{margin:6px 0 0;color:var(--brume)}
+.subnav{display:flex;gap:8px;flex-wrap:wrap}
+.subnav a{padding:9px 14px;border-radius:var(--r-pill);background:var(--encre);color:var(--brume);text-decoration:none;font-weight:600;font-size:13px}
+.subnav a[aria-current]{background:var(--craie);color:var(--nuit)}
+
+/* ---------- [L1.2] Reprendre ---------- */
+.resume{position:relative;display:grid;grid-template-columns:auto 1fr;gap:clamp(18px,3vw,36px);align-items:center;padding:clamp(18px,3vw,32px);border-radius:var(--r-panel);background:hsl(var(--h) 42% 18%);overflow:hidden}
+.resume::after{content:"";position:absolute;inset:auto -80px -120px auto;width:340px;height:340px;border-radius:50%;background:hsl(var(--h) 60% 30% / .35);pointer-events:none}
+.cover{position:relative;aspect-ratio:1;border-radius:var(--r-cover);background:hsl(var(--h) 42% 22%);padding:10%;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.35)}
+.cover .ca{font:700 10px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:hsl(var(--h) 75% 80%)}
+.cover .ct{font:800 18px/1.02 var(--display);letter-spacing:-0.02em;color:var(--craie)}
+.cover::before{content:"";position:absolute;top:9%;right:9%;width:9%;aspect-ratio:1;border-radius:50%;background:var(--aurore)}
+.resume .cover{width:clamp(120px,16vw,200px)}
+.resume .cover .ct{font-size:clamp(17px,1.8vw,24px)}
+.resume-info{position:relative;z-index:1;display:grid;gap:10px;min-width:0}
+.resume-info .kicker{color:hsl(var(--h) 75% 82%);font:700 12px var(--sans);letter-spacing:.14em;text-transform:uppercase}
+.resume-info h2{font-size:clamp(26px,3.2vw,42px);line-height:1.04}
+.resume-info .meta{color:hsl(var(--h) 25% 82%);font-size:14px}
+.bar{height:6px;border-radius:6px;background:rgba(255,255,255,.14);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px;background:var(--aurore)}
+.resume-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:6px}
+.play{display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 24px 0 18px;border-radius:var(--r-pill);border:0;background:var(--aurore);color:var(--nuit);font:700 15px var(--sans)}
+.play:hover{background:var(--aurore-vif)}
+.ghost{height:44px;padding:0 16px;border-radius:var(--r-pill);border:1.5px solid rgba(244,241,234,.28);background:transparent;color:var(--craie);font-weight:600;font-size:14px}
+.ghost:hover{border-color:var(--craie)}
+.also{display:flex;gap:10px;align-items:center;color:hsl(var(--h) 25% 82%);font-size:13px}
+.also .mini{width:30px;height:30px;border-radius:7px;background:hsl(var(--mh) 42% 26%)}
+
+/* ---------- grilles de cartes ---------- */
+.grid-2{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:20px}
+.card{background:var(--encre);border-radius:var(--r-panel);padding:clamp(18px,2.4vw,26px);display:grid;gap:16px;align-content:start;min-width:0}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.card-head h2{font-size:22px}
+.desc{color:var(--brume);font-size:14px;margin:0}
+.link-btn{border:0;background:none;color:var(--aurore-pale);font-weight:600;font-size:14px;padding:6px 0;min-height:32px}
+.link-btn:hover{color:var(--craie)}
+
+/* ---------- [L1.3] Objectif + série ---------- */
+.goal{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center}
+.ring{position:relative;width:148px;height:148px}
+.ring svg{transform:rotate(-90deg)}
+.ring .v{position:absolute;inset:0;display:grid;place-content:center;text-align:center}
+.ring .v strong{font:800 28px var(--display);letter-spacing:-0.02em}
+.ring .v span{color:var(--brume);font-size:12px}
+.goal-side{display:grid;gap:10px}
+.streak{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:var(--encre-2)}
+.streak b{font:800 22px var(--display);color:var(--or)}
+.weeks{display:flex;gap:5px}
+.weeks i{width:14px;height:14px;border-radius:4px;background:var(--graphite-2)}
+.weeks i.ok{background:var(--or)}
+.weeks i.now{background:transparent;border:2px dashed var(--or)}
+.goal-edit{display:none;gap:8px;flex-wrap:wrap}
+.goal-edit.open{display:flex}
+.chip{min-height:38px;padding:0 14px;border-radius:var(--r-pill);border:0;background:var(--graphite);color:var(--craie);font-weight:600;font-size:13px}
+.chip[aria-pressed=true]{background:var(--craie);color:var(--nuit)}
+
+/* ---------- [L1.3] Chiffres ---------- */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{padding:14px 16px;border-radius:14px;background:var(--encre-2);display:grid;gap:4px}
+.tile span{color:var(--brume);font-size:12.5px}
+.tile strong{font:800 26px var(--display);letter-spacing:-0.02em}
+.tile small{color:var(--menthe);font-size:12px;font-weight:600}
+.tile small.down{color:var(--brume)}
+
+/* ---------- [L1.4] Calendrier ---------- */
+.heat-wrap{overflow-x:auto;padding-bottom:4px}
+.heat{display:grid;grid-template-rows:16px repeat(7,13px);grid-auto-flow:column;grid-auto-columns:13px;gap:3px;min-width:max-content}
+.heat .m{grid-row:1;font-size:11px;color:var(--brume);white-space:nowrap}
+.heat .d{width:13px;height:13px;border-radius:3px;background:var(--graphite)}
+.heat .d[data-l="1"]{background:#4A2A1C}.heat .d[data-l="2"]{background:#80391F}.heat .d[data-l="3"]{background:#C25530}.heat .d[data-l="4"]{background:var(--aurore)}
+.heat .d:hover{outline:2px solid var(--craie);outline-offset:1px}
+.heat-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;color:var(--brume);font-size:12.5px}
+.legend{display:flex;align-items:center;gap:4px}
+.legend i{width:12px;height:12px;border-radius:3px}
+.tip{position:fixed;z-index:50;pointer-events:none;padding:6px 10px;border-radius:8px;background:var(--craie);color:var(--nuit);font-size:12.5px;font-weight:600;opacity:0;transition:opacity .1s}
+.insights{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.insight h3{font:700 13px var(--sans);letter-spacing:0;color:var(--brume);margin-bottom:10px}
+.wbars{display:flex;align-items:flex-end;gap:5px;height:84px}
+.wbars i{flex:1;border-radius:4px 4px 2px 2px;background:var(--graphite-3)}
+.wbars i.cur{background:var(--aurore)}
+.cats{display:grid;gap:8px}
+.cats div{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:13px}
+.cats .bar{grid-column:1/-1;height:5px}
+.cats .bar i{background:var(--lilas)}
+.clock{display:flex;align-items:flex-end;gap:4px;height:84px}
+.clock i{flex:1;border-radius:3px;background:var(--graphite-3)}
+.clock i.top{background:var(--menthe)}
+.clock-l{display:flex;justify-content:space-between;font-size:11px;color:var(--brume);margin-top:4px}
+
+/* ---------- [L1.5] Ma bibliothèque ---------- */
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;border-bottom:1px solid var(--graphite)}
+.tabs button{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border:0;border-bottom:2px solid transparent;background:none;color:var(--brume);font-weight:600;font-size:14px}
+.tabs button[aria-selected=true]{color:var(--craie);border-bottom-color:var(--aurore)}
+.tabs .n{padding:1px 7px;border-radius:var(--r-pill);background:var(--graphite);font-size:12px;color:var(--brume)}
+.panel[hidden]{display:none}
+.rows{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.row{display:grid;grid-template-columns:64px minmax(0,1fr) auto auto;gap:16px;align-items:center;padding:10px;border-radius:14px}
+.row:hover{background:var(--encre-2)}
+.row .cover{width:64px;padding:8px;border-radius:9px;box-shadow:none}
+.row .cover .ct{font-size:9px}.row .cover .ca{font-size:6px}
+.row h3{font:600 15px var(--sans);letter-spacing:0}
+.row .sub{color:var(--brume);font-size:13px}
+.row .bar{margin-top:8px;max-width:420px;background:var(--graphite)}
+.row .when{color:var(--brume);font-size:13px;white-space:nowrap}
+.icon-btn{width:40px;height:40px;border-radius:50%;border:0;background:transparent;display:grid;place-items:center;color:var(--brume)}
+.icon-btn:hover{background:var(--graphite);color:var(--craie)}
+.menu{position:relative}
+.menu-list{position:absolute;right:0;top:44px;z-index:10;min-width:240px;padding:6px;border-radius:14px;background:var(--encre-2);border:1px solid var(--graphite-2);box-shadow:0 18px 40px rgba(0,0,0,.45);display:none}
+.menu-list.open{display:grid}
+.menu-list button{text-align:left;padding:10px 12px;border:0;border-radius:9px;background:none;font-size:14px}
+.menu-list button:hover{background:var(--graphite)}
+.menu-list .danger{color:var(--alerte)}
+.done-badge{display:inline-flex;align-items:center;gap:6px;color:var(--menthe);font-size:13px;font-weight:600}
+.fav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px}
+.fav-grid a{text-decoration:none;display:grid;gap:8px}
+.fav-grid strong{font-size:14px;font-weight:600}
+.fav-grid span{color:var(--brume);font-size:12.5px}
+.bm{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:start;padding:14px;border-radius:14px;background:var(--encre-2)}
+.bm .cover{width:56px;padding:7px;border-radius:8px;box-shadow:none}.bm .cover .ct{font-size:8px}.bm .cover .ca{display:none}
+.bm .t{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.bm .time{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:var(--r-pill);border:0;background:var(--aurore);color:var(--nuit);font-weight:700;font-size:13px}
+.bm .note{margin:8px 0 0;color:var(--craie);font-size:14px;white-space:pre-wrap}
+.bm .note.empty{color:var(--brume);font-style:italic}
+.bm textarea{width:100%;margin-top:8px;min-height:70px;padding:10px 12px;border-radius:10px;border:1px solid var(--graphite-3);background:var(--nuit);color:var(--craie);font:inherit;resize:vertical}
+.bm-actions{display:flex;gap:2px}
+.lists{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.list-card{padding:16px;border-radius:16px;background:var(--encre-2);display:grid;gap:12px}
+.stack{display:flex}
+.stack .cover{width:52px;padding:6px;border-radius:8px;margin-right:-14px;border:2px solid var(--encre-2);box-shadow:none}.stack .cover .ct,.stack .cover .ca{display:none}
+.list-card input{width:100%;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--aurore);background:var(--nuit);color:var(--craie);font:600 15px var(--sans)}
+.list-items{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.list-items li{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px;align-items:center;padding:6px 8px;border-radius:10px;background:var(--encre);font-size:13.5px}
+.list-items .grip{color:var(--brume-2);cursor:grab}
+.small-btn{width:32px;height:32px;border-radius:8px;border:0;background:var(--graphite);color:var(--craie)}
+.small-btn:disabled{opacity:.35;cursor:default}
+.new-list{display:grid;place-items:center;gap:6px;min-height:150px;border-radius:16px;border:1.5px dashed var(--graphite-3);background:none;color:var(--brume);font-weight:600}
+.new-list:hover{border-color:var(--aurore);color:var(--craie)}
+.empty-state{display:grid;justify-items:start;gap:8px;padding:22px;border-radius:16px;background:var(--encre-2)}
+.empty-state p{margin:0;color:var(--brume)}
+.primary{height:44px;padding:0 18px;border-radius:var(--r-pill);border:0;background:var(--aurore);color:var(--nuit);font-weight:700}
+
+/* ---------- [L1.1] Compte ---------- */
+.account{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.field{display:grid;gap:6px}
+.field label{font-weight:600;font-size:13px}
+.field input{height:46px;padding:0 14px;border-radius:12px;border:1px solid var(--graphite-3);background:var(--nuit);color:var(--craie);font:inherit}
+.field input[readonly]{color:var(--brume);border-color:transparent;background:var(--encre-2)}
+.danger-card{border:1px solid #4A2424}
+.danger-btn{height:44px;padding:0 18px;border-radius:var(--r-pill);border:1.5px solid var(--alerte);background:transparent;color:var(--alerte);font-weight:700}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);z-index:60;padding:12px 18px;border-radius:12px;background:var(--craie);color:var(--nuit);font-weight:600;opacity:0;transition:.2s;pointer-events:none}
+.toast.show{opacity:1;transform:translateX(-50%)}
+
+/* ---------- mobile ---------- */
+.mobile-nav{display:none}
+@media (max-width:960px){
+  .grid-2,.account{grid-template-columns:1fr}
+  .insights{grid-template-columns:1fr}
+}
+@media (max-width:720px){
+  .site-nav,.subnav{display:none}
+  .topbar{gap:12px}
+  main{padding-top:18px;padding-bottom:110px;gap:20px}
+  .resume{grid-template-columns:1fr;text-align:left}
+  .resume .cover{width:132px}
+  .play{flex:1;justify-content:center}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .goal{grid-template-columns:1fr;justify-items:center;text-align:center}
+  .goal-side{justify-items:center}
+  .row{grid-template-columns:56px minmax(0,1fr) auto;gap:12px}
+  .row .cover{width:56px}
+  .row .when{display:none}
+  .bm{grid-template-columns:44px minmax(0,1fr)}
+  .bm .cover{width:44px}
+  .bm-actions{grid-column:1/-1;justify-content:flex-end}
+  .mobile-nav{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:30;justify-content:space-around;padding:8px 6px calc(8px + env(safe-area-inset-bottom));background:rgba(10,9,13,.96);border-top:1px solid var(--graphite)}
+  .mobile-nav a{display:grid;justify-items:center;gap:3px;min-width:64px;text-decoration:none;font-size:11.5px;color:var(--brume)}
+  .mobile-nav a[aria-current]{color:var(--craie)}
+  .mobile-nav a[aria-current] svg{color:var(--aurore)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#" aria-label="AURA, accueil">
+    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15.5" fill="#FF7A45"/><path d="M8 20.6a8 8 0 0 1 16 0" fill="none" stroke="#0E0D12" stroke-width="2.9" stroke-linecap="round"/><circle cx="16" cy="20.6" r="2.6" fill="#0E0D12"/></svg>aura</a>
+  <nav class="site-nav" aria-label="Navigation principale"><a href="#">Accueil</a><a href="#">Découvrir</a><a href="#">Bibliothèque</a><a href="#" aria-current="page">Mon écoute</a></nav>
+  <div class="head-end">
+    <button class="head-icon" aria-label="Rechercher"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
+    <a class="avatar" href="#" aria-label="Mon écoute">C</a>
+  </div>
+</header>
+
+<main id="main">
+  <!-- ===== En-tête de page ===== -->
+  <section class="greet" aria-label="Bienvenue">
+    <div>
+      <span class="tag l">Mon écoute</span><span class="ref">[L1.1]</span>
+      <h1 id="hello">Bonsoir, Camille</h1>
+      <p>Vous avez écouté <strong>1 h 24</strong> cette semaine. Plus que 36 min pour tenir votre objectif.</p>
+    </div>
+    <nav class="subnav" aria-label="Sections de la page">
+      <a href="#reprendre" aria-current="true">Reprendre</a><a href="#progres">Progrès</a><a href="#calendrier">Calendrier</a><a href="#bibliotheque">Ma bibliothèque</a><a href="#compte">Compte</a>
+    </nav>
+  </section>
+
+  <!-- ===== [L1.2] Reprendre ===== -->
+  <section id="reprendre" class="resume" style="--h:215" aria-labelledby="resume-title">
+    <div class="cover" aria-hidden="true"><span class="ca">Brian Tracy</span><span class="ct">Avalez le crapaud</span></div>
+    <div class="resume-info">
+      <span class="kicker">Reprendre l’écoute <span class="ref">[L1.2]</span></span>
+      <h2 id="resume-title">Avalez le crapaud</h2>
+      <span class="meta">Brian Tracy · Chapitre 4 « Planifiez chaque jour » · arrêté à 1:12:31</span>
+      <div class="bar" role="progressbar" aria-label="Progression" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100"><i style="width:62%"></i></div>
+      <span class="meta"><strong style="color:var(--craie)">62 %</strong> écoutés · encore <strong style="color:var(--craie)">42 min</strong></span>
+      <div class="resume-row">
+        <button class="play" type="button" data-toast="Lecture reprise à 1:12:31"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg>Reprendre à 1:12:31</button>
+        <button class="ghost" type="button" data-goto="encours">Voir mes 3 livres en cours</button>
+      </div>
+      <div class="also" aria-hidden="true"><span class="mini" style="--mh:350"></span><span class="mini" style="--mh:175"></span>Aussi en cours : Le pouvoir du moment présent, Les 7 habitudes</div>
+    </div>
+  </section>
+
+  <!-- ===== [L1.3] Objectif + chiffres ===== -->
+  <div id="progres" class="grid-2">
+    <section class="card" aria-labelledby="goal-title">
+      <div class="card-head"><h2 id="goal-title">Objectif de la semaine<span class="ref">[L1.3]</span></h2>
+        <button class="link-btn" type="button" id="goal-toggle" aria-expanded="false" aria-controls="goal-edit">Modifier</button></div>
+      <div class="goal">
+        <div class="ring" role="img" id="ring-label" aria-label="1 h 24 sur 2 h, 70 %">
+          <svg width="148" height="148" viewBox="0 0 148 148" aria-hidden="true"><circle cx="74" cy="74" r="62" fill="none" stroke="#2E2C37" stroke-width="14"/><circle id="ring" cx="74" cy="74" r="62" fill="none" stroke="#FF7A45" stroke-width="14" stroke-linecap="round" stroke-dasharray="389.6" stroke-dashoffset="116.9"/></svg>
+          <div class="v"><strong id="ring-val">1 h 24</strong><span id="ring-goal">sur 2 h</span></div>
+        </div>
+        <div class="goal-side">
+          <div class="streak"><b>5</b><span>semaines d’affilée<br><small style="color:var(--brume)">Record : 9 semaines</small></span></div>
+          <div class="weeks" role="img" aria-label="8 dernières semaines : 5 objectifs tenus, semaine en cours">
+            <i></i><i></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="ok"></i><i class="now"></i>
+          </div>
+          <p class="desc">Semaine du lundi au dimanche. Une semaine manquée ne remet pas votre record à zéro.</p>
+        </div>
+      </div>
+      <div class="goal-edit" id="goal-edit" role="group" aria-label="Choisir un objectif hebdomadaire">
+        <button class="chip" data-goal="30" aria-pressed="false">30 min</button><button class="chip" data-goal="60" aria-pressed="false">1 h</button><button class="chip" data-goal="120" aria-pressed="true">2 h</button><button class="chip" data-goal="180" aria-pressed="false">3 h</button><button class="chip" data-goal="300" aria-pressed="false">5 h</button><button class="chip" data-goal="0" aria-pressed="false">Sans objectif</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="stats-title">
+      <div class="card-head"><h2 id="stats-title">Mes chiffres<span class="ref">[L1.3]</span></h2><span class="desc">Mesurés à partir de votre écoute réelle</span></div>
+      <div class="tiles">
+        <div class="tile"><span>Cette semaine</span><strong>1 h 24</strong><small>+18 min vs semaine dernière</small></div>
+        <div class="tile"><span>Ce mois-ci</span><strong>7 h 05</strong><small>+1 h 40 vs novembre</small></div>
+        <div class="tile"><span>Livres terminés</span><strong>12</strong><small class="down">dont 3 ce mois-ci</small></div>
+        <div class="tile"><span>Depuis le début</span><strong>48 h</strong><small class="down">sur 365 jours</small></div>
+      </div>
+      <div class="insights">
+        <div class="insight"><h3>12 dernières semaines</h3>
+          <div class="wbars" id="wbars" role="img" aria-label="Temps d’écoute par semaine sur 12 semaines"></div></div>
+        <div class="insight"><h3>Vos thèmes</h3>
+          <div class="cats">
+            <div><span>Développement personnel</span><span>41 %</span><span class="bar"><i style="width:41%"></i></span></div>
+            <div><span>Leadership &amp; productivité</span><span>27 %</span><span class="bar"><i style="width:27%"></i></span></div>
+            <div><span>Psychologie &amp; relations</span><span>19 %</span><span class="bar"><i style="width:19%"></i></span></div>
+          </div></div>
+        <div class="insight"><h3>Votre moment : <span style="color:var(--menthe)">le soir</span></h3>
+          <div class="clock" id="clock" role="img" aria-label="Répartition de l’écoute par tranche de 2 heures, pic entre 20 h et 22 h"></div>
+          <div class="clock-l"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ===== [L1.4] Calendrier ===== -->
+  <section id="calendrier" class="card" aria-labelledby="cal-title">
+    <div class="card-head"><h2 id="cal-title">Mon année d’écoute<span class="ref">[L1.4]</span></h2><span class="desc"><strong style="color:var(--craie)">143 jours</strong> d’écoute sur les 12 derniers mois · plus longue série : 16 jours</span></div>
+    <div class="heat-wrap"><div class="heat" id="heat" role="img" aria-label="Calendrier d’écoute des 12 derniers mois, un carré par jour"></div></div>
+    <div class="heat-foot"><span>Survolez ou touchez un jour pour voir le détail. Fuseau : Europe/Paris.</span>
+      <span class="legend">Moins <i style="background:var(--graphite)"></i><i style="background:#4A2A1C"></i><i style="background:#80391F"></i><i style="background:#C25530"></i><i style="background:var(--aurore)"></i> Plus</span></div>
+  </section>
+
+  <!-- ===== [L1.5] Ma bibliothèque ===== -->
+  <section id="bibliotheque" class="card" aria-labelledby="lib-title">
+    <div class="card-head"><h2 id="lib-title">Ma bibliothèque<span class="ref">[L1.5 – L1.8]</span></h2></div>
+    <div class="tabs" role="tablist" aria-label="Ma bibliothèque">
+      <button role="tab" id="t-encours" aria-controls="p-encours" aria-selected="true">En cours <span class="n">3</span></button>
+      <button role="tab" id="t-termines" aria-controls="p-termines" aria-selected="false" tabindex="-1">Terminés <span class="n">12</span></button>
+      <button role="tab" id="t-favoris" aria-controls="p-favoris" aria-selected="false" tabindex="-1">Favoris <span class="n">6</span></button>
+      <button role="tab" id="t-marques" aria-controls="p-marques" aria-selected="false" tabindex="-1">Marque-pages <span class="n">3</span></button>
+      <button role="tab" id="t-listes" aria-controls="p-listes" aria-selected="false" tabindex="-1">Listes <span class="n">2</span></button>
+    </div>
+
+    <!-- En cours [L1.5] -->
+    <div class="panel" role="tabpanel" id="p-encours" aria-labelledby="t-encours">
+      <ul class="rows" id="encours-rows"></ul>
+    </div>
+
+    <!-- Terminés [L1.5] -->
+    <div class="panel" role="tabpanel" id="p-termines" aria-labelledby="t-termines" hidden>
+      <ul class="rows" id="termines-rows"></ul>
+    </div>
+
+    <!-- Favoris [L1.5] -->
+    <div class="panel" role="tabpanel" id="p-favoris" aria-labelledby="t-favoris" hidden>
+      <div class="fav-grid" id="fav-grid"></div>
+    </div>
+
+    <!-- Marque-pages [L1.7] -->
+    <div class="panel" role="tabpanel" id="p-marques" aria-labelledby="t-marques" hidden>
+      <div style="display:grid;gap:10px" id="bm-list"></div>
+    </div>
+
+    <!-- Listes [L1.8] -->
+    <div class="panel" role="tabpanel" id="p-listes" aria-labelledby="t-listes" hidden>
+      <div class="lists" id="lists"></div>
+    </div>
+  </section>
+
+  <!-- ===== [L1.1] Compte ===== -->
+  <div id="compte" class="account">
+    <section class="card" aria-labelledby="acc-title">
+      <div class="card-head"><h2 id="acc-title">Mon compte<span class="ref">[L1.1]</span></h2></div>
+      <div class="field"><label for="dn">Nom d’affichage</label><input id="dn" value="Camille"></div>
+      <div class="field"><label for="em">E-mail</label><input id="em" value="camille@exemple.fr" readonly aria-describedby="em-h"><span id="em-h" class="desc">Fourni par votre compte Google, en lecture seule.</span></div>
+      <div><button class="primary" type="button" data-toast="Nom d’affichage enregistré">Enregistrer</button></div>
+    </section>
+    <section class="card danger-card" aria-labelledby="del-title">
+      <div class="card-head"><h2 id="del-title">Supprimer mon compte<span class="ref">[L1.1]</span></h2></div>
+      <p class="desc">Efface immédiatement votre compte, vos sessions, votre progression, vos favoris, vos marque-pages, vos listes et votre objectif. Votre historique d’écoute est anonymisé. Cette action est irréversible.</p>
+      <div><button class="danger-btn" type="button">Supprimer mon compte</button></div>
+    </section>
+  </div>
+</main>
+
+<nav class="mobile-nav" aria-label="Navigation mobile">
+  <a href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"/></svg>Accueil</a>
+  <a href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Découvrir</a>
+  <a href="#"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 5h6v14H4zM14 5h6v14h-6z"/></svg>Bibliothèque</a>
+  <a href="#" aria-current="page"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Mon écoute</a>
+</nav>
+
+<div class="tip" id="tip" role="status"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+  const toast=(m)=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2200)};
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-toast]');if(b)toast(b.dataset.toast)});
+  const fmt=(min)=>{const h=Math.floor(min/60),m=Math.round(min%60);return h?`${h} h ${String(m).padStart(2,'0')}`:`${m} min`};
+  // Salutation selon l'heure
+  const hr=new Date().getHours();$('#hello').textContent=(hr<5||hr>=18?'Bonsoir':'Bonjour')+', Camille';
+
+  /* ---- Objectif ---- */
+  const listened=84;let goal=120;
+  function drawGoal(){
+    const c=389.6, pct=goal?Math.min(1,listened/goal):0;
+    $('#ring').setAttribute('stroke-dashoffset',(c*(1-pct)).toFixed(1));
+    $('#ring').style.display=goal?'':'none';
+    $('#ring-val').textContent=fmt(listened);
+    $('#ring-goal').textContent=goal?`sur ${fmt(goal)} · ${Math.round(pct*100)} %`:'sans objectif';
+    $('#ring-label').setAttribute('aria-label',goal?`${fmt(listened)} sur ${fmt(goal)}, ${Math.round(pct*100)} %`:`${fmt(listened)} cette semaine, sans objectif`);
+  }
+  $('#goal-toggle').onclick=e=>{const o=$('#goal-edit').classList.toggle('open');e.target.setAttribute('aria-expanded',o);e.target.textContent=o?'Fermer':'Modifier'};
+  $$('[data-goal]').forEach(b=>b.onclick=()=>{goal=+b.dataset.goal;$$('[data-goal]').forEach(x=>x.setAttribute('aria-pressed',x===b));drawGoal();toast(goal?`Objectif : ${fmt(goal)} par semaine`:'Objectif désactivé')});
+  drawGoal();
+
+  /* ---- Barres hebdo + horloge ---- */
+  [52,70,38,95,64,110,88,72,130,66,96,84].forEach((v,i,a)=>{const x=document.createElement('i');x.style.height=(v/130*100)+'%';if(i===a.length-1)x.className='cur';x.title=fmt(v);$('#wbars').append(x)});
+  [2,0,0,1,6,10,8,9,12,18,30,14].forEach(v=>{const x=document.createElement('i');x.style.height=(4+v/30*96)+'%';if(v===30)x.className='top';$('#clock').append(x)});
+
+  /* ---- Calendrier : 53 semaines, données pseudo-aléatoires stables ---- */
+  let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
+  const heat=$('#heat'),tip=$('#tip');const today=new Date();const start=new Date(today);start.setDate(start.getDate()-364-((today.getDay()+6)%7));
+  const mois=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+  let lastMonth=-1,col=0;
+  for(let d=new Date(start);d<=today;d.setDate(d.getDate()+1)){
+    const wd=(d.getDay()+6)%7;
+    if(wd===0){col++; if(d.getMonth()!==lastMonth){lastMonth=d.getMonth();const m=document.createElement('span');m.className='m';m.style.gridColumn=col;m.textContent=mois[lastMonth];heat.append(m)}}
+    const r=rnd(), weekend=wd>4, minutes=r<.58?0:Math.round((r-.5)*(weekend?150:110));
+    const l=minutes===0?0:minutes<20?1:minutes<40?2:minutes<70?3:4;
+    const c=document.createElement('span');c.className='d';c.dataset.l=l;c.style.gridColumn=col||1;c.style.gridRow=wd+2;
+    c.dataset.t=`${d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'})} · ${minutes?fmt(minutes):'pas d’écoute'}`;
+    c.tabIndex=-1;heat.append(c);
+  }
+  heat.addEventListener('pointermove',e=>{const c=e.target.closest('.d');if(!c){tip.style.opacity=0;return}tip.textContent=c.dataset.t;tip.style.left=Math.min(innerWidth-220,e.clientX+12)+'px';tip.style.top=(e.clientY-36)+'px';tip.style.opacity=1});
+  heat.addEventListener('pointerleave',()=>tip.style.opacity=0);
+
+  /* ---- Données de la bibliothèque ---- */
+  const cover=(b,cls='')=>`<span class="cover ${cls}" style="--h:${b.h}" aria-hidden="true"><span class="ca">${b.a}</span><span class="ct">${b.t}</span></span>`;
+  const enCours=[
+    {t:'Avalez le crapaud',a:'Brian Tracy',h:215,p:62,rest:'42 min',when:'Hier, 22:14',ch:'Chapitre 4 sur 9'},
+    {t:'Le pouvoir du moment présent',a:'Eckhart Tolle',h:350,p:18,rest:'5 h 40',when:'Mardi',ch:'Chapitre 2 sur 10'},
+    {t:'Les 7 habitudes',a:'Stephen Covey',h:175,p:4,rest:'12 h 10',when:'Il y a 3 semaines',ch:'Chapitre 1 sur 12'},
+  ];
+  const termines=[
+    {t:'L’intelligence émotionnelle',a:'James Lee King',h:85,when:'Terminé le 28 nov.'},
+    {t:'La richesse',a:'Napoleon Hill',h:265,when:'Terminé le 19 nov.'},
+    {t:'Atteindre l’excellence',a:'Robert Greene',h:25,when:'Terminé le 2 nov.'},
+  ];
+  const favoris=[...enCours.slice(0,2),...termines,{t:'Réfléchissez et devenez riche',a:'Napoleon Hill',h:215}];
+  let marques=[
+    {id:1,t:'Avalez le crapaud',a:'Brian Tracy',h:215,at:'1:04:12',ch:'Chapitre 4',note:'La règle 80/20 appliquée à la liste du matin.'},
+    {id:2,t:'Le pouvoir du moment présent',a:'Eckhart Tolle',h:350,at:'0:22:47',ch:'Chapitre 2',note:''},
+    {id:3,t:'L’intelligence émotionnelle',a:'James Lee King',h:85,at:'2:10:05',ch:'Chapitre 7',note:'Exercice de respiration à refaire avant une réunion difficile.'},
+  ];
+  let listes=[
+    {id:1,name:'À écouter en voyage',items:['Les 7 habitudes','La richesse','Atteindre l’excellence']},
+    {id:2,name:'Pour bien démarrer la journée',items:['Avalez le crapaud','Le pouvoir du moment présent']},
+  ];
+  const hues={'Les 7 habitudes':175,'La richesse':265,'Atteindre l’excellence':25,'Avalez le crapaud':215,'Le pouvoir du moment présent':350};
+
+  /* ---- En cours ---- */
+  function renderEnCours(){
+    $('#encours-rows').innerHTML=enCours.map((b,i)=>`
+      <li class="row">${cover(b)}
+        <div><h3>${b.t}</h3><div class="sub">${b.a} · ${b.ch} · encore ${b.rest}</div>
+          <div class="bar" role="progressbar" aria-label="Progression de ${b.t}" aria-valuenow="${b.p}" aria-valuemin="0" aria-valuemax="100"><i style="width:${b.p}%"></i></div></div>
+        <span class="when">${b.when}</span>
+        <div style="display:flex;gap:4px;align-items:center">
+          <button class="icon-btn" aria-label="Reprendre ${b.t}" data-toast="Lecture de « ${b.t} »" style="background:var(--aurore);color:var(--nuit)"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg></button>
+          <div class="menu"><button class="icon-btn" aria-haspopup="true" aria-expanded="false" aria-label="Plus d’actions pour ${b.t}" data-menu><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+            <div class="menu-list" role="menu">
+              <button role="menuitem" data-act="done" data-i="${i}">Marquer comme terminé</button>
+              <button role="menuitem" data-act="restart" data-i="${i}">Recommencer depuis le début</button>
+              <button role="menuitem" data-toast="Ajouté à « À écouter en voyage »">Ajouter à une liste…</button>
+              <button role="menuitem" class="danger" data-act="hide" data-i="${i}">Retirer de « En cours »</button>
+            </div></div></div>
+      </li>`).join('')||`<li class="empty-state"><strong>Aucun livre en cours</strong><p>Lancez un livre depuis la bibliothèque : il apparaîtra ici.</p><button class="primary">Explorer la bibliothèque</button></li>`;
+    $('#t-encours .n').textContent=enCours.length;
+  }
+  function renderTermines(){
+    $('#termines-rows').innerHTML=termines.map(b=>`
+      <li class="row">${cover(b)}<div><h3>${b.t}</h3><div class="sub">${b.a}</div></div>
+        <span class="done-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12l5 5 9-11"/></svg>${b.when}</span>
+        <button class="ghost" data-toast="« ${b.t} » repart du début">Réécouter</button></li>`).join('');
+    $('#t-termines .n').textContent=12+(termines.length-3);
+  }
+  $('#encours-rows').addEventListener('click',e=>{
+    const m=e.target.closest('[data-menu]');
+    if(m){const l=m.nextElementSibling;const o=!l.classList.contains('open');$$('.menu-list.open').forEach(x=>x.classList.remove('open'));l.classList.toggle('open',o);m.setAttribute('aria-expanded',o);e.stopPropagation();return}
+    const a=e.target.closest('[data-act]');if(!a)return;const i=+a.dataset.i,b=enCours[i];
+    if(a.dataset.act==='done'){enCours.splice(i,1);termines.unshift({...b,when:'Terminé aujourd’hui'});toast(`« ${b.t} » marqué comme terminé`);renderTermines()}
+    if(a.dataset.act==='restart'){b.p=0;b.ch=b.ch.replace(/Chapitre \d+/,'Chapitre 1');toast(`« ${b.t} » repart du début`)}
+    if(a.dataset.act==='hide'){enCours.splice(i,1);toast(`« ${b.t} » retiré de En cours (votre position est conservée)`)}
+    renderEnCours();
+  });
+  document.addEventListener('click',()=>$$('.menu-list.open').forEach(x=>x.classList.remove('open')));
+
+  /* ---- Favoris ---- */
+  $('#fav-grid').innerHTML=favoris.map(b=>`<a href="#">${cover(b)}<strong>${b.t}</strong><span>${b.a}</span></a>`).join('');
+
+  /* ---- Marque-pages ---- */
+  function renderMarques(){
+    $('#bm-list').innerHTML=marques.map(m=>`
+      <article class="bm" data-id="${m.id}">${cover(m)}
+        <div><div class="t"><strong>${m.t}</strong><span class="sub" style="color:var(--brume);font-size:13px">${m.ch}</span></div>
+          <div class="t" style="margin-top:8px"><button class="time" data-toast="Lecture de « ${m.t} » à ${m.at}"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l12-7z"/></svg>Écouter à ${m.at}</button></div>
+          <p class="note ${m.note?'':'empty'}">${m.note||'Pas encore de note.'}</p></div>
+        <div class="bm-actions"><button class="icon-btn" data-edit aria-label="Modifier la note"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg></button>
+          <button class="icon-btn" data-del aria-label="Supprimer ce marque-page"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/></svg></button></div>
+      </article>`).join('')||`<div class="empty-state"><strong>Aucun marque-page</strong><p>Pendant l’écoute, touchez le signet du lecteur pour garder un passage et y ajouter une note.</p></div>`;
+    $('#t-marques .n').textContent=marques.length;
+  }
+  $('#bm-list').addEventListener('click',e=>{
+    const art=e.target.closest('.bm');if(!art)return;const m=marques.find(x=>x.id==art.dataset.id);
+    if(e.target.closest('[data-del]')){marques=marques.filter(x=>x!==m);renderMarques();toast('Marque-page supprimé · Annuler');return}
+    if(e.target.closest('[data-edit]')){const p=art.querySelector('.note');const ta=document.createElement('textarea');ta.value=m.note;ta.setAttribute('aria-label','Note du marque-page');ta.maxLength=500;p.replaceWith(ta);ta.focus();
+      ta.addEventListener('blur',()=>{m.note=ta.value.trim();renderMarques();toast('Note enregistrée')});}
+  });
+
+  /* ---- Listes ---- */
+  function renderListes(){
+    $('#lists').innerHTML=listes.map(l=>`
+      <article class="list-card" data-id="${l.id}">
+        <div class="card-head"><div class="stack">${l.items.slice(0,4).map(t=>cover({t,a:'',h:hues[t]||200})).join('')}</div>
+          <div class="menu"><button class="icon-btn" data-menu aria-label="Actions de la liste ${l.name}" aria-haspopup="true" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+            <div class="menu-list" role="menu"><button role="menuitem" data-rename>Renommer</button><button role="menuitem" data-toast="Lecture de la liste">Tout écouter dans l’ordre</button><button role="menuitem" class="danger" data-dellist>Supprimer la liste</button></div></div></div>
+        <h3 class="lname" style="font:700 17px var(--sans);letter-spacing:0">${l.name}</h3>
+        <span class="desc">${l.items.length} livre${l.items.length>1?'s':''}</span>
+        <ol class="list-items">${l.items.map((t,i)=>`<li><span class="grip" aria-hidden="true">⋮⋮</span><span>${t}</span>
+          <button class="small-btn" data-up="${i}" aria-label="Monter ${t}" ${i?'':'disabled'}>↑</button><button class="small-btn" data-down="${i}" aria-label="Descendre ${t}" ${i<l.items.length-1?'':'disabled'}>↓</button></li>`).join('')}</ol>
+      </article>`).join('')+`<button class="new-list" data-new><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Nouvelle liste</button>`;
+    $('#t-listes .n').textContent=listes.length;
+  }
+  $('#lists').addEventListener('click',e=>{
+    if(e.target.closest('[data-new]')){listes.push({id:Date.now(),name:'Nouvelle liste',items:[]});renderListes();const c=$('#lists .list-card:last-of-type');rename(c,listes.at(-1));return}
+    const card=e.target.closest('.list-card');if(!card)return;const l=listes.find(x=>x.id==card.dataset.id);
+    const m=e.target.closest('[data-menu]');if(m){const ml=m.nextElementSibling;const o=!ml.classList.contains('open');$$('.menu-list.open').forEach(x=>x.classList.remove('open'));ml.classList.toggle('open',o);e.stopPropagation();return}
+    const up=e.target.closest('[data-up]'),dn=e.target.closest('[data-down]');
+    if(up||dn){const i=+(up?up.dataset.up:dn.dataset.down),j=up?i-1:i+1;[l.items[i],l.items[j]]=[l.items[j],l.items[i]];renderListes();toast('Ordre enregistré');return}
+    if(e.target.closest('[data-rename]'))rename(card,l);
+    if(e.target.closest('[data-dellist]')){listes=listes.filter(x=>x!==l);renderListes();toast(`Liste « ${l.name} » supprimée`)}
+  });
+  function rename(card,l){const h=card.querySelector('.lname');const inp=document.createElement('input');inp.value=l.name;inp.maxLength=80;inp.setAttribute('aria-label','Nom de la liste');h.replaceWith(inp);inp.focus();inp.select();
+    const save=()=>{l.name=inp.value.trim()||l.name;renderListes();toast('Liste renommée')};inp.addEventListener('blur',save);inp.addEventListener('keydown',ev=>{if(ev.key==='Enter')inp.blur();if(ev.key==='Escape'){inp.value=l.name;inp.blur()}})}
+
+  /* ---- Onglets accessibles (flèches gauche/droite) ---- */
+  const tabs=$$('[role=tab]');
+  function select(t){tabs.forEach(x=>{const on=x===t;x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1;$('#'+x.getAttribute('aria-controls')).hidden=!on});t.focus()}
+  tabs.forEach((t,i)=>{t.onclick=()=>select(t);t.onkeydown=e=>{if(e.key==='ArrowRight')select(tabs[(i+1)%tabs.length]);if(e.key==='ArrowLeft')select(tabs[(i-1+tabs.length)%tabs.length])}});
+  $$('[data-goto]').forEach(b=>b.onclick=()=>{select($('#t-'+b.dataset.goto));$('#bibliotheque').scrollIntoView({behavior:'smooth'})});
+
+  renderEnCours();renderTermines();renderMarques();renderListes();
+})();
+</script>
+</body>
+</html>

@@ -34,6 +34,7 @@ alors que le produit les embarque.
 | [`Admin-Tableau.html`](maquettes/Admin-Tableau.html) | Console, tableau de bord |
 | [`Admin-Fichiers.html`](maquettes/Admin-Fichiers.html) | Console, bibliothèque de fichiers |
 | [`AdminNav.html`](maquettes/AdminNav.html) | Composant : navigation latérale de la console |
+| [`Espace-Ecoute.html`](maquettes/Espace-Ecoute.html) | Portail, « Mon écoute » (lot 1) : reprise, objectif, chiffres, calendrier, bibliothèque, compte — blocs repérés [L1.x] = issues |
 
 ## Palette
 
