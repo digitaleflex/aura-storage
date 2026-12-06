@@ -35,7 +35,34 @@ def _is_finished(position_seconds: float, duration_seconds: float | None) -> boo
     return dur > 0 and pos >= 0.9 * dur
 
 
-def _resume_item(row: dict) -> dict:
+def _chapter_at(chapters: list[dict], position_seconds: float) -> dict | None:
+    if not chapters:
+        return None
+    pos = max(0.0, float(position_seconds or 0))
+    current = None
+    for idx, ch in enumerate(chapters, start=1):
+        start = float(ch.get("start_seconds") or 0)
+        end = ch.get("end_seconds")
+        if pos < start:
+            break
+        if end is None or pos < float(end) or idx == len(chapters):
+            current = {
+                "index": idx,
+                "count": len(chapters),
+                "title": str(ch.get("title") or f"Chapitre {idx}"),
+            }
+            if end is not None and pos >= float(end):
+                continue
+            break
+        current = {
+            "index": idx,
+            "count": len(chapters),
+            "title": str(ch.get("title") or f"Chapitre {idx}"),
+        }
+    return current
+
+
+def _resume_item(row: dict, chapters: list[dict] | None = None) -> dict:
     pos = max(0.0, float(row.get("position_seconds") or 0))
     dur = float(row.get("duration_seconds") or 0)
     percent = int(max(0, min(100, round((pos / dur) * 100)))) if dur > 0 else 0
@@ -51,7 +78,7 @@ def _resume_item(row: dict) -> dict:
         "duration_seconds": int(dur),
         "percent": percent,
         "remaining_seconds": remaining,
-        "chapter": None,
+        "chapter": _chapter_at(chapters or [], pos),
     }
 
 
@@ -80,15 +107,25 @@ def listen_dashboard(repo, *, user_id: str, now: int, tz: str = "Europe/Paris") 
     }
     list_progress = getattr(repo, "list_listen_progress", None)
     if callable(list_progress):
-        in_progress = []
+        in_progress_rows = []
         for row in list_progress(user_id, 12):
             pos = float(row.get("position_seconds") or 0)
             dur = float(row.get("duration_seconds") or 0)
             if pos <= 0 or _is_finished(pos, dur):
                 continue
-            in_progress.append(_resume_item(row))
-        if in_progress:
+            in_progress_rows.append(row)
+        if in_progress_rows:
+            chapters: list[dict] = []
+            get_chapters = getattr(repo, "get_audio_chapters", None)
+            if callable(get_chapters):
+                try:
+                    chapters = get_chapters(in_progress_rows[0].get("object_id")) or []
+                except Exception:
+                    chapters = []
+            in_progress = [_resume_item(in_progress_rows[0], chapters)]
+            for row in in_progress_rows[1:3]:
+                in_progress.append(_resume_item(row))
             out["resume"] = in_progress[0]
-            out["in_progress_count"] = len(in_progress)
+            out["in_progress_count"] = len(in_progress_rows)
             out["in_progress_others"] = in_progress[1:3]
     return out
