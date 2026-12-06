@@ -569,6 +569,123 @@ def _in_progress_html(items: list, csrf: str) -> str:
     return "".join(parts)
 
 
+_MONTHS_FR = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
+
+
+def _date_fr(ts) -> str:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    try:
+        day = datetime.fromtimestamp(int(ts or 0), tz=ZoneInfo("Europe/Paris"))
+    except Exception:
+        return ""
+    return f"{day.day} {_MONTHS_FR[day.month - 1]}"
+
+
+def _tab_link(slug: str, label: str, count: int, unit: str, active: bool) -> str:
+    plural = "s" if count > 1 else ""
+    return (
+        f'<a class="tab" role="tab" id="tab-{slug}" href="#panel-{slug}" '
+        f'aria-controls="panel-{slug}" aria-selected="{"true" if active else "false"}" '
+        f'tabindex="{0 if active else -1}" aria-label="{ESC(label)}, {count} {unit}{plural}">'
+        f'{ESC(label)} <span class="tab-count">{count}</span></a>'
+    )
+
+
+def _finished_html(items: list, csrf: str) -> str:
+    if not items:
+        return '<p class="fine">Vous n’avez pas encore terminé de livre. Le premier est le plus beau.</p>'
+    parts = ['<ul class="listen-list">']
+    for item in items:
+        oid = str(item.get("object_id") or "")
+        slug = str(item.get("slug") or oid)
+        cover = (f'<img class="listen-cover" src="/covers/{ESC(oid)}.jpg" alt="" loading="lazy" decoding="async">'
+                 if item.get("cover_key") else '<span class="listen-cover listen-cover-fallback" aria-hidden="true"></span>')
+        date = _date_fr(item.get("finished_at") or item.get("updated_at"))
+        parts.append(
+            f'<li class="listen-item">{cover}<div class="listen-main">'
+            f'<a class="listen-title" href="/livre/{ESC(slug)}">{ESC(str(item.get("title") or "Livre audio"))}</a>'
+            f'<p class="fine">Terminé le {ESC(date)}</p>'
+            '<div class="listen-actions">'
+            f'<form method="post" action="/api/public/progress/{ESC(oid)}/restart?next={ESC("/livre/" + slug)}">'
+            f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
+            '<button class="listen-play" type="submit" aria-label="Réécouter ce livre">▶</button></form>'
+            f'<form method="post" action="/api/public/progress/{ESC(oid)}/unfinish">'
+            f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
+            '<button class="text-button" type="submit">Remettre dans En cours</button></form>'
+            '</div></div></li>'
+        )
+    parts.append('</ul>')
+    return "".join(parts)
+
+
+def _favorites_html(items: list, csrf: str) -> str:
+    if not items:
+        return '<p class="fine">Touchez le cœur d’un livre pour le retrouver ici.</p>'
+    parts = ['<ul class="favorites-grid">']
+    for item in items:
+        oid = str(item.get("object_id") or "")
+        slug = str(item.get("slug") or oid)
+        cover = (f'<img class="favorite-cover" src="/covers/{ESC(oid)}.jpg" alt="" loading="lazy" decoding="async">'
+                 if item.get("cover_key") else '<span class="favorite-cover listen-cover-fallback" aria-hidden="true"></span>')
+        parts.append(
+            f'<li class="favorite-card"><a href="/livre/{ESC(slug)}">{cover}'
+            f'<span class="favorite-title">{ESC(str(item.get("title") or "Livre audio"))}</span></a>'
+            f'<form method="post" action="/api/public/favorites/{ESC(oid)}/remove">'
+            f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
+            '<button class="favorite-heart" type="submit" aria-pressed="true" '
+            f'aria-label="Retirer {ESC(str(item.get("title") or "ce livre"))} des favoris">♥</button>'
+            '</form></li>'
+        )
+    parts.append('</ul>')
+    return "".join(parts)
+
+
+def _playlists_html(playlists: list, csrf: str) -> str:
+    return "".join([
+        '<ul class="playlist-list">' if playlists else '',
+        "".join(
+            '<li><span>' + ESC(p.get("name") or "Sans titre") + '</span>'
+            f'<small>{int(p.get("item_count") or 0)} livre(s)</small>'
+            '<form method="post" action="/api/public/playlists/'
+            + ESC(p["id"]) + '/delete">'
+            f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
+            '<button class="text-button" type="submit" aria-label="Supprimer la liste ' + ESC(p.get("name") or "Sans titre") + '">Supprimer</button>'
+            '</form></li>'
+            for p in (playlists or [])
+        ),
+        '</ul>' if playlists else '<p class="fine">Aucune liste pour le moment.</p>',
+        '<form class="profile-form" method="post" action="/api/public/playlists/create">',
+        f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
+        '<div class="profile-field"><label for="playlist-name">Nouvelle liste</label>',
+        '<input id="playlist-name" name="name" type="text" maxlength="80" required '
+        'placeholder="Ex. : À écouter en voyage"></div>',
+        '<div class="profile-actions"><button class="primary-button" type="submit">Créer la liste</button></div>',
+        '</form>',
+    ])
+
+
+def _library_tabs(dashboard: dict, playlists: list, csrf: str) -> str:
+    in_progress = (dashboard or {}).get("in_progress") or []
+    finished = (dashboard or {}).get("finished") or []
+    favorites = (dashboard or {}).get("favorites") or []
+    tabs = [
+        ("en-cours", "En cours", len(in_progress), "livre", _in_progress_html(in_progress, csrf)),
+        ("termines", "Terminés", len(finished), "livre", _finished_html(finished, csrf)),
+        ("favoris", "Favoris", len(favorites), "livre", _favorites_html(favorites, csrf)),
+        ("listes", "Listes", len(playlists or []), "liste", _playlists_html(playlists or [], csrf)),
+    ]
+    links = "".join(_tab_link(slug, label, count, unit, index == 0)
+                    for index, (slug, label, count, unit, _) in enumerate(tabs))
+    panels = "".join(
+        f'<section class="tab-panel" id="panel-{slug}" role="tabpanel" aria-labelledby="tab-{slug}" tabindex="0">'
+        f'<h3 class="listen-subtitle">{ESC(label)}</h3>{body}</section>'
+        for slug, label, _, _, body in tabs
+    )
+    return ('<div class="library-tabs" data-tabs><div class="tablist" role="tablist" '
+            'aria-label="Ma bibliothèque">' + links + '</div>' + panels + '</div>')
+
+
 def profile_page(
     principal: dict, message: str = "", error: str = "",
     playlists: list | None = None, stats: dict | None = None,
@@ -699,31 +816,8 @@ def profile_page(
         '</section>',
         '<section class="profile-card" id="bibliotheque" aria-labelledby="library-title">',
         '<h2 id="library-title">Ma bibliothèque</h2>',
-        '<h3 class="listen-subtitle">En cours</h3>',
-        _in_progress_html((dashboard or {}).get("in_progress") or [], csrf),
+        _library_tabs(dashboard or {}, playlists or [], csrf),
         '</section>',
-        '<section class="profile-card" id="listes" aria-labelledby="playlists-title">',
-        '<h2 id="playlists-title">Mes listes</h2>','<p class="fine">Vos listes privées.</p>',
-        '<p>Rangez vos livres dans vos propres listes. Elles ne sont visibles que par vous.</p>',
-        '<ul class="playlist-list">' if playlists else '',
-        "".join(
-            '<li><span>' + ESC(p.get("name") or "Sans titre") + '</span>'
-            f'<small>{int(p.get("item_count") or 0)} livre(s)</small>'
-            '<form method="post" action="/api/public/playlists/'
-            + ESC(p["id"]) + '/delete">'
-            f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
-            '<button class="text-button" type="submit" aria-label="Supprimer la liste ' + ESC(p.get("name") or "Sans titre") + '">Supprimer</button>'
-            '</form></li>'
-            for p in (playlists or [])
-        ),
-        '</ul>' if playlists else '<p class="fine">Aucune liste pour le moment.</p>',
-        '<form class="profile-form" method="post" action="/api/public/playlists/create">',
-        f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
-        '<div class="profile-field"><label for="playlist-name">Nouvelle liste</label>',
-        '<input id="playlist-name" name="name" type="text" maxlength="80" required '
-        'placeholder="Ex. : À écouter en voyage"></div>',
-        '<div class="profile-actions"><button class="primary-button" type="submit">Créer la liste</button></div>',
-        '</form></section>',
         '<section class="profile-card danger-card" aria-labelledby="profile-delete-title">',
         '<h2 id="profile-delete-title">Supprimer mon compte</h2>',
         '<p>Efface immédiatement votre compte, vos sessions, votre progression, vos favoris, vos marque-pages et vos listes. Votre historique d’écoute est anonymisé. Cette action est irréversible.</p>',
@@ -732,6 +826,7 @@ def profile_page(
         f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
         '<div class="profile-actions"><button class="danger-button" type="submit">Supprimer mon compte</button></div>',
         '</form></section>',
+        '<script defer src="' + asset_url("library-tabs.js") + '"></script>',
         mobile_nav("Mon écoute", principal),
         '</main>', site_footer(principal), '</body></html>',
     ])

@@ -81,10 +81,56 @@ def _resume_item(row: dict, chapters: list[dict] | None = None) -> dict:
         "position_seconds": int(pos),
         "duration_seconds": int(dur),
         "updated_at": int(row.get("updated_at") or 0),
+        "finished_at": int(row.get("finished_at") or 0),
         "percent": percent,
         "remaining_seconds": remaining,
         "chapter": _chapter_at(chapters or [], pos),
     }
+
+
+def _progress_sections(repo, user_id: str) -> tuple[list, list, list]:
+    """Split saved progress into in-progress, finished and favourite items."""
+    in_progress_rows: list[dict] = []
+    finished_rows: list[dict] = []
+    list_progress = getattr(repo, "list_listen_progress", None)
+    if callable(list_progress):
+        for row in list_progress(user_id, 100):
+            pos = float(row.get("position_seconds") or 0)
+            dur = float(row.get("duration_seconds") or 0)
+            if row.get("dismissed_at"):
+                continue
+            if is_listen_finished(pos, dur, row.get("finished_at")):
+                finished_rows.append(row)
+            elif pos > 0:
+                in_progress_rows.append(row)
+    finished_rows.sort(
+        key=lambda r: int(r.get("finished_at") or r.get("updated_at") or 0), reverse=True
+    )
+    in_progress = [_resume_item(row) for row in in_progress_rows]
+    if in_progress:
+        chapters: list[dict] = []
+        get_chapters = getattr(repo, "get_audio_chapters", None)
+        if callable(get_chapters):
+            try:
+                chapters = get_chapters(in_progress_rows[0].get("object_id")) or []
+            except Exception:
+                chapters = []
+        in_progress[0] = _resume_item(in_progress_rows[0], chapters)
+    finished = [_resume_item(row) for row in finished_rows]
+    favorites: list[dict] = []
+    list_favorites = getattr(repo, "list_listen_favorites", None)
+    if callable(list_favorites):
+        favorites = [
+            {
+                "object_id": row.get("object_id"),
+                "slug": str(row.get("slug") or row.get("object_id") or ""),
+                "title": row.get("display_name") or "Livre audio",
+                "cover_key": row.get("cover_key") or "",
+                "created_at": int(row.get("created_at") or 0),
+            }
+            for row in list_favorites(user_id)
+        ]
+    return in_progress, finished, favorites
 
 
 def listen_dashboard(repo, *, user_id: str, now: int, tz: str = "Europe/Paris") -> dict[str, Any]:
@@ -110,29 +156,12 @@ def listen_dashboard(repo, *, user_id: str, now: int, tz: str = "Europe/Paris") 
             "listened_seconds": week_seconds,
         },
     }
-    list_progress = getattr(repo, "list_listen_progress", None)
-    if callable(list_progress):
-        in_progress_rows = []
-        for row in list_progress(user_id, 50):
-            pos = float(row.get("position_seconds") or 0)
-            dur = float(row.get("duration_seconds") or 0)
-            if row.get("dismissed_at"):
-                continue
-            if pos <= 0 or is_listen_finished(pos, dur, row.get("finished_at")):
-                continue
-            in_progress_rows.append(row)
-        if in_progress_rows:
-            chapters: list[dict] = []
-            get_chapters = getattr(repo, "get_audio_chapters", None)
-            if callable(get_chapters):
-                try:
-                    chapters = get_chapters(in_progress_rows[0].get("object_id")) or []
-                except Exception:
-                    chapters = []
-            in_progress = [_resume_item(in_progress_rows[0], chapters)]
-            in_progress.extend(_resume_item(row) for row in in_progress_rows[1:])
-            out["resume"] = in_progress[0]
-            out["in_progress"] = in_progress
-            out["in_progress_count"] = len(in_progress_rows)
-            out["in_progress_others"] = in_progress[1:3]
+    in_progress, finished, favorites = _progress_sections(repo, user_id)
+    if in_progress:
+        out["resume"] = in_progress[0]
+        out["in_progress"] = in_progress
+        out["in_progress_count"] = len(in_progress)
+        out["in_progress_others"] = in_progress[1:3]
+    out["finished"] = finished
+    out["favorites"] = favorites
     return out

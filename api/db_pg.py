@@ -346,6 +346,16 @@ class Repository:
         )
         return {r["object_id"]: float(r["position_seconds"]) for r in rows}
 
+    def list_listen_favorites(self, user_id: str, limit: int = 100) -> list:
+        return [dict(r) for r in self._all(
+            "SELECT f.object_id, f.created_at, o.display_name, o.duration_seconds, "
+            "o.public_slug AS slug, o.cover_key "
+            "FROM listen_favorites f JOIN objects o ON o.id = f.object_id "
+            "WHERE f.user_id = %s AND o.published_at IS NOT NULL AND o.status = 'available' "
+            "ORDER BY f.created_at DESC LIMIT %s",
+            (user_id, int(limit)),
+        )]
+
     def list_listen_progress(self, user_id: str, limit: int = 10) -> list:
         return [dict(r) for r in self._all(
             "SELECT p.object_id, p.position_seconds, p.updated_at, p.finished_at, p.dismissed_at, "
@@ -585,6 +595,12 @@ class Repository:
     def undismiss_listen_progress(self, user_id: str, object_id: str) -> None:
         self._run(
             "UPDATE listen_progress SET dismissed_at = NULL WHERE user_id = %s AND object_id = %s",
+            (user_id, object_id),
+        )
+
+    def unfinish_listen_progress(self, user_id: str, object_id: str) -> None:
+        self._run(
+            "UPDATE listen_progress SET finished_at = NULL WHERE user_id = %s AND object_id = %s",
             (user_id, object_id),
         )
 
