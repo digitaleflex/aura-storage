@@ -202,7 +202,7 @@ def category_theme_nav(
 
 
 def carousel_shelf(
-    shelf: dict, *, use_covers: bool = False, all_href: str = "",
+    shelf: dict, *, use_covers: bool = False, all_href: str = "", all_label: str = "Tout voir",
 ) -> str:
     """Horizontal book shelf: uniform jackets, or real covers for curated series."""
     items = list(shelf.get("items") or [])
@@ -215,20 +215,29 @@ def carousel_shelf(
     for item in items:
         title = str(item.get("title") or item.get("display_name") or "Livre")
         author = str(item.get("author") or "").strip()
+        duration = float(item.get("duration_seconds") or 0)
         inner = fallback_cover_inner(title, author)
         if use_covers:
             inner += real_cover_img(item)
-        author_html = f'<span class="carousel-author">{ESC(author)}</span>' if author else ""
+        # #527 H6: the cover already carries the title, so the visible line is
+        # author + duration; the title stays in the link's accessible name.
+        # Real covers keep it visible, since the image does not spell it out.
+        meta = " · ".join(part for part in (
+            author, _duration_text(duration) if duration else "",
+        ) if part)
+        title_html = (f'<span class="carousel-title">{ESC(title)}</span>'
+                      if use_covers else '')
+        meta_html = f'<span class="carousel-meta">{ESC(meta)}</span>' if meta else ""
         cards.append(
-            f'<li><a class="carousel-card" href="/livre/{ESC(item.get("id") or "")}">'
+            f'<li><a class="carousel-card" href="/livre/{ESC(item.get("id") or "")}" '
+            f'aria-label="{ESC(title)}{f" de {author}" if author else ""}">'
             f'<span class="carousel-cover" style="--cover-h:{cover_hue(title)}">{inner}</span>'
-            f'<span class="carousel-title">{ESC(title)}</span>'
-            f'{author_html}'
+            f'{title_html}{meta_html}'
             '</a></li>'
         )
     heading_id = f"{track_id}-title"
     all_link = (
-        f'<a class="carousel-all" href="{ESC(all_href)}">Tout voir</a>'
+        f'<a class="carousel-all" href="{ESC(all_href)}">{ESC(all_label)}</a>'
         if all_href else ""
     )
     return "".join([
@@ -251,7 +260,11 @@ def carousel_shelf(
 
 
 def carousel_shelves(items: list[dict], *, limit: int = 4) -> str:
-    """Series carousels first (real covers), then category carousels (uniform)."""
+    """Series carousels first (real covers), then category carousels (uniform).
+
+    Kept for the library and anonymous landing pages; the home page uses
+    ``home_shelves`` with its own order and deduplication (#527).
+    """
     series = public_series.group_series(items, limit=limit)
     categories = public_series.group_categories(items, limit=limit)
     parts = []
@@ -260,13 +273,107 @@ def carousel_shelves(items: list[dict], *, limit: int = 4) -> str:
         short = sorted(short, key=lambda i: float(i.get("duration_seconds") or 0))[:12]
         parts.append(carousel_shelf({
             "key": "duree:rapide", "label": "Écoutes rapides", "slug": "rapide", "items": short,
-        }, all_href="/?duree_max=30"))
+        }, all_href="/bibliotheque?duree_max=30"))
     for shelf in series:
         parts.append(carousel_shelf(shelf, use_covers=True))
     for shelf in categories:
         parts.append(carousel_shelf(
             shelf,
-            all_href="/?" + urlencode({"categorie": shelf["slug"]}),
+            all_href="/bibliotheque?" + urlencode({"categorie": shelf["slug"]}),
+        ))
+    return "".join(parts)
+
+
+def _take_unique(seen: set, candidates, limit: int = 12) -> list:
+    """Deduplicate by id across the home sections, in page order (#527 H6)."""
+    out = []
+    for item in candidates:
+        oid = str(item.get("id") or "")
+        if not oid or oid in seen:
+            continue
+        seen.add(oid)
+        out.append(item)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _authors_row(items: list[dict]) -> str:
+    counts: dict[str, int] = {}
+    for item in items:
+        author = str(item.get("author") or "").strip()
+        if author:
+            counts[author] = counts.get(author, 0) + 1
+    if not counts:
+        return ""
+    ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0].lower()))[:12]
+    chips = "".join(
+        f'<li><a class="author-chip" href="/bibliotheque?{urlencode({"auteur": author})}">'
+        f'<span class="author-badge" style="--cover-h:{cover_hue(author)}" aria-hidden="true">'
+        f'{ESC("".join(part[:1].upper() for part in author.split()[:2]))}</span>'
+        f'<span class="author-name">{ESC(author)}</span>'
+        f'<span class="author-count">{count} titre{"s" if count > 1 else ""}</span></a></li>'
+        for author, count in ranked
+    )
+    return ('<section class="authors-row" aria-labelledby="authors-title">'
+            '<div class="carousel-head"><h2 id="authors-title">Auteurs</h2></div>'
+            f'<ul class="authors-track">{chips}</ul></section>')
+
+
+def home_shelves(
+    items: list[dict], *, principal: dict | None, top_ids: list | None = None,
+    recommend_fn=None,
+) -> str:
+    """Personal and editorial rows of the home page (#527 H2-H4), 12 max each.
+
+    A book appears once across the rows; a row with fewer than 4 books is hidden.
+    """
+    seen: set = set()
+    parts = []
+    if principal:
+        first = _take_unique(seen, (recommend_fn or recommend)(items))
+        first_label = "Pour vous"
+    else:
+        by_id = {str(item.get("id")): item for item in items}
+        first = _take_unique(seen, (by_id[oid] for oid in (top_ids or []) if oid in by_id))
+        first_label = "Les plus écoutés"
+    if len(first) >= 4:
+        parts.append(carousel_shelf(
+            {"slug": "pour-vous", "label": first_label, "items": first},
+            all_href="/bibliotheque",
+        ))
+    newest = _take_unique(seen, sorted(
+        items, key=lambda item: int(item.get("created_at") or 0), reverse=True,
+    ))
+    if len(newest) >= 4:
+        parts.append(carousel_shelf(
+            {"slug": "nouveautes", "label": "Nouveautés", "items": newest},
+            all_href="/bibliotheque?" + urlencode({"tri": "recent"}),
+        ))
+    counts: dict[str, int] = {}
+    for item in items:
+        for category in public_facets.item_facets(item)["categories"]:
+            counts[category] = counts.get(category, 0) + 1
+    for shelf in public_series.group_categories(items, limit=3):
+        shelf_items = _take_unique(seen, shelf["items"])
+        if len(shelf_items) < 4:
+            continue
+        count = counts.get(shelf["slug"], len(shelf_items))
+        parts.append(carousel_shelf(
+            {**shelf, "items": shelf_items},
+            all_href="/bibliotheque?" + urlencode({"categorie": shelf["slug"]}),
+            all_label=f"{count} titres · Tout voir",
+        ))
+    parts.append(_authors_row(items))
+    short = sorted(
+        (item for item in items if 0 < float(item.get("duration_seconds") or 0) <= 30 * 60),
+        key=lambda item: float(item.get("duration_seconds") or 0),
+    )
+    short = _take_unique(seen, short)
+    if len(short) >= 4:
+        parts.append(carousel_shelf(
+            {"slug": "rapide", "label": "Écoutes rapides", "items": short},
+            all_href="/bibliotheque?" + urlencode({"duree_max": "30"}),
         ))
     return "".join(parts)
 
@@ -302,7 +409,7 @@ def site_header(active: str = "", principal: dict | None = None) -> str:
         _BRAND, '<span class="word">aura</span></a>',
         f'<nav class="site-nav" aria-label="Navigation principale">{nav}</nav>',
         '<div class="head-end">',
-        '<a class="head-icon" href="/#recherche" aria-label="Rechercher">', _nav_icon("recherche"), '</a>',
+        '<a class="head-icon" href="/bibliotheque#recherche" aria-label="Rechercher">', _nav_icon("recherche"), '</a>',
         favorites,
         avatar,
         '</div></header>',
@@ -330,6 +437,7 @@ def mobile_nav(active: str = "Accueil", principal: dict | None = None) -> str:
 
 def search_section(
     query: str = "", hidden_fields: str = "", result_count: int | None = None,
+    base_path: str = "/",
 ) -> str:
     """Search block shared by the anonymous landing page and the catalogue.
 
@@ -347,7 +455,7 @@ def search_section(
         # lecteurs d'écran. Il reste masqué sur desktop, où le hero porte le h1.
         heading = '<h1 class="search-heading">Résultats de recherche</h1>'
         clear = (
-            '<a class="search-clear" href="/" aria-label="Effacer la recherche" '
+            f'<a class="search-clear" href="{ESC(base_path)}" aria-label="Effacer la recherche" '
             'title="Effacer la recherche"><span aria-hidden="true">×</span></a>'
         )
         count = (
@@ -357,12 +465,12 @@ def search_section(
         current = (
             '<p class="search-current" role="status">Résultats pour '
             f'<strong>« {ESC(query)} »</strong>{count} '
-            '<a class="search-current-clear" href="/">Effacer</a></p>'
+            f'<a class="search-current-clear" href="{ESC(base_path)}">Effacer</a></p>'
         )
     return "".join([
         '<section class="search-section" id="recherche" aria-label="Recherche principale">',
         heading,
-        '<form class="search-form" method="get" action="/" role="search" '
+        f'<form class="search-form" method="get" action="{ESC(base_path)}" role="search" '
         'data-suggest-url="/api/public/search/suggest" autocomplete="off">',
         _nav_icon("recherche").replace('<svg ', '<svg class="search-icon" '),
         f'<input type="search" name="q" value="{ESC(query)}" enterkeyhint="search" '
@@ -382,8 +490,8 @@ def search_section(
         '<div class="search-suggestions-body" id="search-suggestions-body"></div>',
         '</div>',
         '<div class="search-suggest"><span>En ce moment :</span>',
-        '<a href="/?categorie=litterature&amp;duree_max=240">Romans courts</a>',
-        '<a href="/?duree_max=60">Moins d’une heure</a>',
+        f'<a href="{ESC(base_path)}?categorie=litterature&amp;duree_max=240">Romans courts</a>',
+        f'<a href="{ESC(base_path)}?duree_max=60">Moins d’une heure</a>',
         '<a href="/?tri=recent">Nouveautés</a></div>',
         current,
         '</section>',
@@ -436,6 +544,17 @@ _REASON_LABELS = {
 
 def _title(title: str) -> str:
     return f'<title>{ESC(title)}</title>'
+
+
+def _share_card_meta(base_url: str) -> list[tuple[str, str, str]]:
+    """Default share image (1200x630, « Nuit & Aurore »)."""
+    image_url = base_url + asset_url("og-card.png")
+    return [
+        ("property", "og:image", image_url),
+        ("property", "og:image:width", "1200"), ("property", "og:image:height", "630"),
+        ("property", "og:image:alt", "AURA — Des histoires qui vous suivent."),
+        ("name", "twitter:image", image_url),
+    ]
 
 
 def _head(title: str) -> str:
@@ -1019,7 +1138,7 @@ def _playlists_html(groups: list, csrf: str) -> str:
             parts.append('<p class="fine">Liste vide.</p>')
         parts.append(
             f'<div class="playlist-actions">'
-            f'<a class="inline-link" href="/?liste={pid}">Tout écouter dans l’ordre</a>'
+            f'<a class="inline-link" href="/bibliotheque?liste={pid}">Tout écouter dans l’ordre</a>'
             f'<form method="post" action="/api/public/playlists/{pid}/rename">'
             f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
             f'<input name="name" value="{ESC(name)}" maxlength="80" aria-label="Nouveau nom de la liste">'
@@ -1544,6 +1663,299 @@ def catalog_filter_fields(
     return "".join(parts)
 
 
+def _player_markup(csrf: str, offline_button: str) -> list:
+    """Player bar, dialogs, panels and hidden data shared by the pages."""
+    return [
+    '<audio id="player" preload="metadata" x-webkit-airplay="allow"></audio>',
+    f'<section class="player-bar" id="player-bar" data-csrf="{ESC(csrf)}" hidden aria-label="Lecteur audio">',
+    '<div class="player-now">',
+    '<button type="button" class="player-now-btn" id="player-now-button" aria-label="Ouvrir le lecteur">',
+    '<div class="player-cover" id="player-cover" aria-hidden="true"></div>',
+    '<div class="now-text">',
+    '<p class="now-title" id="now-title" aria-live="polite"></p>',
+    '<p class="now-author" id="now-author"></p>',
+    '<p class="now-author" id="now-chapter"></p>',
+    '</div></button></div>',
+    '<div class="player-center">',
+    '<div class="transport" role="group" aria-label="Commandes de lecture">',
+    f'<button type="button" class="icon-button skip" id="prev" aria-label="Titre précédent" title="Titre précédent">{_player_icon("prev")}</button>',
+    f'<button type="button" class="icon-button skip" id="prev-chapter" aria-label="Chapitre précédent" title="Chapitre précédent">{_nav_icon("chevron-left")}</button>',
+    '<button type="button" class="icon-button skip" id="back15" aria-label="Reculer de 15 secondes" title="Reculer de 15 secondes"><span aria-hidden="true">−15s</span></button>',
+    f'<button type="button" class="icon-button main" id="play-toggle" aria-label="Lire" title="Lecture / pause">{_player_icon("play")}</button>',
+    '<button type="button" class="icon-button skip" id="fwd15" aria-label="Avancer de 15 secondes" title="Avancer de 15 secondes"><span aria-hidden="true">+15s</span></button>',
+    f'<button type="button" class="icon-button skip" id="next-chapter" aria-label="Chapitre suivant" title="Chapitre suivant">{_nav_icon("chevron-right")}</button>',
+    f'<button type="button" class="icon-button skip" id="next" aria-label="Titre suivant" title="Titre suivant">{_player_icon("next")}</button>',
+    '</div>',
+    '<div class="seek-row">',
+    '<span class="time start" id="time-now">0:00</span>',
+    '<input class="seek" id="seek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Position dans le livre" aria-valuetext="0:00">',
+    '<button type="button" class="time end time-toggle" id="time-total" aria-label="Afficher le temps restant" title="Afficher le temps restant">0:00</button>',
+    '</div></div>',
+    '<div class="player-actions" aria-label="Options de lecture">',
+    '<div class="control-group"><label for="speed">Vitesse</label>',
+    '<select id="speed" aria-label="Vitesse de lecture">',
+    '<option value="0.5">0,5×</option><option value="0.75">0,75×</option>',
+    '<option value="1" selected>1×</option><option value="1.25">1,25×</option>',
+    '<option value="1.5">1,5×</option><option value="1.75">1,75×</option>',
+    '<option value="2">2×</option><option value="2.5">2,5×</option>',
+    '<option value="3">3×</option></select></div>',
+    '<div class="control-group"><label for="sleep">Sommeil</label>',
+    '<select id="sleep" aria-label="Minuteur de sommeil">',
+    '<option value="0">Aucun</option><option value="5">5 min</option>',
+    '<option value="10">10 min</option><option value="15">15 min</option>',
+    '<option value="30">30 min</option><option value="45">45 min</option>',
+    '<option value="60">60 min</option><option value="chapter">Fin du chapitre</option>',
+    '<option value="custom">Personnalisé…</option></select></div>',
+    '<div class="control-group"><label for="volume">Volume</label>',
+    '<input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume" aria-valuetext="100 %"></div>',
+    '<div class="utility-buttons" role="group" aria-label="Panneaux et affichage">',
+    '<button type="button" class="pill-button icon-button" id="chapters-toggle" aria-label="Chapitres" aria-controls="chapters-panel" aria-expanded="false" title="Chapitres">Chapitres</button>',
+    '<button type="button" class="pill-button icon-button" id="queue-toggle" aria-label="File d’attente" aria-controls="queue-panel" aria-expanded="false" title="File d’attente">File d’attente</button>',
+    '<button type="button" class="pill-button icon-button" id="fullscreen" aria-label="Agrandir le lecteur" aria-pressed="false" title="Agrandir le lecteur">Agrandir</button>',
+    offline_button,
+    '<button type="button" class="pill-button icon-button" id="close" aria-label="Fermer le lecteur" title="Fermer ou arrêter">Fermer</button>',
+    '</div></div>',
+    '<p class="player-status" id="player-status" role="status" aria-live="polite"></p>',
+    '</section>',
+    # Native dialogs give focus trapping and Escape for free: no more
+    # window.prompt() in the sleep timer or the bookmark note (issue #297).
+    '<dialog id="sleep-dialog" aria-labelledby="sleep-dialog-title">',
+    '<form method="dialog">',
+    '<h3 id="sleep-dialog-title">Minuteur personnalisé</h3>',
+    '<label for="sleep-minutes">Durée en minutes</label>',
+    '<input id="sleep-minutes" type="number" min="1" max="600" value="20" inputmode="numeric">',
+    '<div class="dialog-actions">',
+    '<button type="submit" value="cancel">Annuler</button>',
+    '<button type="submit" value="confirm" class="primary-button">Démarrer</button>',
+    '</div></form></dialog>',
+    '<dialog id="note-dialog" aria-labelledby="note-dialog-title">',
+    '<form method="dialog">',
+    '<h3 id="note-dialog-title">Note du marque-page</h3>',
+    '<label for="note-text">Note (facultatif)</label>',
+    '<textarea id="note-text" maxlength="200" rows="3"></textarea>',
+    '<div class="dialog-actions">',
+    '<button type="submit" value="cancel">Annuler</button>',
+    '<button type="submit" value="confirm" class="primary-button">Enregistrer</button>',
+    '</div></form></dialog>',
+    '<dialog id="playlist-dialog" aria-labelledby="playlist-dialog-title">',
+    '<div class="playlist-dialog-head">',
+    '<h3 id="playlist-dialog-title">Ajouter à une liste</h3>',
+    f'<button type="button" class="icon-button panel-close" id="playlist-dialog-close" aria-label="Fermer">{_player_icon("close")}</button>',
+    '</div>',
+    '<p class="track-author" id="playlist-dialog-book"></p>',
+    '<div id="playlist-dialog-status" class="playlist-dialog-status" role="status" aria-live="polite"></div>',
+    '<div id="playlist-dialog-list" class="playlist-dialog-list" aria-label="Listes de lecture"></div>',
+    '<form id="playlist-create-form" class="playlist-create-form">',
+    '<label for="playlist-create-name">Nouvelle liste</label>',
+    '<div class="email-row">',
+    '<input id="playlist-create-name" name="name" type="text" maxlength="80" required autocomplete="off" placeholder="Nom de la liste">',
+    '<button type="submit" class="primary-button">Créer</button>',
+    '</div></form></dialog>',
+    '<aside class="queue-panel" id="queue-panel" hidden aria-label="File d\'attente">',
+    '<div class="queue-panel-head"><h3>Dans la file</h3>'
+    f'<button type="button" class="icon-button panel-close" data-close-panel="queue-panel" aria-label="Fermer la file" title="Fermer">{_player_icon("close")}</button></div>'
+    '<div id="queue-list" class="panel-list"></div></aside>',
+    '<aside class="queue-panel" id="chapters-panel" hidden aria-label="Chapitres">',
+    '<div class="queue-panel-head"><h3>Chapitres</h3>'
+    f'<button type="button" class="icon-button panel-close" data-close-panel="chapters-panel" aria-label="Fermer les chapitres" title="Fermer">{_player_icon("close")}</button></div>'
+    '<div id="chapters-list" class="panel-list"></div>'
+    '<div class="bookmarks" id="bookmarks"><div class="bookmarks-head"><h4>Marque-pages</h4>'
+    '<button type="button" class="pill-button" id="bookmark-add" disabled>+ Ici</button></div>'
+    '<div id="bookmarks-list" class="panel-list"></div></div></aside>',
+    '<p class="sync-prompt" id="sync-prompt" role="status" hidden>'
+    '<span id="sync-text"></span> <button type="button" class="text-button" id="sync-go">Reprendre</button></p>',
+    ]
+
+
+def _home_resume_card(resume: dict, item: dict, track_index: int, others: int) -> str:
+    """[H1] Resume first: chapter, remaining time, progress, continue (#527)."""
+    title = str(item.get("title") or item.get("display_name") or "Livre")
+    author = str(item.get("author") or "").strip()
+    position = int(resume.get("position_seconds") or 0)
+    percent = int(resume.get("percent") or 0)
+    remaining = int(resume.get("remaining_seconds") or 0)
+    chapter = resume.get("chapter") or {}
+    meta = []
+    if chapter:
+        meta.append(
+            f"Chapitre {int(chapter.get('index') or 0)} sur {int(chapter.get('count') or 0)}"
+            f" · {chapter.get('title') or ''}".rstrip(" ·")
+        )
+    if remaining:
+        meta.append(f"encore {_duration_text(remaining)}")
+    meta.append(f"arrêté à {_clock_text(position)}")
+    others_link = (
+        f'<a class="inline-link resume-others-link" href="/profil">'
+        f'{others} autre{"s" if others > 1 else ""} livre{"s" if others > 1 else ""} en cours</a>'
+        if others > 0 else ""
+    )
+    return "".join([
+        '<section class="resume-card home-resume" id="resume-card" aria-label="Reprendre l’écoute">',
+        f'<div class="resume-cover" style="--cover-h:{cover_hue(title)}">'
+        f'{fallback_cover_inner(title, author)}{real_cover_img(item)}</div>',
+        '<div class="resume-copy"><p class="eyebrow">Reprendre l’écoute</p>',
+        f'<h1 class="resume-title">{ESC(title)}</h1>',
+        f'<p>{ESC(author)}</p>' if author else '',
+        f'<p class="resume-meta">{ESC(" · ".join(meta))}</p>',
+        f'<div class="resume-progress" role="progressbar" aria-label="Progression" '
+        f'aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percent}"><i style="width:{percent}%"></i></div>',
+        '</div><div class="resume-actions">',
+        f'<button type="button" class="primary-button" id="resume-continue" data-track-index="{track_index}">Continuer</button>',
+        others_link,
+        '</div></section>',
+    ])
+
+
+def _home_welcome(first_id: str, principal: dict | None = None, with_email: bool = False) -> str:
+    """[H1] Compact hook for a visitor or a listener with nothing in progress."""
+    if principal is None:
+        action = ('<a class="google-button" href="/api/public/auth/google">'
+                  + _GOOGLE + '<span>Continuer avec Google</span></a>')
+    else:
+        start = f"/livre/{ESC(first_id)}" if first_id else "/bibliotheque"
+        action = f'<a class="primary-button" href="{start}">Commencer à écouter</a>'
+    return "".join([
+        '<div class="home-welcome">',
+        '<p class="eyebrow">La bibliothèque audio</p>',
+        '<h1>Des histoires<br>qui vous <em>suivent</em>.</h1>',
+        '<p class="lede">Un extrait pour découvrir, un compte pour tout écouter '
+        'et reprendre exactement là où vous vous êtes arrêté.</p>',
+        f'<div class="hero-actions">{action}',
+        '<a class="secondary-link" href="/bibliotheque">Parcourir la bibliothèque</a></div>',
+        email_form() if (with_email and principal is None) else '',
+        '</div>',
+    ])
+
+
+def _home_book_of_month(item: dict | None, track_index: int) -> str:
+    if not item:
+        return ""
+    title = str(item.get("title") or item.get("display_name") or "Livre")
+    author = str(item.get("author") or "").strip()
+    duration = float(item.get("duration_seconds") or 0)
+    meta = " · ".join(part for part in (author, _duration_text(duration) if duration else "") if part)
+    return "".join([
+        '<aside class="home-book-month" aria-labelledby="book-month-title">',
+        '<p class="eyebrow">Livre du mois</p>',
+        f'<a class="bom-cover" href="/livre/{ESC(item.get("id") or "")}" '
+        f'style="--cover-h:{cover_hue(title)}" tabindex="-1" aria-hidden="true">'
+        f'{fallback_cover_inner(title, author)}{real_cover_img(item)}</a>',
+        f'<h2 id="book-month-title"><a href="/livre/{ESC(item.get("id") or "")}">{ESC(title)}</a></h2>',
+        f'<p class="fine">{ESC(meta)}</p>' if meta else '',
+        '</aside>',
+    ])
+
+
+def home_page(
+    principal: dict | None,
+    collections: list[dict],
+    *,
+    resume: dict | None = None,
+    book_of_month_id: str = "",
+    top_ids: list | None = None,
+    recommend_fn=None,
+    premium: bool = False,
+    launch_id: str = "",
+    with_email: bool = False,
+    base_url: str = "",
+) -> str:
+    """Home page (#527): resume first, 8 sections max, no grid or pagination."""
+    items = [item for col in collections for item in col.get("items", [])]
+    by_id = {str(item.get("id")): item for item in items}
+    resume_item = by_id.get(str((resume or {}).get("object_id") or ""))
+    book_of_month = by_id.get(str(book_of_month_id or ""))
+    launch_item = by_id.get(str(launch_id or ""))
+    track_items: list[dict] = []
+    for item in (resume_item, book_of_month, launch_item):
+        if item and all(str(item.get("id")) != str(other.get("id")) for other in track_items):
+            track_items.append(item)
+    track_index = {str(item.get("id")): index for index, item in enumerate(track_items)}
+    csrf = str((principal or {}).get("csrf") or "")
+    offline_button = (
+        '<button type="button" class="pill-button icon-button" id="offline-toggle" '
+        'aria-pressed="false" title="Télécharger ce livre pour l’écouter sans connexion" '
+        'disabled>Télécharger</button>'
+        if premium else
+        '<span class="premium-hint" title="Réservé aux comptes premium">Premium</span>'
+    )
+    head_main = (
+        _home_resume_card(resume or {}, resume_item, track_index[str(resume_item.get("id"))],
+                          max(0, int((resume or {}).get("others_count") or 0)))
+        if resume_item else
+        _home_welcome(str(items[0].get("id")) if items else "", principal, with_email)
+    )
+    sources = ""
+    if track_items:
+        sources = '<ul class="player-source" hidden>' + "".join(
+            _track_html(item) for item in track_items
+        ) + '</ul>'
+    chapters = {
+        str(item.get("id")): (item.get("chapters") or []) for item in track_items
+    }
+    chapters_json = json.dumps(chapters, ensure_ascii=False).replace("<", "\\u003c")
+    categories: dict[str, int] = {}
+    for item in items:
+        for category in public_facets.item_facets(item)["categories"]:
+            categories[category] = categories.get(category, 0) + 1
+    top_categories = sorted(categories.items(), key=lambda pair: (-pair[1], pair[0]))[:5]
+    explore = "".join([
+        '<section class="explore-all" id="tous" aria-labelledby="explore-title">',
+        '<h2 id="explore-title">Explorer toute la bibliothèque</h2>',
+        f'<p>{len(items)} titre{"s" if len(items) != 1 else ""}'
+        + (f' · {", ".join(ESC(public_facets.facet_label("category", slug)) for slug, _ in top_categories)}' if top_categories else '')
+        + '</p>',
+        '<a class="primary-button" href="/bibliotheque">Ouvrir la bibliothèque</a>',
+        '</section>',
+    ])
+    description = (
+        "Votre bibliothèque audio : reprenez votre écoute, découvrez les nouveautés "
+        "et explorez le catalogue."
+    )
+    meta = [
+        ("property", "og:type", "website"),
+        ("property", "og:site_name", "AURA"),
+        ("property", "og:title", "AURA — Accueil"),
+        ("property", "og:description", description),
+        ("property", "og:locale", "fr_FR"),
+        ("name", "twitter:card", "summary_large_image"),
+    ]
+    canonical = ""
+    if base_url:
+        meta.append(("property", "og:url", base_url + "/"))
+        meta += _share_card_meta(base_url)
+        canonical = f'<link rel="canonical" href="{ESC(base_url)}/">'
+    return "".join([
+        page_head("AURA — Accueil", description, meta),
+        canonical,
+        '</head><body>', _SKIP_LINK,
+        site_header("Accueil", principal),
+        '<main class="library home" id="main">',
+        '<section class="home-hero" aria-label="En un coup d’œil">',
+        head_main,
+        _home_book_of_month(book_of_month, track_index.get(str(book_of_month.get("id")), 0) if book_of_month else 0),
+        '</section>',
+        home_shelves(items, principal=principal, top_ids=top_ids, recommend_fn=recommend_fn),
+        explore,
+        sources,
+        ('<script type="application/json" id="chapters-data">' + chapters_json + '</script>'
+         if track_items else ''),
+        *(_player_markup(csrf, offline_button) if track_items else []),
+        '<script defer src="' + asset_url("carousel.js") + '"></script>',
+        ('<script src="' + asset_url("player.js") + '"></script>'
+         if track_items else ''),
+        '<script src="' + asset_url("favorites.js") + '"></script>',
+        '<script src="' + asset_url("playlists.js") + '"></script>',
+        ('<script src="' + asset_url("offline.js") + '"></script>'
+         if track_items else ''),
+        ('<script src="' + asset_url("bookmarks.js") + '"></script>'
+         if track_items else ''),
+        mobile_nav("Accueil", principal),
+        '</main>',
+        site_footer(principal),
+        '</body></html>',
+    ])
+
+
 def catalog_page(
     principal: dict,
     collections: list[dict],
@@ -1696,6 +2108,7 @@ def catalog_page(
                 "tri": sort,
             }),
             result_count=len(all_items),
+            base_path=base_path,
         ),
         facet_nav,
     ]
@@ -1903,108 +2316,7 @@ def catalog_page(
     )
 
     parts.extend([
-        '<audio id="player" preload="metadata" x-webkit-airplay="allow"></audio>',
-        f'<section class="player-bar" id="player-bar" data-csrf="{ESC(csrf)}" hidden aria-label="Lecteur audio">',
-        '<div class="player-now">',
-        '<button type="button" class="player-now-btn" id="player-now-button" aria-label="Ouvrir le lecteur">',
-        '<div class="player-cover" id="player-cover" aria-hidden="true"></div>',
-        '<div class="now-text">',
-        '<p class="now-title" id="now-title" aria-live="polite"></p>',
-        '<p class="now-author" id="now-author"></p>',
-        '<p class="now-author" id="now-chapter"></p>',
-        '</div></button></div>',
-
-        '<div class="player-center">',
-        '<div class="transport" role="group" aria-label="Commandes de lecture">',
-        f'<button type="button" class="icon-button skip" id="prev" aria-label="Titre précédent" title="Titre précédent">{_player_icon("prev")}</button>',
-        f'<button type="button" class="icon-button skip" id="prev-chapter" aria-label="Chapitre précédent" title="Chapitre précédent">{_nav_icon("chevron-left")}</button>',
-        '<button type="button" class="icon-button skip" id="back15" aria-label="Reculer de 15 secondes" title="Reculer de 15 secondes"><span aria-hidden="true">−15s</span></button>',
-        f'<button type="button" class="icon-button main" id="play-toggle" aria-label="Lire" title="Lecture / pause">{_player_icon("play")}</button>',
-        '<button type="button" class="icon-button skip" id="fwd15" aria-label="Avancer de 15 secondes" title="Avancer de 15 secondes"><span aria-hidden="true">+15s</span></button>',
-        f'<button type="button" class="icon-button skip" id="next-chapter" aria-label="Chapitre suivant" title="Chapitre suivant">{_nav_icon("chevron-right")}</button>',
-        f'<button type="button" class="icon-button skip" id="next" aria-label="Titre suivant" title="Titre suivant">{_player_icon("next")}</button>',
-        '</div>',
-        '<div class="seek-row">',
-        '<span class="time start" id="time-now">0:00</span>',
-        '<input class="seek" id="seek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Position dans le livre" aria-valuetext="0:00">',
-        '<button type="button" class="time end time-toggle" id="time-total" aria-label="Afficher le temps restant" title="Afficher le temps restant">0:00</button>',
-        '</div></div>',
-
-        '<div class="player-actions" aria-label="Options de lecture">',
-        '<div class="control-group"><label for="speed">Vitesse</label>',
-        '<select id="speed" aria-label="Vitesse de lecture">',
-        '<option value="0.5">0,5×</option><option value="0.75">0,75×</option>',
-        '<option value="1" selected>1×</option><option value="1.25">1,25×</option>',
-        '<option value="1.5">1,5×</option><option value="1.75">1,75×</option>',
-        '<option value="2">2×</option><option value="2.5">2,5×</option>',
-        '<option value="3">3×</option></select></div>',
-        '<div class="control-group"><label for="sleep">Sommeil</label>',
-        '<select id="sleep" aria-label="Minuteur de sommeil">',
-        '<option value="0">Aucun</option><option value="5">5 min</option>',
-        '<option value="10">10 min</option><option value="15">15 min</option>',
-        '<option value="30">30 min</option><option value="45">45 min</option>',
-        '<option value="60">60 min</option><option value="chapter">Fin du chapitre</option>',
-        '<option value="custom">Personnalisé…</option></select></div>',
-        '<div class="control-group"><label for="volume">Volume</label>',
-        '<input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume" aria-valuetext="100 %"></div>',
-        '<div class="utility-buttons" role="group" aria-label="Panneaux et affichage">',
-        '<button type="button" class="pill-button icon-button" id="chapters-toggle" aria-label="Chapitres" aria-controls="chapters-panel" aria-expanded="false" title="Chapitres">Chapitres</button>',
-        '<button type="button" class="pill-button icon-button" id="queue-toggle" aria-label="File d’attente" aria-controls="queue-panel" aria-expanded="false" title="File d’attente">File d’attente</button>',
-        '<button type="button" class="pill-button icon-button" id="fullscreen" aria-label="Agrandir le lecteur" aria-pressed="false" title="Agrandir le lecteur">Agrandir</button>',
-        offline_button,
-        '<button type="button" class="pill-button icon-button" id="close" aria-label="Fermer le lecteur" title="Fermer ou arrêter">Fermer</button>',
-        '</div></div>',
-        '<p class="player-status" id="player-status" role="status" aria-live="polite"></p>',
-        '</section>',
-        # Native dialogs give focus trapping and Escape for free: no more
-        # window.prompt() in the sleep timer or the bookmark note (issue #297).
-        '<dialog id="sleep-dialog" aria-labelledby="sleep-dialog-title">',
-        '<form method="dialog">',
-        '<h3 id="sleep-dialog-title">Minuteur personnalisé</h3>',
-        '<label for="sleep-minutes">Durée en minutes</label>',
-        '<input id="sleep-minutes" type="number" min="1" max="600" value="20" inputmode="numeric">',
-        '<div class="dialog-actions">',
-        '<button type="submit" value="cancel">Annuler</button>',
-        '<button type="submit" value="confirm" class="primary-button">Démarrer</button>',
-        '</div></form></dialog>',
-        '<dialog id="note-dialog" aria-labelledby="note-dialog-title">',
-        '<form method="dialog">',
-        '<h3 id="note-dialog-title">Note du marque-page</h3>',
-        '<label for="note-text">Note (facultatif)</label>',
-        '<textarea id="note-text" maxlength="200" rows="3"></textarea>',
-        '<div class="dialog-actions">',
-        '<button type="submit" value="cancel">Annuler</button>',
-        '<button type="submit" value="confirm" class="primary-button">Enregistrer</button>',
-        '</div></form></dialog>',
-        '<dialog id="playlist-dialog" aria-labelledby="playlist-dialog-title">',
-        '<div class="playlist-dialog-head">',
-        '<h3 id="playlist-dialog-title">Ajouter à une liste</h3>',
-        f'<button type="button" class="icon-button panel-close" id="playlist-dialog-close" aria-label="Fermer">{_player_icon("close")}</button>',
-        '</div>',
-        '<p class="track-author" id="playlist-dialog-book"></p>',
-        '<div id="playlist-dialog-status" class="playlist-dialog-status" role="status" aria-live="polite"></div>',
-        '<div id="playlist-dialog-list" class="playlist-dialog-list" aria-label="Listes de lecture"></div>',
-        '<form id="playlist-create-form" class="playlist-create-form">',
-        '<label for="playlist-create-name">Nouvelle liste</label>',
-        '<div class="email-row">',
-        '<input id="playlist-create-name" name="name" type="text" maxlength="80" required autocomplete="off" placeholder="Nom de la liste">',
-        '<button type="submit" class="primary-button">Créer</button>',
-        '</div></form></dialog>',
-
-        '<aside class="queue-panel" id="queue-panel" hidden aria-label="File d\'attente">',
-        '<div class="queue-panel-head"><h3>Dans la file</h3>'
-        f'<button type="button" class="icon-button panel-close" data-close-panel="queue-panel" aria-label="Fermer la file" title="Fermer">{_player_icon("close")}</button></div>'
-        '<div id="queue-list" class="panel-list"></div></aside>',
-        '<aside class="queue-panel" id="chapters-panel" hidden aria-label="Chapitres">',
-        '<div class="queue-panel-head"><h3>Chapitres</h3>'
-        f'<button type="button" class="icon-button panel-close" data-close-panel="chapters-panel" aria-label="Fermer les chapitres" title="Fermer">{_player_icon("close")}</button></div>'
-        '<div id="chapters-list" class="panel-list"></div>'
-        '<div class="bookmarks" id="bookmarks"><div class="bookmarks-head"><h4>Marque-pages</h4>'
-        '<button type="button" class="pill-button" id="bookmark-add" disabled>+ Ici</button></div>'
-        '<div id="bookmarks-list" class="panel-list"></div></div></aside>',
-        '<p class="sync-prompt" id="sync-prompt" role="status" hidden>'
-        '<span id="sync-text"></span> <button type="button" class="text-button" id="sync-go">Reprendre</button></p>',
-
+        *_player_markup(csrf, offline_button),
         '<script defer src="' + asset_url("carousel.js") + '"></script>',
         '<script src="' + asset_url("player.js") + '"></script>',
         '<script src="' + asset_url("shelf.js") + '"></script>',

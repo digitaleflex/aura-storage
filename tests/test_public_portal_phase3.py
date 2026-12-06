@@ -223,7 +223,7 @@ def test_catalog_playlist_dialog_and_idempotent_add():
     client, headers, _ = _public_client()
     oid, _ = _seed_published_books()
 
-    catalog = client.get("/", headers=headers)
+    catalog = client.get("/bibliotheque", headers=headers)
     assert catalog.status_code == 200, catalog.text[:300]
     assert f'data-add-playlist="{oid}"' in catalog.text
     assert 'id="playlist-dialog"' in catalog.text

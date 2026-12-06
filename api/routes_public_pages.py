@@ -109,20 +109,88 @@ def public_cover(oid: str, request: Request):
 
 
 
+_CATALOG_PARAMS = (
+    "q", "auteur", "tri", "vue", "page", "collection", "categorie", "theme",
+    "langue", "format", "duree_min", "duree_max",
+)
+
+
 @router.get("/", response_class=HTMLResponse)
 def public_portal(request: Request):
-    """Catalogue page with a single audio player, served on the public host.
+    """Home page (#527): resume first, editorial shelves, then the library.
 
-    Anonymous visitors get a sign-in page instead of a JSON 401: the portal is
-    the browser entry point, while /api/public/* stays strictly authenticated.
+    Old catalogue URLs keep working: any catalogue parameter redirects to
+    /bibliotheque with the same query string.
     """
-    return _render_catalog(request, base_path="/")
+    if any(key in request.query_params for key in _CATALOG_PARAMS):
+        query = str(request.query_params)
+        return RedirectResponse(f"/bibliotheque?{query}" if query else "/bibliotheque",
+                                status_code=301)
+    return _render_home(request)
 
 
 @router.get("/bibliotheque", response_class=HTMLResponse)
 def public_library_page(request: Request):
     """Full catalogue: search, filters, sort, views and pagination (#527)."""
     return _render_catalog(request, base_path="/bibliotheque")
+
+
+def _render_home(request: Request):
+    """Personal or visitor home page, served on the public host."""
+    if not main._public_host_ok(request):
+        raise HTTPException(status_code=404, detail="not found")
+    try:
+        principal = main.authenticate_public(request)
+    except HTTPException:
+        principal = None
+    if principal is None and not main.settings.public_browse:
+        return HTMLResponse(
+            main.public_ui.login_page(with_email=magic_link.enabled(main.settings)),
+            headers=main._public_profile_headers(),
+        )
+    resume = None
+    others = 0
+    top_ids: list = []
+    if principal is not None:
+        from .usecases.listen_dashboard import listen_dashboard
+        dashboard = listen_dashboard(
+            main.repo, user_id=principal["id"], now=int(__import__("time").time()),
+            tz="Europe/Paris",
+        )
+        resume = dashboard.get("resume")
+        if resume:
+            others = max(0, int(dashboard.get("in_progress_count") or 0) - 1)
+            resume = {**resume, "others_count": others}
+        collections = main._public_collections(principal)
+    else:
+        collections = main._public_catalog()
+        top_ids = main.repo.top_listened_objects(
+            int(__import__("time").time()) - 7 * 86400, 12
+        )
+    recommend_fn = None
+    if main.settings.public_recommendations_engine == "audiobook":
+        from . import portal_recommendations
+        recommend_fn = portal_recommendations.rank
+    launch_id = (request.query_params.get("lecture") or "").strip()
+    if launch_id:
+        try:
+            launch_id = main._canonical_id(launch_id, "object id")
+        except HTTPException:
+            launch_id = ""
+    return HTMLResponse(
+        main.public_ui.home_page(
+            principal, collections,
+            resume=resume,
+            book_of_month_id=main.settings.public_book_of_month,
+            top_ids=top_ids,
+            recommend_fn=recommend_fn,
+            premium=bool(principal) and str(principal.get("plan") or "free").lower() == "premium",
+            launch_id=launch_id,
+            with_email=magic_link.enabled(main.settings),
+            base_url=main._public_base_url(),
+        ),
+        headers=main._public_profile_headers(indexable=principal is None),
+    )
 
 
 def _render_catalog(request: Request, base_path: str = "/"):

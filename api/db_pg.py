@@ -392,6 +392,16 @@ class Repository:
         )
         return int(row["t"] or 0)
 
+    def top_listened_objects(self, since_ts: int, limit: int = 12) -> list:
+        """Most listened books since ``since_ts``, for anonymous home rows (#527)."""
+        rows = self._all(
+            "SELECT object_id, SUM(delta_seconds) AS seconds FROM listen_events "
+            "WHERE created_at >= %s GROUP BY object_id "
+            "ORDER BY seconds DESC, object_id LIMIT %s",
+            (int(since_ts), int(limit)),
+        )
+        return [str(r["object_id"]) for r in rows]
+
     def listening_seconds_by_hour(self, user_id: str, since_ts: int) -> list[tuple[int, float]]:
         """Measured seconds per UTC hour: one bounded read for the dashboard."""
         rows = self._all(

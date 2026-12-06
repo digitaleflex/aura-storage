@@ -134,7 +134,7 @@ def test_google_login_public_role_and_logout():
     assert packs[0]["title"] == "Un livre audio"
     assert packs[0]["items"][0]["url"] == f"/m/{slug}-ch1"
 
-    page = c.get("/")
+    page = c.get("/bibliotheque")
     assert page.status_code == 200, page.text
     assert "<audio" in page.text and f"/m/{slug}-ch1" in page.text
     assert "Un livre audio" in page.text
@@ -161,14 +161,14 @@ def test_premium_email_allowlist_promotes_the_account(monkeypatch):
 def test_view_modes_facets_and_cover_route():
     _published_pack()
     c = _sign_in(TestClient(main.app))
-    page = c.get("/").text
+    page = c.get("/bibliotheque").text
     assert "view-grille" in page  # la grille est la vue par défaut
     assert "Auteur Test" in page  # facet derived from the file name
     assert "Reprendre l&#x27;écoute" in page or "Reprendre l'écoute" in page
-    assert "view-liste" in c.get("/?vue=liste").text
-    assert "class=\"hero\"" in c.get("/?vue=immersif").text
-    assert "Chapitre 1" in c.get("/?q=chapitre").text
-    assert c.get("/?vue=bogus").status_code == 200
+    assert "view-liste" in c.get("/bibliotheque?vue=liste").text
+    assert "class=\"hero\"" in c.get("/bibliotheque?vue=immersif").text
+    assert "Chapitre 1" in c.get("/bibliotheque?q=chapitre").text
+    assert c.get("/bibliotheque?vue=bogus").status_code == 200
     assert "id=\"fullscreen\"" in page
     assert "id=\"chapters-toggle\"" in page
     assert "chapters-data" in page
@@ -193,7 +193,7 @@ def test_catalogue_keeps_the_filters_folded_and_lists_authors_in_a_select():
 
     _published_pack()
     with _FreshVisitor() as c:
-        page = c.get("/").text
+        page = c.get("/bibliotheque").text
         # Filters are collapsed by default on mobile-first UX; still discoverable.
         assert 'class="filters-fold"' in page
         assert 'data-mobile-sheet' in page
@@ -293,7 +293,7 @@ def test_public_search_suggest_rate_limit_and_dedupe(monkeypatch):
 def test_search_section_has_combobox_a11y_attributes():
     _published_pack()
     anon = TestClient(main.app)
-    page = anon.get("/").text
+    page = anon.get("/bibliotheque").text
     assert 'role="combobox"' in page
     assert 'aria-expanded="false"' in page
     assert 'aria-haspopup="listbox"' in page
@@ -311,7 +311,7 @@ def test_resume_card_is_not_repeated_in_the_resume_shelf():
         }, headers={"X-CSRF-Token": csrf})
         assert saved.status_code == 200, saved.text
 
-        page = c.get("/").text
+        page = c.get("/bibliotheque").text
         assert '<p class="eyebrow">Reprendre l&#x27;écoute</p>' in page
         assert "Pour commencer" not in page
         # Only one book in progress: it is the card, so there is no second shelf
@@ -738,7 +738,7 @@ def test_portal_assets_are_served_immutable_and_only_from_the_public_host(monkey
 def test_catalogue_loads_player_scripts_and_hands_over_the_csrf_token():
     _published_pack()
     c = _sign_in(TestClient(main.app))
-    page = c.get("/").text
+    page = c.get("/bibliotheque").text
     csrf = c.get("/api/public/me").json()["csrf_token"]
     assert f'id="player-bar" data-csrf="{csrf}"' in page
     for name in ("player.js", "shelf.js", "common.js"):
@@ -780,7 +780,7 @@ def _book(duration=600, size=60000, content_type="audio/mpeg"):
 def test_anonymous_landing_lists_books_and_never_exposes_the_media_slug(monkeypatch):
     monkeypatch.setattr(main.settings, "public_domain", "portail.example.org")
     _, media_slug, oid = _book()
-    r = TestClient(main.app, base_url="https://portail.example.org").get("/")
+    r = TestClient(main.app, base_url="https://portail.example.org").get("/bibliotheque")
     assert r.status_code == 200
     assert f'href="/livre/{oid}"' in r.text
     assert "Continuer avec Google" in r.text
@@ -790,7 +790,7 @@ def test_anonymous_landing_lists_books_and_never_exposes_the_media_slug(monkeypa
     assert "Un livre audio" in r.text
     _assert_strict_markup(r.text)
     # Filtering works without an account and filtered pages are not indexed.
-    none = TestClient(main.app, base_url="https://portail.example.org").get("/?q=zzzz")
+    none = TestClient(main.app, base_url="https://portail.example.org").get("/bibliotheque?q=zzzz")
     assert "Aucun livre ne correspond" in none.text
     assert none.headers["x-robots-tag"] == "noindex, nofollow"
 
@@ -799,7 +799,7 @@ def test_search_has_an_explicit_clear_action_and_result_context(monkeypatch):
     monkeypatch.setattr(main.settings, "public_domain", "portail.example.org")
     _published_pack()
     c = TestClient(main.app, base_url="https://portail.example.org")
-    page = c.get("/?q=livre").text
+    page = c.get("/bibliotheque?q=livre").text
     # The mobile stylesheet reveals these, but the markup must always be there:
     # a visible clear action, an icon-only submit label and the result context.
     assert 'class="search-clear"' in page
@@ -807,9 +807,9 @@ def test_search_has_an_explicit_clear_action_and_result_context(monkeypatch):
     assert 'Résultats pour <strong>« livre »</strong>' in page
     assert 'class="search-submit-icon"' in page
     assert 'class="library view-grille searching"' in page
-    assert 'href="/#recherche"' in page  # the mobile nav exposes the search
+    assert 'href="/bibliotheque#recherche"' in page  # the mobile nav exposes the search
     # The clear action returns to the unfiltered catalogue and is keyboard named.
-    assert 'class="search-clear" href="/" aria-label="Effacer la recherche"' in page
+    assert 'class="search-clear" href="/bibliotheque" aria-label="Effacer la recherche"' in page
     # Mobile instant search: the form exposes its JSON endpoint and a live
     # region where the script writes suggestions.
     assert 'data-suggest-url="/api/public/search/suggest"' in page
@@ -934,7 +934,7 @@ def test_book_page_has_share_metadata_chapters_and_the_right_call_to_action(monk
     assert f'href="/?lecture={oid}"' in mine and "Écouter le livre" in mine
     assert "Continuer avec Google pour écouter" not in mine
     # The catalogue exposes the id the player is told to start with.
-    assert f'data-object-id="{oid}"' in reader.get("/").text
+    assert f'data-object-id="{oid}"' in reader.get("/bibliotheque").text
 
 
 def test_unknown_or_malformed_book_is_a_404_page_not_a_json_error():
@@ -1019,7 +1019,7 @@ def test_favorites_are_private_idempotent_csrf_protected_and_shown_in_the_catalo
     cols = reader.get("/api/public/library").json()["collections"]
     mine = next(i for col in cols for i in col["items"] if i["id"] == oid)
     assert mine["favorite"] is True
-    page = reader.get("/").text
+    page = reader.get("/bibliotheque").text
     assert 'id="favoris"' in page and "Mes favoris" in page
     assert f'data-favorite="{oid}" aria-pressed="true"' in page
     _assert_strict_markup(page)
@@ -1028,14 +1028,14 @@ def test_favorites_are_private_idempotent_csrf_protected_and_shown_in_the_catalo
     globals()["SUBJECT"] = "another-favorites-subject"
     try:
         other = _sign_in(TestClient(main.app))
-        assert f'data-favorite="{oid}" aria-pressed="false"' in other.get("/").text
-        assert 'id="favoris"' not in other.get("/").text
+        assert f'data-favorite="{oid}" aria-pressed="false"' in other.get("/bibliotheque").text
+        assert 'id="favoris"' not in other.get("/bibliotheque").text
     finally:
         globals()["SUBJECT"] = "google-subject-123456"
 
     r = reader.delete(f"/api/public/favorites/{oid}", headers=hdr)
     assert r.status_code == 200 and r.json()["favorite"] is False
-    assert 'id="favoris"' not in reader.get("/").text
+    assert 'id="favoris"' not in reader.get("/bibliotheque").text
 
 
 def test_favorites_refuse_unpublished_unknown_and_anonymous():
@@ -1169,10 +1169,10 @@ def test_csp_allows_the_manifest_worker_and_the_download_fetch(monkeypatch):
 def test_offline_download_button_is_premium_only():
     _published_pack()
     free = _sign_in(TestClient(main.app))
-    page = free.get("/").text
+    page = free.get("/bibliotheque").text
     assert 'id="offline-toggle"' not in page
     assert 'class="premium-hint"' in page
-    premium_page = _make_premium(free).get("/").text
+    premium_page = _make_premium(free).get("/bibliotheque").text
     assert 'id="offline-toggle"' in premium_page
     assert 'data-download="/d/' in premium_page
     assert "/portal-assets/offline.js?v=" in premium_page
@@ -1407,7 +1407,7 @@ def test_public_catalog_filters_by_category_theme_language_format_collection_and
         "categorie-roman", "theme-histoire", "langue-fr", "interne-secret",
     ])
     client = TestClient(main.app)
-    landing = client.get("/")
+    landing = client.get("/bibliotheque")
     assert 'aria-label="Catégories"' in landing.text
     assert 'class="facet-icon"' in landing.text
     for path in (
@@ -1536,7 +1536,7 @@ def test_unknown_portal_address_gets_an_html_404_but_the_api_keeps_json(monkeypa
 
 def test_player_allows_airplay():
     _published_pack()
-    assert 'x-webkit-airplay="allow"' in _sign_in(TestClient(main.app)).get("/").text
+    assert 'x-webkit-airplay="allow"' in _sign_in(TestClient(main.app)).get("/bibliotheque").text
 
 
 # --------------------------------------------------------------------------
@@ -1918,7 +1918,7 @@ def test_playlist_reorder_move_rename_and_listen_all():
     assert [item["object_id"] for item in card["items"]] == [second, first]
     page = c.get("/profil").text
     assert "Tout écouter dans l’ordre" in page
-    assert f"/?liste={pid}" in page
+    assert f"/bibliotheque?liste={pid}" in page
 
 
 def test_mon_ecoute_accessible_structure():
@@ -1951,3 +1951,67 @@ def test_bibliotheque_route_serves_the_full_catalogue():
     assert c.get("/?q=").status_code == 200
     anonymous = TestClient(main.app).get("/bibliotheque")
     assert anonymous.status_code == 200
+
+
+def test_catalogue_urls_redirect_to_bibliotheque():
+    """#527: old /?categorie=…, /?q=… and /?page=2 keep working."""
+    c = TestClient(main.app)
+    for path in ("/?q=livre", "/?categorie=finance", "/?page=2", "/?vue=liste&tri=recent"):
+        r = c.get(path, follow_redirects=False)
+        assert r.status_code == 301, path
+        assert r.headers["location"].startswith("/bibliotheque?"), path
+    assert c.get("/?lecture=abc").status_code == 200  # player deep link stays on /
+    assert c.get("/?liste=abc").status_code == 200
+
+
+def test_home_starts_with_resume_and_has_no_catalogue_grid():
+    _published_pack()
+    with _FreshVisitor() as c:
+        csrf = c.get("/api/public/me").json()["csrf_token"]
+        item = c.get("/api/public/library").json()["collections"][0]["items"][0]
+        c.post("/api/public/progress", json={"object_id": item["id"], "position_seconds": 30},
+               headers={"X-CSRF-Token": csrf})
+        page = c.get("/").text
+        assert 'id="resume-card"' in page
+        assert 'id="resume-continue"' in page
+        # Resume comes before any editorial row.
+        assert page.index('id="resume-card"') < page.index('class="carousel-shelf"')
+        # No full library grid, filters, search form or pagination on the home.
+        assert '<section class="shelf"' not in page
+        assert 'class="filters-fold"' not in page
+        assert 'class="catalog-pages"' not in page
+        assert 'class="search-form"' not in page
+        # The final block keeps the /#tous anchor and links to the library.
+        assert 'id="tous"' in page and 'href="/bibliotheque"' in page
+        _assert_strict_markup(page)
+
+
+def test_home_rows_dedupe_cap_authors_and_hide_small_rows():
+    from api import public_ui
+
+    def book(i, category="roman"):
+        return {
+            "id": f"o{i}", "title": f"Livre {i}", "author": f"Auteur {i % 3}",
+            "duration_seconds": 600 + i, "created_at": i,
+            "categories": [category], "themes": [], "languages": ["fr"], "format": "mp3",
+        }
+
+    items = [book(i) for i in range(30)]
+    html = public_ui.home_shelves(
+        items, principal={"id": "u1"}, recommend_fn=lambda all_items: all_items,
+    )
+    # Every book id appears at most once across the rows.
+    for i in range(30):
+        assert html.count(f'href="/livre/o{i}"') <= 1, i
+    # A row never shows more than 12 cards.
+    tracks = html.split('class="carousel-track"')[1:]
+    assert tracks and all(track.count('class="carousel-card"') <= 12 for track in tracks)
+    # The single Authors row replaces per-author carousels.
+    assert 'class="authors-row"' in html
+    assert html.count('class="authors-row"') == 1
+    assert "Auteur 0" in html and "titre" in html
+
+    # Fewer than 4 books: no row at all.
+    assert 'class="carousel-shelf"' not in public_ui.home_shelves(
+        [book(i) for i in range(3)], principal=None,
+    )
