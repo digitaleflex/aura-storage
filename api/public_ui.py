@@ -276,10 +276,10 @@ def site_header(active: str = "", principal: dict | None = None) -> str:
     links = [
         ("/", "Accueil", "accueil"),
         ("/#decouvrir", "Découvrir", "decouvrir"),
-        ("/#tous", "Bibliothèque", "bibliotheque"),
+        ("/bibliotheque", "Bibliothèque", "bibliotheque"),
     ]
     if principal:
-        links.append(("/#resume", "En cours", "encours"))
+        links.append(("/profil", "En cours", "encours"))
         links.append(("/profil", "Mon écoute", "profil"))
     nav = "".join(
         f'<a href="{href}"{cur}>{label}</a>'
@@ -293,7 +293,7 @@ def site_header(active: str = "", principal: dict | None = None) -> str:
     avatar = (f'<a class="avatar" href="/profil" aria-label="Mon écoute">{ESC(name)}</a>'
               if name else "")
     favorites = (
-        '<a class="head-icon" href="/#favoris" aria-label="Mes favoris">'
+        '<a class="head-icon" href="/profil#bibliotheque" aria-label="Mes favoris">'
         + _nav_icon("favori") + '</a>'
         if principal else ""
     )
@@ -314,10 +314,10 @@ def mobile_nav(active: str = "Accueil", principal: dict | None = None) -> str:
     items = [
         ("/", "Accueil", "accueil"),
         ("/#decouvrir", "Découvrir", "decouvrir"),
-        ("/#tous", "Bibliothèque", "bibliotheque"),
+        ("/bibliotheque", "Bibliothèque", "bibliotheque"),
     ]
     if principal:
-        items.append(("/#resume", "En cours", "encours"))
+        items.append(("/profil", "En cours", "encours"))
     items.append(("/profil", "Mon écoute", "profil"))
     links = "".join(
         f'<a href="{href}"{cur}>{_nav_icon(icon)}<span>{label}</span></a>'
@@ -414,7 +414,7 @@ def site_footer(principal: dict | None = None) -> str:
         '<span class="word">aura</span></div><p>Une bibliothèque à écouter.</p></div>',
         '<nav class="foot-links" aria-label="Liens de pied de page">',
         account,
-        '<a href="/#tous">La collection</a></nav>',
+        '<a href="/bibliotheque">La collection</a></nav>',
         '<nav class="foot-links foot-info" aria-label="Informations">',
         "".join(f'<a href="{href}">{ESC(label)}</a>' for href, label in _info_links()),
         '</nav>',
@@ -534,7 +534,7 @@ def _in_progress_html(items: list, csrf: str) -> str:
     """In-progress shelf with no-JS finish/restart/dismiss forms (#440)."""
     if not items:
         return ('<p class="fine">Aucun livre en cours.</p>'
-                '<p><a class="inline-link" href="/#tous">Découvrir la bibliothèque</a></p>')
+                '<p><a class="inline-link" href="/bibliotheque">Découvrir la bibliothèque</a></p>')
     import time as _time
     now = int(_time.time())
     parts = ['<ul class="listen-list">']
@@ -1092,7 +1092,7 @@ def profile_page(
     elif listened_seconds > 0:
         summary = f'Vous avez écouté <strong>{_duration_text(listened_seconds)}</strong> au total. <a class="inline-link" href="#stats">Voir mes chiffres</a>.'
     else:
-        summary = 'Votre espace d’écoute personnel. <a class="inline-link" href="/#tous">Découvrir des livres</a>.'
+        summary = 'Votre espace d’écoute personnel. <a class="inline-link" href="/bibliotheque">Découvrir des livres</a>.'
 
     subnav = ['<nav class="listen-subnav" aria-label="Sections de Mon écoute">']
     if resume:
@@ -1561,6 +1561,7 @@ def catalog_page(
     facet_options: dict | None = None,
     active_facets: dict | None = None,
     filter_error: str = "",
+    base_path: str = "/",
 ) -> str:
     authors = authors or []
     facet_options = facet_options or {}
@@ -1601,7 +1602,7 @@ def catalog_page(
                 params.pop(key, None)
             else:
                 params[key] = value
-        return "/?" + urlencode(params) if params else "/"
+        return base_path + "?" + urlencode(params) if params else base_path
 
     all_items = [item for col in collections for item in col.get("items", [])]
     if author_counts is None:
@@ -1715,7 +1716,7 @@ def catalog_page(
     )
     if filters_active:
         parts.append(
-            '<p class="filters-reset"><a class="facet-clear" href="/">'
+            f'<p class="filters-reset"><a class="facet-clear" href="{ESC(base_path)}">'
             'Effacer tous les filtres</a></p>'
         )
     badge = f' <span class="filters-badge">{filter_count}</span>' if filter_count else ""

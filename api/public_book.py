@@ -78,6 +78,7 @@ def landing_page(
     filter_error: str = "",
     page: int = 1,
     page_size: int = 24,
+    base_path: str = "/",
 ) -> str:
     """Anonymous front page: the catalogue to browse, a clear way to sign in."""
     authors = authors or []
@@ -114,7 +115,7 @@ def landing_page(
         if pn is not None:
             values["page"] = pn if pn > 1 else ""
         qs = [f"{key}={quote_plus(str(value))}" for key, value in values.items() if value]
-        return "/?" + "&".join(qs) if qs else "/"
+        return base_path + "?" + "&".join(qs) if qs else base_path
 
     category_nav = category_theme_nav(
         facet_options=facet_options, active_facets=active_facets, href=_href,
