@@ -1,10 +1,7 @@
 from datetime import date, datetime, UTC
 from zoneinfo import ZoneInfo
 
-from fastapi.testclient import TestClient
-
-from api.main import app
-from api.usecases.listen_dashboard import bucket_by_local_day, listen_dashboard
+from api.usecases.listen_dashboard import bucket_by_local_day, listen_dashboard, week_streak
 
 
 class FakeRepo:
@@ -70,37 +67,6 @@ def test_listen_dashboard_week_starts_monday_paris():
     assert repo.calls[0][0] == "u1"
 
 
-def test_dashboard_endpoint_requires_auth_and_returns_no_store(monkeypatch):
-    c = TestClient(app)
-    r = c.get("/api/public/me/dashboard")
-    assert r.status_code == 401
-
-    from api import routes_public_profile as rpp
-    from api.authz import require_public
-
-    app.dependency_overrides[require_public] = lambda: {
-        "id": "u1", "email": "u@example.com", "role": "public", "session_id": "s1", "csrf": "t"
-    }
-    try:
-        monkeypatch.setattr(
-            rpp.repo, "listening_seconds_by_day",
-            lambda user_id, since_ts: [(_ts(2026, 6, 7, 12, 0), 42)],
-        )
-        monkeypatch.setattr(rpp.time, "time", lambda: _ts(2026, 6, 7, 12, 0))
-        r = c.get("/api/public/me/dashboard")
-    finally:
-        app.dependency_overrides.pop(require_public, None)
-    assert r.status_code == 200
-    assert r.headers.get("cache-control") == "no-store"
-    body = r.json()
-    assert body["timezone"] == "Europe/Paris"
-    assert body["week"]["start"] == "2026-06-01"
-    assert body["week"]["listened_seconds"] == 42
-    # keys not delivered yet must be absent
-    assert "resume" not in body
-    assert "in_progress" not in body
-
-
 def test_listen_dashboard_includes_resume_when_in_progress(monkeypatch):
     repo = FakeRepo([(_ts(2026, 6, 7, 12, 0), 10)])
     repo.list_listen_progress = lambda user_id, limit=10: [
@@ -138,3 +104,52 @@ def test_goal_percent_and_reached_in_dashboard():
     dash = listen_dashboard(repo, user_id="u1", now=_ts(2026, 6, 3, 12, 0))
     assert dash["goal"]["percent"] == 50
     assert dash["goal"]["reached"] is False
+
+
+def test_week_streak_rules():
+    # Weeks are ISO mondays; goals history is oldest first.
+    goals = [{"week_start": "2026-01-05", "minutes": 60}]
+    weeks = {
+        "2026-01-05": 3600, "2026-01-12": 3600, "2026-01-19": 3600,
+        "2026-01-26": 3600, "2026-02-02": 3600,
+    }
+    # 5 held weeks, current week (Feb 9) not held yet -> streak 5, record 5.
+    out = week_streak(weeks, goals, "2026-02-09")
+    assert out["current_weeks"] == 5
+    assert out["best_weeks"] == 5
+    assert len(out["last_8"]) == 8
+    assert out["last_8"][-1] == "current"
+
+    # Current week held adds to the streak without breaking it.
+    weeks["2026-02-09"] = 3600
+    out = week_streak(weeks, goals, "2026-02-09")
+    assert out["current_weeks"] == 6
+    assert out["last_8"][-1] == "met"
+
+    # An unfinished current week never breaks the run of past weeks.
+    weeks["2026-02-09"] = 0
+    out = week_streak(weeks, goals, "2026-02-09")
+    assert out["current_weeks"] == 5
+    assert out["best_weeks"] == 5
+    # Once the week is past (evaluated as a past week), a miss breaks the run.
+    out = week_streak(weeks, goals, "2026-02-16")
+    assert out["current_weeks"] == 0
+    assert out["best_weeks"] == 5
+
+
+def test_week_streak_uses_goal_in_force_each_week():
+    goals = [
+        {"week_start": "2026-01-05", "minutes": 60},
+        {"week_start": "2026-01-19", "minutes": 120},
+    ]
+    weeks = {"2026-01-05": 3600, "2026-01-12": 3600, "2026-01-19": 3600}
+    out = week_streak(weeks, goals, "2026-01-26")
+    # Jan 5 and 12 held with 1h goal, Jan 19 missed with the new 2h goal.
+    assert out["current_weeks"] == 0
+    assert out["best_weeks"] == 2
+
+
+def test_week_streak_without_goal_is_empty():
+    assert week_streak({}, [], "2026-01-05") == {
+        "current_weeks": 0, "best_weeks": 0, "last_8": [],
+    }

@@ -88,6 +88,70 @@ def _resume_item(row: dict, chapters: list[dict] | None = None) -> dict:
     }
 
 
+def _goal_in_force(week: str, goals: list[dict]) -> int | None:
+    """Goal of a week: the latest row with week_start <= week (#442 history)."""
+    minutes = None
+    for row in goals:
+        if str(row.get("week_start") or "") <= week:
+            minutes = row.get("minutes")
+        else:
+            break
+    return minutes
+
+
+def week_streak(
+    weeks: dict, goals: list[dict], current_week: str, last_n: int = 8,
+) -> dict:
+    """Weekly streak, record and last squares (#443).
+
+    ``weeks`` maps an ISO week start to measured seconds; ``goals`` is the
+    history (oldest first). A week is held when measured >= its own goal; a
+    week without goal breaks the run.
+    """
+    from datetime import date, timedelta
+
+    if not goals:
+        return {"current_weeks": 0, "best_weeks": 0, "last_8": []}
+    current = date.fromisoformat(current_week)
+    first = date.fromisoformat(str(goals[0].get("week_start")))
+    if first > current:
+        first = current
+    status: dict[date, bool] = {}
+    day = first
+    while day <= current:
+        key = day.isoformat()
+        goal = _goal_in_force(key, goals)
+        met = goal is not None and int(weeks.get(key, 0)) >= int(goal) * 60
+        status[day] = met
+        day += timedelta(days=7)
+
+    # Best run ever (current week only counts when held).
+    best = run = 0
+    for day in sorted(status):
+        run = run + 1 if status[day] else 0
+        best = max(best, run)
+
+    # Current run: consecutive held weeks ending last week, plus this week if held.
+    current_weeks = 0
+    day = current - timedelta(days=7)
+    while day in status and status[day]:
+        current_weeks += 1
+        day -= timedelta(days=7)
+    if status.get(current):
+        current_weeks += 1
+
+    last_8 = []
+    for offset in range(last_n - 1, -1, -1):
+        day = current - timedelta(days=7 * offset)
+        if day == current:
+            last_8.append("met" if status.get(day) else "current")
+        elif day in status:
+            last_8.append("met" if status[day] else "missed")
+        else:
+            last_8.append("missed")
+    return {"current_weeks": current_weeks, "best_weeks": best, "last_8": last_8}
+
+
 def _progress_sections(repo, user_id: str) -> tuple[list, list, list]:
     """Split saved progress into in-progress, finished and favourite items."""
     in_progress_rows: list[dict] = []
@@ -165,6 +229,22 @@ def listen_dashboard(repo, *, user_id: str, now: int, tz: str = "Europe/Paris") 
         "percent": min(100, int(round(week_seconds * 100 / goal_seconds))) if goal_seconds else 0,
         "reached": bool(goal_seconds and week_seconds >= goal_seconds),
     }
+    weeks_seconds: dict[str, int] = {}
+    for day, seconds in by_day.items():
+        key = (day - timedelta(days=day.weekday())).isoformat()
+        weeks_seconds[key] = weeks_seconds.get(key, 0) + int(seconds)
+    list_goals = getattr(repo, "list_listen_goals", None)
+    goals = list_goals(user_id) if callable(list_goals) else []
+    streak = week_streak(weeks_seconds, goals, week_start.isoformat())
+    get_best = getattr(repo, "get_best_week_streak", None)
+    stored_best = int(get_best(user_id) or 0) if callable(get_best) else 0
+    if streak["best_weeks"] > stored_best:
+        bump = getattr(repo, "bump_best_week_streak", None)
+        if callable(bump):
+            bump(user_id, streak["best_weeks"])
+        stored_best = streak["best_weeks"]
+    streak["best_weeks"] = stored_best
+    out["streak"] = streak
     in_progress, finished, favorites = _progress_sections(repo, user_id)
     if in_progress:
         out["resume"] = in_progress[0]

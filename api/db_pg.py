@@ -599,6 +599,27 @@ class Repository:
             (user_id, object_id),
         )
 
+    def list_listen_goals(self, user_id: str) -> list:
+        """Goal history, oldest week first, for streak evaluation (#443)."""
+        return [dict(r) for r in self._all(
+            "SELECT week_start, minutes FROM listen_goals WHERE user_id = %s "
+            "ORDER BY week_start",
+            (user_id,),
+        )]
+
+    def get_best_week_streak(self, user_id: str) -> int:
+        row = self._one(
+            "SELECT best_week_streak FROM users WHERE id = %s", (user_id,)
+        )
+        return int(row["best_week_streak"] or 0) if row else 0
+
+    def bump_best_week_streak(self, user_id: str, weeks: int) -> None:
+        self._run(
+            "UPDATE users SET best_week_streak = GREATEST(COALESCE(best_week_streak, 0), %s) "
+            "WHERE id = %s",
+            (int(weeks), user_id),
+        )
+
     def get_listen_goal(self, user_id: str, week_start: str) -> int | None:
         """Latest goal set for this week or any earlier week (#442)."""
         row = self._one(
