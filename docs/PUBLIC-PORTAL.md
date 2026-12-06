@@ -22,10 +22,11 @@ Il ne donne **aucun** accès aux objets, dossiers ou routes d'administration.
 | `GET /api/public/library` | catalogue publié (JSON), avec position d'écoute par visiteur |
 | `PUT/DELETE /api/public/favorites/{id}` | ajoute/retire un livre publié des favoris du visiteur (CSRF, idempotent ; table `listen_favorites`, migration `0022`) |
 | `POST /api/public/progress` | enregistre la position de lecture (CSRF, session publique) |
-| `GET /m/{slug}` | redirection média **du livre entier** : compte **premium** requis par défaut (`AURA_PUBLIC_REQUIRE_PREMIUM=1`) ; sans session → 401, compte gratuit → 403 ; slugs d'intégration de confiance via `AURA_PUBLIC_MEDIA_OPEN_SLUGS` |
-| `GET /s/{token}` | lien de partage : ouvert pour les fichiers ordinaires, mais un objet **publié** (livre du portail) exige aussi un compte premium ; sinon 404 uniforme |
+| `GET /m/{slug}` | redirection média **du livre entier** : session publique requise par défaut (`AURA_PUBLIC_MEDIA_REQUIRE_AUTH=1`) ; sans session → 401, tout compte connecté (même gratuit) → 302 ; slugs d'intégration de confiance via `AURA_PUBLIC_MEDIA_OPEN_SLUGS` |
+| `GET /d/{slug}` | téléchargement explicite d'un livre publié : compte **premium** requis par défaut (`AURA_PUBLIC_DOWNLOAD_REQUIRE_PREMIUM=1`) ; sans session → 401, compte gratuit → 403 |
+| `GET /s/{token}` | lien de partage : ouvert pour les fichiers ordinaires, mais un objet **publié** (livre du portail) exige un compte premium ; sinon 404 uniforme |
 | `GET /portal-assets/{nom}` | feuille de style et scripts du portail (empreinte dans l'URL, cache immuable) |
-| `GET /profil` | page de profil du visiteur (nom affiché, suppression du compte) |
+| `GET /profil` | espace personnel « Mon écoute » : reprise, bibliothèque (En cours/Terminés/Favoris/Marque-pages/Listes), objectif et série, chiffres, calendrier, compte et suppression |
 
 **Navigation sans compte.** Les pages anonymes n'affichent jamais le lien `/m/{slug}` : les
 livres s'ouvrent par leur identifiant (`/livre/{id}`) et l'extrait d'une minute est coupé
@@ -33,24 +34,28 @@ côté serveur. Le bouton « Continuer avec Google » concerne **la suite du liv
 lui-même ne demande aucun compte. La session publique dure 7 jours (`AURA_PUBLIC_SESSION_TTL`) ;
 une reconnexion après ce délai — ou si le navigateur refuse les cookies — est normale.
 
-**Plans.** Le compte gratuit lit l'extrait d'une minute et consulte le catalogue ; il ne reçoit
-jamais d'URL de fichier complet. Le compte **premium** ouvre `/m/{slug}`, le lecteur complet
-et le bouton « Télécharger » (cache hors-ligne). Le plan est stocké dans `users.plan`
-(`free`/`premium`, migration `ADDED_COLUMNS`) ; `AURA_PREMIUM_EMAILS=adresse@exemple.fr,…`
-promote les comptes vérifiés à la connexion, sans jamais rétrograder un compte déjà premium.
-Un opérateur peut aussi poser le plan directement en base.
+**Plans.** Le compte **gratuit** consulte tout le catalogue et écoute le **livre entier**
+en streaming (`/m/{slug}`), avec reprise, favoris et listes. Le compte **premium** ajoute
+seulement le **téléchargement** et l'écoute hors ligne (`/d/{slug}`, bouton « Télécharger »).
+Le plan est stocké dans `users.plan` (`free`/`premium`, migration `ADDED_COLUMNS`) ;
+`AURA_PREMIUM_EMAILS=adresse@exemple.fr,…` promote les comptes vérifiés à la connexion,
+sans jamais rétrograder un compte déjà premium. Un opérateur peut aussi poser le plan
+directement en base.
 
-Sans session, `/m/{slug}` renvoie **401** ; avec un compte gratuit, **403**. Les liens de
-partage `/s/{token}` portant sur un objet publié appliquent la même règle mais répondent
-**404** comme toute autre erreur de partage, pour ne pas révéler l'existence du lien. Les
-intégrations de confiance (sites de cours) peuvent être exemptées nommément avec
-`AURA_PUBLIC_MEDIA_OPEN_SLUGS=slug-1,slug-2`. Leurs URLs redeviennent alors publiques par
-décision explicite de l'opérateur.
+Sans session, `/m/{slug}` renvoie **401** ; avec un compte connecté, gratuit ou premium,
+la redirection streaming fonctionne. Les liens de partage `/s/{token}` portant sur un objet
+publié sont traités comme un téléchargement : ils exigent un compte premium et répondent
+**404** en cas de refus, comme toute autre erreur de partage, pour ne pas révéler l'existence
+du lien. Les intégrations de confiance (sites de cours) peuvent être exemptées nommément avec
+`AURA_PUBLIC_MEDIA_OPEN_SLUGS=slug-1,slug-2` : l'exemption couvre l'écoute, jamais le
+téléchargement. Leurs URLs redeviennent alors publiques pour l'écoute par décision explicite
+de l'opérateur.
 
 Le script `preview.js` empêche le menu « Enregistrer sous » sur l'extrait ; ce n'est pas une
 protection contre l'inspection réseau, mais le fichier complet n'est délivré que sur
-autorisation serveur. `offline.js` envoie désormais le cookie de session (`same-origin`)
-et n'est chargé que pour les comptes premium.
+autorisation serveur. `offline.js` envoie le cookie de session (`same-origin`) ; il est
+chargé pour les comptes connectés, mais le bouton de téléchargement n'est rendu aux comptes
+premium.
 
 **Décision (issue #295) :** le contenu payant ne passe jamais par `/m/{slug}`. L'API
 audiobook prend la décision d'accès puis demande une URL courte à AURA avec son
@@ -105,6 +110,50 @@ sur une page anonyme.
   20 s (écoute faite sur un autre appareil) et que le lecteur est en pause, une bulle propose
   « Vous en étiez à 0:40 sur un autre appareil. Reprendre ». API : `GET /api/public/progress?object_id=`.
 
+## Mon écoute (`/profil`)
+
+L'URL `/profil` reste l'adresse historique ; la page s'appelle désormais **Mon écoute**.
+Elle est rendue côté serveur (aucune action d'écriture ne dépend du JavaScript) et
+toutes les données viennent d'un seul agrégat, `listen_dashboard`
+(`api/usecases/listen_dashboard.py`), exposé aussi en JSON :
+`GET /api/public/me/dashboard` (`require_public`, `Cache-Control: no-store`).
+
+- **Fuseau et semaines** : tous les regroupements se font en **Europe/Paris**
+  (`zoneinfo`), y compris les nuits de changement d'heure. La semaine va du lundi au
+  dimanche ; un événement à 23 h 30 heure de Paris compte pour le bon jour local.
+- **Temps mesuré** : somme des `delta_seconds` de `listen_events` (jamais l'ancienne
+  estimation de positions). Rétention 365 jours (`AURA_LISTEN_EVENT_RETENTION_DAYS`).
+- **Reprendre** : dernier livre de `listen_progress` non terminé, non retiré, trié par
+  dernière écoute. « Reprendre à H:MM:SS » pointe vers `/?lecture={id}&t={secondes}` ;
+  `?t=` est aussi accepté sur `/livre/{slug}` (borné à la durée, ignoré si invalide).
+- **Terminé** (règle unique) : `finished_at IS NOT NULL` ou position ≥ 90 % de la
+  durée. Actions idempotentes : `POST /api/public/progress/{oid}/finish|restart|dismiss|undismiss|unfinish`.
+  Réécouter remet `dismissed_at` à `NULL`.
+- **Objectif hebdomadaire** : table `listen_goals` (une ligne par semaine, historique),
+  valeurs 30/60/120/180/300 minutes ou aucune. `PUT /api/public/me/goal`
+  (`{"minutes": 120}` ou `null`) ou formulaire `POST /profil/objectif`.
+- **Série et record** : une semaine est tenue si le temps mesuré atteint l'objectif
+  en vigueur cette semaine-là ; une semaine sans objectif casse la série ; le record
+  est mémorisé dans `users.best_week_streak` pour survivre à l'expiration des événements.
+- **Chiffres** : tuiles semaine/mois/total, 12 dernières semaines, thèmes (catégories
+  des livres) et histogramme 24 h. **Calendrier** : 53 semaines × 7 jours, 5 niveaux
+  fixes (0, < 15 min, < 45 min, < 90 min, ≥ 90 min), alternative en tableau par mois.
+- **Bibliothèque** : onglets accessibles (WAI-ARIA, clavier) En cours / Terminés /
+  Favoris / Marque-pages / Listes. Les onglets fonctionnent sans JavaScript (panneaux
+  empilés) ; `api/portal_assets/library-tabs.js` les transforme en onglets.
+- **Marque-pages** : groupés par livre, note éditable (500 caractères, échappée à
+  l'affichage) via `PATCH /api/public/bookmarks/{id}` ou formulaire
+  `POST /api/public/bookmarks/{id}/note`.
+- **Listes** : cartes avec couvertures, ordre modifiable (`PUT /api/public/playlists/{pid}/order`,
+  permutation exacte sinon 409 ; boutons ↑/↓ sans JS), renommage, suppression, et
+  « Tout écouter dans l'ordre » (`/?liste={pid}` réordonne la file du lecteur).
+- **Suppression du compte** efface progression, objectifs, favoris, marque-pages,
+  listes et sessions ; les événements d'écoute sont anonymisés.
+
+Performance : avec 52 000 événements sur un an, l'agrégat lit les événements
+**groupés par heure UTC en une requête** (~8 760 lignes maximum) et rend la page en
+~300 ms sur la machine de développement, sans N+1 (une requête par section).
+
 ## Statistiques (administration)
 
 `GET /api/v1/admin/portal-stats` (`admin:read`) et la carte **Portail public** de l'onglet Vue
@@ -157,13 +206,14 @@ dont une « maskable »), couleurs de barre claire/sombre, service worker `GET /
 
 - **Pages** (accueil, fiches livre) : réseau d'abord ; hors connexion, la dernière copie
   vue est servie, sinon la page « Vous êtes hors connexion ».
-- **Livres** : le bouton **Télécharger** du lecteur copie le livre en cours dans le cache
-  `aura-audio` de l'appareil (indicateur ⤓ dans les listes, livres non téléchargés grisés hors
-  connexion). Le service worker les sert avec la prise en charge de `Range` : lecture et
-  déplacement dans le livre sans réseau. Le même bouton retire le livre de l'appareil.
+- **Livres** : le bouton **Télécharger** du lecteur (comptes premium) copie le livre en cours
+  via `/d/{slug}` dans le cache `aura-audio` de l'appareil (indicateur ⤓ dans les listes, livres
+  non téléchargés grisés hors connexion). Le service worker les sert avec la prise en charge de
+  `Range` : lecture et déplacement dans le livre sans réseau. Le même bouton retire le livre de
+  l'appareil. Les comptes gratuits écoutent en streaming mais ne voient pas ce bouton.
 - **Déconnexion** : les pages mises en cache (progression, favoris) sont effacées ; les livres
   téléchargés restent (contenu public choisi par le visiteur).
-- **Prérequis côté stockage** : le téléchargement suit la redirection de `/m/{slug}` vers S3 avec
+- **Prérequis côté stockage** : le téléchargement suit la redirection de `/d/{slug}` vers S3 avec
   `fetch` ; le stockage doit donc répondre avec `Access-Control-Allow-Origin` pour le domaine du
   portail. Sans CORS, le bouton affiche « Téléchargement impossible » et rien n'est enregistré
   (l'écoute en ligne n'est pas affectée). **À vérifier sur le vrai stockage** (non testable hors
@@ -306,7 +356,7 @@ est plafonné par le temps réellement écoulé, donc un seek en avant n'est pas
 Les événements sont purgés après `AURA_LISTEN_EVENT_RETENTION_DAYS` (365 jours par défaut) et
 anonymisés (`user_id=NULL`) à la suppression du compte. `GET /api/public/stats` conserve
 `estimated_listened_seconds` (ancienne estimation) et ajoute `measured_listened_seconds` ; la page
-`/profil` affiche « Temps écouté mesuré » dès qu'un événement existe. Le filtre `?q=` permet de
+`/profil` affiche le temps mesuré de la semaine et du total dès qu'un événement existe. Le filtre `?q=` permet de
 rechercher un titre ou un auteur côté serveur.
 
 Les URL `/m/{slug}` utilisent un TTL dédié (`AURA_PUBLIC_MEDIA_TTL`, 12 h par

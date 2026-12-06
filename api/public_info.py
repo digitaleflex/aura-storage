@@ -94,6 +94,13 @@ def _help_body() -> str:
             ),
         ),
         _section(
+            "Votre objectif et votre série",
+            "<p>Depuis <a href=\"/profil\">Mon écoute</a>, fixez un objectif hebdomadaire "
+            "(30 min à 5 h, ou aucun). L’anneau montre le temps réellement écouté cette semaine, "
+            "et une semaine tenue prolonge votre série ; votre record reste acquis même après "
+            "une semaine manquée. Les semaines vont du lundi au dimanche, heure de Paris.</p>",
+        ),
+        _section(
             "Écouter sans connexion",
             "<p>Sur les comptes qui y ont droit, le bouton de téléchargement garde un livre "
             "sur l’appareil pour l’écouter hors connexion. Le livre reste dans le navigateur "
