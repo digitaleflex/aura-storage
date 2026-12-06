@@ -255,12 +255,18 @@ def _progress_action(oid: str, request: Request, principal: dict, action: str):
         repo.restart_listen_progress(uid, oid, now)
     elif action == "dismiss":
         repo.dismiss_listen_progress(uid, oid, now)
+    elif action == "unfinish":
+        repo.unfinish_listen_progress(uid, oid)
     else:
         repo.undismiss_listen_progress(uid, oid)
     audit_event("public-progress-action", principal["id"], "success", {"action": action})
     if "application/json" in request.headers.get("accept", ""):
         return {"ok": True, "object_id": oid}
-    return RedirectResponse("/profil#bibliotheque", status_code=303)
+    target = request.query_params.get("next") or ""
+    # Local path only: never turn the action form into an open redirect.
+    if not target.startswith("/") or target.startswith("//"):
+        target = "/profil#bibliotheque"
+    return RedirectResponse(target, status_code=303)
 
 
 @router.post("/api/public/progress/{oid}/finish")
@@ -281,6 +287,20 @@ def public_progress_dismiss(oid: str, request: Request, principal: dict = Depend
 @router.post("/api/public/progress/{oid}/undismiss")
 def public_progress_undismiss(oid: str, request: Request, principal: dict = Depends(require_public)):
     return _progress_action(oid, request, principal, "undismiss")
+
+
+@router.post("/api/public/progress/{oid}/unfinish")
+def public_progress_unfinish(oid: str, request: Request, principal: dict = Depends(require_public)):
+    return _progress_action(oid, request, principal, "unfinish")
+
+
+@router.post("/api/public/favorites/{oid}/remove")
+def public_favorite_remove_form(oid: str, request: Request, principal: dict = Depends(require_public)):
+    """No-JavaScript heart removal from the Favoris tab (#441)."""
+    _set_public_favorite(oid, request, principal, False)
+    if "application/json" in request.headers.get("accept", ""):
+        return {"ok": True, "object_id": oid}
+    return RedirectResponse("/profil#bibliotheque", status_code=303)
 
 
 def _set_public_favorite(oid: str, request: Request, principal: dict, favorite: bool) -> dict:

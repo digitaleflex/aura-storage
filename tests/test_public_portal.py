@@ -1740,3 +1740,41 @@ def test_progress_actions_finish_restart_dismiss_and_undismiss():
                   data={"csrf_token": csrf}).status_code == 404
     # Anonymous is a 401.
     assert TestClient(main.app).post(f"/api/public/progress/{oid}/finish").status_code == 401
+
+
+def test_library_finished_and_favorites_tabs():
+    """#441: finished/favorites aggregates, unfinish and no-JS favorite removal."""
+    _published_pack()
+    c = _sign_in(TestClient(main.app))
+    csrf = c.get("/api/public/me").json()["csrf_token"]
+    hdr = {"X-CSRF-Token": csrf}
+    item = c.get("/api/public/library").json()["collections"][0]["items"][0]
+    oid = item["id"]
+
+    c.put(f"/api/public/favorites/{oid}", headers=hdr)
+    dash = c.get("/api/public/me/dashboard").json()
+    assert any(f["object_id"] == oid for f in dash.get("favorites", []))
+
+    c.post("/api/public/progress", json={"object_id": oid, "position_seconds": 12}, headers=hdr)
+    assert c.post(f"/api/public/progress/{oid}/finish", data={"csrf_token": csrf},
+                  follow_redirects=False).status_code == 303
+    dash = c.get("/api/public/me/dashboard").json()
+    assert any(f["object_id"] == oid for f in dash.get("finished", []))
+    assert all(i["object_id"] != oid for i in dash.get("in_progress", []))
+
+    # "Remettre dans En cours" clears finished_at.
+    assert c.post(f"/api/public/progress/{oid}/unfinish", data={"csrf_token": csrf},
+                  follow_redirects=False).status_code == 303
+    dash = c.get("/api/public/me/dashboard").json()
+    assert all(f["object_id"] != oid for f in dash.get("finished", []))
+
+    # No-JS favorite removal form.
+    r = c.post(f"/api/public/favorites/{oid}/remove", data={"csrf_token": csrf},
+               follow_redirects=False)
+    assert r.status_code == 303
+    dash = c.get("/api/public/me/dashboard").json()
+    assert all(f["object_id"] != oid for f in dash.get("favorites", []))
+
+    page = c.get("/profil").text
+    assert 'role="tablist"' in page
+    assert "Terminés" in page and "Favoris" in page
