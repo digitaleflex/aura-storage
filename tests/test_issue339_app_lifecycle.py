@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 
 os.environ.setdefault("AURA_API_ADMIN_PASSWORD", "test-admin-password")
 os.environ.setdefault("AURA_S3_ACCESS_KEY", "testaccess12345678")
@@ -88,13 +89,17 @@ def test_lifespan_starts_once_and_stops_workers(monkeypatch):
         multipart_enabled = False
         storage_capacity_bytes = 0
         session_ttl = 3600
+        public_session_ttl = 604800
         verify_worker = "inline"
         scrub_enabled = True
         reconcile_enabled = True
         import_worker_enabled = True
 
+    calls: list[tuple[int, int | None]] = []
+
     class Repo:
-        def revoke_sessions_beyond(self, _):
+        def revoke_sessions_beyond(self, max_expires_at, public_max_expires_at=None):
+            calls.append((max_expires_at, public_max_expires_at))
             return 0
 
     app = FastAPI(
@@ -102,9 +107,18 @@ def test_lifespan_starts_once_and_stops_workers(monkeypatch):
         lifespan=lambda a: lifecycle.lifespan(a, repo=Repo(), s3ops=object(), settings=S(), audit=lambda *a, **k: None),
     )
 
+    started = int(time.time())
     with TestClient(app):
         assert len(events) == 6
         assert not any(e.is_set() for e in events)
+
+    # The boot cleanup must enforce both policies: the 1-hour human session TTL
+    # and the longer public-portal TTL. A single 8-hour cap used to delete every
+    # public session on restart.
+    assert len(calls) == 1
+    human_max, public_max = calls[0]
+    assert started + 3600 <= human_max <= int(time.time()) + 3600
+    assert started + 604800 <= public_max <= int(time.time()) + 604800
 
     assert all(e.is_set() for e in events)
 
@@ -204,13 +218,14 @@ def test_lifespan_stops_started_workers_on_startup_failure(monkeypatch):
         multipart_enabled = False
         storage_capacity_bytes = 0
         session_ttl = 3600
+        public_session_ttl = 604800
         verify_worker = "inline"
         scrub_enabled = True
         reconcile_enabled = True
         import_worker_enabled = True
 
     class Repo:
-        def revoke_sessions_beyond(self, _):
+        def revoke_sessions_beyond(self, _max, _public_max=None):
             return 0
 
     app = FastAPI(

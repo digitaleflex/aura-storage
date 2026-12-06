@@ -59,14 +59,22 @@ async def lifespan(app, *, repo, s3ops, settings, audit):
         # Sign out sessions minted under a longer TTL than the current policy.
         # Shortening AURA_SESSION_TTL must actually shorten live sessions; otherwise
         # a stolen 90-day cookie survives the fix until its original expiry.
+        # Public-portal sessions have their own, deliberately longer TTL: applying
+        # the 8-hour human session cap to them logged every portal user out on
+        # each API restart/deploy.
         try:
             import time
 
-            revoked = repo.revoke_sessions_beyond(int(time.time()) + settings.session_ttl)
+            now = int(time.time())
+            revoked = repo.revoke_sessions_beyond(
+                now + settings.session_ttl,
+                now + settings.public_session_ttl,
+            )
             if revoked:
                 log.warning(
-                    "revoked %d session(s) longer than AURA_SESSION_TTL=%ss",
-                    revoked, settings.session_ttl,
+                    "revoked %d session(s) beyond the configured TTLs "
+                    "(AURA_SESSION_TTL=%ss, AURA_PUBLIC_SESSION_TTL=%ss)",
+                    revoked, settings.session_ttl, settings.public_session_ttl,
                 )
         except Exception:
             # Never prevent the API from starting because of a session cleanup.

@@ -729,10 +729,19 @@ class Repository:
             (user_id, object_id),
         )
 
-    def revoke_sessions_beyond(self, max_expires_at: int) -> int:
+    def revoke_sessions_beyond(
+        self, max_expires_at: int, public_max_expires_at: int | None = None,
+    ) -> int:
         """PostgreSQL twin of ``SqliteRepository.revoke_sessions_beyond``."""
+        if public_max_expires_at is None:
+            public_max_expires_at = max_expires_at
         return self._run(
-            "DELETE FROM sessions WHERE expires_at > %s", (max_expires_at,)
+            "DELETE FROM sessions WHERE "
+            "(user_id IN (SELECT id FROM users WHERE COALESCE(role, '') = 'public') "
+            " AND expires_at > %s) "
+            "OR (user_id NOT IN (SELECT id FROM users WHERE COALESCE(role, '') = 'public') "
+            " AND expires_at > %s)",
+            (public_max_expires_at, max_expires_at),
         )
 
     def delete_session(self, sid: str) -> None:

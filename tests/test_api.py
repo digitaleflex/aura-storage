@@ -240,6 +240,33 @@ def test_default_session_ttl_is_8_hours():
     assert main.settings.session_ttl == 28800
 
 
+def test_boot_cleanup_keeps_public_sessions_but_revokes_older_human_sessions():
+    """The 8-hour AURA_SESSION_TTL cleanup must not log out portal users.
+
+    Public sessions are minted with AURA_PUBLIC_SESSION_TTL (7 days by
+    default). Before the fix, every API restart deleted them because the boot
+    cleanup only knew the 8-hour human TTL.
+    """
+    import time
+
+    now = int(time.time())
+    tag = main.repo.new_id()
+    public_uid = main.repo.create_oauth_user(
+        f"cleanup-public-{tag}", "not-a-valid-hash", "google",
+        f"sub-{tag}", f"{tag}@example.com", role="public",
+    )
+    human_uid = main.repo.create_user(f"cleanup-human-{tag}", "not-a-valid-hash", role="admin")
+    public_token = main.repo.create_session(public_uid, "csrf", now + 7 * 86400)
+    human_token = main.repo.create_session(human_uid, "csrf", now + 30 * 86400)
+
+    main.repo.revoke_sessions_beyond(now + 8 * 3600, now + 7 * 86400)
+
+    assert main.repo.get_session(public_token) is not None
+    assert main.repo.get_session(human_token) is None
+    row = main.repo.get_session(public_token)
+    main.repo.delete_session(row["id"])
+
+
 def test_mutation_requires_csrf():
     c, _ = authed_client()
     r = c.post(

@@ -679,14 +679,26 @@ class Repository:
         )
         self.conn.commit()
 
-    def revoke_sessions_beyond(self, max_expires_at: int) -> int:
-        """Delete sessions whose expiry exceeds the current policy.
+    def revoke_sessions_beyond(
+        self, max_expires_at: int, public_max_expires_at: int | None = None,
+    ) -> int:
+        """Delete sessions whose expiry exceeds the policy for their role.
 
-        Used at boot after AURA_SESSION_TTL is shortened: rows created under the
-        old 90-day policy must not outlive the new 8-hour one.
+        Human/admin sessions are capped by ``max_expires_at`` (the boot-time
+        AURA_SESSION_TTL cleanup). Public-portal sessions have a separate,
+        longer AURA_PUBLIC_SESSION_TTL and are capped by
+        ``public_max_expires_at``. When the second argument is omitted, both
+        kinds share ``max_expires_at`` (legacy callers/tests).
         """
+        if public_max_expires_at is None:
+            public_max_expires_at = max_expires_at
         cur = self.conn.execute(
-            "DELETE FROM sessions WHERE expires_at > ?", (max_expires_at,)
+            "DELETE FROM sessions WHERE "
+            "(user_id IN (SELECT id FROM users WHERE COALESCE(role, '') = 'public') "
+            " AND expires_at > ?) "
+            "OR (user_id NOT IN (SELECT id FROM users WHERE COALESCE(role, '') = 'public') "
+            " AND expires_at > ?)",
+            (public_max_expires_at, max_expires_at),
         )
         self.conn.commit()
         return cur.rowcount
