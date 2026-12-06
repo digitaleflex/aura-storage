@@ -12,6 +12,7 @@ from .config import settings
 from .normalizers import clean_display_name
 from .schemas.portal import PublicProfilePatch
 from .store import repo
+from .usecases.listen_dashboard import listen_dashboard
 from .usecases.public_profile import (
     delete_public_profile,
     logout_public_profile,
@@ -93,9 +94,18 @@ def public_logout(principal: dict = Depends(require_public)):
     return out
 
 
+def _dashboard_for(principal: dict) -> dict:
+    return listen_dashboard(repo, user_id=principal["id"], now=int(time.time()), tz="Europe/Paris")
+
+
 @router.get("/api/public/stats")
 def public_stats(principal: dict = Depends(require_public)):
     return _stats_for(principal)
+
+
+@router.get("/api/public/me/dashboard")
+def public_dashboard(principal: dict = Depends(require_public)):
+    return JSONResponse(_dashboard_for(principal), headers={"Cache-Control": "no-store"})
 
 
 @router.get("/profil", response_class=HTMLResponse)
@@ -110,11 +120,13 @@ def public_profile(request: Request):
     except HTTPException:
         return RedirectResponse("/", status_code=302)
     headers = _public_profile_headers()
+    dashboard = _dashboard_for(principal)
     return HTMLResponse(
         public_ui.profile_page(
             principal,
             playlists=repo.list_listen_playlists(principal["id"]),
             stats=_stats_for(principal),
+            dashboard=dashboard,
         ),
         headers=headers,
     )
@@ -137,12 +149,14 @@ async def public_profile_update(request: Request, principal: dict = Depends(requ
     principal = {**principal, "display_name": result["display_name"]}
     audit_event("public-profile", principal["id"], "success", {"action": "update"})
     headers = _public_profile_headers()
+    dashboard = _dashboard_for(principal)
     return HTMLResponse(
         public_ui.profile_page(
             principal,
             message="Profil mis à jour.",
             playlists=repo.list_listen_playlists(principal["id"]),
             stats=_stats_for(principal),
+            dashboard=dashboard,
         ),
         headers=headers,
     )
