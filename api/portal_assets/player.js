@@ -643,6 +643,32 @@
     }
   }
 
+  // ?liste=<id> : range la file dans l'ordre de la liste et sélectionne le
+  // premier livre non terminé (#447). Sans JS, le lien ouvre la fiche du livre.
+  var liste = params.get('liste');
+  if(liste && !wanted && tracks.length){
+    fetch('/api/public/playlists/' + encodeURIComponent(liste) + '/items', {credentials: 'same-origin'})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(data){
+        var items = data && data.items ? data.items : [];
+        if(!items.length) return;
+        var order = items.map(function(item){ return item.object_id; });
+        tracks.sort(function(a, b){
+          var ia = order.indexOf(a.dataset.objectId), ib = order.indexOf(b.dataset.objectId);
+          if(ia < 0) ia = order.length + 1000;
+          if(ib < 0) ib = order.length + 1000;
+          return ia - ib;
+        });
+        var firstUnread = 0;
+        for(var u = 0; u < tracks.length; u++){
+          var p = parseFloat(tracks[u].dataset.progress || '0') || 0;
+          var d = parseFloat(tracks[u].dataset.duration || '0') || 0;
+          if(!d || p < 0.9 * d){ firstUnread = u; break; }
+        }
+        selectTrack(firstUnread, false);
+      });
+  }
+
   window.addEventListener('beforeunload', function(){ updateProgressUI(true); });
   document.addEventListener('visibilitychange', function(){ if(document.hidden) updateProgressUI(true); });
   document.addEventListener('keydown', function(e){

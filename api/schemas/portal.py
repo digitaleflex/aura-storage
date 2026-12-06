@@ -58,6 +58,12 @@ class PlaylistIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
 
 
+class PlaylistOrderIn(BaseModel):
+    """Exact permutation of a playlist's books (#447)."""
+    model_config = ConfigDict(extra="forbid")
+    object_ids: list[Uuid4] = Field(min_length=1, max_length=500)
+
+
 class PublicProfilePatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     display_name: str = Field(default="", max_length=120)

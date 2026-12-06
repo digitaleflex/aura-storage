@@ -966,20 +966,71 @@ def _bookmarks_html(groups: list, csrf: str) -> str:
     return "".join(parts)
 
 
-def _playlists_html(playlists: list, csrf: str) -> str:
-    return "".join([
-        '<ul class="playlist-list">' if playlists else '',
-        "".join(
-            '<li><span>' + ESC(p.get("name") or "Sans titre") + '</span>'
-            f'<small>{int(p.get("item_count") or 0)} livre(s)</small>'
-            '<form method="post" action="/api/public/playlists/'
-            + ESC(p["id"]) + '/delete">'
+def _playlists_html(groups: list, csrf: str) -> str:
+    """Playlist cards: covers, ordered books, up/down, rename, delete (#447)."""
+    import time as _time
+    now = int(_time.time())
+    parts = ['<ul class="playlist-cards">']
+    for playlist in groups:
+        pid = ESC(str(playlist.get("id") or ""))
+        name = str(playlist.get("name") or "Sans titre")
+        items = playlist.get("items") or []
+        covers = "".join(
+            f'<img class="playlist-cover" src="/covers/{ESC(str(item.get("object_id") or ""))}.jpg" alt="" loading="lazy" decoding="async">'
+            if item.get("cover_key") else '<span class="playlist-cover playlist-cover-fallback" aria-hidden="true"></span>'
+            for item in items[:3]
+        ) or '<span class="playlist-cover playlist-cover-fallback" aria-hidden="true"></span>'
+        meta = (f'{len(items)} livre{"s" if len(items) > 1 else ""}'
+                f' · {_duration_text(int(playlist.get("total_seconds") or 0))}'
+                f' · Modifiée {_relative_fr(playlist.get("updated_at"), now).lower()}')
+        parts.append(
+            f'<li class="playlist-card"><details><summary>'
+            f'<span class="playlist-covers">{covers}</span>'
+            f'<span class="playlist-summary"><strong>{ESC(name)}</strong>'
+            f'<span class="fine">{ESC(meta)}</span></span></summary>'
+        )
+        if items:
+            parts.append('<ol class="playlist-items">')
+            for index, item in enumerate(items):
+                oid = ESC(str(item.get("object_id") or ""))
+                slug = ESC(str(item.get("slug") or ""))
+                title = str(item.get("title") or "Livre audio")
+                parts.append(
+                    f'<li><a href="/livre/{slug}">{ESC(title)}</a>'
+                    f'<span class="fine">Position {index + 1} sur {len(items)}</span>'
+                    '<span class="playlist-item-actions">'
+                    + (f'<form method="post" action="/api/public/playlists/{pid}/items/{oid}/move">'
+                       f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
+                       '<input type="hidden" name="direction" value="up">'
+                       f'<button class="text-button" type="submit" aria-label="Monter {ESC(title)}">↑</button></form>'
+                       if index > 0 else '')
+                    + (f'<form method="post" action="/api/public/playlists/{pid}/items/{oid}/move">'
+                       f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
+                       '<input type="hidden" name="direction" value="down">'
+                       f'<button class="text-button" type="submit" aria-label="Descendre {ESC(title)}">↓</button></form>'
+                       if index < len(items) - 1 else '')
+                    + f'<form method="post" action="/api/public/playlists/{pid}/items/{oid}/delete">'
+                      f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
+                      f'<button class="text-button" type="submit" aria-label="Retirer {ESC(title)} de la liste">Retirer</button></form>'
+                    + '</span></li>'
+                )
+            parts.append('</ol>')
+        else:
+            parts.append('<p class="fine">Liste vide.</p>')
+        parts.append(
+            f'<div class="playlist-actions">'
+            f'<a class="inline-link" href="/?liste={pid}">Tout écouter dans l’ordre</a>'
+            f'<form method="post" action="/api/public/playlists/{pid}/rename">'
             f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
-            '<button class="text-button" type="submit" aria-label="Supprimer la liste ' + ESC(p.get("name") or "Sans titre") + '">Supprimer</button>'
-            '</form></li>'
-            for p in (playlists or [])
-        ),
-        '</ul>' if playlists else '<p class="fine">Aucune liste pour le moment.</p>',
+            f'<input name="name" value="{ESC(name)}" maxlength="80" aria-label="Nouveau nom de la liste">'
+            '<button class="text-button" type="submit">Renommer</button></form>'
+            f'<form method="post" action="/api/public/playlists/{pid}/delete">'
+            f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
+            '<button class="text-button" type="submit">Supprimer la liste</button></form>'
+            '</div></details></li>'
+        )
+    parts.append('</ul>')
+    parts.extend([
         '<form class="profile-form" method="post" action="/api/public/playlists/create">',
         f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
         '<div class="profile-field"><label for="playlist-name">Nouvelle liste</label>',
@@ -988,12 +1039,14 @@ def _playlists_html(playlists: list, csrf: str) -> str:
         '<div class="profile-actions"><button class="primary-button" type="submit">Créer la liste</button></div>',
         '</form>',
     ])
+    return "".join(parts)
 
 
 def _library_tabs(dashboard: dict, playlists: list, csrf: str) -> str:
     in_progress = (dashboard or {}).get("in_progress") or []
     finished = (dashboard or {}).get("finished") or []
     favorites = (dashboard or {}).get("favorites") or []
+    playlist_groups = (dashboard or {}).get("playlists") or []
     bookmarks = (dashboard or {}).get("bookmarks") or []
     bookmarks_count = sum(len(group.get("items") or []) for group in bookmarks)
     tabs = [
@@ -1001,7 +1054,7 @@ def _library_tabs(dashboard: dict, playlists: list, csrf: str) -> str:
         ("termines", "Terminés", len(finished), "livre", _finished_html(finished, csrf)),
         ("favoris", "Favoris", len(favorites), "livre", _favorites_html(favorites, csrf)),
         ("marque-pages", "Marque-pages", bookmarks_count, "marque-page", _bookmarks_html(bookmarks, csrf)),
-        ("listes", "Listes", len(playlists or []), "liste", _playlists_html(playlists or [], csrf)),
+        ("listes", "Listes", len(playlist_groups), "liste", _playlists_html(playlist_groups, csrf)),
     ]
     links = "".join(_tab_link(slug, label, count, unit, index == 0)
                     for index, (slug, label, count, unit, _) in enumerate(tabs))

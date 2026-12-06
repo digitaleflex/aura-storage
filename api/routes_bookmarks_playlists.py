@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from .authz import require_public
-from .schemas.portal import BookmarkIn, BookmarkNoteIn, PlaylistIn
+from .schemas.portal import BookmarkIn, BookmarkNoteIn, PlaylistIn, PlaylistOrderIn
 from .store import repo
 from .usecases.bookmarks_playlists import (
     BookmarkLimitError,
@@ -165,6 +165,58 @@ def public_playlist_delete(pid: str, request: Request, principal: dict = Depends
         return delete_playlist_uc(repo, user_id=principal["id"], playlist_id=pid)
     except Exception as exc:
         raise _map_uc_error(exc) from exc
+
+
+def _owned_playlist(pid: str, principal: dict) -> dict:
+    playlist = repo.get_listen_playlist(principal["id"], pid)
+    if playlist is None:
+        raise HTTPException(status_code=404, detail="playlist not found")
+    return playlist
+
+
+@router.put("/api/public/playlists/{pid}/order")
+def public_playlist_reorder(
+    pid: str, body: PlaylistOrderIn, request: Request,
+    principal: dict = Depends(require_public),
+):
+    """Reorder a playlist; the body must be an exact permutation (#447)."""
+    _rate_check(request)
+    _owned_playlist(pid, principal)
+    if not repo.reorder_listen_playlist_items(pid, body.object_ids, int(time.time())):
+        raise HTTPException(status_code=409, detail="order is not a permutation of the playlist")
+    return {"ok": True, "object_ids": body.object_ids}
+
+
+@router.post("/api/public/playlists/{pid}/items/{oid}/move")
+async def public_playlist_move_item(
+    pid: str, oid: str, request: Request, principal: dict = Depends(require_public),
+):
+    """No-JavaScript up/down buttons (#447)."""
+    form = await request.form()
+    _owned_playlist(pid, principal)
+    direction = str(form.get("direction") or "")
+    ids = [row["object_id"] for row in repo.list_listen_playlist_items(pid)]
+    if oid in ids and direction in ("up", "down"):
+        index = ids.index(oid)
+        target = index - 1 if direction == "up" else index + 1
+        if 0 <= target < len(ids):
+            ids[index], ids[target] = ids[target], ids[index]
+            repo.reorder_listen_playlist_items(pid, ids, int(time.time()))
+    return RedirectResponse("/profil#bibliotheque", status_code=303)
+
+
+@router.post("/api/public/playlists/{pid}/rename")
+async def public_playlist_rename_form(
+    pid: str, request: Request, principal: dict = Depends(require_public),
+):
+    """No-JavaScript rename from the Listes tab (#447)."""
+    form = await request.form()
+    name = str(form.get("name") or "").strip()
+    if not name or len(name) > 80:
+        raise HTTPException(status_code=422, detail="invalid playlist name")
+    if not repo.rename_listen_playlist(principal["id"], pid, name, int(time.time())):
+        raise HTTPException(status_code=404, detail="playlist not found")
+    return RedirectResponse("/profil#bibliotheque", status_code=303)
 
 
 @router.get("/api/public/playlists/{pid}/items")
