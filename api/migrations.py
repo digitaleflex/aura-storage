@@ -62,6 +62,9 @@ ADDED_COLUMNS = {
         # Product plan: "free" (excerpt only) or "premium" (full listening and
         # offline downloads). Missing/NULL is treated as "free" everywhere.
         ("plan", "TEXT DEFAULT 'free'"),
+        # Longest weekly listening streak ever reached (#443): remembered so
+        # the record survives the 365-day event retention.
+        ("best_week_streak", "INTEGER NOT NULL DEFAULT 0"),
     ],
     "objects": [
         ("actor_kind", "TEXT"),

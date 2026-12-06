@@ -1779,6 +1779,18 @@ def test_library_finished_and_favorites_tabs():
     assert "Terminés" in page and "Favoris" in page
 
 
+def test_dashboard_endpoint_requires_auth_and_returns_no_store():
+    _published_pack()
+    assert TestClient(main.app).get("/api/public/me/dashboard").status_code == 401
+    c = _sign_in(TestClient(main.app))
+    r = c.get("/api/public/me/dashboard")
+    assert r.status_code == 200
+    assert r.headers.get("cache-control") == "no-store"
+    body = r.json()
+    assert body["timezone"] == "Europe/Paris"
+    assert set(body) >= {"generated_at", "timezone", "week", "goal", "streak"}
+
+
 def test_weekly_goal_api_form_and_history():
     """#442: goal is stored per local week and exposed in the dashboard."""
     _published_pack()

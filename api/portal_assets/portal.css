@@ -525,7 +525,17 @@ body.full-player .mobile-nav{display:none}
 .goal-ring .goal-ring-fg.is-reached{stroke:#6ee7a8}
 .goal-ring-value{fill:var(--craie);font-size:17px;font-weight:700;font-family:var(--display)}
 .goal-ring-label{fill:var(--brume);font-size:12px}
-.goal-main{flex:1 1 240px;min-width:0}
+.goal-main{flex:1 1 100%;min-width:0}
+.streak-block{flex:1 1 200px;min-width:0}
+.streak-number{margin:0;font-family:var(--display);font-size:34px;font-weight:700;line-height:1}
+.streak-headline{margin:2px 0 2px;color:var(--craie);font-size:14px}
+.streak-squares{list-style:none;display:flex;gap:5px;margin:8px 0 0;padding:0}
+.streak-square{width:14px;height:14px;border-radius:4px;background:transparent;border:1px solid rgba(255,255,255,.3)}
+.streak-square.met{background:var(--craie);border-color:var(--craie)}
+.streak-square.current{border-style:dashed;border-color:var(--craie)}
+.streak-rules{margin-top:10px;font-size:13px;color:var(--brume)}
+.streak-rules summary{cursor:pointer;color:var(--craie);min-height:32px;display:flex;align-items:center}
+.streak-rules ul{margin:6px 0 0;padding-left:18px}
 .goal-caption{margin:0 0 8px}
 .goal-empty{margin:0 0 10px;color:var(--craie);font-family:var(--display);font-size:17px}
 .goal-chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}

@@ -544,6 +544,27 @@ class Repository:
         )
         self.conn.commit()
 
+    def list_listen_goals(self, user_id: str) -> list:
+        """Goal history, oldest week first, for streak evaluation (#443)."""
+        return [dict(r) for r in self.conn.execute(
+            "SELECT week_start, minutes FROM listen_goals WHERE user_id = ? "
+            "ORDER BY week_start",
+            (user_id,),
+        ).fetchall()]
+
+    def get_best_week_streak(self, user_id: str) -> int:
+        row = self.conn.execute(
+            "SELECT best_week_streak FROM users WHERE id = ?", (user_id,)
+        ).fetchone()
+        return int(row["best_week_streak"] or 0) if row else 0
+
+    def bump_best_week_streak(self, user_id: str, weeks: int) -> None:
+        self.conn.execute(
+            "UPDATE users SET best_week_streak = MAX(COALESCE(best_week_streak, 0), ?) "
+            "WHERE id = ?",
+            (int(weeks), user_id),
+        )
+        self.conn.commit()
     def get_listen_goal(self, user_id: str, week_start: str) -> int | None:
         """Latest goal set for this week or any earlier week (#442)."""
         row = self.conn.execute(

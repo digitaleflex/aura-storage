@@ -596,8 +596,45 @@ def _compact_duration(seconds) -> str:
     return f"{minutes} min"
 
 
-def _goal_html(goal: dict, csrf: str) -> str:
-    """Weekly goal ring + no-JS choice chips (#442)."""
+def _streak_html(streak: dict) -> str:
+    """Streak number, record and last 8 weeks squares (#443)."""
+    current = int(streak.get("current_weeks") or 0)
+    best = int(streak.get("best_weeks") or 0)
+    squares = streak.get("last_8") or []
+    labels = {"met": "tenue", "missed": "manquée", "current": "en cours"}
+    aria = ("8 dernières semaines : "
+            + ", ".join(labels.get(value, "manquée") for value in squares)) if squares else ""
+    square_html = "".join(
+        f'<li class="streak-square {ESC(value)}" aria-hidden="true"></li>' for value in squares
+    )
+    if current:
+        headline = f'{current} {"semaine" if current == 1 else "semaines"} d’affilée'
+    else:
+        headline = "Tenez votre objectif cette semaine pour lancer une série."
+    return "".join([
+        '<div class="streak-block">',
+        f'<p class="streak-number">{current}</p>',
+        f'<p class="streak-headline">{ESC(headline)}</p>',
+        f'<p class="fine">Record : {best} semaine{"s" if best > 1 else ""}</p>',
+        (f'<ol class="streak-squares" role="img" aria-label="{ESC(aria)}">{square_html}</ol>'
+         if square_html else ''),
+        '</div>',
+    ])
+
+
+def _goal_rules_html() -> str:
+    return (
+        '<details class="streak-rules"><summary>Comment ça marche</summary><ul>'
+        '<li>La semaine va du lundi au dimanche, heure de Paris.</li>'
+        '<li>Une semaine est tenue si le temps mesuré atteint l’objectif en vigueur cette semaine-là.</li>'
+        '<li>Une semaine sans objectif casse la série.</li>'
+        '<li>Une semaine manquée ne remet pas votre record à zéro.</li>'
+        '</ul></details>'
+    )
+
+
+def _goal_html(goal: dict, streak: dict, csrf: str) -> str:
+    """Weekly goal ring, streak and no-JS choice chips (#442/#443)."""
     minutes = goal.get("minutes")
     listened = int(goal.get("listened_seconds") or 0)
     percent = int(goal.get("percent") or 0)
@@ -631,14 +668,15 @@ def _goal_html(goal: dict, csrf: str) -> str:
     return "".join([
         '<div class="goal-block" id="progres">',
         '<h3 class="listen-subtitle">Objectif de la semaine</h3>',
-        '<div class="goal-layout">', ring,
+        '<div class="goal-layout">', ring, _streak_html(streak),
+        '</div>',
         '<div class="goal-main">', caption,
         '<form method="post" action="/profil/objectif" class="goal-form">',
         f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
         '<div class="goal-chips" role="radiogroup" aria-label="Objectif d’écoute hebdomadaire">',
         chips, '</div>',
         '<button class="primary-button goal-save" type="submit">Enregistrer l’objectif</button>',
-        '</form></div></div></div>',
+        '</form>', _goal_rules_html(), '</div></div>',
     ])
 
 
@@ -852,7 +890,7 @@ def profile_page(
         '</form></section>',
         '<section class="profile-card" id="stats" aria-labelledby="stats-title">',
         '<h2 id="stats-title">Mes chiffres</h2>',
-        _goal_html((dashboard or {}).get("goal") or {}, csrf),
+        _goal_html((dashboard or {}).get("goal") or {}, (dashboard or {}).get("streak") or {}, csrf),
         ((
             (lambda measured, listened:
                 f'<dl class="stats-grid">'
