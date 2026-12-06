@@ -391,8 +391,8 @@ def test_progress_records_measured_events_without_double_counting(monkeypatch):
         assert stats["measured_listened_seconds"] == 10
         assert stats["estimated_listened_seconds"] == 60  # legacy estimate kept
         profile = c.get("/profil").text
-        assert "Temps écouté" in profile
-        assert "Temps écouté (estimé)" not in profile
+        assert "Cette semaine" in profile
+        assert "Depuis le début" in profile
         assert "Mesuré à partir de votre écoute réelle." in profile
     finally:
         globals()["SUBJECT"] = previous_subject

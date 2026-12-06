@@ -633,6 +633,109 @@ def _goal_rules_html() -> str:
     )
 
 
+def _delta_text(current: int, previous: int, label: str) -> str:
+    diff = int(current) - int(previous)
+    if not current and not previous:
+        return ""
+    if diff == 0:
+        return f"comme {label}"
+    return f"{'+' if diff > 0 else '−'}{_compact_duration(abs(diff))} vs {label}"
+
+
+def _figures_html(figures: dict, stats: dict | None) -> str:
+    """Four tiles + 12 weeks/themes/hour charts (#444)."""
+    week = int(figures.get("week") or 0)
+    prev_week = int(figures.get("prev_week") or 0)
+    month = int(figures.get("month") or 0)
+    prev_month = int(figures.get("prev_month") or 0)
+    total = int(figures.get("all_time_seconds") or 0)
+    finished = int(figures.get("finished_total") or 0)
+    finished_month = int(figures.get("finished_month") or 0)
+    tiles = [
+        ("Cette semaine", _duration_text(week), _delta_text(week, prev_week, "semaine dernière"), week >= prev_week),
+        ("Ce mois-ci", _duration_text(month), _delta_text(month, prev_month, "mois précédent"), month >= prev_month),
+        ("Livres terminés", str(finished), f"dont {finished_month} ce mois-ci", True),
+        ("Depuis le début", _duration_text(total), "sur 365 jours", True),
+    ]
+    tile_html = "".join(
+        f'<li><span class="figure-label">{ESC(label)}</span>'
+        f'<strong class="figure-value">{ESC(value)}</strong>'
+        + (f'<span class="figure-note{" up" if up else ""}">{ESC(note)}</span>' if note else "")
+        + '</li>'
+        for label, value, note, up in tiles
+    )
+    extras = ""
+    if stats:
+        extras = "".join([
+            f'<p class="fine">Favoris : {int(stats.get("favorites") or 0)} · '
+            f'Marque-pages : {int(stats.get("bookmarks") or 0)}.</p>',
+            (f'<p class="fine">Auteurs les plus écoutés : '
+             + ", ".join(ESC(a["name"]) for a in stats.get("top_authors") or []) + '.</p>'
+             if stats.get("top_authors") else ''),
+            (f'<p class="fine">Séries en cours : '
+             + ", ".join(ESC(s["title"]) for s in (stats.get("series_in_progress") or stats.get("series") or [])) + '.</p>'
+             if (stats.get("series_in_progress") or stats.get("series")) else ''),
+        ])
+    charts = '<p class="fine">Vos tendances apparaîtront après quelques écoutes.</p>'
+    if total >= 1800:
+        charts = _trends_html(figures)
+    return "".join([
+        f'<ul class="figures-grid">{tile_html}</ul>',
+        '<p class="fine">Mesuré à partir de votre écoute réelle.</p>',
+        extras,
+        '<details class="figures-details" open>',
+        '<summary>Voir mes tendances — 12 semaines, thèmes, moment préféré</summary>',
+        charts,
+        '</details>',
+    ])
+
+
+def _trends_html(figures: dict) -> str:
+    weeks = [int(value or 0) for value in figures.get("weeks_12") or []]
+    max_week = max(weeks) if weeks else 0
+    current_week = weeks[-1] if weeks else 0
+    weeks_aria = (f"12 dernières semaines : minimum {_duration_text(min(weeks))}, "
+                  f"maximum {_duration_text(max_week)}, semaine en cours {_duration_text(current_week)}")
+    week_bars = "".join(
+        f'<li class="week-bar{" current" if index == len(weeks) - 1 else ""}" '
+        f'style="--h:{max(4, round(value * 100 / max_week)) if max_week else 4}%">'
+        f'<span class="sr-only">Semaine {index + 1} : {_duration_text(value)}</span></li>'
+        for index, value in enumerate(weeks)
+    )
+    week_table = "".join(
+        f'<tr><td>Semaine {index + 1}</td><td>{_duration_text(value)}</td></tr>'
+        for index, value in enumerate(weeks)
+    )
+    themes = figures.get("themes") or []
+    themes_html = "".join(
+        f'<li><span class="theme-name">{ESC(str(theme.get("name") or ""))}</span>'
+        f'<span class="theme-track" aria-hidden="true"><span style="width:{int(theme.get("percent") or 0)}%"></span></span>'
+        f'<span class="theme-percent">{int(theme.get("percent") or 0)} %</span></li>'
+        for theme in themes
+    )
+    themes_block = (f'<h3>Vos thèmes</h3><ul class="themes-list">{themes_html}</ul>'
+                    if themes else '')
+    hours = [int(value or 0) for value in figures.get("hours_24") or []]
+    max_hour = max(hours) if hours else 0
+    peak = hours.index(max_hour) if max_hour else 0
+    hours_aria = f"Répartition sur 24 heures, heure la plus écoutée : {peak} h" if max_hour else "Aucune écoute"
+    hour_bars = "".join(
+        f'<li class="hour-bar" style="--h:{max(3, round(value * 100 / max_hour)) if max_hour else 3}%">'
+        f'<span class="sr-only">{hour} h : {_duration_text(value)}</span></li>'
+        for hour, value in enumerate(hours)
+    )
+    moment = str(figures.get("moment") or "")
+    return "".join([
+        '<div class="trend-block"><h3>12 dernières semaines</h3>',
+        f'<ol class="weeks-bars" role="img" aria-label="{ESC(weeks_aria)}">{week_bars}</ol>',
+        f'<table class="sr-only"><caption>12 dernières semaines</caption><tbody>{week_table}</tbody></table></div>',
+        themes_block,
+        '<div class="trend-block"><h3>Votre moment</h3>',
+        (f'<p class="fine">Vous écoutez surtout <strong>{ESC(moment)}</strong>.</p>' if moment else ''),
+        f'<ol class="hours-bars" role="img" aria-label="{ESC(hours_aria)}">{hour_bars}</ol></div>',
+    ])
+
+
 def _goal_html(goal: dict, streak: dict, csrf: str) -> str:
     """Weekly goal ring, streak and no-JS choice chips (#442/#443)."""
     minutes = goal.get("minutes")
@@ -891,27 +994,8 @@ def profile_page(
         '<section class="profile-card" id="stats" aria-labelledby="stats-title">',
         '<h2 id="stats-title">Mes chiffres</h2>',
         _goal_html((dashboard or {}).get("goal") or {}, (dashboard or {}).get("streak") or {}, csrf),
-        ((
-            (lambda measured, listened:
-                f'<dl class="stats-grid">'
-                f'<div><dt>{"Temps écouté" if measured else "Temps écouté (estimé)"}</dt>'
-                f'<dd>{_duration_text(listened)}</dd></div>'
-                f'<div><dt>Livres terminés</dt><dd>{int(stats.get("completed") or 0)}</dd></div>'
-                f'<div><dt>Favoris</dt><dd>{int(stats.get("favorites") or 0)}</dd></div>'
-                f'<div><dt>Marque-pages</dt><dd>{int(stats.get("bookmarks") or 0)}</dd></div>'
-                '</dl>'
-                + (f'<p class="fine">Auteurs les plus écoutés : '
-                   + ", ".join(ESC(a["name"]) for a in stats.get("top_authors") or []) + '.</p>'
-                   if stats.get("top_authors") else '')
-                + (f'<p class="fine">Séries en cours : '
-                   + ", ".join(ESC(s["title"]) for s in (stats.get("series_in_progress") or stats.get("series") or [])) + '.</p>'
-                   if (stats.get("series_in_progress") or stats.get("series")) else '')
-                + (f'<p class="fine">{"Mesuré à partir de votre écoute réelle." if measured else "Estimé à partir de vos positions de lecture."}</p>')
-            )(
-                int(stats.get("listen_events") or 0) > 0,
-                float((stats.get("measured_listened_seconds") if int(stats.get("listen_events") or 0) > 0 else stats.get("estimated_listened_seconds")) or 0),
-            )
-        ) if stats else ''),
+        _figures_html((dashboard or {}).get("figures") or {}, stats),
+
         '</section>',
         '<section class="profile-card" id="bibliotheque" aria-labelledby="library-title">',
         '<h2 id="library-title">Ma bibliothèque</h2>',
