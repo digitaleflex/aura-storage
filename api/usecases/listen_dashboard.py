@@ -105,6 +105,7 @@ def _resume_item(row: dict, chapters: list[dict] | None = None) -> dict:
         "position_seconds": int(pos),
         "duration_seconds": int(dur),
         "updated_at": int(row.get("updated_at") or 0),
+        "device": str(row.get("device") or ""),
         "finished_at": int(row.get("finished_at") or 0),
         "percent": percent,
         "remaining_seconds": remaining,

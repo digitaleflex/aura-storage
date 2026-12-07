@@ -38,6 +38,9 @@ class ProgressIn(BaseModel):
     position_seconds: float = Field(ge=0, le=864000)
     kind: Literal["start", "position", "end"] = "position"
     client_event_id: str = Field(default="", max_length=120)
+    # Cross-device resume (#506): client timestamp + device family.
+    client_ts: int | None = Field(default=None, ge=0)
+    device: str = Field(default="", max_length=60)
 
 
 def _canonical_id(value: str, field: str) -> str:
@@ -205,6 +208,15 @@ def public_progress(body: ProgressIn, request: Request, principal: dict = Depend
         raise HTTPException(status_code=404, detail="object not found")
     now = int(time.time())
     uid = principal["id"]
+    # Never trust a client clock: at most 5 minutes ahead of the server (#506).
+    client_ts = min(int(body.client_ts if body.client_ts is not None else now), now + 300)
+    entry = repo.get_progress_entry(uid, oid)
+    if entry and entry.get("client_ts") is not None and client_ts < int(entry["client_ts"]):
+        return {
+            "object_id": oid,
+            "position_seconds": float(entry["position_seconds"]),
+            "ignored": True,
+        }
     previous_position = repo.get_progress_map(uid, [oid]).get(oid, 0.0)
     last_event_at = repo.last_listen_event_at(uid, oid)
     # A first sample, or a backward seek (a new playback session), starts a
@@ -227,7 +239,10 @@ def public_progress(body: ProgressIn, request: Request, principal: dict = Depend
     repo.record_listen_event(
         uid, oid, kind, body.position_seconds, delta, now, body.client_event_id,
     )
-    repo.save_progress(uid, oid, body.position_seconds, now)
+    repo.save_progress(
+        uid, oid, body.position_seconds, now,
+        client_ts=client_ts, device=body.device,
+    )
     return {"object_id": oid, "position_seconds": body.position_seconds}
 
 

@@ -402,6 +402,8 @@ CREATE TABLE IF NOT EXISTS listen_progress (
   updated_at INTEGER NOT NULL,
   finished_at INTEGER,
   dismissed_at INTEGER,
+  client_ts INTEGER,
+  device TEXT,
   PRIMARY KEY (user_id, object_id)
 );
 CREATE INDEX IF NOT EXISTS idx_listen_progress_user
