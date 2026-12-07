@@ -17,8 +17,8 @@ def _normalize(name: str) -> str:
 
 def _requirement_names(path: Path) -> list[str]:
     names = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.split("#", 1)[0].strip()
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
         if not line or line.startswith("-"):
             continue
         match = re.match(r"([A-Za-z0-9][A-Za-z0-9._-]*)", line)
