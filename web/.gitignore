@@ -8,3 +8,4 @@ blob-report/
 
 *storybook.log
 storybook-static
+coverage/
