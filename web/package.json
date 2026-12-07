@@ -11,8 +11,8 @@
     "test:e2e": "playwright test",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "test:unit": "vitest run",
-    "lint": "eslint . --max-warnings=18"
+    "test:unit": "vitest run --coverage",
+    "lint": "eslint . --max-warnings=0"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",

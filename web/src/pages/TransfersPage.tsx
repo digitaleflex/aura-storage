@@ -312,10 +312,13 @@ export function TransfersPage() {
   ]);
 
   // Debounce the text field into the URL (one replace per pause, not per key).
+  // A ref keeps the latest writer without restarting the timer on every render.
+  const writeFiltersRef = useRef(writeFilters);
+  writeFiltersRef.current = writeFilters;
   useEffect(() => {
     if (searchDraft === filters.q) return;
     const timer = window.setTimeout(() => {
-      writeFilters({ q: searchDraft }, true);
+      writeFiltersRef.current({ q: searchDraft }, true);
     }, 250);
     return () => window.clearTimeout(timer);
   }, [searchDraft, filters.q]);

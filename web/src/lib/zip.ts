@@ -319,7 +319,7 @@ export async function downloadFolderAsZip(
     );
   } catch (err) {
     if (err instanceof EmptyZipSelectionError) {
-      throw new Error("Le dossier est vide.");
+      throw new Error("Le dossier est vide.", { cause: err });
     }
     throw err;
   }

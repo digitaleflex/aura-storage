@@ -62,13 +62,17 @@ export function PublishDialog({
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [subtitleId, setSubtitleId] = useState("");
 
+  const itemId = item?.id ?? "";
+  const itemSlug = item?.public_slug ?? "";
+  const itemName = item?.display_name ?? "";
+
   useEffect(() => {
-    setSlug(item?.public_slug ?? (item ? slugify(item.display_name) : ""));
+    setSlug(itemSlug || (itemId ? slugify(itemName) : ""));
     setError(null);
     setCopied(null);
     setSourceId("");
     setConfirmReplace(false);
-  }, [item?.id, item?.public_slug, item?.display_name]);
+  }, [itemId, itemSlug, itemName]);
 
   const publish = useMutation({
     mutationFn: (published: boolean) => {

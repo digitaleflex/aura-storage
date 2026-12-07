@@ -125,7 +125,6 @@ export function DiagPage() {
       window.clearInterval(timer);
     };
     // `run` lit l'état par référence : le timer n'a pas besoin d'être recréé.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [watching]);
 
   const lostPercent =

@@ -609,20 +609,23 @@ export function ObjectsPage() {
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const loadMoreRef = useRef<HTMLDivElement | null>(null);
   // Stable callbacks for the memoised <UploadTray>: inline arrows would change
-  // on every render and defeat the memo.
-  const clearTray = useCallback(() => transfers.clear(), [transfers.clear]);
-  const pauseQueue = useCallback(() => transfers.pauseAll(), [transfers.pauseAll]);
-  const resumeQueue = useCallback(() => transfers.resumeAll(), [transfers.resumeAll]);
+  // on every render and defeat the memo. A ref holds the latest transfer API
+  // (its functions are re-created on each render) without changing identity.
+  const transfersRef = useRef(transfers);
+  transfersRef.current = transfers;
+  const clearTray = useCallback(() => transfersRef.current.clear(), []);
+  const pauseQueue = useCallback(() => transfersRef.current.pauseAll(), []);
+  const resumeQueue = useCallback(() => transfersRef.current.resumeAll(), []);
   const cancelQueueItem = useCallback(
-    (id: string) => transfers.cancelItem(id),
-    [transfers.cancelItem],
+    (id: string) => transfersRef.current.cancelItem(id),
+    [],
   );
   const retryQueueItem = useCallback(
     (id: string) => {
       setUploadError(null);
-      transfers.retryItem(id);
+      transfersRef.current.retryItem(id);
     },
-    [transfers.retryItem],
+    [],
   );
   const libraryRefreshRef = useRef({ at: 0, done: 0 });
 
@@ -1019,21 +1022,22 @@ export function ObjectsPage() {
   });
 
   // Infinite scroll : charger automatiquement quand le bouton "Charger plus" est visible
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = objectsQuery;
   useEffect(() => {
-    if (!objectsQuery.hasNextPage) return;
+    if (!hasNextPage) return;
     const el = loadMoreRef.current;
     if (!el) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0]?.isIntersecting && !objectsQuery.isFetchingNextPage) {
-          void objectsQuery.fetchNextPage();
+        if (entries[0]?.isIntersecting && !isFetchingNextPage) {
+          void fetchNextPage();
         }
       },
       { threshold: 0.1 },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [objectsQuery.hasNextPage, objectsQuery.isFetchingNextPage]);
+  }, [hasNextPage, isFetchingNextPage, fetchNextPage]);
 
   // -- restore the view after a lost session -------------------------------
   // The guard sends the user to /login?redirect=… and the login page comes
@@ -1115,12 +1119,17 @@ export function ObjectsPage() {
   // Re-load the missing pages sequentially, then put the viewport back. The
   // auto-load observer is idle until the list is tall enough, so this is what
   // actually reconstructs a 200+ object view.
+  const {
+    isSuccess: querySucceeded, data: queryData,
+    hasNextPage: queryHasNext, isFetchingNextPage: queryFetchingNext,
+    fetchNextPage: queryFetchNext,
+  } = objectsQuery;
   useEffect(() => {
     if (restoreDoneRef.current) return;
-    if (!objectsQuery.isSuccess) return;
-    const loaded = objectsQuery.data.pages.length;
-    if (loaded < restorePagesRef.current && objectsQuery.hasNextPage) {
-      if (!objectsQuery.isFetchingNextPage) void objectsQuery.fetchNextPage();
+    if (!querySucceeded) return;
+    const loaded = queryData.pages.length;
+    if (loaded < restorePagesRef.current && queryHasNext) {
+      if (!queryFetchingNext) void queryFetchNext();
       return;
     }
     restoreDoneRef.current = true;
@@ -1128,12 +1137,7 @@ export function ObjectsPage() {
     if (y > 0) {
       window.requestAnimationFrame(() => window.scrollTo({ top: y, left: 0 }));
     }
-  }, [
-    objectsQuery.isSuccess,
-    objectsQuery.data,
-    objectsQuery.hasNextPage,
-    objectsQuery.isFetchingNextPage,
-  ]);
+  }, [querySucceeded, queryData, queryHasNext, queryFetchingNext, queryFetchNext]);
 
   const tree = useMemo(() => treeQuery.data?.items ?? [], [treeQuery.data]);
   const byId = useMemo(() => new Map(tree.map((f) => [f.id, f])), [tree]);
@@ -2397,6 +2401,9 @@ export function ObjectsPage() {
     setBulkDeleteIds(fileIds);
     setBulkDeleteOpen(true);
   }
+  // The keyboard effect below only needs the latest version of this handler.
+  const requestBulkDeleteRef = useRef(requestBulkDelete);
+  requestBulkDeleteRef.current = requestBulkDelete;
 
   // Raccourcis clavier globaux (P1.1): `?` ouvre la légende et `Suppr`
   // prépare la suppression de la sélection. Ignorés dans les champs de
@@ -2419,7 +2426,7 @@ export function ObjectsPage() {
         !deleteManyMutation.isPending
       ) {
         event.preventDefault();
-        requestBulkDelete();
+        requestBulkDeleteRef.current();
       }
     }
     window.addEventListener("keydown", onKeyDown);
