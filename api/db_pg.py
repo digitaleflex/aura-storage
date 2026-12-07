@@ -359,7 +359,7 @@ class Repository:
 
     def list_listen_progress(self, user_id: str, limit: int = 10) -> list:
         return [dict(r) for r in self._all(
-            "SELECT p.object_id, p.position_seconds, p.updated_at, p.finished_at, p.dismissed_at, "
+            "SELECT p.object_id, p.position_seconds, p.updated_at, p.finished_at, p.dismissed_at, p.device, "
             "o.display_name, o.duration_seconds, o.public_slug AS slug, o.cover_key "
             "FROM listen_progress p JOIN objects o ON o.id = p.object_id "
             "WHERE p.user_id = %s AND o.published_at IS NOT NULL AND o.status = 'available' "
@@ -646,17 +646,30 @@ class Repository:
                 (user_id, object_id),
             )
 
+    def get_progress_entry(self, user_id: str, object_id: str) -> dict | None:
+        return self._one(
+            "SELECT position_seconds, updated_at, client_ts, device FROM listen_progress "
+            "WHERE user_id = %s AND object_id = %s", (user_id, object_id),
+        )
+
     def save_progress(
         self, user_id: str, object_id: str, position_seconds: float, now: int,
+        client_ts: int | None = None, device: str = "",
     ) -> None:
-        # Listening again brings a dismissed book back to "En cours" (#440).
+        # The most recent client timestamp wins (#506); see the SQLite twin.
+        stamp = int(client_ts if client_ts is not None else now)
         self._run(
-            "INSERT INTO listen_progress (user_id, object_id, position_seconds, updated_at) "
-            "VALUES (%s, %s, %s, %s) "
+            "INSERT INTO listen_progress "
+            "(user_id, object_id, position_seconds, updated_at, client_ts, device) "
+            "VALUES (%s, %s, %s, %s, %s, %s) "
             "ON CONFLICT (user_id, object_id) DO UPDATE SET "
             "position_seconds = EXCLUDED.position_seconds, "
-            "updated_at = EXCLUDED.updated_at, dismissed_at = NULL",
-            (user_id, object_id, max(0.0, float(position_seconds)), now),
+            "updated_at = EXCLUDED.updated_at, dismissed_at = NULL, "
+            "client_ts = EXCLUDED.client_ts, device = EXCLUDED.device "
+            "WHERE listen_progress.client_ts IS NULL "
+            "OR EXCLUDED.client_ts >= listen_progress.client_ts",
+            (user_id, object_id, max(0.0, float(position_seconds)), now, stamp,
+             str(device or "")[:60]),
         )
 
     def finish_listen_progress(self, user_id: str, object_id: str, now: int) -> None:

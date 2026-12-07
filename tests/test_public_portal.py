@@ -2015,3 +2015,41 @@ def test_home_rows_dedupe_cap_authors_and_hide_small_rows():
     assert 'class="carousel-shelf"' not in public_ui.home_shelves(
         [book(i) for i in range(3)], principal=None,
     )
+
+
+def test_cross_device_progress_keeps_the_most_recent_client_timestamp():
+    """#506: a late offline upload never overwrites a newer position."""
+    _published_pack()
+    with _FreshVisitor() as c:
+        csrf = c.get("/api/public/me").json()["csrf_token"]
+        hdr = {"X-CSRF-Token": csrf}
+        item = c.get("/api/public/library").json()["collections"][0]["items"][0]
+        oid = item["id"]
+        now = int(main.time.time())
+        newer = c.post("/api/public/progress", json={
+            "object_id": oid, "position_seconds": 500, "client_ts": now - 60,
+            "device": "Android · Chrome",
+        }, headers=hdr)
+        assert newer.status_code == 200
+        stale = c.post("/api/public/progress", json={
+            "object_id": oid, "position_seconds": 120, "client_ts": now - 600,
+            "device": "iPhone · Safari",
+        }, headers=hdr)
+        assert stale.status_code == 200
+        assert stale.json()["ignored"] is True
+        assert stale.json()["position_seconds"] == 500
+        assert c.get("/api/public/progress", params={"object_id": oid}).json()["position_seconds"] == 500
+
+        # A future client clock is bounded to server time + 5 min.
+        future = c.post("/api/public/progress", json={
+            "object_id": oid, "position_seconds": 510, "client_ts": now + 99999,
+            "device": "Android · Chrome",
+        }, headers=hdr)
+        assert future.status_code == 200
+        entry = main.repo.get_progress_entry(
+            c.get("/api/public/me").json()["id"], oid
+        )
+        assert entry["client_ts"] <= int(main.time.time()) + 300
+        dash = c.get("/api/public/me/dashboard").json()
+        assert dash["resume"]["device"] == "Android · Chrome"
+        assert "sur Android · Chrome" in c.get("/profil").text

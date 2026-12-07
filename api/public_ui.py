@@ -1255,7 +1255,8 @@ def profile_page(
             f'<h2 id="resume-title">{ESC(str(resume.get("title") or "Livre audio"))}</h2>',
             f'<p class="fine">{ESC(str(resume.get("author") or ""))}</p>' if resume.get("author") else '',
             (f'<p class="fine">Chapitre {int((resume.get("chapter") or {}).get("index") or 0)} · {ESC(str((resume.get("chapter") or {}).get("title") or ""))}</p>' if resume.get("chapter") else ''),
-            f'<p class="fine">Arrêté à {_clock_text(pos)}</p>',
+            f'<p class="fine">Arrêté à {_clock_text(pos)}'
+            + (f' sur {ESC(str(resume.get("device")))}' if resume.get("device") else '') + '</p>',
             f'<div class="resume-progress" role="progressbar" aria-label="Progression d’écoute" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percent}"><span style="width:{percent}%"></span></div>',
             f'<p class="fine">{percent} % écoutés · encore {_duration_text(remaining)}</p>' if dur > 0 else '',
             '<div class="resume-actions">',
@@ -1784,6 +1785,9 @@ def _home_resume_card(resume: dict, item: dict, track_index: int, others: int) -
     if remaining:
         meta.append(f"encore {_duration_text(remaining)}")
     meta.append(f"arrêté à {_clock_text(position)}")
+    device = str(resume.get("device") or "")
+    if device:
+        meta.append(f"sur {device}")
     others_link = (
         f'<a class="inline-link resume-others-link" href="/profil">'
         f'{others} autre{"s" if others > 1 else ""} livre{"s" if others > 1 else ""} en cours</a>'

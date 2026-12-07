@@ -47,6 +47,10 @@ ADDED_COLUMNS = {
     "listen_progress": [
         ("finished_at", "INTEGER"),
         ("dismissed_at", "INTEGER"),
+        # Cross-device resume (#506): the client timestamp decides which
+        # position wins, the device family only feeds the resume banner.
+        ("client_ts", "INTEGER"),
+        ("device", "TEXT"),
     ],
     "users": [
         ("role", "TEXT"),

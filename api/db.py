@@ -276,7 +276,7 @@ class Repository:
 
     def list_listen_progress(self, user_id: str, limit: int = 10) -> list:
         return [dict(r) for r in self.conn.execute(
-            "SELECT p.object_id, p.position_seconds, p.updated_at, p.finished_at, p.dismissed_at, "
+            "SELECT p.object_id, p.position_seconds, p.updated_at, p.finished_at, p.dismissed_at, p.device, "
             "o.display_name, o.duration_seconds, o.public_slug AS slug, o.cover_key "
             "FROM listen_progress p JOIN objects o ON o.id = p.object_id "
             "WHERE p.user_id = ? AND o.published_at IS NOT NULL AND o.status = 'available' "
@@ -591,16 +591,32 @@ class Repository:
             )
         self.conn.commit()
 
+    def get_progress_entry(self, user_id: str, object_id: str) -> dict | None:
+        row = self.conn.execute(
+            "SELECT position_seconds, updated_at, client_ts, device FROM listen_progress "
+            "WHERE user_id = ? AND object_id = ?", (user_id, object_id),
+        ).fetchone()
+        return dict(row) if row else None
+
     def save_progress(
         self, user_id: str, object_id: str, position_seconds: float, now: int,
+        client_ts: int | None = None, device: str = "",
     ) -> None:
         # Listening again brings a dismissed book back to "En cours" (#440).
+        # The most recent client timestamp wins (#506): a late upload from an
+        # offline device never overwrites a newer position.
+        stamp = int(client_ts if client_ts is not None else now)
         self.conn.execute(
-            "INSERT INTO listen_progress (user_id, object_id, position_seconds, updated_at) "
-            "VALUES (?, ?, ?, ?) ON CONFLICT(user_id, object_id) DO UPDATE SET "
+            "INSERT INTO listen_progress "
+            "(user_id, object_id, position_seconds, updated_at, client_ts, device) "
+            "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, object_id) DO UPDATE SET "
             "position_seconds = excluded.position_seconds, "
-            "updated_at = excluded.updated_at, dismissed_at = NULL",
-            (user_id, object_id, max(0.0, float(position_seconds)), now),
+            "updated_at = excluded.updated_at, dismissed_at = NULL, "
+            "client_ts = excluded.client_ts, device = excluded.device "
+            "WHERE listen_progress.client_ts IS NULL "
+            "OR excluded.client_ts >= listen_progress.client_ts",
+            (user_id, object_id, max(0.0, float(position_seconds)), now, stamp,
+             str(device or "")[:60]),
         )
         self.conn.commit()
 

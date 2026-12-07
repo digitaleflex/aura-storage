@@ -36,6 +36,10 @@ class ProgressIn(BaseModel):
     position_seconds: float = Field(ge=0, le=864000)
     kind: Literal["start", "position", "end"] = "position"
     client_event_id: str = Field(default="", max_length=120)
+    # Cross-device resume (#506): the client timestamp decides which position
+    # wins; the device family is only shown back to the listener.
+    client_ts: int | None = Field(default=None, ge=0)
+    device: str = Field(default="", max_length=60)
 
 
 class BookmarkIn(BaseModel):
