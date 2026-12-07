@@ -234,7 +234,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     if (!hasSeenOnboarding()) {
       navigate({ to: "/onboarding" });
     }
-  }, [session.data, location.pathname, navigate]);
+  }, [session.data, location.pathname, navigate, isOnboardingPage]);
 
   // Source unique de la navigation : le menu latéral et le tiroir mobile
   // rendent la même liste (ajouter une page = une ligne ici).

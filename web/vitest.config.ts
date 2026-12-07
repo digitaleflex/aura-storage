@@ -7,5 +7,13 @@ export default defineConfig({
     environment: "node",
     include: ["src/**/*.test.ts"],
     reporters: ["default"],
+    coverage: {
+      provider: "v8",
+      include: ["src/lib/**/*.{ts,tsx}"],
+      reporter: ["text", "lcov"],
+      // Ratchet: raise this floor with every PR that improves coverage, never
+      // lower it (measured 40.25% lines when the gate was introduced, #474).
+      thresholds: { lines: 40 },
+    },
   },
 });
