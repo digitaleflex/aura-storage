@@ -121,10 +121,13 @@ fi
 # both API instances alive while we roll them one at a time below. New services
 # are still created, and orphaned containers are removed.
 docker compose up -d --wait --wait-timeout 180 --remove-orphans --no-recreate
-if [[ -f "${NGINX_HASH_FILE}" ]] && [[ "$(cat "${NGINX_HASH_FILE}")" != "${CURRENT_NGINX_HASH}" ]]; then
-  echo "nginx/landing config changed: recreating app and s3-landing services"
-  docker compose up -d --wait --wait-timeout 180 --remove-orphans --force-recreate app s3-landing
-fi
+
+# The app and s3-landing mount a release directory that changes every deploy,
+# and may also have template changes. Recreate them now (before the API roll)
+# so the public portal keeps being served by the API during the recreation.
+echo "Recreating app and s3-landing services (new release + templates)"
+docker compose up -d --wait --wait-timeout 180 --remove-orphans --force-recreate app s3-landing
+
 # Rolling recreate of the two API instances: api-2 first, then api. At least
 # one instance is always serving, so the public portal sees no interruption.
 # Traefik load-balances across both and removes a backend that fails its

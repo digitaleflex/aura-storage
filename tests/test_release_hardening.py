@@ -75,7 +75,6 @@ def test_deploy_reconciles_all_services_before_conditional_recreates() -> None:
     script = DEPLOY.read_text(encoding="utf-8")
     assert (
         'docker compose up -d --wait --wait-timeout 180 --remove-orphans --no-recreate\n'
-        'if [[ -f "${NGINX_HASH_FILE}" ]]'
     ) in script
     assert "${AURA_WEB_DIST_DIR}${ASSET_PATH}" in script
 
