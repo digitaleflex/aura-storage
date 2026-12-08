@@ -1406,6 +1406,38 @@ class Repository:
             "SELECT * FROM objects WHERE public_slug = ?", (slug,)
         ).fetchone()
 
+    def get_portal_settings(self) -> dict:
+        rows = self.conn.execute(
+            "SELECT key, value FROM portal_settings"
+        ).fetchall()
+        return {r["key"]: r["value"] for r in rows}
+
+    def set_portal_setting(self, key: str, value: str | None, updated_by: str | None) -> None:
+        import time
+        self.conn.execute(
+            "INSERT INTO portal_settings (key, value, updated_by, updated_at) "
+            "VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value, "
+            "updated_by = excluded.updated_by, updated_at = excluded.updated_at",
+            (key, value, updated_by, int(time.time())),
+        )
+        self.conn.commit()
+
+    def set_object_access(self, oid: str, access: str, premium_since: int | None = None) -> None:
+        self.conn.execute(
+            "UPDATE objects SET access = ?, premium_since = ?, "
+            "version = version + 1, updated_at = ? WHERE id = ?",
+            (access, premium_since, self.now(), oid),
+        )
+        self.conn.commit()
+
+    def has_listen_progress(self, user_id: str, object_id: str) -> bool:
+        row = self.conn.execute(
+            "SELECT 1 FROM listen_progress WHERE user_id = ? AND object_id = ?",
+            (user_id, object_id),
+        ).fetchone()
+        return row is not None
+
     def set_object_publication(
         self, oid: str, slug: str | None, published_at: int | None,
     ) -> None:
