@@ -77,7 +77,6 @@ def patch_access_book(
     _require_admin(principal, ADMIN_WRITE)
     if body.access not in ("free", "premium"):
         raise HTTPException(status_code=422, detail="access must be free or premium")
-    obj = repo.get_object(oid, space_id=None, owner_id=None) if False else None
     # Use direct lookup since get_object requires space_id.
     row = repo.conn.execute("SELECT * FROM objects WHERE id = ?", (oid,)).fetchone()
     if row is None:
