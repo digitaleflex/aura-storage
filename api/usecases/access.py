@@ -44,9 +44,11 @@ def is_grandfathered(user: Any, book: Any, settings: PortalSettings, now: int, *
     if str(b.get("access", "free")).lower() != "premium":
         return False
     # Grandfathering requires a recorded listen_progress for this book.
-    if not has_progress and not u.get("has_listened", False) and not u.get("listen_progress", False):
-        return False
-    return True
+    return not (
+        not has_progress
+        and not u.get("has_listened", False)
+        and not u.get("listen_progress", False)
+    )
 
 
 def can_listen_full(user: Any, book: Any, settings: PortalSettings, now: int, *, has_progress: bool = False) -> bool:
