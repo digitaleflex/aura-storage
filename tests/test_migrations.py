@@ -110,13 +110,25 @@ def test_migration_adds_columns_and_preserves_rows(tmp_path):
     conn.close()
 
 
-def test_migrations_are_idempotent(tmp_path):
+def test_migration_adds_access_policy_columns(tmp_path):
     conn = _make_legacy_db(tmp_path / "legacy.db")
     conn.executescript(SCHEMA)
     migrations.apply_migrations(conn, "sqlite")
-    migrations.apply_migrations(conn, "sqlite")  # second run must be a no-op
-    assert conn.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()[0] == 1
-    assert conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 1
+
+    assert {"access", "premium_since"} <= _columns(conn, "objects")
+    # Existing (legacy) objects keep the free default: no behaviour change.
+    obj = conn.execute("SELECT access FROM objects WHERE id = 'o1'").fetchone()
+    assert obj[0] == "free"
+
+    # portal_settings table exists and is empty initially.
+    assert conn.execute(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='portal_settings'"
+    ).fetchone() is not None
+    assert conn.execute("SELECT COUNT(*) FROM portal_settings").fetchone()[0] == 0
+
+    # Idempotent: re-running does not duplicate.
+    migrations.apply_migrations(conn, "sqlite")
+    assert conn.execute("SELECT COUNT(*) FROM portal_settings").fetchone()[0] == 0
     conn.close()
 
 

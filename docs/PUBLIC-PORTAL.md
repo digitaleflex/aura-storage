@@ -57,6 +57,21 @@ autorisation serveur. `offline.js` envoie le cookie de session (`same-origin`) ;
 chargé pour les comptes connectés, mais le bouton de téléchargement n'est rendu aux comptes
 premium.
 
+**Accès par livre (issue #485).** Chaque livre publié porte désormais une colonne
+`access` (`free` ou `premium`, défaut `free`) et `premium_since`. L'écoute complète est
+décidée par `can_listen_full(user, book, settings, now)` dans `api/usecases/access.py` :
+un livre gratuit est ouvert à tous ; un livre premium exige un plan effectif Premium ou un
+grandfathering actif (l'utilisateur a commencé le livre avant qu'il ne passe Premium,
+jusqu'à `grandfather_until`). Sans accès complet, `/m/{slug}` renvoie **403** et le client
+peut se rabattre sur `/extrait/{id}` (aperçu coupé côté serveur, `Accept-Ranges: none`).
+
+Les réglages globaux sont stockés dans `portal_settings` (clés : `preview_seconds`,
+`book_of_month`, `grandfather_until`, `catalog_epoch`) et administrables via
+`/api/v1/admin/access/*`. `AURA_PUBLIC_PREVIEW_SECONDS` reste la valeur par défaut si la
+table est vide. Tout changement d'accès incrémente `catalog_epoch` pour invalider le cache
+du catalogue. L'audit `access.changed` / `access.bulk` / `access.settings` trace chaque
+modification.
+
 **Décision (issue #295) :** le contenu payant ne passe jamais par `/m/{slug}`. L'API
 audiobook prend la décision d'accès puis demande une URL courte à AURA avec son
 identité de service. En attendant, `AURA_PUBLIC_MEDIA_RESTRICTED_SLUGS` permet de
