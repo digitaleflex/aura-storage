@@ -32,7 +32,8 @@ def _as_dict(row: Any) -> dict:
 
 
 def _require_admin(principal: dict, scope: str) -> None:
-    if not (principal.get("scopes") or set()) & {scope}:
+    from .authz import effective_scopes
+    if scope not in effective_scopes(principal):
         raise HTTPException(status_code=403, detail="forbidden")
 
 
@@ -85,6 +86,13 @@ def patch_access_book(
     old_access = row.get("access", "free")
     premium_since = int(time.time()) if body.access == "premium" else None
     repo.set_object_access(oid, body.access, premium_since)
+    # Invalidate the catalog cache (#463): bump the epoch so stale caches
+    # are not served after an access change.
+    try:
+        cur = repo.get_portal_settings().get("catalog_epoch", "0")
+        repo.set_portal_setting("catalog_epoch", str(int(cur) + 1), principal.get("id"))
+    except Exception:
+        pass
     audit_event(
         "access.changed",
         principal.get("id"),
@@ -132,6 +140,12 @@ def bulk_access(
     premium_since = now if access == "premium" else None
     for oid in ids_list:
         repo.set_object_access(oid, access, premium_since)
+    # Invalidate the catalog cache (#463).
+    try:
+        cur = repo.get_portal_settings().get("catalog_epoch", "0")
+        repo.set_portal_setting("catalog_epoch", str(int(cur) + 1), principal.get("id"))
+    except Exception:
+        pass
     audit_event(
         "access.bulk",
         principal.get("id"),
@@ -166,6 +180,12 @@ def put_access_settings(
         repo.set_portal_setting("book_of_month", body.book_of_month, principal.get("id"))
     if body.grandfather_until is not None:
         repo.set_portal_setting("grandfather_until", str(body.grandfather_until), principal.get("id"))
+    # Invalidate the catalog cache (#463).
+    try:
+        cur = repo.get_portal_settings().get("catalog_epoch", "0")
+        repo.set_portal_setting("catalog_epoch", str(int(cur) + 1), principal.get("id"))
+    except Exception:
+        pass
     audit_event("access.settings", principal.get("id"), "success", body.model_dump())
     return get_access_settings(principal)
 
