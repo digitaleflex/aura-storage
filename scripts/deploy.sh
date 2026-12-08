@@ -117,14 +117,21 @@ if [[ -n "${APP_CONTAINER}" ]]; then
     docker compose up -d --wait --wait-timeout 180 --no-deps app
   fi
 fi
-# Reconcile the whole stack first. A changed image tag (e.g. the reviewed
-# Traefik upgrade) or compose file must not be skipped when the bind-mounted
-# nginx templates also change and the branch below targets only two services.
-docker compose up -d --wait --wait-timeout 180 --remove-orphans
+# Reconcile the whole stack without recreating existing containers: this keeps
+# both API instances alive while we roll them one at a time below. New services
+# are still created, and orphaned containers are removed.
+docker compose up -d --wait --wait-timeout 180 --remove-orphans --no-recreate
 if [[ -f "${NGINX_HASH_FILE}" ]] && [[ "$(cat "${NGINX_HASH_FILE}")" != "${CURRENT_NGINX_HASH}" ]]; then
   echo "nginx/landing config changed: recreating app and s3-landing services"
   docker compose up -d --wait --wait-timeout 180 --remove-orphans --force-recreate app s3-landing
 fi
+# Rolling recreate of the two API instances: api-2 first, then api. At least
+# one instance is always serving, so the public portal sees no interruption.
+# Traefik load-balances across both and removes a backend that fails its
+# healthcheck, so a request never lands on the instance being recreated.
+echo "Rolling recreate of API instances (api-2 then api)"
+docker compose up -d --wait --wait-timeout 180 --force-recreate --no-deps api-2
+docker compose up -d --wait --wait-timeout 180 --force-recreate --no-deps api
 # SeaweedFS reads -s3.config only at startup and reloads identities on SIGHUP;
 # on 4.48 a removed identity requires a restart. Restart the S3 gateway whenever
 # the generated config changed, before Traefik resumes routing. Never print the

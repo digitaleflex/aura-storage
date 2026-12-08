@@ -523,6 +523,22 @@ services:
     # No host ports. Reachable through the app proxy and, for the documentation
     # UI only, through the authenticated docs-host router above.
 
+  # Second API instance for zero-downtime deploys. It extends `api` and shares
+  # the same image, environment, volumes and Traefik labels, so Traefik
+  # load-balances across both. The `api` network alias on the storage network
+  # lets the app nginx reach both instances via http://api:8000. Rolling
+  # deploys recreate api-2 first, then api, so at least one instance is
+  # always serving.
+  api-2:
+    extends: api
+    container_name: ${AURA_INSTANCE_ID:-aura-001}-api-2
+    networks:
+      storage:
+        aliases:
+          - api
+      docs: {}
+      oauth: {}
+
   app:
     image: nginx:1.28.3-alpine
     container_name: ${AURA_INSTANCE_ID:-aura-001}-app

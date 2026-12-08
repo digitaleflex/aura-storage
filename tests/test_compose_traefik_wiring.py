@@ -113,6 +113,23 @@ def test_public_router_exposes_only_portal_paths(
     assert public.get("service") == "aura-public"
 
 
+def test_api_has_a_second_instance_for_zero_downtime() -> None:
+    """Two API instances must exist so deploys can roll without a gap."""
+    data = yaml.safe_load(COMPOSE.read_text(encoding="utf-8"))
+    services = data["services"]
+    assert "api-2" in services, "the standby API instance disappeared"
+    standby = services["api-2"]
+    assert standby.get("extends") == "api", "api-2 must extend api"
+    assert "api-2" in str(standby.get("container_name", "")), (
+        "api-2 needs a distinct container name"
+    )
+    storage = standby.get("networks", {}).get("storage", {})
+    assert "api" in (storage.get("aliases") or []), (
+        "api-2 must answer to the 'api' hostname on the storage network "
+        "so the app nginx and Traefik both reach it"
+    )
+
+
 def test_public_host_has_a_low_priority_maintenance_fallback(
     services: dict[str, list[str]],
 ) -> None:

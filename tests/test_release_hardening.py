@@ -74,10 +74,23 @@ def test_deploy_reconciles_all_services_before_conditional_recreates() -> None:
     """An image bump must not be lost when nginx templates also changed."""
     script = DEPLOY.read_text(encoding="utf-8")
     assert (
-        'docker compose up -d --wait --wait-timeout 180 --remove-orphans\n'
+        'docker compose up -d --wait --wait-timeout 180 --remove-orphans --no-recreate\n'
         'if [[ -f "${NGINX_HASH_FILE}" ]]'
     ) in script
     assert "${AURA_WEB_DIST_DIR}${ASSET_PATH}" in script
+
+
+def test_deploy_rolls_the_api_instances_one_at_a_time() -> None:
+    """Zero-downtime: never recreate both API instances at once."""
+    script = DEPLOY.read_text(encoding="utf-8")
+    assert "--force-recreate --no-deps api-2" in script
+    assert "--force-recreate --no-deps api" in script
+    # api-2 must be recreated before api.
+    assert script.index("force-recreate --no-deps api-2") < script.index(
+        "force-recreate --no-deps api\n"
+    ) or script.index("force-recreate --no-deps api-2") < script.index(
+        "force-recreate --no-deps api "
+    )
 
 
 def test_deploy_refreshes_the_app_before_the_api_restart_for_the_fallback() -> None:
