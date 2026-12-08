@@ -2825,6 +2825,98 @@ paths:
         "200": { description: "Measured bytes, duration and rate" }
         "401": { description: "Authentication required" }
         "413": { description: "Payload above 25 MB" }
+  /api/v1/admin/access/books:
+    get:
+      summary: List books with their access policy (admin:read)
+      tags: [administration]
+      parameters:
+        - { name: q, in: query, schema: { type: string } }
+        - { name: filter, in: query, schema: { type: string, enum: [free, premium] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200": { description: "Paginated books with access, premium_since and publication state" }
+        "401": { description: Authentication required }
+        "403": { description: Not authorised }
+  /api/v1/admin/access/books/{oid}:
+    patch:
+      summary: Change one book access policy (admin:write)
+      tags: [administration]
+      parameters:
+        - $ref: "#/components/parameters/ObjectId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [access]
+              properties:
+                access: { type: string, enum: [free, premium] }
+                force: { type: boolean, default: false }
+      responses:
+        "200": { description: Access policy updated }
+        "401": { description: Authentication required }
+        "403": { description: Not authorised }
+        "404": { description: Book not found }
+        "422": { description: A category would keep no free book (use force=true) }
+  /api/v1/admin/access/books/bulk:
+    post:
+      summary: Change access policy for a list of books (admin:write)
+      tags: [administration]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                ids: { type: array, items: { $ref: "#/components/schemas/Uuid4" } }
+                filter: { type: string, enum: [free, premium] }
+                access: { type: string, enum: [free, premium] }
+                force: { type: boolean, default: false }
+      responses:
+        "200": { description: Updated books count }
+        "401": { description: Authentication required }
+        "403": { description: Not authorised }
+        "422": { description: Invalid selection or a category would keep no free book }
+  /api/v1/admin/access/settings:
+    get:
+      summary: Read portal access settings (admin:read)
+      tags: [administration]
+      responses:
+        "200": { description: "preview_seconds, book_of_month and grandfather_until" }
+        "401": { description: Authentication required }
+        "403": { description: Not authorised }
+    put:
+      summary: Update portal access settings (admin:write)
+      tags: [administration]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                preview_seconds: { type: integer, minimum: 0 }
+                book_of_month: { type: [string, "null"] }
+                grandfather_until: { type: [integer, "null"] }
+      responses:
+        "200": { description: Settings updated }
+        "401": { description: Authentication required }
+        "403": { description: Not authorised }
+        "422": { description: Invalid value }
+  /api/v1/admin/access/balance:
+    get:
+      summary: Free/premium balance across the catalogue (admin:read)
+      tags: [administration]
+      responses:
+        "200": { description: "Counts: free, premium, ratio, categories_without_free" }
+        "401": { description: Authentication required }
+        "403": { description: Not authorised }
 components:
   schemas:
     Uuid4:
