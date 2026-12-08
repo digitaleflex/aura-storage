@@ -21,6 +21,10 @@ Sans dépendances système (ex. conteneur sans droits root), Playwright échoue 
 # Tabs accessibles, flèches/Home/End, mémorisation dans l'URL, tendances repliées en mobile
 npx playwright test e2e/mon-ecoute-tabs.spec.ts --reporter=line
 
+# Sidebar de sections : colonne collante desktop, ruban mobile, liens profonds
+# vers les onglets, état courant (aria-current) et scan axe
+npx playwright test e2e/profile-sidebar.spec.ts --reporter=line
+
 # Calendrier : ouverture sur la semaine en cours, infobulle au clic
 npx playwright test e2e/mon-ecoute-calendar.spec.ts --reporter=line
 
@@ -40,8 +44,9 @@ AURA_S3_ACCESS_KEY=x AURA_S3_SECRET_KEY=x AURA_S3_ENDPOINT=http://localhost:9000
 2. Lancer axe (extension navigateur ou `@axe-core/playwright`) aux largeurs
    **1440 px** et **390 px** : aucune violation.
 3. Parcours clavier seul :
-   - sous-navigation puis onglets de la bibliothèque : `Tab`, flèches
-     gauche/droite, `Début`/`Fin` ;
+   - sidebar « Sections » (desktop) ou bottom bar + « Plus » (mobile) puis
+     onglets de la bibliothèque : `Tab`, flèches gauche/droite, `Début`/`Fin` ;
+     un seul `aria-current` par groupe ;
    - puces d'objectif : flèches dans le `radiogroup`, puis « Enregistrer » ;
    - listes : boutons ↑/↓, renommage, suppression ;
    - calendrier : la région défilante est focusable et défile au clavier ;
@@ -54,11 +59,20 @@ AURA_S3_ACCESS_KEY=x AURA_S3_SECRET_KEY=x AURA_S3_ENDPOINT=http://localhost:9000
 ## 4. Mobile (360, 390, 430 px, tactile)
 
 - [ ] Aucune barre de défilement horizontale de la page.
-- [ ] Sous-navigation collée et suivie au défilement.
-- [ ] Les 5 onglets sont visibles sans défilement, sans onglet coupé.
+- [ ] Une seule barre de navigation, **fixe en bas** (elle remplace la barre
+      globale du portail sur cette page) : 5 sections à portée de pouce + « Plus ».
+- [ ] La section courante est surlignée dans la barre du bas.
+- [ ] « Plus » ouvre une feuille au-dessus de la barre : 5 raccourcis
+      `#panel-*`, liens Accueil / Bibliothèque ; fermeture par un raccourci, le
+      fond assombri ou `Échap`.
+- [ ] Un raccourci de la feuille ouvre bien l'onglet correspondant.
+- [ ] Les 5 onglets de « Ma bibliothèque » sont visibles sans défilement, sans
+      onglet coupé.
 - [ ] Calendrier ouvert sur la semaine en cours ; défilement horizontal **dans**
       son conteneur uniquement ; indice « ← Faites glisser pour remonter le temps. ».
 - [ ] « Voir mes tendances » replié par défaut.
+- [ ] Carte « Reprendre l'écoute » : jaquette à gauche / texte à droite sur
+      desktop et tablette, empilée sous 640 px, boutons pleine largeur.
 - [ ] Barre de navigation du bas ne masquant aucun contenu (safe-area).
 - [ ] Test sur téléphone réel : iOS Safari + Android Chrome.
 
@@ -75,6 +89,7 @@ Captures à produire et archiver (plein / vide) :
 | Marque-pages | note longue, note avec `<script>` affiché en texte |
 | Listes | carte dépliée avec ↑/↓ |
 | Mobile | 390 px : onglets, objectif, calendrier, tendances repliées |
+| Sidebar | 1440 px : colonne collante, section + onglet courants surlignés |
 
 ## 6. Performance
 
@@ -88,8 +103,19 @@ développement (11 requêtes SQL bornées, pas de N+1). Reproductible en inséra
 
 - Le menu « ⋯ » des lignes En cours est remplacé par des boutons texte
   visibles (Terminer / Recommencer / Retirer) : mêmes actions, sans JavaScript.
+- La sous-navigation horizontale est remplacée par une sidebar de sections sur
+  desktop (colonne collante, raccourcis vers les 5 onglets) et par une bottom
+  bar dédiée sur mobile/tablette (5 sections + feuille « Plus »), qui prend la
+  place de la barre globale du portail sur cette page. Sans JavaScript, tous
+  les liens restent de simples ancres et la feuille est un `<details>` natif :
+  `#panel-en-cours` et les liens profonds fonctionnent quand même (les
+  panneaux sont alors empilés).
 - La « file du lecteur » de « Tout écouter » est ordonnée à l'ouverture du
   catalogue (`/?liste=`) ; l'enchaînement automatique de livre en livre reste
   à valider.
 - Les captures et le test lecteur d'écran de #448 restent à cocher sur un hôte
   avec navigateur.
+- Le hero « Reprendre » (accueil / catalogue) et la carte du profil partageaient
+  les classes `.resume-*`, donc leurs grilles se surchargeaient dans les deux
+  sens. Les règles sont maintenant scopées (`.home-resume` / `.profile-resume`),
+  avec une mise en page empilée du hero sous 640 px.

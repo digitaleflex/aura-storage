@@ -21,6 +21,13 @@
     try {
       history.replaceState(null, '', tabs[index].getAttribute('href'));
     } catch (e) {}
+    // The "Mon écoute" sidebar mirrors these tabs: let it follow every change,
+    // including the initial one driven by the URL hash.
+    if (window.CustomEvent) {
+      document.dispatchEvent(new CustomEvent('library:tabchange', {
+        detail: { index: index, href: tabs[index].getAttribute('href') }
+      }));
+    }
   }
 
   tabs.forEach(function (tab, i) {
@@ -38,6 +45,26 @@
         e.preventDefault();
         activate(next, true);
       }
+    });
+  });
+
+  // Any in-page link to a panel outside the tablist (the section sidebar)
+  // must activate that tab first, otherwise it scrolls to a hidden panel.
+  document.addEventListener('click', function (e) {
+    var target = e.target;
+    var link = target && target.closest ? target.closest('a[href^="#panel-"]') : null;
+    if (!link || link.getAttribute('role') === 'tab') return;
+    var href = link.getAttribute('href');
+    tabs.forEach(function (tab, i) {
+      if (tab.getAttribute('href') === href) activate(i, false);
+    });
+  });
+
+  // Back/forward or an external link can also point at a panel.
+  window.addEventListener('hashchange', function () {
+    var hash = window.location.hash;
+    tabs.forEach(function (tab, i) {
+      if (tab.getAttribute('href') === hash) activate(i, false);
     });
   });
 

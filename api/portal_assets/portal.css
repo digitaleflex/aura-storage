@@ -360,19 +360,19 @@ body.has-player .library{padding-bottom:200px}
 .empty-state{margin:0 0 32px;padding:48px 28px;border-radius:var(--r-panel);background:var(--encre)}
 .empty-state p{margin-top:8px;color:var(--brume);font-size:15px}
 
-/* ---- Reprendre l'écoute ------------------------------------------------ */
-.resume-card{display:grid;grid-template-columns:168px minmax(0,1fr) auto;gap:28px;align-items:center;margin:8px 0 40px;
+/* ---- Reprendre l'écoute (accueil, #527) -------------------------------- */
+.home-resume{display:grid;grid-template-columns:168px minmax(0,1fr) auto;gap:28px;align-items:center;margin:8px 0 40px;
   padding:24px;border-radius:24px;background:hsl(var(--cover-h,215) 42% 22%)}
-.resume-cover{width:168px;aspect-ratio:1;box-shadow:var(--ombre);background:hsl(var(--cover-h,215) 46% 16%)}
-.resume-copy .eyebrow{color:hsl(var(--cover-h,215) 40% 85%)}
-.resume-copy h2{margin:6px 0 4px;font-family:var(--display);font-weight:800;font-size:clamp(24px,3vw,40px);line-height:1;
+.home-resume .resume-cover{width:168px;aspect-ratio:1;box-shadow:var(--ombre);background:hsl(var(--cover-h,215) 46% 16%)}
+.home-resume .resume-copy .eyebrow{color:hsl(var(--cover-h,215) 40% 85%)}
+.home-resume .resume-copy h2{margin:6px 0 4px;font-family:var(--display);font-weight:800;font-size:clamp(24px,3vw,40px);line-height:1;
   letter-spacing:-.03em;color:var(--craie)}
-.resume-copy p{font-size:15px;color:hsl(var(--cover-h,215) 30% 86%)}
-.resume-meta{margin-top:8px;font-size:14px;color:hsl(var(--cover-h,215) 30% 86%)}
-.resume-progress{max-width:420px;margin-top:14px;background:rgba(255,255,255,.22)}
-.resume-progress i{background:var(--craie)}
-.resume-actions{display:flex;flex-direction:column;gap:12px;align-items:flex-end}
-.resume-actions .secondary-link{color:var(--craie)}
+.home-resume .resume-copy p{font-size:15px;color:hsl(var(--cover-h,215) 30% 86%)}
+.home-resume .resume-meta{margin-top:8px;font-size:14px;color:hsl(var(--cover-h,215) 30% 86%)}
+.home-resume .resume-progress{max-width:420px;margin-top:14px;background:rgba(255,255,255,.22)}
+.home-resume .resume-progress i{background:var(--craie)}
+.home-resume .resume-actions{display:flex;flex-direction:column;gap:12px;align-items:flex-end}
+.home-resume .resume-actions .secondary-link{color:var(--craie)}
 
 /* ---- Lecteur immersif (carte « En écoute ») ---------------------------- */
 .hero{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr);gap:32px;align-items:center;margin:0 0 40px;
@@ -644,15 +644,16 @@ body.full-player .mobile-nav{display:none}
 .listen-play{display:inline-flex;align-items:center;justify-content:center;min-width:40px;min-height:40px;border-radius:999px;background:var(--craie);color:var(--encre);text-decoration:none;font-size:14px}
 .listen-actions .text-button{min-height:40px;padding:6px 10px;border:1px solid var(--line);border-radius:999px}
 @media (max-width:640px){.listen-item{grid-template-columns:48px minmax(0,1fr)}.listen-cover{width:48px;height:48px}.listen-actions{justify-content:flex-start}}
-.resume-layout{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:start}
-.resume-cover{width:120px;aspect-ratio:1/1;object-fit:cover;border-radius:14px;background:rgba(255,255,255,.06);display:block}
-.resume-cover-fallback{background:linear-gradient(160deg, rgba(255,140,90,.45), rgba(255,255,255,.06))}
-.resume-main h2{margin:4px 0 6px;font-family:var(--display);font-size:clamp(24px,3vw,34px);line-height:1.1}
-.resume-progress{height:8px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin:10px 0}
-.resume-progress span{display:block;height:100%;background:var(--craie)}
-.resume-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+/* ---- Reprendre l'écoute (profil « Mon écoute », #439) ------------------ */
+.profile-resume .resume-layout{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:start}
+.profile-resume .resume-cover{width:120px;aspect-ratio:1/1;object-fit:cover;border-radius:14px;background:rgba(255,255,255,.06);display:block}
+.profile-resume .resume-cover-fallback{background:linear-gradient(160deg, rgba(255,140,90,.45), rgba(255,255,255,.06))}
+.profile-resume .resume-main h2{margin:4px 0 6px;font-family:var(--display);font-size:clamp(24px,3vw,34px);line-height:1.1}
+.profile-resume .resume-progress{height:8px;border-radius:999px;background:rgba(255,255,255,.12);overflow:hidden;margin:10px 0}
+.profile-resume .resume-progress span{display:block;height:100%;background:var(--craie)}
+.profile-resume .resume-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
 .button-secondary{display:inline-flex;align-items:center;min-height:44px;padding:10px 14px;border-radius:999px;border:1px solid var(--line);color:var(--craie);text-decoration:none}
-@media (max-width:640px){.resume-layout{grid-template-columns:1fr}.resume-cover{width:min(180px,100%)}.resume-actions .primary-button,.resume-actions .button-secondary{width:100%;justify-content:center}}
+@media (max-width:640px){.profile-resume .resume-layout{grid-template-columns:1fr}.profile-resume .resume-cover{width:min(180px,100%)}.profile-resume .resume-actions .primary-button,.profile-resume .resume-actions .button-secondary{width:100%;justify-content:center}}
 .profile-card{margin-top:18px;padding:24px;border-radius:var(--r-panel);background:var(--encre)}
 .profile-card h2{margin:0 0 6px;font-family:var(--display);font-weight:700;font-size:24px;letter-spacing:-.02em}
 .profile-card p{margin:4px 0;color:var(--brume)}
@@ -757,10 +758,10 @@ html.is-offline .track-button:not([data-offline]){opacity:.45}
   .site-nav{display:none}
   .hero-grid{grid-template-columns:1fr}
   .hero-note{display:none}
-  .resume-card{grid-template-columns:112px minmax(0,1fr);grid-template-areas:"cover copy" "actions actions";gap:18px;padding:18px}
-  .resume-cover{grid-area:cover;width:112px}
-  .resume-copy{grid-area:copy}
-  .resume-actions{grid-area:actions;flex-direction:row;align-items:center;flex-wrap:wrap}
+  .home-resume{grid-template-columns:112px minmax(0,1fr);grid-template-areas:"cover copy" "actions actions";gap:18px;padding:18px}
+  .home-resume .resume-cover{grid-area:cover;width:112px}
+  .home-resume .resume-copy{grid-area:copy}
+  .home-resume .resume-actions{grid-area:actions;flex-direction:row;align-items:center;flex-wrap:wrap}
   .hero{grid-template-columns:1fr;gap:20px;padding:20px}
   .hero .big-cover{max-width:15rem}
   .book-hero{grid-template-columns:1fr;align-items:start}
