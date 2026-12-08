@@ -243,6 +243,26 @@ def public_media(slug: str, request: Request):
     except PublicMediaNotFoundError:
         raise HTTPException(status_code=404, detail="not found") from None
     set_request_principal(target.space_id, None)
+    # Access policy (#485): a premium book requires full listening rights.
+    # Free/anonymous users (or users without an active grandfathering grant)
+    # are limited to the preview; they must not receive the full streaming URL.
+    from .usecases.access import can_listen_full, PortalSettings
+    from .authz import authenticate_public as _auth_pub
+    _user = None
+    try:
+        _user = _auth_pub(request)
+    except HTTPException:
+        _user = None
+    _settings = PortalSettings(
+        preview_seconds=settings.public_preview_seconds or 60,
+    )
+    # The object row carries the access level; fetch it for the policy check.
+    _obj = repo.get_object_by_slug(slug)
+    if _obj is not None and not can_listen_full(_user, _obj, _settings, int(__import__("time").time())):
+        raise HTTPException(
+            status_code=403,
+            detail="preview only: full listening requires a premium plan",
+        )
     inline = is_previewable(target.content_type)
     # Published media is streamed with Range requests for hours: the short
     # upload-intent TTL would expire mid-book. Only this route gets the longer
