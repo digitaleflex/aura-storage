@@ -1,6 +1,5 @@
 """Tests for the portal access-policy admin routes (#485)."""
 import os
-import uuid
 
 import pytest
 
