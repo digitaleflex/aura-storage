@@ -928,6 +928,8 @@ from .routes_bookmarks_playlists import router as bookmarks_playlists_router  # 
 app.include_router(bookmarks_playlists_router)
 from .routes_admin import router as admin_router  # noqa: E402
 app.include_router(admin_router)
+from .routes_access import router as access_router  # noqa: E402
+app.include_router(access_router)
 from .routes_objects import router as objects_router  # noqa: E402
 app.include_router(objects_router)
 from .routes_objects_ops import router as objects_ops_router  # noqa: E402

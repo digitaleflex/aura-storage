@@ -136,6 +136,10 @@ ADDED_COLUMNS = {
         # Editorial cover policy: real artwork is shown only for curated,
         # emblematic books. Every other book keeps the AURA typographic jacket.
         ("emblematic_cover", "INTEGER NOT NULL DEFAULT 0"),
+        # Access policy (#485): 'free' or 'premium'. Default 'free' so every
+        # existing book stays free at deploy time (no behaviour change).
+        ("access", "TEXT NOT NULL DEFAULT 'free'"),
+        ("premium_since", "INTEGER"),
     ],
     # Master mode: a session-bound, short-lived elevation for bulk destructive
     # actions, granted only after re-entering the password (step-up).
@@ -315,6 +319,15 @@ def apply_migrations(conn, dialect: str = "sqlite") -> None:
     runner.exec(
         "CREATE INDEX IF NOT EXISTS idx_listen_progress_user "
         "ON listen_progress(user_id, updated_at)"
+    )
+    # Portal access settings (#485): preview_seconds, book_of_month,
+    # grandfather_until. Empty table falls back to AURA_PUBLIC_PREVIEW_SECONDS.
+    runner.exec(
+        "CREATE TABLE IF NOT EXISTS portal_settings ("
+        "key TEXT PRIMARY KEY, "
+        "value TEXT, "
+        "updated_by TEXT, "
+        "updated_at INTEGER NOT NULL DEFAULT 0)"
     )
     # Weekly listening goal history (#442): one row per user and local week.
     runner.exec(

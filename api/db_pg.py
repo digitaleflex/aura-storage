@@ -1337,6 +1337,34 @@ class Repository:
             "SELECT * FROM objects WHERE public_slug = %s", (slug,)
         )
 
+    def get_portal_settings(self) -> dict:
+        rows = self._all("SELECT key, value FROM portal_settings")
+        return {r["key"]: r["value"] for r in rows}
+
+    def set_portal_setting(self, key: str, value: str | None, updated_by: str | None) -> None:
+        import time
+        self._run(
+            "INSERT INTO portal_settings (key, value, updated_by, updated_at) "
+            "VALUES (%s, %s, %s, %s) "
+            "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, "
+            "updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at",
+            (key, value, updated_by, int(time.time())),
+        )
+
+    def set_object_access(self, oid: str, access: str, premium_since: int | None = None) -> None:
+        self._run(
+            "UPDATE objects SET access = %s, premium_since = %s, "
+            "version = version + 1, updated_at = %s WHERE id = %s",
+            (access, premium_since, self.now(), oid),
+        )
+
+    def has_listen_progress(self, user_id: str, object_id: str) -> bool:
+        row = self._one(
+            "SELECT 1 FROM listen_progress WHERE user_id = %s AND object_id = %s",
+            (user_id, object_id),
+        )
+        return row is not None
+
     def set_object_publication(
         self, oid: str, slug: str | None, published_at: int | None,
     ) -> None:
