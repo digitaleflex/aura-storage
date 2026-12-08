@@ -15,6 +15,12 @@ from .store import repo
 router = APIRouter(prefix="/api/v1/admin/access", tags=["admin-access"])
 
 
+def _ph(count: int = 1) -> str:
+    """Dialect-aware placeholders: these routes run on SQLite and PostgreSQL."""
+    mark = "?" if repo.dialect == "sqlite" else "%s"
+    return ", ".join(mark for _ in range(count))
+
+
 class AccessPatchIn(BaseModel):
     access: str  # "free" or "premium"
     force: bool = False
@@ -48,7 +54,7 @@ def list_access_books(
     rows = repo.conn.execute(
         "SELECT id, display_name, public_slug, access, premium_since, "
         "space_id, status, published_at FROM objects "
-        "WHERE public_slug IS NOT NULL ORDER BY display_name LIMIT ? OFFSET ?",
+        f"WHERE public_slug IS NOT NULL ORDER BY display_name LIMIT {_ph()} OFFSET {_ph()}",
         (limit, offset),
     ).fetchall()
     items = [_as_dict(r) for r in rows]
@@ -77,7 +83,7 @@ def patch_access_book(
     if body.access not in ("free", "premium"):
         raise HTTPException(status_code=422, detail="access must be free or premium")
     # Use direct lookup since get_object requires space_id.
-    row = repo.conn.execute("SELECT * FROM objects WHERE id = ?", (oid,)).fetchone()
+    row = repo.conn.execute(f"SELECT * FROM objects WHERE id = {_ph()}", (oid,)).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="not found")
     row = _as_dict(row)
@@ -119,14 +125,14 @@ def bulk_access(
         spaces = set()
         for oid in ids_list:
             row = repo.conn.execute(
-                "SELECT space_id FROM objects WHERE id = ?", (oid,)
+                f"SELECT space_id FROM objects WHERE id = {_ph()}", (oid,)
             ).fetchone()
             if row:
                 spaces.add(row["space_id"])
-        marks = ",".join("?" * len(ids_list))
+        marks = _ph(len(ids_list))
         for sp in spaces:
             remaining = repo.conn.execute(
-                "SELECT COUNT(*) FROM objects WHERE space_id = ? AND access = 'free' "
+                "SELECT COUNT(*) FROM objects WHERE space_id = " + _ph() + " AND access = 'free' "
                 f"AND id NOT IN ({marks})",
                 [sp] + ids_list,
             ).fetchone()[0]
