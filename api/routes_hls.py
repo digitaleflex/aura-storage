@@ -258,7 +258,12 @@ def public_media(slug: str, request: Request):
     )
     # The object row carries the access level; fetch it for the policy check.
     _obj = repo.get_object_by_slug(slug)
-    if _obj is not None and not can_listen_full(_user, _obj, _settings, int(__import__("time").time())):
+    _has_progress = False
+    if _user is not None and _obj is not None:
+        _uid = _user.get("id") if isinstance(_user, dict) else None
+        if _uid:
+            _has_progress = repo.has_listen_progress(_uid, _obj["id"])
+    if _obj is not None and not can_listen_full(_user, _obj, _settings, int(__import__("time").time()), has_progress=_has_progress):
         raise HTTPException(
             status_code=403,
             detail="preview only: full listening requires a premium plan",

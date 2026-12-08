@@ -32,7 +32,7 @@ def effective_plan(user: Any) -> str:
     return str(plan).lower()
 
 
-def is_grandfathered(user: Any, book: Any, settings: PortalSettings, now: int) -> bool:
+def is_grandfathered(user: Any, book: Any, settings: PortalSettings, now: int, *, has_progress: bool = False) -> bool:
     """True if the user started the book before it went premium and is still
     inside the grandfathering window."""
     if settings.grandfather_until is None or now > settings.grandfather_until:
@@ -41,16 +41,15 @@ def is_grandfathered(user: Any, book: Any, settings: PortalSettings, now: int) -
         return False
     u = _as_dict(user)
     b = _as_dict(book)
-    # Grandfathering requires a recorded listen_progress for this book.
-    if not u.get("has_listened", False) and not u.get("listen_progress", False):
-        return False
-    # Only premium books can be grandfathered.
     if str(b.get("access", "free")).lower() != "premium":
+        return False
+    # Grandfathering requires a recorded listen_progress for this book.
+    if not has_progress and not u.get("has_listened", False) and not u.get("listen_progress", False):
         return False
     return True
 
 
-def can_listen_full(user: Any, book: Any, settings: PortalSettings, now: int) -> bool:
+def can_listen_full(user: Any, book: Any, settings: PortalSettings, now: int, *, has_progress: bool = False) -> bool:
     """Whether the user may listen to the whole book (not just the preview).
 
     Free books are open to everyone. Premium books require an effective
@@ -63,4 +62,4 @@ def can_listen_full(user: Any, book: Any, settings: PortalSettings, now: int) ->
         return True
     if effective_plan(user) == "premium":
         return True
-    return is_grandfathered(user, book, settings, now)
+    return is_grandfathered(user, book, settings, now, has_progress=has_progress)
