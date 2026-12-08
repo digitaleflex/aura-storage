@@ -75,3 +75,38 @@ def test_portal_falls_back_when_nothing_is_playable():
     items = [_item("44444444-4444-4444-8444-444444444444", author="Auteur")]
     items[0]["url"] = None
     assert portal_recommendations.rank(items) == []
+
+
+def test_co_listening_affinity_is_symmetric_and_thresholded():
+    rows = [
+        {"object_id": "a", "user_id": "u1"},
+        {"object_id": "b", "user_id": "u1"},
+        {"object_id": "a", "user_id": "u2"},
+        {"object_id": "b", "user_id": "u2"},
+        {"object_id": "a", "user_id": "u3"},
+        {"object_id": "c", "user_id": "u3"},  # a/c seen once: below threshold
+    ]
+    affinity = portal_recommendations.co_listening_affinity(rows, min_shared=2)
+    assert affinity == {"a": {"b": 2}, "b": {"a": 2}}
+
+
+def test_co_listening_puts_the_companion_book_first():
+    rows = [
+        {"object_id": "seed", "user_id": f"u{i}"} for i in range(3)
+    ] + [
+        {"object_id": "companion", "user_id": f"u{i}"} for i in range(3)
+    ]
+    items = [
+        _item("seed", author="Auteur A", favourite=True),
+        _item("companion", author="Auteur Z"),
+        _item("other", author="Auteur A"),
+    ]
+    ranked = portal_recommendations.rank(items, co_rows=rows, engine=False)
+    assert ranked[0]["id"] == "companion"
+    assert ranked[0]["reco_reasons"] == ["co-ecoute"]
+    assert [item["id"] for item in ranked].count("companion") == 1
+
+
+def test_no_co_listening_keeps_the_previous_ranking():
+    items = [_item("one", author="Awa Diallo", favourite=True), _item("two", author="Awa Diallo")]
+    assert [i["id"] for i in portal_recommendations.rank(items, engine=False)] == ["two"]

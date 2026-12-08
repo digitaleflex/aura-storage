@@ -2053,3 +2053,18 @@ def test_cross_device_progress_keeps_the_most_recent_client_timestamp():
         dash = c.get("/api/public/me/dashboard").json()
         assert dash["resume"]["device"] == "Android · Chrome"
         assert "sur Android · Chrome" in c.get("/profil").text
+
+
+def test_co_listening_rows_keep_only_books_past_ten_percent():
+    """#510: the similarity source only counts real listening (>= 10%)."""
+    _published_pack()
+    with _FreshVisitor() as c:
+        uid = c.get("/api/public/me").json()["id"]
+        oid = c.get("/api/public/library").json()["collections"][0]["items"][0]["id"]
+        main.repo.set_object_duration(oid, 1000)
+        main.repo.save_progress(uid, oid, 50, 1)   # 5%: ignored
+        assert all(row["object_id"] != oid or row["user_id"] != uid
+                   for row in main.repo.list_co_listening_rows())
+        main.repo.save_progress(uid, oid, 100, 2)  # 10%: kept
+        assert any(row["object_id"] == oid and row["user_id"] == uid
+                   for row in main.repo.list_co_listening_rows())

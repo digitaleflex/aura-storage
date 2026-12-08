@@ -392,6 +392,17 @@ class Repository:
         )
         return int(row["t"] or 0)
 
+    def list_co_listening_rows(self) -> list:
+        """(object_id, user_id) for books listened past 10% (#510), no N+1."""
+        rows = self._all(
+            "SELECT p.object_id, p.user_id FROM listen_progress p "
+            "JOIN objects o ON o.id = p.object_id "
+            "WHERE o.published_at IS NOT NULL AND o.status = 'available' "
+            "AND o.duration_seconds > 0 "
+            "AND p.position_seconds >= 0.1 * o.duration_seconds",
+        )
+        return [dict(row) for row in rows]
+
     def top_listened_objects(self, since_ts: int, limit: int = 12) -> list:
         """Most listened books since ``since_ts``, for anonymous home rows (#527)."""
         rows = self._all(
