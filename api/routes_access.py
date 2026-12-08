@@ -124,10 +124,11 @@ def bulk_access(
             ).fetchone()
             if row:
                 spaces.add(row["space_id"])
+        marks = ",".join("?" * len(ids_list))
         for sp in spaces:
             remaining = repo.conn.execute(
                 "SELECT COUNT(*) FROM objects WHERE space_id = ? AND access = 'free' "
-                "AND id NOT IN (%s)" % ",".join("?" * len(ids_list)),
+                f"AND id NOT IN ({marks})",
                 [sp] + ids_list,
             ).fetchone()[0]
             if remaining == 0:
