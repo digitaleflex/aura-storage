@@ -167,10 +167,16 @@ def _render_home(request: Request):
         top_ids = main.repo.top_listened_objects(
             int(__import__("time").time()) - 7 * 86400, 12
         )
+    from functools import partial
+
+    from . import portal_recommendations
+    co_rows = main.repo.list_co_listening_rows()
+    use_engine = main.settings.public_recommendations_engine == "audiobook"
     recommend_fn = None
-    if main.settings.public_recommendations_engine == "audiobook":
-        from . import portal_recommendations
-        recommend_fn = portal_recommendations.rank
+    if co_rows or use_engine:
+        recommend_fn = partial(
+            portal_recommendations.rank, co_rows=co_rows, engine=use_engine,
+        )
     launch_id = (request.query_params.get("lecture") or "").strip()
     if launch_id:
         try:

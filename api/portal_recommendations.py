@@ -60,8 +60,69 @@ def _candidate(item: dict) -> dict:
     }
 
 
-def rank(items: list[dict], limit: int = 8) -> list[dict]:
-    """Rank portal items with the audiobook engine, or fall back to local logic."""
+def co_listening_affinity(rows: list[dict], min_shared: int = 2) -> dict[str, dict[str, int]]:
+    """Book-to-book co-listening counts from (object_id, user_id) rows.
+
+    A pair is only exposed when at least ``min_shared`` listeners heard both
+    books past 10%: below that it is noise (and too close to one person's data).
+    No user identifier ever leaves this function.
+    """
+    by_user: dict[str, set] = {}
+    for row in rows:
+        oid, uid = str(row.get("object_id") or ""), str(row.get("user_id") or "")
+        if oid and uid:
+            by_user.setdefault(uid, set()).add(oid)
+    pairs: dict[tuple[str, str], int] = {}
+    for books in by_user.values():
+        ordered = sorted(books)
+        for index, first in enumerate(ordered):
+            for second in ordered[index + 1:]:
+                pairs[(first, second)] = pairs.get((first, second), 0) + 1
+    affinity: dict[str, dict[str, int]] = {}
+    for (first, second), count in pairs.items():
+        if count < min_shared:
+            continue
+        affinity.setdefault(first, {})[second] = count
+        affinity.setdefault(second, {})[first] = count
+    return affinity
+
+
+def _co_weight(items: list[dict], affinity: dict) -> dict[str, int]:
+    """Co-listening score of each candidate, seeded by this visitor's books."""
+    weight: dict[str, int] = {}
+    for item in items:
+        seed = str(item.get("id"))
+        if not (item.get("favorite") or float(item.get("progress_seconds") or 0) > 0):
+            continue
+        for other, count in affinity.get(seed, {}).items():
+            weight[other] = weight.get(other, 0) + count
+    return weight
+
+
+def _merge_co_listening(ranked: list[dict], items: list[dict], rows, limit: int) -> list[dict]:
+    affinity = co_listening_affinity(rows or [])
+    if not affinity:
+        return ranked[:limit]
+    weight = _co_weight(items, affinity)
+    by_id = {str(item.get("id")): item for item in items}
+    seen: set = set()
+    merged: list[dict] = []
+    for oid in sorted(weight, key=lambda key: -weight[key]):
+        item = by_id.get(oid)
+        if item is None or oid in seen:
+            continue
+        seen.add(oid)
+        merged.append({**item, "reco_reasons": ["co-ecoute"]})
+    for item in ranked:
+        oid = str(item.get("id"))
+        if oid in seen:
+            continue
+        seen.add(oid)
+        merged.append(item)
+    return merged[:limit]
+
+
+def _engine_rank(items: list[dict], limit: int) -> list[dict]:
     try:
         from audiobook.services.recommendations import score_candidates
 
@@ -88,3 +149,11 @@ def rank(items: list[dict], limit: int = 8) -> list[dict]:
     except Exception:
         # A coupling or scoring problem must never break the public catalogue.
         return public_ui.recommend(items, limit)
+
+
+def rank(
+    items: list[dict], limit: int = 8, co_rows: list | None = None, engine: bool = True,
+) -> list[dict]:
+    """Engine or local ranking, then co-listening books first (#510)."""
+    base = _engine_rank(items, limit) if engine else public_ui.recommend(items, limit)
+    return _merge_co_listening(base, items, co_rows, limit)

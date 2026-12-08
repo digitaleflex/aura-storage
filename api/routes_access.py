@@ -2,12 +2,11 @@
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from . import ids
 from .audit import audit_event
 from .authz import ADMIN_READ, ADMIN_WRITE, authorize
 from .config import settings
@@ -39,11 +38,11 @@ def _require_admin(principal: dict, scope: str) -> None:
 
 @router.get("/books")
 def list_access_books(
+    principal: Annotated[dict, Depends(authorize(ADMIN_READ))],
     q: str | None = Query(None),
     filter: str | None = Query(None),
     limit: int = Query(50, ge=1, le=200),
     offset: int = Query(0, ge=0),
-    principal: dict = Depends(authorize(ADMIN_READ)),
 ) -> dict:
     _require_admin(principal, ADMIN_READ)
     rows = repo.conn.execute(
@@ -72,7 +71,7 @@ def list_access_books(
 def patch_access_book(
     oid: str,
     body: AccessPatchIn,
-    principal: dict = Depends(authorize(ADMIN_WRITE)),
+    principal: Annotated[dict, Depends(authorize(ADMIN_WRITE))],
 ) -> dict:
     _require_admin(principal, ADMIN_WRITE)
     if body.access not in ("free", "premium"):
@@ -104,7 +103,7 @@ def patch_access_book(
 @router.post("/books/bulk")
 def bulk_access(
     body: dict,
-    principal: dict = Depends(authorize(ADMIN_WRITE)),
+    principal: Annotated[dict, Depends(authorize(ADMIN_WRITE))],
 ) -> dict:
     _require_admin(principal, ADMIN_WRITE)
     ids_list = body.get("ids") or []
@@ -124,10 +123,11 @@ def bulk_access(
             ).fetchone()
             if row:
                 spaces.add(row["space_id"])
+        marks = ",".join("?" * len(ids_list))
         for sp in spaces:
             remaining = repo.conn.execute(
                 "SELECT COUNT(*) FROM objects WHERE space_id = ? AND access = 'free' "
-                "AND id NOT IN (%s)" % ",".join("?" * len(ids_list)),
+                f"AND id NOT IN ({marks})",
                 [sp] + ids_list,
             ).fetchone()[0]
             if remaining == 0:
@@ -156,7 +156,7 @@ def bulk_access(
 
 @router.get("/settings")
 def get_access_settings(
-    principal: dict = Depends(authorize(ADMIN_READ)),
+    principal: Annotated[dict, Depends(authorize(ADMIN_READ))],
 ) -> dict:
     _require_admin(principal, ADMIN_READ)
     s = repo.get_portal_settings()
@@ -170,7 +170,7 @@ def get_access_settings(
 @router.put("/settings")
 def put_access_settings(
     body: SettingsPatchIn,
-    principal: dict = Depends(authorize(ADMIN_WRITE)),
+    principal: Annotated[dict, Depends(authorize(ADMIN_WRITE))],
 ) -> dict:
     _require_admin(principal, ADMIN_WRITE)
     if body.preview_seconds is not None:
@@ -191,7 +191,7 @@ def put_access_settings(
 
 @router.get("/balance")
 def access_balance(
-    principal: dict = Depends(authorize(ADMIN_READ)),
+    principal: Annotated[dict, Depends(authorize(ADMIN_READ))],
 ) -> dict:
     _require_admin(principal, ADMIN_READ)
     rows = repo.conn.execute(
