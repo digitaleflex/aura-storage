@@ -331,7 +331,7 @@ body.has-player .library{padding-bottom:200px}
 .fav-button[aria-pressed=true]{color:var(--aurore)}
 .fav-icon svg,.fav-svg{width:18px;height:18px;display:block}
 .playlist-add-button svg{width:16px;height:16px}
-.fav-labeled{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 20px;border:1.5px solid var(--graphite-3);
+.fav-labeled{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 20px;border:1.5px solid var(--graphite-3);
   border-radius:var(--r-pill);background:transparent;color:var(--craie);font-weight:600;cursor:pointer}
 .fav-labeled .fav-icon{color:var(--aurore)}
 @media (prefers-reduced-motion:no-preference){
