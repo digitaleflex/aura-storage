@@ -111,6 +111,7 @@ _NAV_ICONS = {
     "tag": '<path d="M4 4h7l9 9-7 7-9-9V4Z"/><circle cx="8" cy="8" r="1"/>',
     "chevron-left": '<path d="m15 5-7 7 7 7"/>',
     "chevron-right": '<path d="m9 5 7 7-7 7"/>',
+    "corbeille": '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7"/>',
 }
 
 
@@ -1161,19 +1162,39 @@ def _playlists_html(groups: list, csrf: str) -> str:
     return "".join(parts)
 
 
+def _library_tab_specs(dashboard: dict) -> list[tuple[str, str, int, str]]:
+    """``(slug, label, count, unit)`` shared by the tablist and the sidebar.
+
+    Keeping one source of truth avoids a sidebar announcing a different number
+    of books than the tab it points at.
+    """
+    data = dashboard or {}
+    bookmarks = data.get("bookmarks") or []
+    return [
+        ("en-cours", "En cours", len(data.get("in_progress") or []), "livre"),
+        ("termines", "Terminés", len(data.get("finished") or []), "livre"),
+        ("favoris", "Favoris", len(data.get("favorites") or []), "livre"),
+        ("marque-pages", "Marque-pages", sum(len(g.get("items") or []) for g in bookmarks), "marque-page"),
+        ("listes", "Listes", len(data.get("playlists") or []), "liste"),
+    ]
+
+
 def _library_tabs(dashboard: dict, playlists: list, csrf: str) -> str:
     in_progress = (dashboard or {}).get("in_progress") or []
     finished = (dashboard or {}).get("finished") or []
     favorites = (dashboard or {}).get("favorites") or []
     playlist_groups = (dashboard or {}).get("playlists") or []
     bookmarks = (dashboard or {}).get("bookmarks") or []
-    bookmarks_count = sum(len(group.get("items") or []) for group in bookmarks)
+    bodies = [
+        _in_progress_html(in_progress, csrf),
+        _finished_html(finished, csrf),
+        _favorites_html(favorites, csrf),
+        _bookmarks_html(bookmarks, csrf),
+        _playlists_html(playlist_groups, csrf),
+    ]
     tabs = [
-        ("en-cours", "En cours", len(in_progress), "livre", _in_progress_html(in_progress, csrf)),
-        ("termines", "Terminés", len(finished), "livre", _finished_html(finished, csrf)),
-        ("favoris", "Favoris", len(favorites), "livre", _favorites_html(favorites, csrf)),
-        ("marque-pages", "Marque-pages", bookmarks_count, "marque-page", _bookmarks_html(bookmarks, csrf)),
-        ("listes", "Listes", len(playlist_groups), "liste", _playlists_html(playlist_groups, csrf)),
+        (slug, label, count, unit, body)
+        for (slug, label, count, unit), body in zip(_library_tab_specs(dashboard), bodies)
     ]
     links = "".join(_tab_link(slug, label, count, unit, index == 0)
                     for index, (slug, label, count, unit, _) in enumerate(tabs))
@@ -1184,6 +1205,92 @@ def _library_tabs(dashboard: dict, playlists: list, csrf: str) -> str:
     )
     return ('<div class="library-tabs" data-tabs><div class="tablist" role="tablist" '
             'aria-label="Ma bibliothèque">' + links + '</div>' + panels + '</div>')
+
+
+def _profile_sidebar(dashboard: dict, has_resume: bool) -> str:
+    """Sticky section navigation for Mon écoute.
+
+    Every entry is a plain in-page anchor: deep links such as ``#panel-en-cours``
+    keep working without JavaScript. ``profile-nav.js`` only adds the active
+    state, and the library shortcuts are nested under "Ma bibliothèque".
+    """
+    def section(slug: str, label: str, icon: str, modifier: str = "") -> str:
+        return (
+            f'<a class="profile-sidebar-link{modifier}" data-section="{slug}" href="#{slug}">'
+            f'<span class="profile-sidebar-icon">{_nav_icon(icon)}</span>'
+            f'<span class="profile-sidebar-text">{ESC(label)}</span></a>'
+        )
+
+    def entry(link: str) -> str:
+        return f"<li>{link}</li>"
+
+    panels = "".join(
+        f'<li><a class="profile-sidebar-link profile-sidebar-link-sub" data-panel '
+        f'href="#panel-{slug}"><span class="profile-sidebar-text">{ESC(label)}</span>'
+        f'<span class="profile-sidebar-count">{count}</span></a></li>'
+        for slug, label, count, _unit in _library_tab_specs(dashboard)
+    )
+    parts = [
+        '<nav class="profile-sidebar" aria-label="Sections de Mon écoute">',
+        '<p class="profile-sidebar-label">Sections</p>',
+        '<ul class="profile-sidebar-list">',
+    ]
+    if has_resume:
+        parts.append(entry(section("reprendre", "Reprendre", "encours")))
+    parts.extend([
+        entry(section("compte", "Mon compte", "profil")),
+        entry(section("stats", "Mes chiffres", "chart")),
+        '<li>',
+        section("bibliotheque", "Ma bibliothèque", "book"),
+        f'<ul class="profile-sidebar-sub" aria-label="Onglets de Ma bibliothèque">{panels}</ul>',
+        '</li>',
+        entry(section("supprimer", "Supprimer mon compte", "corbeille", " profile-sidebar-link-danger")),
+        '</ul></nav>',
+    ])
+    return "".join(parts)
+
+
+def _profile_bottombar(dashboard: dict, has_resume: bool) -> str:
+    """Bottom bar for touch screens, replacing the portal's global bottom nav.
+
+    Five sections stay one tap away; a native <details> disclosure holds the
+    library shortcuts and the links back to the rest of the portal, so the
+    sheet works even without JavaScript.
+    """
+    def item(slug: str, label: str, icon: str) -> str:
+        return (
+            f'<a class="profile-bottom-link" data-section="{slug}" href="#{slug}">'
+            f'<span class="profile-bottom-icon">{_nav_icon(icon)}</span>'
+            f'<span class="profile-bottom-text">{ESC(label)}</span></a>'
+        )
+
+    shortcuts = "".join(
+        f'<li><a class="profile-more-link" data-panel href="#panel-{slug}">'
+        f'<span>{ESC(label)}</span><span class="profile-sidebar-count">{count}</span></a></li>'
+        for slug, label, count, _unit in _library_tab_specs(dashboard)
+    )
+    parts = ['<nav class="profile-bottombar" aria-label="Navigation de Mon écoute">']
+    if has_resume:
+        parts.append(item("reprendre", "Reprendre", "encours"))
+    parts.extend([
+        item("bibliotheque", "Livres", "book"),
+        item("stats", "Chiffres", "chart"),
+        item("compte", "Compte", "profil"),
+        item("supprimer", "Supprimer", "corbeille"),
+        '<details class="profile-more">',
+        '<summary aria-label="Plus de raccourcis">'
+        '<span class="profile-bottom-icon">' + _nav_icon("menu") + '</span>'
+        '<span class="profile-bottom-text">Plus</span></summary>',
+        '<div class="profile-more-backdrop" aria-hidden="true"></div>',
+        '<div class="profile-more-sheet">',
+        '<p class="profile-more-title">Onglets de Ma bibliothèque</p>',
+        f'<ul class="profile-more-list">{shortcuts}</ul>',
+        '<p class="profile-more-title">Le portail</p>',
+        '<div class="profile-more-links">'
+        '<a href="/">Accueil</a><a href="/bibliotheque">La bibliothèque</a></div>',
+        '</div></details></nav>',
+    ])
+    return "".join(parts)
 
 
 def profile_page(
@@ -1213,15 +1320,8 @@ def profile_page(
     else:
         summary = 'Votre espace d’écoute personnel. <a class="inline-link" href="/bibliotheque">Découvrir des livres</a>.'
 
-    subnav = ['<nav class="listen-subnav" aria-label="Sections de Mon écoute">']
-    if resume:
-        subnav.append('<a href="#reprendre">Reprendre</a>')
-    subnav.extend([
-        '<a href="#bibliotheque">Ma bibliothèque</a>',
-        '<a href="#stats">Mes chiffres</a>',
-        '<a href="#compte">Mon compte</a>',
-        '</nav>',
-    ])
+    sidebar = _profile_sidebar(dashboard or {}, bool(resume))
+    bottombar = _profile_bottombar(dashboard or {}, bool(resume))
 
     resume_html = ""
     if resume:
@@ -1247,7 +1347,7 @@ def profile_page(
         count = int((dashboard or {}).get("in_progress_count") or 0)
         more = f'<a class="button-secondary" href="#bibliotheque">Voir mes {count} livres en cours</a>' if count >= 2 else ''
         resume_html = "".join([
-            '<section class="profile-card resume-card" id="reprendre" aria-labelledby="resume-title">',
+            '<section class="profile-card profile-resume" id="reprendre" aria-labelledby="resume-title">',
             '<p class="section-tag">REPRENDRE L’ÉCOUTE</p>',
             '<div class="resume-layout">',
             cover,
@@ -1271,13 +1371,15 @@ def profile_page(
         _head("Mon écoute — AURA"),
         site_header("Mon écoute", principal),
         '<main class="profile-shell listen-space" id="main">',
+        '<div class="profile-layout">',
+        sidebar,
+        '<div class="profile-content">',
         '<a class="back-link" href="/">← Retour à la bibliothèque</a>',
         '<header class="library-header profile-head listen-head">',
         '<p class="section-tag">MON ÉCOUTE</p>',
         f'<h1>{title_name}</h1>',
         f'<p class="lede">{summary}</p>',
         '</header>',
-        "".join(subnav),
         notice,
         resume_html,
         '<section class="profile-card" id="compte" aria-labelledby="profile-info-title">',
@@ -1302,7 +1404,7 @@ def profile_page(
         '<h2 id="library-title">Ma bibliothèque</h2>',
         _library_tabs(dashboard or {}, playlists or [], csrf),
         '</section>',
-        '<section class="profile-card danger-card" aria-labelledby="profile-delete-title">',
+        '<section class="profile-card danger-card" id="supprimer" aria-labelledby="profile-delete-title">',
         '<h2 id="profile-delete-title">Supprimer mon compte</h2>',
         '<p>Efface immédiatement votre compte, vos sessions, votre progression, vos favoris, vos marque-pages, vos listes et votre objectif d’écoute. Votre historique d’écoute est anonymisé. Cette action est irréversible.</p>',
         '<form class="profile-form" method="post" action="/profil/supprimer" ',
@@ -1310,9 +1412,11 @@ def profile_page(
         f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
         '<div class="profile-actions"><button class="danger-button" type="submit">Supprimer mon compte</button></div>',
         '</form></section>',
+        '</div></div>',
         '<script defer src="' + asset_url("library-tabs.js") + '"></script>',
+        '<script defer src="' + asset_url("profile-nav.js") + '"></script>',
         '<script defer src="' + asset_url("calendar.js") + '"></script>',
-        mobile_nav("Mon écoute", principal),
+        bottombar,
         '</main>', site_footer(principal), '</body></html>',
     ])
 
@@ -2244,7 +2348,7 @@ def catalog_page(
         cta = "Continuer l'écoute" if fprogress > 0 else "Lancer l'écoute"
         feyebrow = "Reprendre l'écoute" if fprogress > 0 else "Pour commencer"
         resume_card_parts = [
-            '<section class="resume-card" id="resume-card" aria-label="Reprendre l\'écoute">',
+            '<section class="resume-card home-resume" id="resume-card" aria-label="Reprendre l\'écoute">',
             f'<div class="resume-cover" style="--cover-h:{fhue}">'
             f'{fcover_inner}{real_cover_img(featured)}</div>',
             f'<div class="resume-copy"><p class="eyebrow">{ESC(feyebrow)}</p>',

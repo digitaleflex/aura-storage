@@ -1,0 +1,188 @@
+"""Navigation latérale de la page « Mon écoute » (/profil).
+
+La page est rendue côté serveur : ces tests verrouillent le contrat de la
+sidebar (sections, liens profonds vers les onglets, compteurs) sans démarrer
+l'application. Le comportement dynamique est couvert par
+``web/e2e/profile-sidebar.spec.ts``.
+"""
+import os
+import re
+from pathlib import Path
+
+os.environ.setdefault("AURA_API_ADMIN_PASSWORD", "test-admin-password")
+os.environ.setdefault("AURA_S3_ACCESS_KEY", "testaccess12345678")
+os.environ.setdefault("AURA_S3_SECRET_KEY", "testsecret45678901234567890123456789")
+os.environ.setdefault("AURA_S3_ENDPOINT", "https://127.0.0.1:9")
+os.environ.setdefault("AURA_API_DB", ":memory:")
+os.environ.setdefault("AURA_COOKIE_SECURE", "0")
+os.environ.setdefault("AURA_AUDIT_LOG", "/tmp/opencode/aura-test-audit.jsonl")
+os.environ.setdefault("AURA_M2M_RATE_LIMIT", "100000")
+
+from api import public_ui  # noqa: E402
+
+PRINCIPAL = {
+    "id": "reader",
+    "display_name": "Camille",
+    "email": "camille@example.com",
+    "csrf": "tok",
+}
+
+SECTIONS = ("reprendre", "compte", "stats", "bibliotheque", "supprimer")
+PANELS = ("en-cours", "termines", "favoris", "marque-pages", "listes")
+COUNTS = {
+    "en-cours": ("En cours", 2),
+    "termines": ("Terminés", 1),
+    "favoris": ("Favoris", 0),
+    "marque-pages": ("Marque-pages", 3),
+    "listes": ("Listes", 1),
+}
+
+
+def _dashboard(*, resume: bool = True) -> dict:
+    return {
+        "resume": {
+            "object_id": "book-1", "title": "Un livre", "position_seconds": 120,
+            "duration_seconds": 3600, "percent": 3, "remaining_seconds": 3480,
+        } if resume else None,
+        "in_progress": [{"object_id": "a"}, {"object_id": "b"}],
+        "in_progress_count": 2,
+        "finished": [{"object_id": "c"}],
+        "favorites": [],
+        "bookmarks": [{"items": [{"id": 1}, {"id": 2}, {"id": 3}]}],
+        "playlists": [{"id": "p1"}],
+        "goal": {}, "streak": {}, "figures": {}, "calendar": {},
+    }
+
+
+def _page(**kwargs) -> str:
+    return public_ui.profile_page(PRINCIPAL, dashboard=_dashboard(**kwargs))
+
+
+def _sidebar(html: str) -> str:
+    start = html.index('<nav class="profile-sidebar"')
+    return html[start:html.index("</nav>", start)]
+
+
+def _bottombar(html: str) -> str:
+    start = html.index('<nav class="profile-bottombar"')
+    return html[start:html.index("</nav>", start)]
+
+
+def test_sidebar_exposes_every_section_and_panel_target():
+    html = _page()
+    sidebar = _sidebar(html)
+
+    assert 'aria-label="Sections de Mon écoute"' in sidebar
+    for section in SECTIONS:
+        assert f'href="#{section}"' in sidebar, section
+        assert f'id="{section}"' in html, section
+    for panel in PANELS:
+        assert f'href="#panel-{panel}"' in sidebar, panel
+        assert f'id="panel-{panel}"' in html, panel
+
+    # Aucun lien mort : chaque ancre de la sidebar a une cible dans la page.
+    for target in re.findall(r'href="#([\w-]+)"', sidebar):
+        assert f'id="{target}"' in html, target
+
+
+def test_sidebar_order_matches_the_page_reading_order():
+    html = _page()
+    sidebar = _sidebar(html)
+
+    nav_positions = [sidebar.index(f'href="#{section}"') for section in SECTIONS]
+    assert nav_positions == sorted(nav_positions)
+    section_positions = [html.index(f'id="{section}"') for section in SECTIONS]
+    assert section_positions == sorted(section_positions)
+    assert html.index('<nav class="profile-sidebar"') < html.index('id="compte"')
+
+
+def test_sidebar_panel_counts_match_the_library_tabs():
+    """Le même jeu de données alimente la sidebar et les onglets : pas de décalage."""
+    html = _page()
+    sidebar = _sidebar(html)
+
+    for panel, (label, count) in COUNTS.items():
+        assert f'href="#panel-{panel}"' in sidebar
+        assert f'<span class="profile-sidebar-count">{count}</span>' in sidebar, panel
+        assert f'>{label} <span class="tab-count">{count}</span>' in html, panel
+
+
+def test_sidebar_omits_the_resume_link_when_there_is_nothing_to_resume():
+    html = _page(resume=False)
+
+    assert 'href="#reprendre"' not in html
+    assert 'id="reprendre"' not in html
+    assert 'href="#compte"' in html  # les autres sections restent accessibles
+
+
+def test_sidebar_enhancement_uses_external_assets_only():
+    html = _page()
+
+    for name in ("library-tabs.js", "profile-nav.js", "calendar.js"):
+        assert f'src="{public_ui.asset_url(name)}"' in html, name
+    assert "<script>" not in html
+    assert not re.search(r"\son[a-z]+\s*=", html)
+    assert "profile-layout" in html and "profile-content" in html
+
+
+def test_bottombar_keeps_every_section_one_tap_away():
+    html = _page()
+    bottom = _bottombar(html)
+
+    assert 'aria-label="Navigation de Mon écoute"' in bottom
+    for section in SECTIONS:
+        assert f'href="#{section}"' in bottom, section
+    for panel in PANELS:
+        assert f'href="#panel-{panel}"' in bottom, panel
+    for target in re.findall(r'href="#([\w-]+)"', bottom):
+        assert f'id="{target}"' in html, target
+
+
+def test_bottombar_plus_sheet_is_native_and_links_back_to_the_portal():
+    html = _page()
+    bottom = _bottombar(html)
+
+    assert '<details class="profile-more">' in bottom
+    assert 'aria-label="Plus de raccourcis"' in bottom
+    assert "profile-more-backdrop" in bottom and "profile-more-sheet" in bottom
+    assert 'href="/"' in bottom and 'href="/bibliotheque"' in bottom
+    # La barre globale du portail est remplacée sur cette page, pas empilée.
+    assert '<nav class="mobile-nav"' not in html
+    assert html.count('class="profile-bottombar"') == 1
+
+
+def test_bottombar_panel_counts_match_the_library_tabs():
+    bottom = _bottombar(_page())
+
+    for panel, (_label, count) in COUNTS.items():
+        assert f'href="#panel-{panel}"' in bottom, panel
+        assert f'<span class="profile-sidebar-count">{count}</span>' in bottom, panel
+
+
+def test_bottombar_omits_the_resume_item_when_there_is_nothing_to_resume():
+    html = _page(resume=False)
+
+    assert 'href="#reprendre"' not in html
+    assert 'class="profile-bottombar"' in html
+    assert 'href="#compte"' in html
+
+
+def test_resume_cards_have_separate_style_scopes():
+    """Le hero d'accueil et la carte du profil partagent des classes .resume-* :
+    sans scoping, leurs grilles se surchargent dans les deux sens (#548)."""
+    css = (Path(public_ui.__file__).parent / "portal_assets/portal.css").read_text()
+
+    assert 'class="profile-card profile-resume"' in _page()
+    assert ".profile-resume .resume-layout" in css
+    assert ".home-resume{display:grid" in css
+    assert ".resume-card{" not in css
+    assert "\n.resume-cover{" not in css
+    assert "\n.resume-actions{" not in css
+
+    home = public_ui._home_resume_card(
+        {"title": "Un livre", "author": "Auteur", "position_seconds": 60,
+         "duration_seconds": 3600, "percent": 2, "remaining_seconds": 3540},
+        {"id": "b1", "title": "Un livre", "author": "Auteur", "duration_seconds": 3600},
+        0, 0,
+    )
+    assert 'class="resume-card home-resume"' in home
