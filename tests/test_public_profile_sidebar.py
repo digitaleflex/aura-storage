@@ -187,6 +187,21 @@ def test_welcome_and_resume_use_real_actions_without_invented_data():
     assert "MP3" not in html  # le format n'est pas exposé par le use-case : non inventé
 
 
+def test_account_deletion_uses_a_sensitive_zone_and_two_steps():
+    html = _page()
+
+    assert 'class="profile-card danger-card sensitive-zone" id="supprimer"' in html
+    assert "Zone sensible" in html
+    assert 'data-open-delete' in html
+    assert 'id="account-delete-dialog"' in html
+    assert 'id="delete-confirm-text"' in html
+    assert 'id="delete-confirm-button"' in html and "disabled" in html
+    # Fallback sans JavaScript : formulaire POST d'origine et confirmation simple.
+    assert "<noscript>" in html
+    assert 'data-confirm="Supprimer définitivement' in html
+    assert public_ui.asset_url("account-settings.js") in html
+
+
 def test_stats_are_hierarchised_without_invented_storage():
     html = _page()
 
