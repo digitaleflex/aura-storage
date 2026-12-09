@@ -1464,7 +1464,7 @@ def profile_page(
         '</header>',
         notice,
         (f'<div class="profile-col-8">{resume_html}</div>' if resume else ''),
-        f'<div class="profile-col-{8 if resume else 12}">',
+        f'<div class="profile-col-{4 if resume else 12}">',
         '<section class="profile-card" id="compte" aria-labelledby="profile-info-title">',
         '<h2 id="profile-info-title">Mon compte</h2>',
         '<p>L’email est fourni par votre compte Google et reste en lecture seule.</p>',
