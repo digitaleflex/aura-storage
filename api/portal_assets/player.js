@@ -20,7 +20,11 @@
   const playerCover = document.getElementById('player-cover');
   const fullButton = document.getElementById('fullscreen');
   const closeButton = document.getElementById('close');
-  const chapterData = JSON.parse((document.getElementById('chapters-data') || {textContent:'{}'}).textContent || '{}');
+  // A malformed JSON payload must not prevent the whole player from starting.
+  let chapterData = {};
+  try {
+    chapterData = JSON.parse((document.getElementById('chapters-data') || {textContent:'{}'}).textContent || '{}');
+  } catch (e) {}
   let index = -1, lastSaved = 0, retries = 0, sleepTimer = null, endOfChapter = false, showRemaining = false;
   let lastFocused = null;
   const STORE = {speed:'aura-player-speed', volume:'aura-player-volume', remaining:'aura-player-remaining'};
@@ -84,13 +88,18 @@
     const track = tracks[index];
     fetch('/api/public/progress', {
       method: 'POST',
+      keepalive: true,
       headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
       body: JSON.stringify({
         object_id: track.dataset.objectId,
         position_seconds: Math.floor(audio.currentTime || 0),
         kind: kind || 'position'
       })
-    }).catch(function(){});
+    }).then(function(response){
+      if(!response.ok && statusLine) statusLine.textContent = 'Progression non enregistrée — réessayez.';
+    }).catch(function(){
+      if(statusLine) statusLine.textContent = 'Progression non enregistrée — réessayez.';
+    });
   }
   function updateProgressUI(force, kind){
     if(index < 0) return;
@@ -674,8 +683,10 @@
   document.addEventListener('keydown', function(e){
     // A focused button/link already handles Space and Enter: toggling the
     // player too would fire two actions for a single keypress (issue #297).
-    if(['INPUT','SELECT','TEXTAREA','BUTTON','A'].indexOf(e.target.tagName) >= 0) return;
+    if(['INPUT','SELECT','TEXTAREA','BUTTON','A','SUMMARY','LABEL'].indexOf(e.target.tagName) >= 0) return;
     if(e.target.isContentEditable) return;
+    // Never hijack a browser/OS shortcut (Ctrl/Meta/Alt combinations).
+    if(e.ctrlKey || e.metaKey || e.altKey) return;
     if(e.key === 'Tab' && document.body.classList.contains('full-player')){
       var items = fullscreenFocusables();
       if(items.length){
