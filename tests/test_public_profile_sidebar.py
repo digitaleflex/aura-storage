@@ -187,6 +187,22 @@ def test_welcome_and_resume_use_real_actions_without_invented_data():
     assert "MP3" not in html  # le format n'est pas exposé par le use-case : non inventé
 
 
+def test_library_toolbar_uses_only_real_collections():
+    html = _page()
+
+    assert 'id="library-search"' in html
+    assert 'id="library-sort"' in html
+    assert 'data-filter="all"' in html
+    for kind in ("en-cours", "termines", "favoris", "marque-pages", "listes"):
+        assert f'data-filter="{kind}"' in html
+    assert 'id="library-detail"' in html
+    assert 'data-library-item' in html
+    assert public_ui.asset_url("library-manager.js") in html
+    # Aucun type de fichier ni bouton d'import inventé sur le portail public.
+    assert "Importer" not in html
+    assert "MP3" not in html and "Vidéo" not in html
+
+
 def test_resume_cards_have_separate_style_scopes():
     """Le hero d'accueil et la carte du profil partagent des classes .resume-* :
     sans scoping, leurs grilles se surchargent dans les deux sens (#548)."""
