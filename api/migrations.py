@@ -37,7 +37,7 @@ LEGACY_APPLICATION_ID = "00000000-0000-0000-0000-000000000001"
 LEGACY_SPACE_ID = "00000000-0000-0000-0000-000000000002"
 LEGACY_BUCKET_ID = "00000000-0000-0000-0000-000000000003"
 
-SCHEMA_VERSION = "0031_rate_counter_double_precision"
+SCHEMA_VERSION = "0032_listener_preferences"
 
 # (table, column, declaration) added only if absent. A constant DEFAULT is
 # allowed by both engines on ADD COLUMN, so existing rows are filled with the
@@ -69,6 +69,12 @@ ADDED_COLUMNS = {
         # Longest weekly listening streak ever reached (#443): remembered so
         # the record survives the 365-day event retention.
         ("best_week_streak", "INTEGER NOT NULL DEFAULT 0"),
+        # Listener preferences (voluntary, editable in "Mon compte"): comma
+        # separated facet slugs and a duration band. Fed to the recommendation
+        # scoring; NULL/empty means "no preference expressed".
+        ("pref_languages", "TEXT DEFAULT ''"),
+        ("pref_categories", "TEXT DEFAULT ''"),
+        ("pref_duration", "TEXT DEFAULT ''"),
     ],
     "objects": [
         ("actor_kind", "TEXT"),

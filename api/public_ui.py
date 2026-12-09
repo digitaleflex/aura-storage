@@ -48,10 +48,10 @@ def ESC(value):  # noqa: N802 - established template helper name
 # Logo AURA (charte « Nuit & Aurore ») : disque Aurore, arc et point Nuit.
 _BRAND = (
     '<svg viewBox="0 0 32 32" aria-hidden="true">'
-    '<circle cx="16" cy="16" r="15.5" fill="#FF7A45"/>'
-    '<path d="M8 20.6a8 8 0 0 1 16 0" fill="none" stroke="#0E0D12" '
+    '<circle cx="16" cy="16" r="15.5" fill="#F97316"/>'
+    '<path d="M8 20.6a8 8 0 0 1 16 0" fill="none" stroke="#0B0B0D" '
     'stroke-width="2.9" stroke-linecap="round"/>'
-    '<circle cx="16" cy="20.6" r="2.6" fill="#0E0D12"/>'
+    '<circle cx="16" cy="20.6" r="2.6" fill="#0B0B0D"/>'
     '</svg>'
 )
 
@@ -73,7 +73,7 @@ _GOOGLE = (
 # Installable app: manifest, icons and theme colour. The public portal is
 # dark by design (charte « Nuit & Aurore »): the address bar uses Nuit.
 _PWA_TAGS = (
-    '<meta name="theme-color" content="#0E0D12">'
+    '<meta name="theme-color" content="#0B0B0D">'
     '<link rel="manifest" href="' + asset_url("manifest.webmanifest") + '">'
     '<link rel="icon" href="' + asset_url("icon.svg") + '" type="image/svg+xml">'
     '<link rel="apple-touch-icon" href="' + asset_url("icon-192.png") + '">'
@@ -381,8 +381,13 @@ def home_shelves(
     return "".join(parts)
 
 
-def site_header(active: str = "", principal: dict | None = None) -> str:
-    """En-tête éditorial : navigation complète sur desktop, icônes sur mobile."""
+def site_header(active: str = "", principal: dict | None = None,
+                search_href: str = "/bibliotheque#recherche") -> str:
+    """En-tête éditorial : navigation complète sur desktop, icônes sur mobile.
+
+    ``search_href`` permet d'envoyer la recherche vers la bibliothèque du profil
+    quand l'utilisateur est connecté, sans changer le défaut des autres pages.
+    """
     links = [
         ("/", "Accueil", "accueil"),
         ("/#decouvrir", "Découvrir", "decouvrir"),
@@ -412,7 +417,8 @@ def site_header(active: str = "", principal: dict | None = None) -> str:
         _BRAND, '<span class="word">aura</span></a>',
         f'<nav class="site-nav" aria-label="Navigation principale">{nav}</nav>',
         '<div class="head-end">',
-        '<a class="head-icon" href="/bibliotheque#recherche" aria-label="Rechercher">', _nav_icon("recherche"), '</a>',
+        f'<a class="head-icon" href="{ESC(search_href)}" aria-label="Rechercher">',
+        _nav_icon("recherche"), '</a>',
         favorites,
         avatar,
         '</div></header>',
@@ -641,6 +647,41 @@ def _greeting_name(principal: dict) -> str:
     return name
 
 
+def _dateline() -> str:
+    """Localised date for the welcome block, in the listener's time zone."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
+              "août", "septembre", "octobre", "novembre", "décembre"]
+    try:
+        now = datetime.now(ZoneInfo("Europe/Paris"))
+    except Exception:
+        now = datetime.now()
+    return f"{_WEEKDAYS_FR[now.weekday()].capitalize()} {now.day:02d} {months[now.month - 1]} {now.year}"
+
+
+def _library_attrs(title: str, author: str = "", kind: str = "", updated: int = 0,
+                    percent: int = 0, duration: int = 0, url: str = "") -> str:
+    """Metadata carried by each library row for search/sort/details (no fake data)."""
+    def _number(value) -> int:
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return 0
+
+    return (
+        ' data-library-item'
+        f' data-title="{ESC(str(title or ""))}"'
+        f' data-author="{ESC(str(author or ""))}"'
+        f' data-kind="{ESC(str(kind or ""))}"'
+        f' data-updated="{_number(updated)}"'
+        f' data-progress="{_number(percent)}"'
+        f' data-duration="{_number(duration)}"'
+        f' data-url="{ESC(str(url or ""))}"'
+    )
+
+
 def _greeting_word(now_ts: int | None = None) -> str:
     from datetime import datetime
     from zoneinfo import ZoneInfo
@@ -675,7 +716,11 @@ def _in_progress_html(items: list, csrf: str) -> str:
         cover = (f'<img class="listen-cover" src="/covers/{ESC(oid)}.jpg" alt="" loading="lazy" decoding="async">'
                  if item.get("cover_key") else '<span class="listen-cover listen-cover-fallback" aria-hidden="true"></span>')
         parts.append(
-            f'<li class="listen-item" data-object-id="{ESC(oid)}">{cover}<div class="listen-main">'
+            f'<li class="listen-item" data-object-id="{ESC(oid)}"'
+            + _library_attrs(str(item.get("title") or "Livre audio"), str(item.get("author") or ""),
+                              "en-cours", item.get("updated_at"), percent,
+                              item.get("duration_seconds"), f"/livre/{slug}")
+            + f'>{cover}<div class="listen-main">'
             f'<a class="listen-title" href="/livre/{ESC(slug)}">{ESC(str(item.get("title") or "Livre audio"))}</a>'
             f'<p class="fine">{ESC(meta_text)}</p>'
             f'<div class="listen-progress" role="progressbar" aria-label="Progression d’écoute" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percent}"><span style="width:{percent}%"></span></div>'
@@ -849,56 +894,39 @@ def _delta_text(current: int, previous: int, label: str) -> str:
 
 
 def _figures_html(figures: dict, stats: dict | None) -> str:
-    """Four tiles + 12 weeks/themes/hour charts (#444)."""
-    week = int(figures.get("week") or 0)
-    prev_week = int(figures.get("prev_week") or 0)
-    month = int(figures.get("month") or 0)
-    prev_month = int(figures.get("prev_month") or 0)
-    total = int(figures.get("all_time_seconds") or 0)
-    finished = int(figures.get("finished_total") or 0)
-    finished_month = int(figures.get("finished_month") or 0)
-    tiles = [
-        ("Cette semaine", _duration_text(week), _delta_text(week, prev_week, "semaine dernière"), week >= prev_week),
-        ("Ce mois-ci", _duration_text(month), _delta_text(month, prev_month, "mois précédent"), month >= prev_month),
-        ("Livres terminés", str(finished), f"dont {finished_month} ce mois-ci", True),
-        ("Depuis le début", _duration_text(total), "sur 365 jours", True),
+    """Four uniform indicators built only from real use-case fields."""
+    data = stats or {}
+    chart = figures or {}
+    measured = int(data.get("listen_events") or 0) > 0
+    listened = (data.get("measured_listened_seconds") if measured
+                else data.get("estimated_listened_seconds")) or 0
+    finished = int(chart.get("finished_total") or data.get("completed") or 0)
+    month_finished = int(chart.get("finished_month") or 0)
+    cards = [
+        ("bibliotheque", "Fichiers", str(int(data.get("items_in_library") or 0)),
+         "dans votre bibliothèque"),
+        ("chart", "Temps d’écoute", _duration_text(listened),
+         "mesurée" if measured else "estimée"),
+        ("book", "Livres terminés", str(finished),
+         f"dont {month_finished} ce mois-ci" if month_finished else "depuis le début"),
+        ("sun", "Écoutes enregistrées", str(int(data.get("listen_events") or 0)),
+         "événements de lecture"),
     ]
-    tile_html = "".join(
-        f'<li><span class="figure-label">{ESC(label)}</span>'
-        f'<strong class="figure-value">{ESC(value)}</strong>'
-        + (f'<span class="figure-note{" up" if up else ""}">{ESC(note)}</span>' if note else "")
-        + '</li>'
-        for label, value, note, up in tiles
+    cards_html = "".join(
+        f'<li class="stat-card"><span class="stat-icon">{_nav_icon(icon)}</span>'
+        f'<span class="stat-label">{ESC(label)}</span>'
+        f'<strong class="stat-value">{ESC(value)}</strong>'
+        f'<span class="stat-note">{ESC(note)}</span></li>'
+        for icon, label, value, note in cards
     )
-    extras = ""
-    if stats:
-        extras = "".join([
-            f'<p class="fine">Favoris : {int(stats.get("favorites") or 0)} · '
-            f'Marque-pages : {int(stats.get("bookmarks") or 0)}.</p>',
-            (f'<p class="fine">Auteurs les plus écoutés : '
-             + ", ".join(ESC(a["name"]) for a in stats.get("top_authors") or []) + '.</p>'
-             if stats.get("top_authors") else ''),
-            (f'<p class="fine">Séries en cours : '
-             + ", ".join(ESC(s["title"]) for s in (stats.get("series_in_progress") or stats.get("series") or [])) + '.</p>'
-             if (stats.get("series_in_progress") or stats.get("series")) else ''),
-        ])
-    charts = '<p class="fine">Vos tendances apparaîtront après quelques écoutes.</p>'
-    if total >= 1800:
-        charts = _trends_html(figures)
-    return "".join([
-        f'<ul class="figures-grid">{tile_html}</ul>',
-        '<p class="fine">Mesuré à partir de votre écoute réelle.</p>',
-        extras,
-        '<details class="figures-details" open>',
-        '<summary>Voir mes tendances — 12 semaines, thèmes, moment préféré</summary>',
-        charts,
-        '</details>',
-    ])
+    return f'<ul class="stats-indicators">{cards_html}</ul>'
 
 
 def _trends_html(figures: dict) -> str:
     weeks = [int(value or 0) for value in figures.get("weeks_12") or []]
-    max_week = max(weeks) if weeks else 0
+    if not weeks:
+        return '<p class="fine">Vos tendances apparaîtront après quelques écoutes.</p>'
+    max_week = max(weeks)
     current_week = weeks[-1] if weeks else 0
     weeks_aria = (f"12 dernières semaines : minimum {_duration_text(min(weeks))}, "
                   f"maximum {_duration_text(max_week)}, semaine en cours {_duration_text(current_week)}")
@@ -921,24 +949,17 @@ def _trends_html(figures: dict) -> str:
     )
     themes_block = (f'<h3>Vos thèmes</h3><ul class="themes-list">{themes_html}</ul>'
                     if themes else '')
-    hours = [int(value or 0) for value in figures.get("hours_24") or []]
-    max_hour = max(hours) if hours else 0
-    peak = hours.index(max_hour) if max_hour else 0
-    hours_aria = f"Répartition sur 24 heures, heure la plus écoutée : {peak} h" if max_hour else "Aucune écoute"
-    hour_bars = "".join(
-        f'<li class="hour-bar" style="--h:{max(3, round(value * 100 / max_hour)) if max_hour else 3}%">'
-        f'<span class="sr-only">{hour} h : {_duration_text(value)}</span></li>'
-        for hour, value in enumerate(hours)
-    )
     moment = str(figures.get("moment") or "")
+    # Deux graphiques seulement : activité dans le temps et répartition par thème.
+    # La répartition horaire reste une phrase lisible, pas un troisième graphique.
+    moment_html = (f'<p class="fine">Vous écoutez surtout <strong>{ESC(moment)}</strong>.</p>'
+                   if moment else '')
     return "".join([
         '<div class="trend-block"><h3>12 dernières semaines</h3>',
         f'<ol class="weeks-bars" role="img" aria-label="{ESC(weeks_aria)}">{week_bars}</ol>',
         f'<table class="sr-only"><caption>12 dernières semaines</caption><tbody>{week_table}</tbody></table></div>',
-        themes_block,
-        '<div class="trend-block"><h3>Votre moment</h3>',
-        (f'<p class="fine">Vous écoutez surtout <strong>{ESC(moment)}</strong>.</p>' if moment else ''),
-        f'<ol class="hours-bars" role="img" aria-label="{ESC(hours_aria)}">{hour_bars}</ol></div>',
+        themes_block or '<p class="fine">Vos thèmes apparaîtront après quelques écoutes.</p>',
+        moment_html,
     ])
 
 
@@ -1010,7 +1031,11 @@ def _finished_html(items: list, csrf: str) -> str:
                  if item.get("cover_key") else '<span class="listen-cover listen-cover-fallback" aria-hidden="true"></span>')
         date = _date_fr(item.get("finished_at") or item.get("updated_at"))
         parts.append(
-            f'<li class="listen-item">{cover}<div class="listen-main">'
+            f'<li class="listen-item"'
+            + _library_attrs(str(item.get("title") or "Livre audio"), "", "termines",
+                              item.get("finished_at") or item.get("updated_at"),
+                              100, 0, f"/livre/{slug}")
+            + f'>{cover}<div class="listen-main">'
             f'<a class="listen-title" href="/livre/{ESC(slug)}">{ESC(str(item.get("title") or "Livre audio"))}</a>'
             f'<p class="fine">Terminé le {ESC(date)}</p>'
             '<div class="listen-actions">'
@@ -1036,7 +1061,10 @@ def _favorites_html(items: list, csrf: str) -> str:
         cover = (f'<img class="favorite-cover" src="/covers/{ESC(oid)}.jpg" alt="" loading="lazy" decoding="async">'
                  if item.get("cover_key") else '<span class="favorite-cover listen-cover-fallback" aria-hidden="true"></span>')
         parts.append(
-            f'<li class="favorite-card"><a href="/livre/{ESC(slug)}">{cover}'
+            f'<li class="favorite-card"'
+            + _library_attrs(str(item.get("title") or "Livre audio"), str(item.get("author") or ""),
+                              "favoris", item.get("created_at"), 0, 0, f"/livre/{slug}")
+            + f'><a href="/livre/{ESC(slug)}">{cover}'
             f'<span class="favorite-title">{ESC(str(item.get("title") or "Livre audio"))}</span></a>'
             f'<form method="post" action="/api/public/favorites/{ESC(oid)}/remove">'
             f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
@@ -1057,7 +1085,10 @@ def _bookmarks_html(groups: list, csrf: str) -> str:
         oid = str(group.get("object_id") or "")
         slug = str(group.get("slug") or oid)
         parts.append(
-            f'<section class="bookmark-group"><h4><a href="/livre/{ESC(slug)}">'
+            f'<section class="bookmark-group"'
+            + _library_attrs(str(group.get("title") or "Livre audio"), "", "marque-pages",
+                              0, 0, 0, f"/livre/{slug}")
+            + f'><h4><a href="/livre/{ESC(slug)}">'
             f'{ESC(str(group.get("title") or "Livre audio"))}</a></h4><ul>'
         )
         for item in group.get("items") or []:
@@ -1106,7 +1137,10 @@ def _playlists_html(groups: list, csrf: str) -> str:
                 f' · {_duration_text(int(playlist.get("total_seconds") or 0))}'
                 f' · Modifiée {_relative_fr(playlist.get("updated_at"), now).lower()}')
         parts.append(
-            f'<li class="playlist-card"><details><summary>'
+            f'<li class="playlist-card"'
+            + _library_attrs(name, "", "listes", playlist.get("updated_at"),
+                              0, playlist.get("total_seconds"), f"/bibliotheque?liste={pid}")
+            + '><details><summary>'
             f'<span class="playlist-covers">{covers}</span>'
             f'<span class="playlist-summary"><strong>{ESC(name)}</strong>'
             f'<span class="fine">{ESC(meta)}</span></span></summary>'
@@ -1181,7 +1215,7 @@ def _library_tab_specs(dashboard: dict) -> list[tuple[str, str, int, str]]:
     ]
 
 
-def _library_tabs(dashboard: dict, playlists: list, csrf: str) -> str:
+def _library_tabs(dashboard: dict, csrf: str) -> str:
     in_progress = (dashboard or {}).get("in_progress") or []
     finished = (dashboard or {}).get("finished") or []
     favorites = (dashboard or {}).get("favorites") or []
@@ -1205,8 +1239,98 @@ def _library_tabs(dashboard: dict, playlists: list, csrf: str) -> str:
         f'<h3 class="listen-subtitle">{ESC(label)}</h3>{body}</section>'
         for slug, label, _, _, body in tabs
     )
-    return ('<div class="library-tabs" data-tabs><div class="tablist" role="tablist" '
-            'aria-label="Ma bibliothèque">' + links + '</div>' + panels + '</div>')
+    filters = "".join(
+        f'<button type="button" class="library-filter" data-filter="{ESC(slug)}" '
+        f'aria-pressed="{"true" if slug == "en-cours" else "false"}">{ESC(label)}</button>'
+        for slug, label, _, _ in _library_tab_specs(dashboard)
+    )
+    toolbar = (
+        '<div class="library-toolbar" role="search">'
+        '<label class="library-search"><span class="sr-only">Rechercher dans ma bibliothèque</span>'
+        '<input id="library-search" type="search" autocomplete="off" '
+        'placeholder="Rechercher un livre, un auteur…"></label>'
+        f'<div class="library-filters" role="group" aria-label="Filtrer par collection">'
+        f'<button type="button" class="library-filter" data-filter="all" aria-pressed="true">Tout</button>'
+        f'{filters}</div>'
+        '<label class="library-sort-label">Trier <select id="library-sort">'
+        '<option value="recent">Activité récente</option>'
+        '<option value="title">Nom (A–Z)</option>'
+        '<option value="progress">Progression</option>'
+        '<option value="duration">Durée</option>'
+        '</select></label>'
+        '<div class="library-views" role="group" aria-label="Mode d’affichage">'
+        '<button type="button" class="view-toggle" data-view="list" aria-pressed="true">Liste</button>'
+        '<button type="button" class="view-toggle" data-view="grid" aria-pressed="false">Grille</button>'
+        '</div></div>'
+        '<p class="library-result-count" role="status" aria-live="polite"></p>'
+        '<p class="library-no-results" hidden>Aucun élément ne correspond à votre recherche. '
+        '<a class="inline-link" href="/bibliotheque">Explorer la bibliothèque complète</a>.</p>'
+    )
+    dialog = (
+        '<dialog id="library-detail" aria-labelledby="library-detail-title">'
+        '<h3 id="library-detail-title"></h3><p class="library-detail-meta"></p>'
+        '<div class="library-detail-progress" hidden><div class="resume-progress"><span></span></div>'
+        '<p class="fine"></p></div>'
+        '<div class="dialog-actions"><a class="primary-button" id="library-detail-open" href="#">Ouvrir la fiche</a>'
+        '<button type="button" class="button-secondary" data-close-detail>Fermer</button></div>'
+        '</dialog>'
+    )
+    return ('<div class="library-tabs" data-tabs>' + toolbar
+            + '<div class="tablist" role="tablist" aria-label="Ma bibliothèque">'
+            + links + '</div>' + panels + dialog + '</div>')
+
+
+def _preferences_form(principal: dict, csrf: str) -> str:
+    """Voluntary taste/habit fields feeding the recommendation scoring.
+
+    Values come from the portal's own vocabularies, so a stored preference can
+    always be matched against a catalog facet.
+    """
+    from .usecases import listener_preferences
+
+    prefs = principal.get("preferences")
+    prefs = prefs if isinstance(prefs, dict) else {}
+    languages = set(prefs.get("languages") or [])
+    categories = set(prefs.get("categories") or [])
+    duration = str(prefs.get("duration") or "")
+
+    def choice(name: str, value: str, label: str, checked: bool, kind: str = "checkbox") -> str:
+        return (
+            f'<label class="preference-chip"><input type="{kind}" name="{name}" '
+            f'value="{ESC(value)}"{" checked" if checked else ""}>'
+            f'<span>{ESC(label)}</span></label>'
+        )
+
+    language_html = "".join(
+        choice("pref_languages", slug, label, slug in languages)
+        for slug, label in sorted(public_facets.LANGUAGE_LABELS.items(), key=lambda pair: pair[1].lower())
+    )
+    category_html = "".join(
+        choice("pref_categories", slug, label, slug in categories)
+        for slug, label in sorted(public_classification.CATEGORY_LABELS.items(), key=lambda pair: pair[1].lower())
+    )
+    duration_html = choice("pref_duration", "", "Peu importe", not duration, "radio") + "".join(
+        choice("pref_duration", slug, label, slug == duration, "radio")
+        for slug, label in listener_preferences.DURATION_BANDS.items()
+    )
+    return "".join([
+        '<h3 class="listen-subtitle preference-title" id="preferences-title">Vos goûts et habitudes</h3>',
+        '<p class="preference-lede">Ces préférences orientent les suggestions de la page d’accueil. '
+        'Vous pouvez les modifier ou les effacer à tout moment.</p>',
+        '<form class="profile-form preference-form" method="post" action="/profil" '
+        'aria-labelledby="preferences-title">',
+        f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
+        '<input type="hidden" name="section" value="preferences">',
+        '<fieldset class="preference-group"><legend>Langues d’écoute</legend>',
+        f'<div class="preference-chips">{language_html}</div></fieldset>',
+        '<fieldset class="preference-group"><legend>Catégories</legend>',
+        f'<div class="preference-chips">{category_html}</div></fieldset>',
+        '<fieldset class="preference-group"><legend>Durée préférée</legend>',
+        f'<div class="preference-chips">{duration_html}</div></fieldset>',
+        '<div class="profile-actions"><button class="primary-button" type="submit">'
+        'Enregistrer mes préférences</button></div>',
+        '</form>',
+    ])
 
 
 def _logout_form(csrf: str, modifier: str = "") -> str:
@@ -1243,6 +1367,9 @@ def _profile_sidebar(dashboard: dict, has_resume: bool, csrf: str = "") -> str:
         f'<span class="profile-sidebar-count">{count}</span></a></li>'
         for slug, label, count, _unit in _library_tab_specs(dashboard)
     )
+    def group(label: str) -> str:
+        return f'<li class="profile-sidebar-group">{ESC(label)}</li>'
+
     parts = [
         '<nav class="profile-sidebar" aria-label="Sections de Mon écoute">',
         '<a class="profile-sidebar-back" href="/">'
@@ -1252,14 +1379,17 @@ def _profile_sidebar(dashboard: dict, has_resume: bool, csrf: str = "") -> str:
         '<ul class="profile-sidebar-list">',
     ]
     if has_resume:
+        parts.append(group("Vue d’ensemble"))
         parts.append(entry(section("reprendre", "Reprendre", "encours")))
     parts.extend([
+        group("Mon espace"),
         entry(section("compte", "Mon compte", "profil")),
         entry(section("stats", "Mes chiffres", "chart")),
         '<li>',
         section("bibliotheque", "Ma bibliothèque", "book"),
         f'<ul class="profile-sidebar-sub" aria-label="Onglets de Ma bibliothèque">{panels}</ul>',
         '</li>',
+        group("Compte"),
         entry(section("supprimer", "Supprimer mon compte", "corbeille", " profile-sidebar-link-danger")),
         '</ul>',
         _logout_form(csrf, " profile-logout-sidebar"),
@@ -1300,7 +1430,8 @@ def _profile_bottombar(dashboard: dict, has_resume: bool, csrf: str = "") -> str
         '<span class="profile-bottom-icon">' + _nav_icon("menu") + '</span>'
         '<span class="profile-bottom-text">Plus</span></summary>',
         '<div class="profile-more-backdrop" aria-hidden="true"></div>',
-        '<div class="profile-more-sheet">',
+        '<div class="profile-more-sheet" id="profile-more-sheet" role="dialog" '
+        'aria-modal="true" aria-label="Raccourcis de Ma bibliothèque">',
         '<p class="profile-more-title">Onglets de Ma bibliothèque</p>',
         f'<ul class="profile-more-list">{shortcuts}</ul>',
         '<p class="profile-more-title">Le portail</p>',
@@ -1318,8 +1449,7 @@ def _profile_bottombar(dashboard: dict, has_resume: bool, csrf: str = "") -> str
 
 def profile_page(
     principal: dict, message: str = "", error: str = "",
-    playlists: list | None = None, stats: dict | None = None,
-    dashboard: dict | None = None,
+    stats: dict | None = None, dashboard: dict | None = None,
 ) -> str:
     display_name = str(principal.get("display_name") or "")
     email = str(principal.get("email") or "")
@@ -1332,16 +1462,9 @@ def profile_page(
     name = _greeting_name(principal)
     hello = _greeting_word()
     title_name = f"{hello}, {ESC(name)}" if name else hello
-    measured = int((stats or {}).get("listen_events") or 0) > 0
-    listened_seconds = float(((stats or {}).get("measured_listened_seconds") if measured else (stats or {}).get("estimated_listened_seconds")) or 0)
-    week_seconds = int(((dashboard or {}).get("week") or {}).get("listened_seconds") or 0)
     resume = (dashboard or {}).get("resume") if isinstance((dashboard or {}).get("resume"), dict) else None
-    if week_seconds > 0:
-        summary = f'Vous avez écouté <strong>{_duration_text(week_seconds)}</strong> cette semaine. <a class="inline-link" href="#stats">Voir mes chiffres</a>.'
-    elif listened_seconds > 0:
-        summary = f'Vous avez écouté <strong>{_duration_text(listened_seconds)}</strong> au total. <a class="inline-link" href="#stats">Voir mes chiffres</a>.'
-    else:
-        summary = 'Votre espace d’écoute personnel. <a class="inline-link" href="/bibliotheque">Découvrir des livres</a>.'
+    summary = 'Votre espace personnel, vos médias et votre activité réunis au même endroit.'
+    dateline = _dateline()
 
     sidebar = _profile_sidebar(dashboard or {}, bool(resume), csrf)
     bottombar = _profile_bottombar(dashboard or {}, bool(resume), csrf)
@@ -1375,16 +1498,22 @@ def profile_page(
             '<div class="resume-layout">',
             cover,
             '<div class="resume-main">',
+            '<p class="resume-kind">Livre audio · ' + ESC(_duration_text(dur)) + '</p>' if dur > 0 else
+            '<p class="resume-kind">Livre audio</p>',
             f'<h2 id="resume-title">{ESC(str(resume.get("title") or "Livre audio"))}</h2>',
-            f'<p class="fine">{ESC(str(resume.get("author") or ""))}</p>' if resume.get("author") else '',
+            f'<p class="resume-author">{ESC(str(resume.get("author") or ""))}</p>' if resume.get("author") else '',
             (f'<p class="fine">Chapitre {int((resume.get("chapter") or {}).get("index") or 0)} · {ESC(str((resume.get("chapter") or {}).get("title") or ""))}</p>' if resume.get("chapter") else ''),
             f'<p class="fine">Arrêté à {_clock_text(pos)}'
             + (f' sur {ESC(str(resume.get("device")))}' if resume.get("device") else '') + '</p>',
             f'<div class="resume-progress" role="progressbar" aria-label="Progression d’écoute" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percent}"><span style="width:{percent}%"></span></div>',
             f'<p class="fine">{percent} % écoutés · encore {_duration_text(remaining)}</p>' if dur > 0 else '',
             '<div class="resume-actions">',
-            f'<a class="primary-button" href="{href}" data-resume-object-id="{ESC(oid)}" data-resume-position="{pos}">▶ Reprendre à {_clock_text(pos)}</a>',
+            f'<a class="primary-button" href="{href}" data-resume-object-id="{ESC(oid)}" data-resume-position="{pos}">▶ Reprendre la lecture à {_clock_text(pos)}</a>',
             more,
+            '<details class="resume-menu">',
+            '<summary aria-label="Autres actions sur ce livre">Autres actions</summary>',
+            f'<a href="/livre/{ESC(str(resume.get("slug") or oid))}?t={pos}">Voir la fiche du livre</a>',
+            '</details>',
             '</div>',
             others_html,
             '</div></div></section>',
@@ -1392,19 +1521,26 @@ def profile_page(
 
     return "".join([
         _head("Mon écoute — AURA"),
-        site_header("Mon écoute", principal),
+        site_header("Mon écoute", principal, "/profil#bibliotheque"),
         '<main class="profile-shell listen-space" id="main">',
         '<div class="profile-layout">',
         sidebar,
         '<div class="profile-content">',
-        '<a class="back-link" href="/">← Retour à la bibliothèque</a>',
-        '<header class="library-header profile-head listen-head">',
-        '<p class="section-tag">MON ÉCOUTE</p>',
+        '<a class="back-link" href="/bibliotheque">← Retour à la bibliothèque</a>',
+        '<header class="library-header profile-head listen-head profile-welcome">',
+        f'<p class="section-tag welcome-date">{ESC(dateline)}</p>',
         f'<h1>{title_name}</h1>',
         f'<p class="lede">{summary}</p>',
+        '<div class="welcome-actions">',
+        (f'<a class="primary-button" href="#reprendre" data-resume-shortcut>Reprendre l’écoute</a>' if resume
+         else '<a class="primary-button" href="/bibliotheque">Découvrir des livres</a>'),
+        '<a class="button-secondary" href="#bibliotheque">Ma bibliothèque</a>',
+        ('<a class="button-secondary" href="/bibliotheque">Découvrir des livres</a>' if resume else ''),
+        '</div>',
         '</header>',
         notice,
-        resume_html,
+        (f'<div class="profile-col-8">{resume_html}</div>' if resume else ''),
+        f'<div class="profile-col-{4 if resume else 12}">',
         '<section class="profile-card" id="compte" aria-labelledby="profile-info-title">',
         '<h2 id="profile-info-title">Mon compte</h2>',
         '<p>L’email est fourni par votre compte Google et reste en lecture seule.</p>',
@@ -1415,29 +1551,55 @@ def profile_page(
         '<div class="profile-field"><label for="email">Email</label>',
         f'<input id="email" name="email" type="email" value="{ESC(email)}" readonly></div>',
         '<div class="profile-actions"><button class="primary-button" type="submit">Enregistrer</button></div>',
-        '</form></section>',
-        '<section class="profile-card" id="stats" aria-labelledby="stats-title">',
-        '<h2 id="stats-title">Mes chiffres</h2>',
-        _goal_html((dashboard or {}).get("goal") or {}, (dashboard or {}).get("streak") or {}, csrf),
-        _figures_html((dashboard or {}).get("figures") or {}, stats),
-        _calendar_html((dashboard or {}).get("calendar") or {}),
-
+        '</form>',
+        _preferences_form(principal, csrf),
         '</section>',
+        '</div>',
+        '<section class="profile-card stats-section" id="stats" aria-labelledby="stats-title">',
+        '<h2 id="stats-title">Mes chiffres</h2>',
+        '<div class="stats-layout">',
+        '<div class="stats-goal">',
+        _goal_html((dashboard or {}).get("goal") or {}, (dashboard or {}).get("streak") or {}, csrf),
+        '</div>',
+        '<div class="stats-charts">',
+        _figures_html((dashboard or {}).get("figures") or {}, stats),
+        _trends_html((dashboard or {}).get("figures") or {}),
+        '</div></div>',
+        '<details class="calendar-fold"><summary>Calendrier d’écoute — 12 mois</summary>',
+        _calendar_html((dashboard or {}).get("calendar") or {}),
+        '</details></section>',
         '<section class="profile-card" id="bibliotheque" aria-labelledby="library-title">',
         '<h2 id="library-title">Ma bibliothèque</h2>',
-        _library_tabs(dashboard or {}, playlists or [], csrf),
+        _library_tabs(dashboard or {}, csrf),
         '</section>',
-        '<section class="profile-card danger-card" id="supprimer" aria-labelledby="profile-delete-title">',
+        '<section class="profile-card danger-card sensitive-zone" id="supprimer" aria-labelledby="profile-delete-title">',
+        '<p class="section-tag danger-tag">Zone sensible · Paramètres du compte</p>',
         '<h2 id="profile-delete-title">Supprimer mon compte</h2>',
-        '<p>Efface immédiatement votre compte, vos sessions, votre progression, vos favoris, vos marque-pages, vos listes et votre objectif d’écoute. Votre historique d’écoute est anonymisé. Cette action est irréversible.</p>',
-        '<form class="profile-form" method="post" action="/profil/supprimer" ',
+        '<p>La suppression efface définitivement votre compte, vos sessions, votre progression, vos favoris, vos marque-pages, vos listes et votre objectif d’écoute. Votre historique d’écoute est anonymisé. Cette action est irréversible.</p>',
+        '<div class="profile-actions"><button class="danger-button" type="button" data-open-delete>Supprimer mon compte</button></div>',
+        '<noscript><form class="profile-form" method="post" action="/profil/supprimer" ',
         'data-confirm="Supprimer définitivement votre compte, vos sessions, votre progression, vos favoris, vos marque-pages, vos listes et votre objectif d’écoute ? Votre historique d’écoute sera anonymisé.">',
         f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
-        '<div class="profile-actions"><button class="danger-button" type="submit">Supprimer mon compte</button></div>',
-        '</form></section>',
+        '<div class="profile-actions"><button class="danger-button" type="submit">Supprimer mon compte (sans JavaScript)</button></div>',
+        '</form></noscript>',
+        '<dialog id="account-delete-dialog" aria-labelledby="delete-dialog-title">',
+        '<h3 id="delete-dialog-title">Confirmer la suppression définitive</h3>',
+        '<p>Vous êtes sur le point de supprimer votre compte et toutes vos données associées. '
+        'Cette opération ne peut pas être annulée.</p>',
+        '<label for="delete-confirm-text">Saisissez SUPPRIMER pour confirmer</label>',
+        '<input id="delete-confirm-text" type="text" autocomplete="off" maxlength="20" '
+        'placeholder="SUPPRIMER">',
+        '<div class="dialog-actions">',
+        '<button type="button" class="button-secondary" data-close-delete>Annuler</button>',
+        '<form method="post" action="/profil/supprimer">',
+        f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
+        '<button class="danger-button" id="delete-confirm-button" type="submit" disabled>Confirmer la suppression</button>',
+        '</form></div></dialog></section>',
         '</div></div>',
         '<script defer src="' + asset_url("library-tabs.js") + '"></script>',
+        '<script defer src="' + asset_url("library-manager.js") + '"></script>',
         '<script defer src="' + asset_url("profile-nav.js") + '"></script>',
+        '<script defer src="' + asset_url("account-settings.js") + '"></script>',
         '<script defer src="' + asset_url("calendar.js") + '"></script>',
         bottombar,
         '</main>', site_footer(principal), '</body></html>',

@@ -10,7 +10,7 @@
     return document.getElementById(tab.getAttribute('aria-controls'));
   });
 
-  function activate(index, focus) {
+  function activate(index, focus, updateUrl) {
     tabs.forEach(function (tab, i) {
       var on = i === index;
       tab.setAttribute('aria-selected', on ? 'true' : 'false');
@@ -18,9 +18,13 @@
       if (panels[i]) panels[i].hidden = !on;
     });
     if (focus) tabs[index].focus();
-    try {
-      history.replaceState(null, '', tabs[index].getAttribute('href'));
-    } catch (e) {}
+    // The initial activation must not rewrite the URL: doing so creates a hash
+    // nobody asked for and scrolls the reader into the middle of the page.
+    if (updateUrl !== false) {
+      try {
+        history.replaceState(null, '', tabs[index].getAttribute('href'));
+      } catch (e) {}
+    }
     // The "Mon écoute" sidebar mirrors these tabs: let it follow every change,
     // including the initial one driven by the URL hash.
     if (window.CustomEvent) {
@@ -73,7 +77,7 @@
   tabs.forEach(function (tab, i) {
     if (tab.getAttribute('href') === hash) initial = i;
   });
-  activate(initial, false);
+  activate(initial, false, false);
 
   // Keep "Mes tendances" folded on small screens (#444); desktop stays open.
   var trends = document.querySelector('.figures-details');

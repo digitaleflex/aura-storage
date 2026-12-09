@@ -41,7 +41,8 @@ COUNTS = {
 def _dashboard(*, resume: bool = True) -> dict:
     return {
         "resume": {
-            "object_id": "book-1", "title": "Un livre", "position_seconds": 120,
+            "object_id": "book-1", "title": "Un livre", "author": "Auteur test",
+            "position_seconds": 120,
             "duration_seconds": 3600, "percent": 3, "remaining_seconds": 3480,
         } if resume else None,
         "in_progress": [{"object_id": "a"}, {"object_id": "b"}],
@@ -167,6 +168,78 @@ def test_bottombar_omits_the_resume_item_when_there_is_nothing_to_resume():
     assert 'href="#compte"' in html
 
 
+def test_welcome_and_resume_use_real_actions_without_invented_data():
+    html = _page()
+
+    # Dateline localisée et description courte : la statistique a quitté ce bloc.
+    assert 'class="section-tag welcome-date"' in html
+    assert "Votre espace personnel, vos médias et votre activité réunis" in html
+    # Trois actions réelles ; aucun bouton d'import inexistant sur le portail public.
+    assert 'class="primary-button" href="#reprendre" data-resume-shortcut' in html
+    assert 'class="button-secondary" href="#bibliotheque">Ma bibliothèque' in html
+    assert 'class="button-secondary" href="/bibliotheque">Découvrir des livres' in html
+    assert "Importer" not in html
+    # La carte de reprise sépare type, titre, auteur et progression réelle.
+    assert 'class="resume-kind"' in html
+    assert 'class="resume-author"' in html
+    assert "Reprendre la lecture à" in html
+    assert 'class="resume-menu"' in html
+    assert "MP3" not in html  # le format n'est pas exposé par le use-case : non inventé
+
+
+def test_mobile_sheet_is_a_dialog_and_header_search_targets_the_profile_library():
+    html = _page()
+
+    assert 'id="profile-more-sheet" role="dialog" aria-modal="true"' in html
+    # La recherche du header mène à la bibliothèque du profil, sans quitter la page.
+    assert 'href="/profil#bibliotheque" aria-label="Rechercher"' in html
+    home = public_ui.site_header("Accueil", PRINCIPAL)
+    assert 'href="/bibliotheque#recherche" aria-label="Rechercher"' in home
+
+
+def test_account_deletion_uses_a_sensitive_zone_and_two_steps():
+    html = _page()
+
+    assert 'class="profile-card danger-card sensitive-zone" id="supprimer"' in html
+    assert "Zone sensible" in html
+    assert 'data-open-delete' in html
+    assert 'id="account-delete-dialog"' in html
+    assert 'id="delete-confirm-text"' in html
+    assert 'id="delete-confirm-button"' in html and "disabled" in html
+    # Fallback sans JavaScript : formulaire POST d'origine et confirmation simple.
+    assert "<noscript>" in html
+    assert 'data-confirm="Supprimer définitivement' in html
+    assert public_ui.asset_url("account-settings.js") in html
+
+
+def test_stats_are_hierarchised_without_invented_storage():
+    html = _page()
+
+    assert 'class="profile-card stats-section"' in html
+    assert 'class="stats-layout"' in html
+    assert 'class="stats-indicators"' in html
+    assert html.count('class="stat-card"') == 4
+    assert 'class="calendar-fold"' in html
+    # Deux graphiques seulement ; la répartition horaire n'est plus un graphique.
+    assert "hours-bars" not in html
+    # Le stockage n'est pas exposé par le use-case : aucune valeur fictive.
+    assert "24,6 Go" not in html
+
+
+def test_library_toolbar_uses_only_real_collections():
+    html = _page()
+
+    assert 'id="library-search"' in html
+    assert 'id="library-sort"' in html
+    assert 'data-filter="all"' in html
+    for kind in ("en-cours", "termines", "favoris", "marque-pages", "listes"):
+        assert f'data-filter="{kind}"' in html
+    assert 'id="library-detail"' in html
+    assert 'data-library-item' in html
+    assert public_ui.asset_url("library-manager.js") in html
+    # Aucun type de fichier ni bouton d'import inventé sur le portail public.
+    assert "Importer" not in html
+    assert "MP3" not in html and "Vidéo" not in html
 def test_logout_is_available_in_both_navigations():
     """La déconnexion ne doit plus être reléguée au pied de page (#549)."""
     html = _page()

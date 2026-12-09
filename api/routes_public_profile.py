@@ -157,7 +157,6 @@ def public_profile(request: Request):
     return HTMLResponse(
         public_ui.profile_page(
             principal,
-            playlists=repo.list_listen_playlists(principal["id"]),
             stats=_stats_for(principal),
             dashboard=dashboard,
         ),
@@ -172,22 +171,39 @@ async def public_profile_update(request: Request, principal: dict = Depends(requ
 
     if not _public_host_ok(request):
         raise HTTPException(status_code=404, detail="not found")
+    from .usecases import listener_preferences
+
     form = await request.form()
-    result = patch_public_profile(
-        repo,
-        user_id=principal["id"],
-        display_name=str(form.get("display_name") or ""),
-        clean_display_name=clean_display_name,
-    )
-    principal = {**principal, "display_name": result["display_name"]}
-    audit_event("public-profile", principal["id"], "success", {"action": "update"})
+    if str(form.get("section") or "") == "preferences":
+        languages, categories, duration = listener_preferences.serialize(
+            form.getlist("pref_languages"), form.getlist("pref_categories"),
+            form.get("pref_duration"),
+        )
+        repo.update_user_preferences(principal["id"], languages, categories, duration)
+        principal = {**principal, "preferences": listener_preferences.from_row({
+            "pref_languages": languages,
+            "pref_categories": categories,
+            "pref_duration": duration,
+        })}
+        message = "Préférences enregistrées."
+        action = "preferences"
+    else:
+        result = patch_public_profile(
+            repo,
+            user_id=principal["id"],
+            display_name=str(form.get("display_name") or ""),
+            clean_display_name=clean_display_name,
+        )
+        principal = {**principal, "display_name": result["display_name"]}
+        message = "Profil mis à jour."
+        action = "update"
+    audit_event("public-profile", principal["id"], "success", {"action": action})
     headers = _public_profile_headers()
     dashboard = _dashboard_for(principal)
     return HTMLResponse(
         public_ui.profile_page(
             principal,
-            message="Profil mis à jour.",
-            playlists=repo.list_listen_playlists(principal["id"]),
+            message=message,
             stats=_stats_for(principal),
             dashboard=dashboard,
         ),

@@ -391,9 +391,10 @@ def test_progress_records_measured_events_without_double_counting(monkeypatch):
         assert stats["measured_listened_seconds"] == 10
         assert stats["estimated_listened_seconds"] == 60  # legacy estimate kept
         profile = c.get("/profil").text
-        assert "Cette semaine" in profile
-        assert "Depuis le début" in profile
-        assert "Mesuré à partir de votre écoute réelle." in profile
+        # S05 : l'indicateur synthétique porte la valeur mesurée, pas l'estimation.
+        assert "Temps d’écoute" in profile
+        assert "mesurée" in profile
+        assert "Écoutes enregistrées" in profile
     finally:
         globals()["SUBJECT"] = previous_subject
 
@@ -582,6 +583,33 @@ def test_public_profile_page_and_update():
     assert r.status_code == 200
     assert r.json()["display_name"] == "Alice"
     assert c.get("/api/public/me").json()["display_name"] == "Alice"
+
+
+def test_public_profile_preferences_are_validated_and_stored():
+    c = _sign_in(TestClient(main.app))
+    me = c.get("/api/public/me").json()
+    csrf = me["csrf_token"]
+
+    r = c.post("/profil", data={
+        "csrf_token": csrf, "section": "preferences",
+        "pref_languages": ["fr", "xx"], "pref_categories": ["finance"],
+        "pref_duration": "court",
+    })
+    assert r.status_code == 200
+    assert "Préférences enregistrées" in r.text
+    assert 'name="pref_languages" value="fr" checked' in r.text
+    assert 'value="xx"' not in r.text
+    assert 'name="pref_duration" value="court" checked' in r.text
+
+    stored = main.repo.get_user_preferences(me["id"])
+    assert stored["pref_languages"] == "fr"
+    assert stored["pref_categories"] == "finance"
+    assert stored["pref_duration"] == "court"
+
+    # The session keeps working and the display-name form is untouched.
+    r = c.post("/profil", data={"csrf_token": csrf, "display_name": "Alice"})
+    assert r.status_code == 200 and "Profil mis à jour" in r.text
+    assert main.repo.get_user_preferences(me["id"])["pref_languages"] == "fr"
 
 
 def test_public_profile_requires_csrf_and_auth():
@@ -1062,15 +1090,17 @@ def test_deleting_the_account_removes_the_favorites():
     assert main.repo.get_favorite_ids(uid, [oid]) == set()
 
 
-def test_stylesheet_follows_the_nuit_aurore_charter():
+def test_stylesheet_follows_the_dark_editorial_charter():
     css = main.public_ui.ASSETS["portal.css"][0].decode()
     # Dark by design, whatever the system setting.
     assert "color-scheme:dark;" in css
     assert "prefers-color-scheme" not in css
-    assert "--nuit:#0E0D12" in css and "--craie:#F4F1EA" in css and "--aurore:#FF7A45" in css
+    assert "--nuit:#0B0B0D" in css and "--craie:#FFFFFF" in css and "--aurore:#F97316" in css
+    assert "--encre:#17171B" in css and "--graphite:#25252B" in css
+    assert "--line:" in css  # used 17x in the Mon écoute block, previously undefined
     # Only the two charter families, served locally.
-    assert 'font-family:"Bricolage Grotesque"' in css and 'font-family:"Inter"' in css
-    for legacy in ("Georgia", "Instrument Serif", "Jakarta", "--bronze", "--serif"):
+    assert 'font-family:"Inter"' in css
+    for legacy in ("Georgia", "Instrument Serif", "Jakarta", "--bronze", "--serif", "Bricolage"):
         assert legacy not in css
 
 
@@ -1142,7 +1172,7 @@ def test_pages_declare_the_manifest_icons_and_theme_colours():
     for html in (TestClient(main.app).get("/").text, c.get("/").text, c.get("/profil").text):
         assert 'rel="manifest" href="/portal-assets/manifest.webmanifest?v=' in html
         assert 'rel="apple-touch-icon"' in html and 'rel="icon"' in html
-        assert 'name="theme-color" content="#0E0D12"' in html
+        assert 'name="theme-color" content="#0B0B0D"' in html
         assert "prefers-color-scheme" not in html
     manifest = c.get(re.search(r'href="(/portal-assets/manifest\.webmanifest\?v=[0-9a-f]+)"',
                                c.get("/").text).group(1))

@@ -364,13 +364,10 @@ test("the profile resume card keeps its two-column layout at every width", async
     await expect(card).toBeVisible();
     const cover = (await card.locator(".resume-cover").boundingBox())!;
     const main = (await card.locator(".resume-main").boundingBox())!;
-    if (width > 640) {
-      expect(cover.x + cover.width).toBeLessThanOrEqual(main.x);
-      expect(main.width).toBeGreaterThan(240);
-    } else {
-      expect(cover.y + cover.height).toBeLessThanOrEqual(main.y);
-      expect(main.width).toBeGreaterThan(250);
-    }
+    // Depuis S03, la carte reste compacte en deux colonnes sur mobile :
+    // pochette 96 px à gauche, texte à droite, actions pleine largeur dessous.
+    expect(cover.x + cover.width).toBeLessThanOrEqual(main.x);
+    expect(main.width).toBeGreaterThan(width > 640 ? 240 : 150);
   }
 });
 
@@ -390,6 +387,44 @@ test("the home resume hero keeps its own layout and stacks on mobile", async ({ 
   const copyMobile = (await page.locator("#resume-card .resume-copy").boundingBox())!;
   expect(coverMobile.y + coverMobile.height).toBeLessThanOrEqual(copyMobile.y);
   expect(copyMobile.width).toBeGreaterThan(300);
+});
+
+test("loading /profil without a hash neither rewrites the URL nor scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+
+  await expect(page).toHaveURL("http://profil.test/profil");
+  await expect(page.locator("#tab-en-cours")).toHaveAttribute("aria-selected", "true");
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("the desktop shell uses the available width", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+
+  const shell = (await page.locator(".profile-shell").boundingBox())!;
+  const content = (await page.locator(".profile-content").boundingBox())!;
+  expect(shell.width).toBeGreaterThan(1200);
+  expect(content.width).toBeGreaterThan(900);
+});
+
+test("mobile: the Plus sheet traps focus and restores it on Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page);
+
+  const summary = page.locator(".profile-more summary");
+  // The sheet also holds the sign-out button: the trap covers every focusable.
+  const items = page.locator(".profile-more-sheet a, .profile-more-sheet button");
+  await summary.click();
+  await expect(items.first()).toBeFocused();
+
+  await page.keyboard.press("Shift+Tab");
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(items.first()).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(summary).toBeFocused();
 });
 
 test("the navigation has no serious accessibility violations on desktop", async ({ page }) => {
