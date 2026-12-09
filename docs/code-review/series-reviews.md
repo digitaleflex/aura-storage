@@ -73,3 +73,32 @@ Rappel : le cahier `AURA_Cahier_Refonte_UX_UI.md` est absent ; les critères ci-
 - [PASS] Suite complète, lint, tests unitaires web, build, E2E verts sur la branche.
 - [PASS] Captures « après » par série (`docs/ui-refactor/evidence/after-sXX/`).
 - [PARTIAL] Deux commits de correction ajoutés après le rapport d'intégration (`5391826` et autres), le rapport n'a pas été réédité.
+
+## Conformité au cahier §19 (critères d'acceptation finaux)
+
+Évaluée sur `/profil` du portail public, après réception du cahier `AURA_Cahier_Refonte_UX_UI.md` (non versionné dans le dépôt).
+
+| Critère du cahier | Statut | Preuve |
+|---|---|---|
+| Layout desktop exploite la largeur | PASS | `max-width` 1440 px, sidebar 250 px, contenu 1094 px à 1440 |
+| Navigation cohérente | PASS | groupes « Vue d'ensemble / Mon espace / Compte », `aria-current` testé |
+| Header clair et fonctionnel | PARTIAL | recherche du header reliée à la bibliothèque du profil (test S09) ; notifications absentes car la fonctionnalité n'existe pas |
+| Page d'accueil synthétique | PARTIAL | bloc de bienvenue + reprise vérifiés sur `/profil` ; page d'accueil admin non revue |
+| Média principal mis en valeur | PASS | carte de reprise (deux colonnes desktop, empilée mobile) |
+| Statistiques hiérarchisées et exactes | PARTIAL | hiérarchie et unités vérifiées ; exactitude des calculs non recalculée indépendamment |
+| Bibliothèque facile à parcourir | PASS | `library-manager.spec.ts` (recherche, tri, vues, filtres, détails) |
+| Recherche et filtres fonctionnels | PASS | idem |
+| Actions sur fichiers opérationnelles | PARTIAL | seules les opérations réelles sont exposées ; actions destructives non exécutées |
+| Lecteur fonctionne | PARTIAL | `test_player_enhancements.py` ; pas de lecture audio réelle dans cet environnement |
+| Profil et paramètres organisés | PASS | sections compte / chiffres / bibliothèque / zone sensible |
+| Actions sensibles protégées | PASS | double confirmation (« SUPPRIMER ») + CSRF et `require_public` côté serveur |
+| Footer cohérent | PASS | liens réels (`/aide`, `/confidentialite`, `/conditions`, `/mentions-legales`) |
+| Responsive validé aux résolutions prévues | PASS | 9 résolutions, 0 px de débordement |
+| Aucun débordement horizontal involontaire | PASS | mesuré par moi |
+| Accessibilité de base vérifiée | PASS | axe WCAG 2.1 A/AA, 0 violation critique/sérieuse |
+| Performances contrôlées | PARTIAL | requête redondante supprimée (test dédié) ; pas de mesure Lighthouse |
+| Tests de régression passent | PASS | 1084 passed / 46 skipped, 111 tests web, 23 E2E |
+| Build de production fonctionne | PASS | `npm run build` OK |
+| Aucune régression majeure | PASS | aucun P0/P1 |
+| Branches et PR documentées | PARTIAL | rapport d'intégration + 12 merges ; aucune PR fournie |
+| Intégration finale validée | PARTIAL | cette revue ; fusion non effectuée |

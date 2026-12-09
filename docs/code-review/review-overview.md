@@ -28,7 +28,8 @@ Vérifier objectivement que la refonte UX/UI du profil public (`/profil#biblioth
 
 ## 4. Limites déclarées (NOT TESTED)
 
-- **Le document `AURA_Cahier_Refonte_UX_UI.md` est introuvable** sur la machine (recherche sur tout le disque et dans toutes les branches). La conformité aux exigences du cahier n'a donc pas pu être vérifiée ; la revue s'appuie sur les objectifs documentés dans les rapports de série et sur le protocole.
+- Le cahier `AURA_Cahier_Refonte_UX_UI.md` n'était pas présent dans le dépôt au début de la revue ; il a été fourni ensuite par le product owner et la conformité a été réévaluée (voir `series-reviews.md`, section « Conformité au cahier §19 »). Il n'est pas versionné dans le dépôt.
+- La refonte de cette branche porte sur `/profil` du portail public ; les autres pages visées par le cahier (dashboard admin, bibliothèque admin, lecteur admin, paramètres admin en React) n'ont pas été revues fonctionnellement.
 - L'application React d'administration (`web/`) n'a pas été revue fonctionnellement : elle exige une API uvicorn sur `:8081` et Vite sur `:5173`. Seuls lint, typecheck, tests unitaires, build et specs Playwright autonomes ont été exécutés.
 - Aucun test avec un lecteur d'écran réel (NVDA/VoiceOver) n'a été fait ; l'accessibilité a été contrôlée par axe (WCAG 2.1 A/AA).
 - Aucune connexion à un compte réel en production n'a été utilisée pour cette revue.
@@ -49,6 +50,6 @@ Vérifier objectivement que la refonte UX/UI du profil public (`/profil#biblioth
 
 ## 6. Décision globale
 
-**APPROVED WITH NON-BLOCKING COMMENTS** pour la partie technique, UX/UI et régression vérifiée ; **sign-off fonctionnel final en attente du cahier**. Voir `final-decision.md`.
+**APPROVED WITH NON-BLOCKING COMMENTS** : cahier reçu, conformité évaluée sur les critères vérifiables de `/profil` ; plusieurs critères du cahier concernant d'autres pages restent `NOT TESTED`. Voir `final-decision.md`.
 
 Aucune anomalie P0 ni P1 n'est ouverte.

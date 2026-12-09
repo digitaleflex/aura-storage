@@ -16,3 +16,11 @@ Aucune anomalie P0 ou P1.
 - AURA-REV-001 : pas un échec WCAG ; à accepter explicitement ou à corriger (min-height 44 px sur les contrôles non textuels).
 - AURA-REV-002 : bloque le sign-off fonctionnel final, pas la revue technique.
 - AURA-REV-006 : documenté séparément conformément à la règle « problèmes préexistants ».
+
+## Mise à jour après réception du cahier
+
+| ID | Statut | Note |
+|---|---|---|
+| AURA-REV-002 | VERIFIED | `AURA_Cahier_Refonte_UX_UI.md` fourni par le product owner le 09/12/2026 ; conformité réévaluée dans `series-reviews.md`. Le document n'est pas versionné dans le dépôt (à ajouter). |
+| AURA-REV-007 | OPEN (corrigé sur `main`) | P3 : la déconnexion n'est accessible que dans le pied de page sur `integration/ui-redesign` (`api/public_ui.py:522`), pas dans la sidebar ni la feuille mobile. Corrigé sur `main` par le commit `c135dd1` ; à récupérer lors de l'intégration. |
+| AURA-REV-008 | ACCEPTED_RISK | P4 : filtres par type de fichier et indicateur de stockage absents de `/profil` car les use-cases ne les exposent pas ; limitation documentée par la branche. |

@@ -38,11 +38,19 @@ Normal, hover desktop, focus clavier, active, disabled (bouton de confirmation d
 - `/profil` desktop : aucune violation critique ou sérieuse.
 - `/profil` mobile, feuille « Plus » ouverte : aucune violation critique ou sérieuse.
 
-## 5. Défauts visuels relevés
+## 5. Conformité visuelle au cahier
+
+- Palette vérifiée dans `portal.css` `:root` : `#0B0B0D`, `#17171B`, `#25252B`, `#F97316`, texte `#FFFFFF` / `#A1A1AA` — identique au cahier.
+- Typographie : Inter locale (`@font-face`), hiérarchie par tailles et graisses.
+- Espacements : tokens `--space-1..8` (4/8/12/16/24/32 px), rayons 12/16/20/999.
+- Accent orange limité aux usages fonctionnels (focus, action primaire, états actifs, progression) ; pas d'orange décoratif systématique.
+- Desktop : contenu plafonné à 1440 px, sidebar 250 px. Mobile : une colonne, navigation basse, filtres en feuille, détails en dialogue natif.
+
+## 6. Défauts visuels relevés
 
 - AURA-REV-001 : contrôles de 40 px (au lieu de 44) hors mobile.
 - Le hero « Reprendre » de l'accueil déborde à 390 px (préexistant, également présent sur `main`) : AURA-REV-006.
 
-## 6. Captures avant/après
+## 7. Captures avant/après
 
 La branche fournit ses propres captures par série (`docs/ui-refactor/evidence/after-sXX/`) et « avant » (`evidence/before/`). Celles de cette revue sont « après » uniquement, produites indépendamment.
