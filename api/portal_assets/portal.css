@@ -783,6 +783,11 @@ body.full-player .mobile-nav{display:none}
 .profile-field input[readonly]{background:var(--encre-2);color:var(--brume)}
 .profile-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:4px}
 .danger-card{border:1px solid var(--alerte-fond)}
+.sensitive-zone{border:1.5px solid var(--alerte-fond)}
+.danger-tag{color:var(--alerte);font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase}
+#account-delete-dialog{width:min(30rem,calc(100vw - 32px))}
+#account-delete-dialog p{margin-top:8px;color:var(--brume);font-size:14px}
+#delete-confirm-button:disabled{opacity:.45;cursor:not-allowed}
 .notice{margin:0 0 16px;padding:12px 16px;border-radius:12px;font-size:15px}
 .notice-ok{background:var(--ok-fond);color:var(--menthe)}
 .notice-err{background:var(--alerte-fond);color:var(--alerte)}
