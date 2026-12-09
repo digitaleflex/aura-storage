@@ -1,5 +1,13 @@
 # Charte « Nuit & Aurore »
 
+> **Évolution du 2026-12-09 :** le **portail public** (`api/portal_assets/portal.css`,
+> gabarits `api/public_ui.py` / `api/public_book.py`, `api/cover_jacket.py` et marque)
+> suit désormais la direction **Dark Editorial SaaS** documentée dans
+> [`docs/ui-refactor/design-decisions.md`](../../ui-refactor/design-decisions.md).
+> La console AURA Vault (`web/`), la page S3 et la marque restent sur la charte
+> décrite ci-dessous. Les valeurs historiques sont conservées ici à titre de
+> référence pour ces surfaces.
+
 Statut : **charte unique et en vigueur** depuis le 2026-12-06. Elle remplace
 toutes les identités précédentes (bleu électrique/lime « Halo Vault », papier
 crème/bronze du portail, accent doré de la console, polices IBM Plex,

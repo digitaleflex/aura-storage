@@ -41,7 +41,7 @@ _FONT_DIRS = (
 )
 
 # Charte colours shared with api/portal_assets/portal.css.
-CRAIE = (0xF4, 0xF1, 0xEA)
+CRAIE = (0xFF, 0xFF, 0xFF)
 
 
 def cover_hue(label: str) -> int:

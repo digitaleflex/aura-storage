@@ -48,10 +48,10 @@ def ESC(value):  # noqa: N802 - established template helper name
 # Logo AURA (charte « Nuit & Aurore ») : disque Aurore, arc et point Nuit.
 _BRAND = (
     '<svg viewBox="0 0 32 32" aria-hidden="true">'
-    '<circle cx="16" cy="16" r="15.5" fill="#FF7A45"/>'
-    '<path d="M8 20.6a8 8 0 0 1 16 0" fill="none" stroke="#0E0D12" '
+    '<circle cx="16" cy="16" r="15.5" fill="#F97316"/>'
+    '<path d="M8 20.6a8 8 0 0 1 16 0" fill="none" stroke="#0B0B0D" '
     'stroke-width="2.9" stroke-linecap="round"/>'
-    '<circle cx="16" cy="20.6" r="2.6" fill="#0E0D12"/>'
+    '<circle cx="16" cy="20.6" r="2.6" fill="#0B0B0D"/>'
     '</svg>'
 )
 
@@ -73,7 +73,7 @@ _GOOGLE = (
 # Installable app: manifest, icons and theme colour. The public portal is
 # dark by design (charte « Nuit & Aurore »): the address bar uses Nuit.
 _PWA_TAGS = (
-    '<meta name="theme-color" content="#0E0D12">'
+    '<meta name="theme-color" content="#0B0B0D">'
     '<link rel="manifest" href="' + asset_url("manifest.webmanifest") + '">'
     '<link rel="icon" href="' + asset_url("icon.svg") + '" type="image/svg+xml">'
     '<link rel="apple-touch-icon" href="' + asset_url("icon-192.png") + '">'
