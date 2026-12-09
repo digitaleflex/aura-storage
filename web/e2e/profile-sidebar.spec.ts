@@ -362,6 +362,25 @@ test("the home resume hero keeps its own layout and stacks on mobile", async ({ 
   expect(copyMobile.width).toBeGreaterThan(300);
 });
 
+test("loading /profil without a hash neither rewrites the URL nor scrolls", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+
+  await expect(page).toHaveURL("http://profil.test/profil");
+  await expect(page.locator("#tab-en-cours")).toHaveAttribute("aria-selected", "true");
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+});
+
+test("the desktop shell uses the available width", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page);
+
+  const shell = (await page.locator(".profile-shell").boundingBox())!;
+  const content = (await page.locator(".profile-content").boundingBox())!;
+  expect(shell.width).toBeGreaterThan(1200);
+  expect(content.width).toBeGreaterThan(900);
+});
+
 test("the navigation has no serious accessibility violations on desktop", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);
