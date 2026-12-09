@@ -67,8 +67,16 @@
 
   // The hash wins right after a jump (initial load, hashchange); afterwards
   // scrolling takes over, otherwise a stale hash would freeze the highlight.
+  // The browser's own anchor scroll fires a scroll event right after load, so
+  // keep the hash locked until the reader actually scrolls (wheel, touch, key).
+  var lockHash = fromHash();
+  function unlock() { lockHash = null; }
+  ['wheel', 'touchstart', 'keydown'].forEach(function (name) {
+    window.addEventListener(name, unlock, { passive: true });
+  });
   function sync(useHash) {
-    mark(sectionLinks, (useHash && fromHash()) || fromScroll());
+    var target = (useHash && fromHash()) || lockHash || fromScroll();
+    mark(sectionLinks, target);
     syncPanels();
   }
 
