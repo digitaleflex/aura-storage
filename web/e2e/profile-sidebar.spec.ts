@@ -378,6 +378,24 @@ test("the desktop shell uses the available width", async ({ page }) => {
   expect(content.width).toBeGreaterThan(900);
 });
 
+test("mobile: the Plus sheet traps focus and restores it on Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page);
+
+  const summary = page.locator(".profile-more summary");
+  const links = page.locator(".profile-more-sheet a");
+  await summary.click();
+  await expect(links.first()).toBeFocused();
+
+  await page.keyboard.press("Shift+Tab");
+  await expect(links.last()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(links.first()).toBeFocused();
+
+  await page.keyboard.press("Escape");
+  await expect(summary).toBeFocused();
+});
+
 test("the navigation has no serious accessibility violations on desktop", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);
