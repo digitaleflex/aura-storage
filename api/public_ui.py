@@ -639,6 +639,20 @@ def _greeting_name(principal: dict) -> str:
     return name
 
 
+def _dateline() -> str:
+    """Localised date for the welcome block, in the listener's time zone."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    months = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet",
+              "août", "septembre", "octobre", "novembre", "décembre"]
+    try:
+        now = datetime.now(ZoneInfo("Europe/Paris"))
+    except Exception:
+        now = datetime.now()
+    return f"{_WEEKDAYS_FR[now.weekday()].capitalize()} {now.day:02d} {months[now.month - 1]} {now.year}"
+
+
 def _greeting_word(now_ts: int | None = None) -> str:
     from datetime import datetime
     from zoneinfo import ZoneInfo
@@ -1315,16 +1329,9 @@ def profile_page(
     name = _greeting_name(principal)
     hello = _greeting_word()
     title_name = f"{hello}, {ESC(name)}" if name else hello
-    measured = int((stats or {}).get("listen_events") or 0) > 0
-    listened_seconds = float(((stats or {}).get("measured_listened_seconds") if measured else (stats or {}).get("estimated_listened_seconds")) or 0)
-    week_seconds = int(((dashboard or {}).get("week") or {}).get("listened_seconds") or 0)
     resume = (dashboard or {}).get("resume") if isinstance((dashboard or {}).get("resume"), dict) else None
-    if week_seconds > 0:
-        summary = f'Vous avez écouté <strong>{_duration_text(week_seconds)}</strong> cette semaine. <a class="inline-link" href="#stats">Voir mes chiffres</a>.'
-    elif listened_seconds > 0:
-        summary = f'Vous avez écouté <strong>{_duration_text(listened_seconds)}</strong> au total. <a class="inline-link" href="#stats">Voir mes chiffres</a>.'
-    else:
-        summary = 'Votre espace d’écoute personnel. <a class="inline-link" href="/bibliotheque">Découvrir des livres</a>.'
+    summary = 'Votre espace personnel, vos médias et votre activité réunis au même endroit.'
+    dateline = _dateline()
 
     sidebar = _profile_sidebar(dashboard or {}, bool(resume))
     bottombar = _profile_bottombar(dashboard or {}, bool(resume))
@@ -1358,16 +1365,22 @@ def profile_page(
             '<div class="resume-layout">',
             cover,
             '<div class="resume-main">',
+            '<p class="resume-kind">Livre audio · ' + ESC(_duration_text(dur)) + '</p>' if dur > 0 else
+            '<p class="resume-kind">Livre audio</p>',
             f'<h2 id="resume-title">{ESC(str(resume.get("title") or "Livre audio"))}</h2>',
-            f'<p class="fine">{ESC(str(resume.get("author") or ""))}</p>' if resume.get("author") else '',
+            f'<p class="resume-author">{ESC(str(resume.get("author") or ""))}</p>' if resume.get("author") else '',
             (f'<p class="fine">Chapitre {int((resume.get("chapter") or {}).get("index") or 0)} · {ESC(str((resume.get("chapter") or {}).get("title") or ""))}</p>' if resume.get("chapter") else ''),
             f'<p class="fine">Arrêté à {_clock_text(pos)}'
             + (f' sur {ESC(str(resume.get("device")))}' if resume.get("device") else '') + '</p>',
             f'<div class="resume-progress" role="progressbar" aria-label="Progression d’écoute" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percent}"><span style="width:{percent}%"></span></div>',
             f'<p class="fine">{percent} % écoutés · encore {_duration_text(remaining)}</p>' if dur > 0 else '',
             '<div class="resume-actions">',
-            f'<a class="primary-button" href="{href}" data-resume-object-id="{ESC(oid)}" data-resume-position="{pos}">▶ Reprendre à {_clock_text(pos)}</a>',
+            f'<a class="primary-button" href="{href}" data-resume-object-id="{ESC(oid)}" data-resume-position="{pos}">▶ Reprendre la lecture à {_clock_text(pos)}</a>',
             more,
+            '<details class="resume-menu">',
+            '<summary aria-label="Autres actions sur ce livre">Autres actions</summary>',
+            f'<a href="/livre/{ESC(str(resume.get("slug") or oid))}?t={pos}">Voir la fiche du livre</a>',
+            '</details>',
             '</div>',
             others_html,
             '</div></div></section>',
@@ -1381,10 +1394,16 @@ def profile_page(
         sidebar,
         '<div class="profile-content">',
         '<a class="back-link" href="/bibliotheque">← Retour à la bibliothèque</a>',
-        '<header class="library-header profile-head listen-head">',
-        '<p class="section-tag">MON ÉCOUTE</p>',
+        '<header class="library-header profile-head listen-head profile-welcome">',
+        f'<p class="section-tag welcome-date">{ESC(dateline)}</p>',
         f'<h1>{title_name}</h1>',
         f'<p class="lede">{summary}</p>',
+        '<div class="welcome-actions">',
+        (f'<a class="primary-button" href="#reprendre" data-resume-shortcut>Reprendre l’écoute</a>' if resume
+         else '<a class="primary-button" href="/bibliotheque">Découvrir des livres</a>'),
+        '<a class="button-secondary" href="#bibliotheque">Ma bibliothèque</a>',
+        ('<a class="button-secondary" href="/bibliotheque">Découvrir des livres</a>' if resume else ''),
+        '</div>',
         '</header>',
         notice,
         (f'<div class="profile-col-8">{resume_html}</div>' if resume else ''),

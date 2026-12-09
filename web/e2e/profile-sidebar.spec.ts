@@ -334,13 +334,10 @@ test("the profile resume card keeps its two-column layout at every width", async
     await expect(card).toBeVisible();
     const cover = (await card.locator(".resume-cover").boundingBox())!;
     const main = (await card.locator(".resume-main").boundingBox())!;
-    if (width > 640) {
-      expect(cover.x + cover.width).toBeLessThanOrEqual(main.x);
-      expect(main.width).toBeGreaterThan(240);
-    } else {
-      expect(cover.y + cover.height).toBeLessThanOrEqual(main.y);
-      expect(main.width).toBeGreaterThan(250);
-    }
+    // Depuis S03, la carte reste compacte en deux colonnes sur mobile :
+    // pochette 96 px à gauche, texte à droite, actions pleine largeur dessous.
+    expect(cover.x + cover.width).toBeLessThanOrEqual(main.x);
+    expect(main.width).toBeGreaterThan(width > 640 ? 240 : 150);
   }
 });
 
