@@ -187,6 +187,20 @@ def test_welcome_and_resume_use_real_actions_without_invented_data():
     assert "MP3" not in html  # le format n'est pas exposé par le use-case : non inventé
 
 
+def test_stats_are_hierarchised_without_invented_storage():
+    html = _page()
+
+    assert 'class="profile-card stats-section"' in html
+    assert 'class="stats-layout"' in html
+    assert 'class="stats-indicators"' in html
+    assert html.count('class="stat-card"') == 4
+    assert 'class="calendar-fold"' in html
+    # Deux graphiques seulement ; la répartition horaire n'est plus un graphique.
+    assert "hours-bars" not in html
+    # Le stockage n'est pas exposé par le use-case : aucune valeur fictive.
+    assert "24,6 Go" not in html
+
+
 def test_library_toolbar_uses_only_real_collections():
     html = _page()
 
