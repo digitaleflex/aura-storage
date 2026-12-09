@@ -379,8 +379,13 @@ def home_shelves(
     return "".join(parts)
 
 
-def site_header(active: str = "", principal: dict | None = None) -> str:
-    """En-tête éditorial : navigation complète sur desktop, icônes sur mobile."""
+def site_header(active: str = "", principal: dict | None = None,
+                search_href: str = "/bibliotheque#recherche") -> str:
+    """En-tête éditorial : navigation complète sur desktop, icônes sur mobile.
+
+    ``search_href`` permet d'envoyer la recherche vers la bibliothèque du profil
+    quand l'utilisateur est connecté, sans changer le défaut des autres pages.
+    """
     links = [
         ("/", "Accueil", "accueil"),
         ("/#decouvrir", "Découvrir", "decouvrir"),
@@ -410,7 +415,8 @@ def site_header(active: str = "", principal: dict | None = None) -> str:
         _BRAND, '<span class="word">aura</span></a>',
         f'<nav class="site-nav" aria-label="Navigation principale">{nav}</nav>',
         '<div class="head-end">',
-        '<a class="head-icon" href="/bibliotheque#recherche" aria-label="Rechercher">', _nav_icon("recherche"), '</a>',
+        f'<a class="head-icon" href="{ESC(search_href)}" aria-label="Rechercher">',
+        _nav_icon("recherche"), '</a>',
         favorites,
         avatar,
         '</div></header>',
@@ -1353,7 +1359,8 @@ def _profile_bottombar(dashboard: dict, has_resume: bool) -> str:
         '<span class="profile-bottom-icon">' + _nav_icon("menu") + '</span>'
         '<span class="profile-bottom-text">Plus</span></summary>',
         '<div class="profile-more-backdrop" aria-hidden="true"></div>',
-        '<div class="profile-more-sheet">',
+        '<div class="profile-more-sheet" id="profile-more-sheet" role="dialog" '
+        'aria-modal="true" aria-label="Raccourcis de Ma bibliothèque">',
         '<p class="profile-more-title">Onglets de Ma bibliothèque</p>',
         f'<ul class="profile-more-list">{shortcuts}</ul>',
         '<p class="profile-more-title">Le portail</p>',
@@ -1439,7 +1446,7 @@ def profile_page(
 
     return "".join([
         _head("Mon écoute — AURA"),
-        site_header("Mon écoute", principal),
+        site_header("Mon écoute", principal, "/profil#bibliotheque"),
         '<main class="profile-shell listen-space" id="main">',
         '<div class="profile-layout">',
         sidebar,

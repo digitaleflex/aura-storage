@@ -187,6 +187,16 @@ def test_welcome_and_resume_use_real_actions_without_invented_data():
     assert "MP3" not in html  # le format n'est pas exposé par le use-case : non inventé
 
 
+def test_mobile_sheet_is_a_dialog_and_header_search_targets_the_profile_library():
+    html = _page()
+
+    assert 'id="profile-more-sheet" role="dialog" aria-modal="true"' in html
+    # La recherche du header mène à la bibliothèque du profil, sans quitter la page.
+    assert 'href="/profil#bibliotheque" aria-label="Rechercher"' in html
+    home = public_ui.site_header("Accueil", PRINCIPAL)
+    assert 'href="/bibliotheque#recherche" aria-label="Rechercher"' in home
+
+
 def test_account_deletion_uses_a_sensitive_zone_and_two_steps():
     html = _page()
 

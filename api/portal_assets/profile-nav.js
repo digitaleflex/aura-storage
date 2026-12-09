@@ -109,29 +109,56 @@
   }, { passive: true });
 
   if (more) {
+    var sheet = more.querySelector('.profile-more-sheet');
+    var summary = more.querySelector('summary');
+    var focusables = function () {
+      if (!sheet) return [];
+      return Array.prototype.slice.call(sheet.querySelectorAll('a[href], button'))
+        .filter(function (el) { return el.offsetParent !== null; });
+    };
+    var restoreFocus = function () { if (summary) summary.focus(); };
     var close = function () {
       more.open = false;
-      var summary = more.querySelector('summary');
-      if (summary) summary.focus();
+      restoreFocus();
     };
     more.addEventListener('toggle', function () {
       document.body.classList.toggle('profile-more-open', more.open);
+      if (more.open) {
+        var first = focusables()[0];
+        if (first) first.focus();
+      } else {
+        restoreFocus();
+      }
     });
     more.addEventListener('click', function (e) {
       // Links and the backdrop close the sheet; the summary keeps its native
       // toggle behaviour.
       if (e.target.classList && e.target.classList.contains('profile-more-backdrop')) {
-        more.open = false;
+        close();
         return;
       }
       var link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-      if (link && link.getAttribute('href') !== '#') more.open = false;
+      if (link && link.getAttribute('href') !== '#') close();
     });
     document.addEventListener('click', function (e) {
-      if (more.open && !more.contains(e.target)) more.open = false;
+      if (more.open && !more.contains(e.target)) close();
     });
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && more.open) close();
+      if (e.key === 'Escape' && more.open) {
+        close();
+        return;
+      }
+      if (e.key !== 'Tab' || !more.open) return;
+      var items = focusables();
+      if (!items.length) return;
+      var first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     });
   }
   sync(true);
