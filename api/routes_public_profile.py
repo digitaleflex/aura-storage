@@ -157,7 +157,6 @@ def public_profile(request: Request):
     return HTMLResponse(
         public_ui.profile_page(
             principal,
-            playlists=repo.list_listen_playlists(principal["id"]),
             stats=_stats_for(principal),
             dashboard=dashboard,
         ),
@@ -187,7 +186,6 @@ async def public_profile_update(request: Request, principal: dict = Depends(requ
         public_ui.profile_page(
             principal,
             message="Profil mis à jour.",
-            playlists=repo.list_listen_playlists(principal["id"]),
             stats=_stats_for(principal),
             dashboard=dashboard,
         ),
