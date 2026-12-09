@@ -41,7 +41,8 @@ COUNTS = {
 def _dashboard(*, resume: bool = True) -> dict:
     return {
         "resume": {
-            "object_id": "book-1", "title": "Un livre", "position_seconds": 120,
+            "object_id": "book-1", "title": "Un livre", "author": "Auteur test",
+            "position_seconds": 120,
             "duration_seconds": 3600, "percent": 3, "remaining_seconds": 3480,
         } if resume else None,
         "in_progress": [{"object_id": "a"}, {"object_id": "b"}],
@@ -165,6 +166,25 @@ def test_bottombar_omits_the_resume_item_when_there_is_nothing_to_resume():
     assert 'href="#reprendre"' not in html
     assert 'class="profile-bottombar"' in html
     assert 'href="#compte"' in html
+
+
+def test_welcome_and_resume_use_real_actions_without_invented_data():
+    html = _page()
+
+    # Dateline localisée et description courte : la statistique a quitté ce bloc.
+    assert 'class="section-tag welcome-date"' in html
+    assert "Votre espace personnel, vos médias et votre activité réunis" in html
+    # Trois actions réelles ; aucun bouton d'import inexistant sur le portail public.
+    assert 'class="primary-button" href="#reprendre" data-resume-shortcut' in html
+    assert 'class="button-secondary" href="#bibliotheque">Ma bibliothèque' in html
+    assert 'class="button-secondary" href="/bibliotheque">Découvrir des livres' in html
+    assert "Importer" not in html
+    # La carte de reprise sépare type, titre, auteur et progression réelle.
+    assert 'class="resume-kind"' in html
+    assert 'class="resume-author"' in html
+    assert "Reprendre la lecture à" in html
+    assert 'class="resume-menu"' in html
+    assert "MP3" not in html  # le format n'est pas exposé par le use-case : non inventé
 
 
 def test_resume_cards_have_separate_style_scopes():
