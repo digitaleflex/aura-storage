@@ -585,6 +585,33 @@ def test_public_profile_page_and_update():
     assert c.get("/api/public/me").json()["display_name"] == "Alice"
 
 
+def test_public_profile_preferences_are_validated_and_stored():
+    c = _sign_in(TestClient(main.app))
+    me = c.get("/api/public/me").json()
+    csrf = me["csrf_token"]
+
+    r = c.post("/profil", data={
+        "csrf_token": csrf, "section": "preferences",
+        "pref_languages": ["fr", "xx"], "pref_categories": ["finance"],
+        "pref_duration": "court",
+    })
+    assert r.status_code == 200
+    assert "Préférences enregistrées" in r.text
+    assert 'name="pref_languages" value="fr" checked' in r.text
+    assert 'value="xx"' not in r.text
+    assert 'name="pref_duration" value="court" checked' in r.text
+
+    stored = main.repo.get_user_preferences(me["id"])
+    assert stored["pref_languages"] == "fr"
+    assert stored["pref_categories"] == "finance"
+    assert stored["pref_duration"] == "court"
+
+    # The session keeps working and the display-name form is untouched.
+    r = c.post("/profil", data={"csrf_token": csrf, "display_name": "Alice"})
+    assert r.status_code == 200 and "Profil mis à jour" in r.text
+    assert main.repo.get_user_preferences(me["id"])["pref_languages"] == "fr"
+
+
 def test_public_profile_requires_csrf_and_auth():
     c = _sign_in(TestClient(main.app))
     assert c.post("/profil", data={"display_name": "X"}).status_code == 403

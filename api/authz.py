@@ -247,6 +247,8 @@ def authenticate_public(request: Request) -> dict:
         raise HTTPException(status_code=401, detail="authentication required")
     space_id = _row_get(user, "space_id")
     space = repo.get_space(space_id) if space_id else None
+    from .usecases import listener_preferences
+
     principal = {
         "kind": "user",
         "id": user["id"],
@@ -262,6 +264,12 @@ def authenticate_public(request: Request) -> dict:
         # Product plan, not a capability: routes that grant full-file access
         # check this explicitly in addition to the public session.
         "plan": str(_row_get(user, "plan") or "free").lower(),
+        # Voluntary taste/habit preferences: only used to personalise suggestions.
+        "preferences": listener_preferences.from_row({
+            "pref_languages": _row_get(user, "pref_languages"),
+            "pref_categories": _row_get(user, "pref_categories"),
+            "pref_duration": _row_get(user, "pref_duration"),
+        }),
         "environment": _row_get(space, "environment") if space else None,
     }
     from . import audit as audit_log

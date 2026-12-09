@@ -11,7 +11,7 @@ from __future__ import annotations
 from . import public_ui
 
 
-def _prefs_from_signals(items: list[dict]) -> dict:
+def _prefs_from_signals(items: list[dict], stored: dict | None = None) -> dict:
     authors: list[str] = []
     favourites_ms: list[int] = []
     for item in items:
@@ -35,6 +35,14 @@ def _prefs_from_signals(items: list[dict]) -> dict:
         average = sum(favourites_ms) // len(favourites_ms)
         prefs["min_duration_ms"] = int(average * 0.6)
         prefs["max_duration_ms"] = int(average * 1.6)
+    # Explicit preferences chosen in "Mon compte" win over inferred signals.
+    stored = stored or {}
+    for key in ("preferred_languages", "preferred_category_slugs"):
+        if stored.get(key):
+            prefs[key] = list(stored[key])
+    for key in ("min_duration_ms", "max_duration_ms"):
+        if stored.get(key) is not None:
+            prefs[key] = stored[key]
     return prefs
 
 
@@ -46,11 +54,17 @@ def _candidate(item: dict) -> dict:
         "work_id": str(item["id"]),
         "edition_title": item.get("title") or item.get("display_name"),
         "work_title": item.get("title") or item.get("display_name"),
-        "edition_language": "fr",
+        # Real language and facet slugs: a stored preference can only match
+        # what the catalogue actually declares.
+        "edition_language": str(
+            item.get("language") or ((item.get("languages") or [""])[0])
+        ),
         "duration_ms": duration,
         "access_model": "free",
         "published_at": None,
-        "category_slugs": list(item.get("tags") or []),
+        "category_slugs": (
+            list(item.get("categories") or []) + list(item.get("themes") or [])
+        ),
         "authors": [author] if author else [],
         "narrators": [],
         "in_library": False,
@@ -122,7 +136,7 @@ def _merge_co_listening(ranked: list[dict], items: list[dict], rows, limit: int)
     return merged[:limit]
 
 
-def _engine_rank(items: list[dict], limit: int) -> list[dict]:
+def _engine_rank(items: list[dict], limit: int, preferences: dict | None = None) -> list[dict]:
     try:
         from audiobook.services.recommendations import score_candidates
 
@@ -130,7 +144,7 @@ def _engine_rank(items: list[dict], limit: int) -> list[dict]:
         if not playable:
             return public_ui.recommend(items, limit)
         result = score_candidates(
-            _prefs_from_signals(playable),
+            _prefs_from_signals(playable, preferences),
             [_candidate(item) for item in playable],
             limit=limit,
             exclude_library=False,
@@ -153,7 +167,11 @@ def _engine_rank(items: list[dict], limit: int) -> list[dict]:
 
 def rank(
     items: list[dict], limit: int = 8, co_rows: list | None = None, engine: bool = True,
+    preferences: dict | None = None,
 ) -> list[dict]:
     """Engine or local ranking, then co-listening books first (#510)."""
-    base = _engine_rank(items, limit) if engine else public_ui.recommend(items, limit)
+    base = (
+        _engine_rank(items, limit, preferences) if engine
+        else public_ui.recommend(items, limit)
+    )
     return _merge_co_listening(base, items, co_rows, limit)
