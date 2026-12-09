@@ -32,8 +32,13 @@ const bottomItems = [
   ["bibliotheque", "Livres"],
   ["stats", "Chiffres"],
   ["compte", "Compte"],
-  ["supprimer", "Supprimer"],
 ] as const;
+
+const logoutForm = (modifier: string) =>
+  `<form class="profile-logout${modifier}" method="post" action="/api/public/logout">` +
+  `<input type="hidden" name="csrf_token" value="tok">` +
+  `<button class="profile-logout-button" type="submit">${sidebarIcon}` +
+  `<span class="profile-sidebar-text">Déconnexion</span></button></form>`;
 
 const svgIcon = '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg>';
 const sidebarIcon = `<span class="profile-sidebar-icon">${svgIcon}</span>`;
@@ -82,7 +87,10 @@ const bottombarHtml = `<nav class="profile-bottombar" aria-label="Navigation de 
       <p class="profile-more-title">Onglets de Ma bibliothèque</p>
       <ul class="profile-more-list">${sheetTabLinks}</ul>
       <p class="profile-more-title">Le portail</p>
-      <div class="profile-more-links"><a href="/">Accueil</a><a href="/bibliotheque">La bibliothèque</a></div>
+      <div class="profile-more-links"><a href="/">Accueil</a><a href="/#decouvrir">Découvrir</a><a href="/bibliotheque">La bibliothèque</a></div>
+      <p class="profile-more-title">Mon compte</p>
+      <div class="profile-more-links"><a class="profile-more-danger" href="#supprimer">Supprimer mon compte</a></div>
+      ${logoutForm(" profile-logout-sheet")}
     </div>
   </details>
 </nav>`;
@@ -126,8 +134,10 @@ const pageHtml = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><me
 <main class="profile-shell listen-space" id="main">
   <div class="profile-layout">
     <nav class="profile-sidebar" aria-label="Sections de Mon écoute">
+      <a class="profile-sidebar-back" href="/">${sidebarIcon}<span class="profile-sidebar-text">Retour à la bibliothèque</span></a>
       <p class="profile-sidebar-label">Sections</p>
       <ul class="profile-sidebar-list">${sidebarLinks}</ul>
+      ${logoutForm(" profile-logout-sidebar")}
     </nav>
     <div class="profile-content">
       <a class="back-link" href="/">← Retour à la bibliothèque</a>
@@ -258,7 +268,8 @@ test("mobile: a dedicated bottom bar replaces the desktop sidebar", async ({ pag
   await expect(bar).toBeVisible();
   const box = (await bar.boundingBox())!;
   expect(box.y + box.height).toBeGreaterThan(750);
-  await expect(bar.locator("a[data-section]")).toHaveCount(5);
+  await expect(bar.locator("a[data-section]")).toHaveCount(4);
+  await expect(bar.locator(':scope > a[href="#supprimer"]')).toHaveCount(0);
   await expect(page.locator(".profile-more")).toBeVisible();
 
   const overflow = await page.evaluate(
@@ -281,6 +292,25 @@ test("mobile: the Plus sheet exposes library shortcuts and closes after use", as
   await expect(more.locator(".profile-more-sheet")).toBeHidden();
   await expect(page.locator("#tab-favoris")).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("#panel-favoris")).toBeVisible();
+});
+
+test("sign-out is reachable from the sidebar and from the Plus sheet", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page);
+  const sidebarLogout = page.locator('.profile-sidebar form[action="/api/public/logout"]');
+  await expect(sidebarLogout).toBeVisible();
+  await expect(sidebarLogout.locator('input[name="csrf_token"]')).toHaveAttribute("value", "tok");
+  await expect(page.locator(".profile-sidebar .profile-sidebar-back")).toHaveAttribute("href", "/");
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page);
+  await page.locator(".profile-more summary").click();
+  const sheetLogout = page.locator('.profile-more-sheet form[action="/api/public/logout"]');
+  await expect(sheetLogout).toBeVisible();
+  await expect(page.locator('.profile-more-sheet a[href="#supprimer"]')).toBeVisible();
+  for (const href of ["/", "/#decouvrir", "/bibliotheque"]) {
+    await expect(page.locator(`.profile-more-sheet a[href="${href}"]`)).toBeVisible();
+  }
 });
 
 test("mobile: the bottom bar highlights the current section", async ({ page }) => {

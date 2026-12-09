@@ -668,6 +668,14 @@ body.full-player .mobile-nav{display:none}
 .profile-sidebar-link-sub{min-height:34px;font-size:13.5px;justify-content:space-between}
 .profile-sidebar-count{font-variant-numeric:tabular-nums;color:var(--brume);font-size:12.5px}
 .profile-sidebar-link-danger{color:#ff8a60}
+.profile-sidebar-back{display:flex;align-items:center;gap:10px;min-height:40px;margin:0 0 14px;color:var(--brume);text-decoration:none;font-size:13.5px}
+.profile-sidebar-back:hover{color:var(--craie)}
+.profile-logout{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--graphite)}
+.profile-logout-button{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:8px 10px;border:0;border-radius:10px;
+  background:none;color:var(--brume);font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.profile-logout-button:hover{background:rgba(255,255,255,.05);color:var(--craie)}
+.profile-more-danger{color:#ff8a60 !important}
+.profile-logout-sheet{margin-top:14px;padding-top:10px;border-top:1px solid var(--graphite)}
 .profile-content{min-width:0}
 .profile-bottombar{display:none}
 @media (max-width:640px){

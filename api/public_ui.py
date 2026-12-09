@@ -112,6 +112,8 @@ _NAV_ICONS = {
     "chevron-left": '<path d="m15 5-7 7 7 7"/>',
     "chevron-right": '<path d="m9 5 7 7-7 7"/>',
     "corbeille": '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7"/>',
+    "sortie": '<path d="M14 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H14"/>'
+              '<path d="M10.5 12h9M16.5 8.5 20 12l-3.5 3.5"/>',
 }
 
 
@@ -1207,7 +1209,18 @@ def _library_tabs(dashboard: dict, playlists: list, csrf: str) -> str:
             'aria-label="Ma bibliothèque">' + links + '</div>' + panels + '</div>')
 
 
-def _profile_sidebar(dashboard: dict, has_resume: bool) -> str:
+def _logout_form(csrf: str, modifier: str = "") -> str:
+    """CSRF-protected sign-out, reusable in every navigation surface."""
+    return (
+        f'<form class="profile-logout{modifier}" method="post" action="/api/public/logout">'
+        f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
+        '<button class="profile-logout-button" type="submit">'
+        f'<span class="profile-sidebar-icon">{_nav_icon("sortie")}</span>'
+        '<span class="profile-sidebar-text">Déconnexion</span></button></form>'
+    )
+
+
+def _profile_sidebar(dashboard: dict, has_resume: bool, csrf: str = "") -> str:
     """Sticky section navigation for Mon écoute.
 
     Every entry is a plain in-page anchor: deep links such as ``#panel-en-cours``
@@ -1232,6 +1245,9 @@ def _profile_sidebar(dashboard: dict, has_resume: bool) -> str:
     )
     parts = [
         '<nav class="profile-sidebar" aria-label="Sections de Mon écoute">',
+        '<a class="profile-sidebar-back" href="/">'
+        f'<span class="profile-sidebar-icon">{_nav_icon("chevron-left")}</span>'
+        '<span class="profile-sidebar-text">Retour à la bibliothèque</span></a>',
         '<p class="profile-sidebar-label">Sections</p>',
         '<ul class="profile-sidebar-list">',
     ]
@@ -1245,17 +1261,20 @@ def _profile_sidebar(dashboard: dict, has_resume: bool) -> str:
         f'<ul class="profile-sidebar-sub" aria-label="Onglets de Ma bibliothèque">{panels}</ul>',
         '</li>',
         entry(section("supprimer", "Supprimer mon compte", "corbeille", " profile-sidebar-link-danger")),
-        '</ul></nav>',
+        '</ul>',
+        _logout_form(csrf, " profile-logout-sidebar"),
+        '</nav>',
     ])
     return "".join(parts)
 
 
-def _profile_bottombar(dashboard: dict, has_resume: bool) -> str:
+def _profile_bottombar(dashboard: dict, has_resume: bool, csrf: str = "") -> str:
     """Bottom bar for touch screens, replacing the portal's global bottom nav.
 
-    Five sections stay one tap away; a native <details> disclosure holds the
-    library shortcuts and the links back to the rest of the portal, so the
-    sheet works even without JavaScript.
+    The four everyday sections stay one tap away; a native <details>
+    disclosure holds the library shortcuts, the rest of the portal (including
+    the destructive account deletion) and sign-out, so the sheet works even
+    without JavaScript.
     """
     def item(slug: str, label: str, icon: str) -> str:
         return (
@@ -1276,7 +1295,6 @@ def _profile_bottombar(dashboard: dict, has_resume: bool) -> str:
         item("bibliotheque", "Livres", "book"),
         item("stats", "Chiffres", "chart"),
         item("compte", "Compte", "profil"),
-        item("supprimer", "Supprimer", "corbeille"),
         '<details class="profile-more">',
         '<summary aria-label="Plus de raccourcis">'
         '<span class="profile-bottom-icon">' + _nav_icon("menu") + '</span>'
@@ -1287,7 +1305,12 @@ def _profile_bottombar(dashboard: dict, has_resume: bool) -> str:
         f'<ul class="profile-more-list">{shortcuts}</ul>',
         '<p class="profile-more-title">Le portail</p>',
         '<div class="profile-more-links">'
-        '<a href="/">Accueil</a><a href="/bibliotheque">La bibliothèque</a></div>',
+        '<a href="/">Accueil</a><a href="/#decouvrir">Découvrir</a>'
+        '<a href="/bibliotheque">La bibliothèque</a></div>',
+        '<p class="profile-more-title">Mon compte</p>',
+        '<div class="profile-more-links">'
+        '<a class="profile-more-danger" href="#supprimer">Supprimer mon compte</a></div>',
+        _logout_form(csrf, " profile-logout-sheet"),
         '</div></details></nav>',
     ])
     return "".join(parts)
@@ -1320,8 +1343,8 @@ def profile_page(
     else:
         summary = 'Votre espace d’écoute personnel. <a class="inline-link" href="/bibliotheque">Découvrir des livres</a>.'
 
-    sidebar = _profile_sidebar(dashboard or {}, bool(resume))
-    bottombar = _profile_bottombar(dashboard or {}, bool(resume))
+    sidebar = _profile_sidebar(dashboard or {}, bool(resume), csrf)
+    bottombar = _profile_bottombar(dashboard or {}, bool(resume), csrf)
 
     resume_html = ""
     if resume:

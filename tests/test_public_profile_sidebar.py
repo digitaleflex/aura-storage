@@ -125,7 +125,7 @@ def test_sidebar_enhancement_uses_external_assets_only():
     assert "profile-layout" in html and "profile-content" in html
 
 
-def test_bottombar_keeps_every_section_one_tap_away():
+def test_bottombar_exposes_every_section_target():
     html = _page()
     bottom = _bottombar(html)
 
@@ -165,6 +165,36 @@ def test_bottombar_omits_the_resume_item_when_there_is_nothing_to_resume():
     assert 'href="#reprendre"' not in html
     assert 'class="profile-bottombar"' in html
     assert 'href="#compte"' in html
+
+
+def test_logout_is_available_in_both_navigations():
+    """La déconnexion ne doit plus être reléguée au pied de page (#549)."""
+    html = _page()
+    for nav in (_sidebar(html), _bottombar(html)):
+        assert 'action="/api/public/logout"' in nav
+        assert 'name="csrf_token" value="tok"' in nav
+        assert "Déconnexion" in nav
+    assert 'class="foot-logout"' in html  # compatibilité du pied de page
+
+
+def test_plus_sheet_carries_the_global_navigation():
+    """La barre globale retirée de /profil reste accessible depuis « Plus »."""
+    bottom = _bottombar(_page())
+    for href in ("/", "/#decouvrir", "/bibliotheque", "#supprimer"):
+        assert f'href="{href}"' in bottom, href
+    assert "Découvrir" in bottom and "Supprimer mon compte" in bottom
+
+
+def test_sidebar_offers_a_way_back_to_the_portal():
+    assert "Retour à la bibliothèque" in _sidebar(_page())
+
+
+def test_bottom_bar_keeps_the_destructive_section_out_of_direct_reach():
+    bottom = _bottombar(_page())
+    bar, sheet = bottom.split("<details", 1)
+    assert 'href="#supprimer"' not in bar
+    assert 'href="#supprimer"' in sheet
+    assert bar.count("data-section=") == 4
 
 
 def test_resume_cards_have_separate_style_scopes():

@@ -67,8 +67,16 @@
 
   // The hash wins right after a jump (initial load, hashchange); afterwards
   // scrolling takes over, otherwise a stale hash would freeze the highlight.
+  // The browser's own anchor scroll fires a scroll event right after load, so
+  // keep the hash locked until the reader actually scrolls (wheel, touch, key).
+  var lockHash = fromHash();
+  function unlock() { lockHash = null; }
+  ['wheel', 'touchstart', 'keydown'].forEach(function (name) {
+    window.addEventListener(name, unlock, { passive: true });
+  });
   function sync(useHash) {
-    mark(sectionLinks, (useHash && fromHash()) || fromScroll());
+    var target = (useHash && fromHash()) || lockHash || fromScroll();
+    mark(sectionLinks, target);
     syncPanels();
   }
 
@@ -79,10 +87,18 @@
     nav.addEventListener('click', function (e) {
       var target = e.target;
       var link = target && target.closest ? target.closest('a[href^="#"]') : null;
-      if (link) window.setTimeout(function () { sync(true); }, 0);
+      if (link) {
+        window.setTimeout(function () {
+          lockHash = fromHash();
+          sync(true);
+        }, 0);
+      }
     });
   });
-  window.addEventListener('hashchange', function () { sync(true); });
+  window.addEventListener('hashchange', function () {
+    lockHash = fromHash();
+    sync(true);
+  });
   window.addEventListener('resize', function () {
     // A sheet left open while rotating/resizing to desktop would keep the
     // scroll lock on a viewport where the bottom bar no longer exists.
