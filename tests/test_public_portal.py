@@ -1062,15 +1062,17 @@ def test_deleting_the_account_removes_the_favorites():
     assert main.repo.get_favorite_ids(uid, [oid]) == set()
 
 
-def test_stylesheet_follows_the_nuit_aurore_charter():
+def test_stylesheet_follows_the_dark_editorial_charter():
     css = main.public_ui.ASSETS["portal.css"][0].decode()
     # Dark by design, whatever the system setting.
     assert "color-scheme:dark;" in css
     assert "prefers-color-scheme" not in css
-    assert "--nuit:#0E0D12" in css and "--craie:#F4F1EA" in css and "--aurore:#FF7A45" in css
+    assert "--nuit:#0B0B0D" in css and "--craie:#FFFFFF" in css and "--aurore:#F97316" in css
+    assert "--encre:#17171B" in css and "--graphite:#25252B" in css
+    assert "--line:" in css  # used 17x in the Mon écoute block, previously undefined
     # Only the two charter families, served locally.
-    assert 'font-family:"Bricolage Grotesque"' in css and 'font-family:"Inter"' in css
-    for legacy in ("Georgia", "Instrument Serif", "Jakarta", "--bronze", "--serif"):
+    assert 'font-family:"Inter"' in css
+    for legacy in ("Georgia", "Instrument Serif", "Jakarta", "--bronze", "--serif", "Bricolage"):
         assert legacy not in css
 
 
@@ -1142,7 +1144,7 @@ def test_pages_declare_the_manifest_icons_and_theme_colours():
     for html in (TestClient(main.app).get("/").text, c.get("/").text, c.get("/profil").text):
         assert 'rel="manifest" href="/portal-assets/manifest.webmanifest?v=' in html
         assert 'rel="apple-touch-icon"' in html and 'rel="icon"' in html
-        assert 'name="theme-color" content="#0E0D12"' in html
+        assert 'name="theme-color" content="#0B0B0D"' in html
         assert "prefers-color-scheme" not in html
     manifest = c.get(re.search(r'href="(/portal-assets/manifest\.webmanifest\?v=[0-9a-f]+)"',
                                c.get("/").text).group(1))
