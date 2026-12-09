@@ -1213,7 +1213,7 @@ def _library_tab_specs(dashboard: dict) -> list[tuple[str, str, int, str]]:
     ]
 
 
-def _library_tabs(dashboard: dict, playlists: list, csrf: str) -> str:
+def _library_tabs(dashboard: dict, csrf: str) -> str:
     in_progress = (dashboard or {}).get("in_progress") or []
     finished = (dashboard or {}).get("finished") or []
     favorites = (dashboard or {}).get("favorites") or []
@@ -1373,8 +1373,7 @@ def _profile_bottombar(dashboard: dict, has_resume: bool) -> str:
 
 def profile_page(
     principal: dict, message: str = "", error: str = "",
-    playlists: list | None = None, stats: dict | None = None,
-    dashboard: dict | None = None,
+    stats: dict | None = None, dashboard: dict | None = None,
 ) -> str:
     display_name = str(principal.get("display_name") or "")
     email = str(principal.get("email") or "")
@@ -1493,7 +1492,7 @@ def profile_page(
         '</details></section>',
         '<section class="profile-card" id="bibliotheque" aria-labelledby="library-title">',
         '<h2 id="library-title">Ma bibliothèque</h2>',
-        _library_tabs(dashboard or {}, playlists or [], csrf),
+        _library_tabs(dashboard or {}, csrf),
         '</section>',
         '<section class="profile-card danger-card sensitive-zone" id="supprimer" aria-labelledby="profile-delete-title">',
         '<p class="section-tag danger-tag">Zone sensible · Paramètres du compte</p>',
