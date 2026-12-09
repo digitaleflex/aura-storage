@@ -79,10 +79,18 @@
     nav.addEventListener('click', function (e) {
       var target = e.target;
       var link = target && target.closest ? target.closest('a[href^="#"]') : null;
-      if (link) window.setTimeout(function () { sync(true); }, 0);
+      if (link) {
+        window.setTimeout(function () {
+          lockHash = fromHash();
+          sync(true);
+        }, 0);
+      }
     });
   });
-  window.addEventListener('hashchange', function () { sync(true); });
+  window.addEventListener('hashchange', function () {
+    lockHash = fromHash();
+    sync(true);
+  });
   window.addEventListener('resize', function () {
     // A sheet left open while rotating/resizing to desktop would keep the
     // scroll lock on a viewport where the bottom bar no longer exists.
