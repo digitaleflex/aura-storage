@@ -653,6 +653,27 @@ def _dateline() -> str:
     return f"{_WEEKDAYS_FR[now.weekday()].capitalize()} {now.day:02d} {months[now.month - 1]} {now.year}"
 
 
+def _library_attrs(title: str, author: str = "", kind: str = "", updated: int = 0,
+                    percent: int = 0, duration: int = 0, url: str = "") -> str:
+    """Metadata carried by each library row for search/sort/details (no fake data)."""
+    def _number(value) -> int:
+        try:
+            return int(value)
+        except (TypeError, ValueError):
+            return 0
+
+    return (
+        ' data-library-item'
+        f' data-title="{ESC(str(title or ""))}"'
+        f' data-author="{ESC(str(author or ""))}"'
+        f' data-kind="{ESC(str(kind or ""))}"'
+        f' data-updated="{_number(updated)}"'
+        f' data-progress="{_number(percent)}"'
+        f' data-duration="{_number(duration)}"'
+        f' data-url="{ESC(str(url or ""))}"'
+    )
+
+
 def _greeting_word(now_ts: int | None = None) -> str:
     from datetime import datetime
     from zoneinfo import ZoneInfo
@@ -687,7 +708,11 @@ def _in_progress_html(items: list, csrf: str) -> str:
         cover = (f'<img class="listen-cover" src="/covers/{ESC(oid)}.jpg" alt="" loading="lazy" decoding="async">'
                  if item.get("cover_key") else '<span class="listen-cover listen-cover-fallback" aria-hidden="true"></span>')
         parts.append(
-            f'<li class="listen-item" data-object-id="{ESC(oid)}">{cover}<div class="listen-main">'
+            f'<li class="listen-item" data-object-id="{ESC(oid)}"'
+            + _library_attrs(str(item.get("title") or "Livre audio"), str(item.get("author") or ""),
+                              "en-cours", item.get("updated_at"), percent,
+                              item.get("duration_seconds"), f"/livre/{slug}")
+            + f'>{cover}<div class="listen-main">'
             f'<a class="listen-title" href="/livre/{ESC(slug)}">{ESC(str(item.get("title") or "Livre audio"))}</a>'
             f'<p class="fine">{ESC(meta_text)}</p>'
             f'<div class="listen-progress" role="progressbar" aria-label="Progression d’écoute" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percent}"><span style="width:{percent}%"></span></div>'
@@ -1022,7 +1047,11 @@ def _finished_html(items: list, csrf: str) -> str:
                  if item.get("cover_key") else '<span class="listen-cover listen-cover-fallback" aria-hidden="true"></span>')
         date = _date_fr(item.get("finished_at") or item.get("updated_at"))
         parts.append(
-            f'<li class="listen-item">{cover}<div class="listen-main">'
+            f'<li class="listen-item"'
+            + _library_attrs(str(item.get("title") or "Livre audio"), "", "termines",
+                              item.get("finished_at") or item.get("updated_at"),
+                              100, 0, f"/livre/{slug}")
+            + f'>{cover}<div class="listen-main">'
             f'<a class="listen-title" href="/livre/{ESC(slug)}">{ESC(str(item.get("title") or "Livre audio"))}</a>'
             f'<p class="fine">Terminé le {ESC(date)}</p>'
             '<div class="listen-actions">'
@@ -1048,7 +1077,10 @@ def _favorites_html(items: list, csrf: str) -> str:
         cover = (f'<img class="favorite-cover" src="/covers/{ESC(oid)}.jpg" alt="" loading="lazy" decoding="async">'
                  if item.get("cover_key") else '<span class="favorite-cover listen-cover-fallback" aria-hidden="true"></span>')
         parts.append(
-            f'<li class="favorite-card"><a href="/livre/{ESC(slug)}">{cover}'
+            f'<li class="favorite-card"'
+            + _library_attrs(str(item.get("title") or "Livre audio"), str(item.get("author") or ""),
+                              "favoris", item.get("created_at"), 0, 0, f"/livre/{slug}")
+            + f'><a href="/livre/{ESC(slug)}">{cover}'
             f'<span class="favorite-title">{ESC(str(item.get("title") or "Livre audio"))}</span></a>'
             f'<form method="post" action="/api/public/favorites/{ESC(oid)}/remove">'
             f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
@@ -1069,7 +1101,10 @@ def _bookmarks_html(groups: list, csrf: str) -> str:
         oid = str(group.get("object_id") or "")
         slug = str(group.get("slug") or oid)
         parts.append(
-            f'<section class="bookmark-group"><h4><a href="/livre/{ESC(slug)}">'
+            f'<section class="bookmark-group"'
+            + _library_attrs(str(group.get("title") or "Livre audio"), "", "marque-pages",
+                              0, 0, 0, f"/livre/{slug}")
+            + f'><h4><a href="/livre/{ESC(slug)}">'
             f'{ESC(str(group.get("title") or "Livre audio"))}</a></h4><ul>'
         )
         for item in group.get("items") or []:
@@ -1118,7 +1153,10 @@ def _playlists_html(groups: list, csrf: str) -> str:
                 f' · {_duration_text(int(playlist.get("total_seconds") or 0))}'
                 f' · Modifiée {_relative_fr(playlist.get("updated_at"), now).lower()}')
         parts.append(
-            f'<li class="playlist-card"><details><summary>'
+            f'<li class="playlist-card"'
+            + _library_attrs(name, "", "listes", playlist.get("updated_at"),
+                              0, playlist.get("total_seconds"), f"/bibliotheque?liste={pid}")
+            + '><details><summary>'
             f'<span class="playlist-covers">{covers}</span>'
             f'<span class="playlist-summary"><strong>{ESC(name)}</strong>'
             f'<span class="fine">{ESC(meta)}</span></span></summary>'
@@ -1217,8 +1255,45 @@ def _library_tabs(dashboard: dict, playlists: list, csrf: str) -> str:
         f'<h3 class="listen-subtitle">{ESC(label)}</h3>{body}</section>'
         for slug, label, _, _, body in tabs
     )
-    return ('<div class="library-tabs" data-tabs><div class="tablist" role="tablist" '
-            'aria-label="Ma bibliothèque">' + links + '</div>' + panels + '</div>')
+    filters = "".join(
+        f'<button type="button" class="library-filter" data-filter="{ESC(slug)}" '
+        f'aria-pressed="{"true" if slug == "en-cours" else "false"}">{ESC(label)}</button>'
+        for slug, label, _, _ in _library_tab_specs(dashboard)
+    )
+    toolbar = (
+        '<div class="library-toolbar" role="search">'
+        '<label class="library-search"><span class="sr-only">Rechercher dans ma bibliothèque</span>'
+        '<input id="library-search" type="search" autocomplete="off" '
+        'placeholder="Rechercher un livre, un auteur…"></label>'
+        f'<div class="library-filters" role="group" aria-label="Filtrer par collection">'
+        f'<button type="button" class="library-filter" data-filter="all" aria-pressed="true">Tout</button>'
+        f'{filters}</div>'
+        '<label class="library-sort-label">Trier <select id="library-sort">'
+        '<option value="recent">Activité récente</option>'
+        '<option value="title">Nom (A–Z)</option>'
+        '<option value="progress">Progression</option>'
+        '<option value="duration">Durée</option>'
+        '</select></label>'
+        '<div class="library-views" role="group" aria-label="Mode d’affichage">'
+        '<button type="button" class="view-toggle" data-view="list" aria-pressed="true">Liste</button>'
+        '<button type="button" class="view-toggle" data-view="grid" aria-pressed="false">Grille</button>'
+        '</div></div>'
+        '<p class="library-result-count" role="status" aria-live="polite"></p>'
+        '<p class="library-no-results" hidden>Aucun élément ne correspond à votre recherche. '
+        '<a class="inline-link" href="/bibliotheque">Explorer la bibliothèque complète</a>.</p>'
+    )
+    dialog = (
+        '<dialog id="library-detail" aria-labelledby="library-detail-title">'
+        '<h3 id="library-detail-title"></h3><p class="library-detail-meta"></p>'
+        '<div class="library-detail-progress" hidden><div class="resume-progress"><span></span></div>'
+        '<p class="fine"></p></div>'
+        '<div class="dialog-actions"><a class="primary-button" id="library-detail-open" href="#">Ouvrir la fiche</a>'
+        '<button type="button" class="button-secondary" data-close-detail>Fermer</button></div>'
+        '</dialog>'
+    )
+    return ('<div class="library-tabs" data-tabs>' + toolbar
+            + '<div class="tablist" role="tablist" aria-label="Ma bibliothèque">'
+            + links + '</div>' + panels + dialog + '</div>')
 
 
 def _profile_sidebar(dashboard: dict, has_resume: bool) -> str:
@@ -1441,6 +1516,7 @@ def profile_page(
         '</form></section>',
         '</div></div>',
         '<script defer src="' + asset_url("library-tabs.js") + '"></script>',
+        '<script defer src="' + asset_url("library-manager.js") + '"></script>',
         '<script defer src="' + asset_url("profile-nav.js") + '"></script>',
         '<script defer src="' + asset_url("calendar.js") + '"></script>',
         bottombar,
