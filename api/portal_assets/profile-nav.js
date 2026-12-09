@@ -86,16 +86,25 @@
   window.addEventListener('resize', function () {
     // A sheet left open while rotating/resizing to desktop would keep the
     // scroll lock on a viewport where the bottom bar no longer exists.
-    if (more && more.open && window.innerWidth > 900) more.open = false;
+    if (more && more.open && window.innerWidth > 640) more.open = false;
     sync(false);
   });
   var queued = false;
+  // The browser's anchor jump can fire a scroll event right after sync(true).
+  // Let that first event confirm the hash instead of overriding it with a
+  // reading line that the automatic jump (not the reader) moved.
+  var holdHash = /^#[\w-]+$/.test(window.location.hash || '');
   window.addEventListener('scroll', function () {
     if (queued) return;
     queued = true;
     window.requestAnimationFrame(function () {
       queued = false;
-      sync(false);
+      if (holdHash) {
+        holdHash = false;
+        sync(true);
+      } else {
+        sync(false);
+      }
     });
   }, { passive: true });
 

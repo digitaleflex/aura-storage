@@ -1230,20 +1230,26 @@ def _profile_sidebar(dashboard: dict, has_resume: bool) -> str:
         f'<span class="profile-sidebar-count">{count}</span></a></li>'
         for slug, label, count, _unit in _library_tab_specs(dashboard)
     )
+    def group(label: str) -> str:
+        return f'<li class="profile-sidebar-group">{ESC(label)}</li>'
+
     parts = [
         '<nav class="profile-sidebar" aria-label="Sections de Mon écoute">',
         '<p class="profile-sidebar-label">Sections</p>',
         '<ul class="profile-sidebar-list">',
     ]
     if has_resume:
+        parts.append(group("Vue d’ensemble"))
         parts.append(entry(section("reprendre", "Reprendre", "encours")))
     parts.extend([
+        group("Mon espace"),
         entry(section("compte", "Mon compte", "profil")),
         entry(section("stats", "Mes chiffres", "chart")),
         '<li>',
         section("bibliotheque", "Ma bibliothèque", "book"),
         f'<ul class="profile-sidebar-sub" aria-label="Onglets de Ma bibliothèque">{panels}</ul>',
         '</li>',
+        group("Compte"),
         entry(section("supprimer", "Supprimer mon compte", "corbeille", " profile-sidebar-link-danger")),
         '</ul></nav>',
     ])
@@ -1374,14 +1380,15 @@ def profile_page(
         '<div class="profile-layout">',
         sidebar,
         '<div class="profile-content">',
-        '<a class="back-link" href="/">← Retour à la bibliothèque</a>',
+        '<a class="back-link" href="/bibliotheque">← Retour à la bibliothèque</a>',
         '<header class="library-header profile-head listen-head">',
         '<p class="section-tag">MON ÉCOUTE</p>',
         f'<h1>{title_name}</h1>',
         f'<p class="lede">{summary}</p>',
         '</header>',
         notice,
-        resume_html,
+        (f'<div class="profile-col-8">{resume_html}</div>' if resume else ''),
+        f'<div class="profile-col-{8 if resume else 12}">',
         '<section class="profile-card" id="compte" aria-labelledby="profile-info-title">',
         '<h2 id="profile-info-title">Mon compte</h2>',
         '<p>L’email est fourni par votre compte Google et reste en lecture seule.</p>',
@@ -1393,6 +1400,7 @@ def profile_page(
         f'<input id="email" name="email" type="email" value="{ESC(email)}" readonly></div>',
         '<div class="profile-actions"><button class="primary-button" type="submit">Enregistrer</button></div>',
         '</form></section>',
+        '</div>',
         '<section class="profile-card" id="stats" aria-labelledby="stats-title">',
         '<h2 id="stats-title">Mes chiffres</h2>',
         _goal_html((dashboard or {}).get("goal") or {}, (dashboard or {}).get("streak") or {}, csrf),
