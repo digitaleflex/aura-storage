@@ -1278,6 +1278,59 @@ def _library_tabs(dashboard: dict, csrf: str) -> str:
             + links + '</div>' + panels + dialog + '</div>')
 
 
+def _preferences_form(principal: dict, csrf: str) -> str:
+    """Voluntary taste/habit fields feeding the recommendation scoring.
+
+    Values come from the portal's own vocabularies, so a stored preference can
+    always be matched against a catalog facet.
+    """
+    from .usecases import listener_preferences
+
+    prefs = principal.get("preferences")
+    prefs = prefs if isinstance(prefs, dict) else {}
+    languages = set(prefs.get("languages") or [])
+    categories = set(prefs.get("categories") or [])
+    duration = str(prefs.get("duration") or "")
+
+    def choice(name: str, value: str, label: str, checked: bool, kind: str = "checkbox") -> str:
+        return (
+            f'<label class="preference-chip"><input type="{kind}" name="{name}" '
+            f'value="{ESC(value)}"{" checked" if checked else ""}>'
+            f'<span>{ESC(label)}</span></label>'
+        )
+
+    language_html = "".join(
+        choice("pref_languages", slug, label, slug in languages)
+        for slug, label in sorted(public_facets.LANGUAGE_LABELS.items(), key=lambda pair: pair[1].lower())
+    )
+    category_html = "".join(
+        choice("pref_categories", slug, label, slug in categories)
+        for slug, label in sorted(public_classification.CATEGORY_LABELS.items(), key=lambda pair: pair[1].lower())
+    )
+    duration_html = choice("pref_duration", "", "Peu importe", not duration, "radio") + "".join(
+        choice("pref_duration", slug, label, slug == duration, "radio")
+        for slug, label in listener_preferences.DURATION_BANDS.items()
+    )
+    return "".join([
+        '<h3 class="listen-subtitle preference-title" id="preferences-title">Vos goûts et habitudes</h3>',
+        '<p class="preference-lede">Ces préférences orientent les suggestions de la page d’accueil. '
+        'Vous pouvez les modifier ou les effacer à tout moment.</p>',
+        '<form class="profile-form preference-form" method="post" action="/profil" '
+        'aria-labelledby="preferences-title">',
+        f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
+        '<input type="hidden" name="section" value="preferences">',
+        '<fieldset class="preference-group"><legend>Langues d’écoute</legend>',
+        f'<div class="preference-chips">{language_html}</div></fieldset>',
+        '<fieldset class="preference-group"><legend>Catégories</legend>',
+        f'<div class="preference-chips">{category_html}</div></fieldset>',
+        '<fieldset class="preference-group"><legend>Durée préférée</legend>',
+        f'<div class="preference-chips">{duration_html}</div></fieldset>',
+        '<div class="profile-actions"><button class="primary-button" type="submit">'
+        'Enregistrer mes préférences</button></div>',
+        '</form>',
+    ])
+
+
 def _profile_sidebar(dashboard: dict, has_resume: bool) -> str:
     """Sticky section navigation for Mon écoute.
 
@@ -1475,7 +1528,9 @@ def profile_page(
         '<div class="profile-field"><label for="email">Email</label>',
         f'<input id="email" name="email" type="email" value="{ESC(email)}" readonly></div>',
         '<div class="profile-actions"><button class="primary-button" type="submit">Enregistrer</button></div>',
-        '</form></section>',
+        '</form>',
+        _preferences_form(principal, csrf),
+        '</section>',
         '</div>',
         '<section class="profile-card stats-section" id="stats" aria-labelledby="stats-title">',
         '<h2 id="stats-title">Mes chiffres</h2>',

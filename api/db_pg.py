@@ -262,6 +262,23 @@ class Repository:
             (display_name, uid),
         )
 
+    def get_user_preferences(self, uid: str) -> dict:
+        """Raw stored preference columns; parsing lives in the use-case."""
+        row = self._one(
+            "SELECT pref_languages, pref_categories, pref_duration FROM users WHERE id = %s",
+            (uid,),
+        )
+        return dict(row) if row else {}
+
+    def update_user_preferences(
+        self, uid: str, languages: str, categories: str, duration: str,
+    ) -> None:
+        self._run(
+            "UPDATE users SET pref_languages = %s, pref_categories = %s, pref_duration = %s "
+            "WHERE id = %s",
+            (languages, categories, duration, uid),
+        )
+
     def delete_public_account(self, uid: str) -> None:
         """Delete a public portal account and its portal-owned data."""
         # Events stay append-only for aggregate history but are anonymised:

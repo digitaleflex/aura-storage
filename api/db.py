@@ -176,6 +176,24 @@ class Repository:
         )
         self.conn.commit()
 
+    def get_user_preferences(self, uid: str) -> dict:
+        """Raw stored preference columns; parsing lives in the use-case."""
+        row = self.conn.execute(
+            "SELECT pref_languages, pref_categories, pref_duration FROM users WHERE id = ?",
+            (uid,),
+        ).fetchone()
+        return dict(row) if row else {}
+
+    def update_user_preferences(
+        self, uid: str, languages: str, categories: str, duration: str,
+    ) -> None:
+        self.conn.execute(
+            "UPDATE users SET pref_languages = ?, pref_categories = ?, pref_duration = ? "
+            "WHERE id = ?",
+            (languages, categories, duration, uid),
+        )
+        self.conn.commit()
+
     def delete_public_account(self, uid: str) -> None:
         """Delete a public portal account and its portal-owned data."""
         # Events stay append-only for aggregate history but are anonymised:

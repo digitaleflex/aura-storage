@@ -170,12 +170,15 @@ def _render_home(request: Request):
     from functools import partial
 
     from . import portal_recommendations
+    from .usecases import listener_preferences
     co_rows = main.repo.list_co_listening_rows()
     use_engine = main.settings.public_recommendations_engine == "audiobook"
+    preferences = listener_preferences.for_scoring((principal or {}).get("preferences"))
     recommend_fn = None
     if co_rows or use_engine:
         recommend_fn = partial(
             portal_recommendations.rank, co_rows=co_rows, engine=use_engine,
+            preferences=preferences,
         )
     launch_id = (request.query_params.get("lecture") or "").strip()
     if launch_id:
@@ -282,8 +285,14 @@ def _render_catalog(request: Request, base_path: str = "/"):
         page = 1
     recommend_fn = None
     if main.settings.public_recommendations_engine == "audiobook":
+        from functools import partial
+
         from . import portal_recommendations
-        recommend_fn = portal_recommendations.rank
+        from .usecases import listener_preferences
+        recommend_fn = partial(
+            portal_recommendations.rank,
+            preferences=listener_preferences.for_scoring((principal or {}).get("preferences")),
+        )
     return HTMLResponse(
         main.public_ui.catalog_page(
             principal, collections, query=query, view=view, search_note=search_note,
