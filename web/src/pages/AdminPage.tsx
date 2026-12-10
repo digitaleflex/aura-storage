@@ -1092,7 +1092,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
   const createBucket = useMutation({
     mutationFn: () => {
       if (!csrf) throw new Error("Session expirée.");
-      return api.createSpaceBucket(bucketSpace, bucketName.trim(), csrf);
+      return api.createSpaceBucket(bucketSpace, bucketName.trim().toLowerCase(), csrf);
     },
     onSuccess: () => {
       setError(null);
@@ -3280,10 +3280,15 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
                 type="text"
                 value={bucketName}
                 maxLength={63}
-                onChange={(e) => setBucketName(e.target.value)}
+                onChange={(e) => setBucketName(e.target.value.toLowerCase().replace(/\s+/g, "-"))}
                 placeholder="minuscules, chiffres, . et -"
+                pattern="[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]"
+                title="3 à 63 caractères : lettres minuscules, chiffres, points et tirets"
                 required
               />
+              <small>
+                Lettres minuscules uniquement (règle S3) : « AURA » devient « aura ».
+              </small>
             </label>
             <button
               type="submit"
