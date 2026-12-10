@@ -90,7 +90,9 @@ def test_sidebar_order_matches_the_page_reading_order():
     html = _page()
     sidebar = _sidebar(html)
 
-    nav_positions = [sidebar.index(f'href="#{section}"') for section in SECTIONS]
+    # Contenus d'abord (reprise, chiffres, bibliothèque), réglages du compte ensuite.
+    nav_order = ("reprendre", "stats", "bibliotheque", "compte", "supprimer")
+    nav_positions = [sidebar.index(f'href="#{section}"') for section in nav_order]
     assert nav_positions == sorted(nav_positions)
     section_positions = [html.index(f'id="{section}"') for section in SECTIONS]
     assert section_positions == sorted(section_positions)
@@ -256,6 +258,37 @@ def test_plus_sheet_carries_the_global_navigation():
     for href in ("/", "/#decouvrir", "/bibliotheque", "#supprimer"):
         assert f'href="{href}"' in bottom, href
     assert "Découvrir" in bottom and "Supprimer mon compte" in bottom
+
+
+def test_account_links_are_grouped_together():
+    """« Mon compte » vit avec les autres réglages du compte, pas au milieu des contenus."""
+    sidebar = _sidebar(_page())
+    library = sidebar.index('href="#bibliotheque"')
+    account = sidebar.index('href="#compte"')
+    danger = sidebar.index('href="#supprimer"')
+    assert library < account < danger
+    assert "Compte" in sidebar[library:account]
+
+
+def test_listening_tracker_grids_are_visible():
+    """Les grilles de suivi restent affichées par défaut, pas repliées."""
+    dashboard = {
+        **_dashboard(),
+        "streak": {"current_weeks": 2, "best_weeks": 3,
+                   "last_8": ["met", "current", "missed", "met", "met", "current", "met", "current"]},
+        "figures": {
+            "weeks_12": [600] * 11 + [1200],
+            "hours_24": [0] * 9 + [600] + [0] * 14,
+            "moment": "le soir",
+        },
+    }
+    html = public_ui.profile_page(PRINCIPAL, dashboard=dashboard)
+
+    assert '<details class="calendar-fold" open>' in html
+    assert 'class="calendar-grid"' in html
+    assert 'class="hours-bars"' in html
+    assert 'class="weeks-bars"' in html
+    assert 'class="streak-squares"' in html
 
 
 def test_sidebar_offers_a_way_back_to_the_portal():

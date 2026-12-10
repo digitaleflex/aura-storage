@@ -950,16 +950,29 @@ def _trends_html(figures: dict) -> str:
     themes_block = (f'<h3>Vos thèmes</h3><ul class="themes-list">{themes_html}</ul>'
                     if themes else '')
     moment = str(figures.get("moment") or "")
-    # Deux graphiques seulement : activité dans le temps et répartition par thème.
-    # La répartition horaire reste une phrase lisible, pas un troisième graphique.
+    hours = [int(value or 0) for value in figures.get("hours_24") or []]
+    max_hour = max(hours) if hours else 0
+    peak = hours.index(max_hour) if max_hour else 0
+    hours_aria = (f"Répartition sur 24 heures, heure la plus écoutée : {peak} h"
+                  if max_hour else "Aucune écoute répartie par heure")
+    hour_bars = "".join(
+        f'<li class="hour-bar" style="--h:{max(3, round(value * 100 / max_hour)) if max_hour else 3}%">'
+        f'<span class="sr-only">{hour} h : {_duration_text(value)}</span></li>'
+        for hour, value in enumerate(hours)
+    )
     moment_html = (f'<p class="fine">Vous écoutez surtout <strong>{ESC(moment)}</strong>.</p>'
                    if moment else '')
+    hours_block = (
+        '<div class="trend-block"><h3>Votre moment</h3>' + moment_html
+        + f'<ol class="hours-bars" role="img" aria-label="{ESC(hours_aria)}">{hour_bars}</ol></div>'
+        if hours else ''
+    )
     return "".join([
         '<div class="trend-block"><h3>12 dernières semaines</h3>',
         f'<ol class="weeks-bars" role="img" aria-label="{ESC(weeks_aria)}">{week_bars}</ol>',
         f'<table class="sr-only"><caption>12 dernières semaines</caption><tbody>{week_table}</tbody></table></div>',
         themes_block or '<p class="fine">Vos thèmes apparaîtront après quelques écoutes.</p>',
-        moment_html,
+        hours_block,
     ])
 
 
@@ -1383,13 +1396,13 @@ def _profile_sidebar(dashboard: dict, has_resume: bool, csrf: str = "") -> str:
         parts.append(entry(section("reprendre", "Reprendre", "encours")))
     parts.extend([
         group("Mon espace"),
-        entry(section("compte", "Mon compte", "profil")),
         entry(section("stats", "Mes chiffres", "chart")),
         '<li>',
         section("bibliotheque", "Ma bibliothèque", "book"),
         f'<ul class="profile-sidebar-sub" aria-label="Onglets de Ma bibliothèque">{panels}</ul>',
         '</li>',
         group("Compte"),
+        entry(section("compte", "Mon compte", "profil")),
         entry(section("supprimer", "Supprimer mon compte", "corbeille", " profile-sidebar-link-danger")),
         '</ul>',
         _logout_form(csrf, " profile-logout-sidebar"),
@@ -1565,7 +1578,7 @@ def profile_page(
         _figures_html((dashboard or {}).get("figures") or {}, stats),
         _trends_html((dashboard or {}).get("figures") or {}),
         '</div></div>',
-        '<details class="calendar-fold"><summary>Calendrier d’écoute — 12 mois</summary>',
+        '<details class="calendar-fold" open><summary>Calendrier d’écoute — 12 mois</summary>',
         _calendar_html((dashboard or {}).get("calendar") or {}),
         '</details></section>',
         '<section class="profile-card" id="bibliotheque" aria-labelledby="library-title">',
