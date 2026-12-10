@@ -44,6 +44,21 @@ _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 # App factory
 # ---------------------------------------------------------------------------
+def _build_payment_provider(settings: Settings):
+    if not settings.kkiapay_configured:
+        return None
+    from .payments import KKiaPayProvider
+
+    return KKiaPayProvider(
+        public_key=settings.kkiapay_public_key,
+        private_key=settings.kkiapay_private_key,
+        secret_key=settings.kkiapay_secret_key,
+        sandbox=settings.kkiapay_sandbox,
+        base_url=settings.kkiapay_base_url,
+        timeout_seconds=settings.kkiapay_timeout_seconds,
+    )
+
+
 def _build_storage(settings: Settings) -> StoragePort:
     if settings.aura_api_base_url and settings.aura_service_token:
         return AuraStoragePort(
@@ -65,6 +80,7 @@ def create_app(
     *,
     initialize_schema: bool = True,
     metadata_providers: tuple[Any, ...] | None = None,
+    payment_provider: Any | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
     db = db or Database(settings.dsn, settings.schema)
@@ -85,8 +101,13 @@ def create_app(
                 transport, country=settings.metadata_itunes_country
             ),
         )
+    payment_provider = payment_provider or _build_payment_provider(settings)
     service = AudiobookService(
-        repo, settings, storage, metadata_providers=metadata_providers
+        repo,
+        settings,
+        storage,
+        metadata_providers=metadata_providers,
+        payment_provider=payment_provider,
     )
 
     app = FastAPI(
@@ -101,6 +122,7 @@ def create_app(
     app.state.repo = repo
     app.state.storage = storage
     app.state.metadata_providers = metadata_providers
+    app.state.payment_provider = payment_provider
     app.state.service = service
 
     if settings.cors_origins:
@@ -163,8 +185,10 @@ def create_app(
     from .routes.admin import register_admin_routes
     from .routes.auth import register_auth_routes
     from .routes.catalog_library import register_catalog_library_routes
+    from .routes.commercial_ui import register_commercial_ui_routes
     from .routes.health import register_health_routes
     from .routes.listener import register_listener_routes
+    from .routes.payments import register_payment_routes
     from .routes.playback import register_playback_routes
 
     register_health_routes(app)
@@ -172,6 +196,8 @@ def create_app(
     register_listener_routes(app)
     register_catalog_library_routes(app)
     register_playback_routes(app)
+    register_payment_routes(app)
+    register_commercial_ui_routes(app)
     register_admin_routes(app)
 
     return app

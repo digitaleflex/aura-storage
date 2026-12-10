@@ -56,6 +56,19 @@ The API container reads its own settings from Compose/environment (see `docker-c
 
 These are technical safety limits, not billing or subscription policy. API authorization, provisioning, rotation and revocation are documented in `docs/AUTHORIZATION-MATRIX.md`.
 
+## Audiobook payments (KKiaPay)
+
+The audiobook service reads these variables from the environment (see `audiobook/config.py` and `docker-compose.audiobook.yml`). The official grid lives in `audiobook/commercial.py`; no price is configured here.
+
+- `KKIAPAY_PUBLIC_KEY`, `KKIAPAY_PRIVATE_KEY`, `KKIAPAY_SECRET_KEY`: merchant API keys. All three must be set together; the public key may be sent to the widget, the other two never leave the server.
+- `KKIAPAY_WEBHOOK_SECRET`: the hash secret configured in the KKiaPay dashboard. The `x-kkiapay-secret` header is compared in constant time; without it the webhook endpoint is unavailable.
+- `KKIAPAY_SANDBOX` (default `1`): `1` uses `api-sandbox.kkiapay.me`, `0` uses `api.kkiapay.me`. Keep sandbox until the merchant account and callback are validated.
+- `KKIAPAY_CALLBACK_URL`: optional browser return URL after the widget.
+- `KKIAPAY_TIMEOUT_SECONDS` (default `10`): server-side verification timeout.
+- `AUDIOBOOK_PAYMENT_ORDER_TTL_SECONDS` (default `1800`): lifetime of a checkout order.
+
+The webhook URL to declare at KKiaPay is `https://<AUDIOBOOK_DOMAIN>/api/v1/payments/kkiapay/webhook`. A payment is never trusted from the webhook payload alone: the service verifies the transaction with the KKiaPay server API, then matches partner id, amount and currency to the stored order before granting a subscription.
+
 ## Domain migration
 
 To move from an initial endpoint to a dedicated domain:

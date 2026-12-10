@@ -74,6 +74,15 @@ class Settings:
     metadata_provider_timeout_seconds: int = 5
     metadata_itunes_country: str = "FR"
     google_books_api_key: str = ""
+    kkiapay_public_key: str = ""
+    kkiapay_private_key: str = ""
+    kkiapay_secret_key: str = ""
+    kkiapay_webhook_secret: str = ""
+    kkiapay_sandbox: bool = True
+    kkiapay_base_url: str = ""
+    kkiapay_callback_url: str = ""
+    kkiapay_timeout_seconds: int = 10
+    payment_order_ttl_seconds: int = 1800
     ingest_staging_dir: str = ""
     ingest_max_bytes: int = 5_368_709_120
     ingest_av_command: str = ""
@@ -124,6 +133,20 @@ class Settings:
             raise ConfigError("ingest retry max attempts must be positive")
         if self.ingest_stale_import_seconds <= 0:
             raise ConfigError("stale import timeout must be positive")
+        if self.kkiapay_timeout_seconds <= 0:
+            raise ConfigError("KKiaPay timeout must be positive")
+        if self.payment_order_ttl_seconds <= 0:
+            raise ConfigError("payment order TTL must be positive")
+        supplied = [
+            bool(self.kkiapay_public_key),
+            bool(self.kkiapay_private_key),
+            bool(self.kkiapay_secret_key),
+        ]
+        if any(supplied) and not all(supplied):
+            raise ConfigError(
+                "KKIAPAY_PUBLIC_KEY, KKIAPAY_PRIVATE_KEY and KKIAPAY_SECRET_KEY "
+                "must be configured together"
+            )
         if self.cookie_secure and urlparse(self.public_base_url).scheme != "https":
             # Never silently insecure: a secure session cookie on an HTTP base
             # URL means sign-in can never work. Local development must opt out
@@ -136,6 +159,14 @@ class Settings:
     @property
     def google_configured(self) -> bool:
         return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def kkiapay_configured(self) -> bool:
+        return bool(
+            self.kkiapay_public_key
+            and self.kkiapay_private_key
+            and self.kkiapay_secret_key
+        )
 
     @property
     def google_redirect_uri(self) -> str:
@@ -188,6 +219,15 @@ class Settings:
             ),
             metadata_itunes_country=_env("AUDIOBOOK_METADATA_ITUNES_COUNTRY", "FR"),
             google_books_api_key=_env("AURA_GOOGLE_BOOKS_API_KEY").strip(),
+            kkiapay_public_key=_env("KKIAPAY_PUBLIC_KEY").strip(),
+            kkiapay_private_key=_env("KKIAPAY_PRIVATE_KEY").strip(),
+            kkiapay_secret_key=_env("KKIAPAY_SECRET_KEY").strip(),
+            kkiapay_webhook_secret=_env("KKIAPAY_WEBHOOK_SECRET").strip(),
+            kkiapay_sandbox=_bool("KKIAPAY_SANDBOX", True),
+            kkiapay_base_url=_env("KKIAPAY_API_BASE_URL").rstrip("/"),
+            kkiapay_callback_url=_env("KKIAPAY_CALLBACK_URL").strip(),
+            kkiapay_timeout_seconds=_int("KKIAPAY_TIMEOUT_SECONDS", 10),
+            payment_order_ttl_seconds=_int("AUDIOBOOK_PAYMENT_ORDER_TTL_SECONDS", 1800),
             ingest_staging_dir=_env("AUDIOBOOK_INGEST_STAGING_DIR").strip(),
             ingest_max_bytes=_int("AUDIOBOOK_INGEST_MAX_BYTES", 5_368_709_120),
             ingest_av_command=_env("AUDIOBOOK_INGEST_AV_CMD"),
