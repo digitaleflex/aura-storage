@@ -427,6 +427,19 @@ test("mobile: the Plus sheet traps focus and restores it on Escape", async ({ pa
   await expect(summary).toBeFocused();
 });
 
+test("profile controls reach the 44 px touch target at every width", async ({ page }) => {
+  for (const width of [390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page);
+    for (const selector of [".tab", ".profile-logout-button", ".profile-sidebar-link", ".profile-bottom-link"]) {
+      const locator = page.locator(`${selector}:visible`).first();
+      if (await locator.count() === 0) continue; // hidden at this width
+      const box = (await locator.boundingBox())!;
+      expect(box.height, `${selector} at ${width}px`).toBeGreaterThanOrEqual(44);
+    }
+  }
+});
+
 test("the navigation has no serious accessibility violations on desktop", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page);

@@ -813,6 +813,17 @@ body.full-player .mobile-nav{display:none}
 .profile-field select:focus{border-color:var(--aurore);outline:0}
 .plan-badge{display:inline-flex;align-items:center;min-height:32px;margin:4px 0 12px;padding:4px 12px;
   border-radius:var(--r-pill);background:var(--graphite);color:var(--craie);font-size:13px;font-weight:700}
+/* S08 announced 44 px targets: hold it on desktop/tablet too, for every
+   real control of the profile (inline text links stay text-sized). */
+.profile-shell button,
+.profile-shell summary,
+.profile-shell .tab,
+.profile-shell .text-button,
+.profile-shell .listen-play,
+.profile-shell .profile-sidebar-link,
+.profile-shell .profile-more-link,
+.profile-shell .goal-chip span,
+.profile-shell input[type=checkbox].chip-input + span{min-height:44px}
 .plan-badge.is-premium{background:rgba(249,115,22,.18);color:var(--aurore-pale)}
 .plan-features{margin:6px 0 12px;padding-left:20px;color:var(--brume);font-size:14.5px;line-height:1.7}
 @media (max-width:640px){.preference-chip span{min-height:44px}}
