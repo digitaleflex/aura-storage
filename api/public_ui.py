@@ -1536,6 +1536,7 @@ def _subscription_html(principal: dict) -> str:
 def profile_page(
     principal: dict, message: str = "", error: str = "",
     stats: dict | None = None, dashboard: dict | None = None,
+    tracks: list | None = None, premium: bool = False,
 ) -> str:
     display_name = str(principal.get("display_name") or "")
     email = str(principal.get("email") or "")
@@ -1554,6 +1555,31 @@ def profile_page(
 
     sidebar = _profile_sidebar(dashboard or {}, bool(resume), csrf)
     bottombar = _profile_bottombar(dashboard or {}, bool(resume), csrf)
+
+    # Persistent mini-player (#549): the very same player bar as the home page,
+    # fed with the books in progress. Only rendered when real stream URLs exist.
+    tracks = list(tracks or [])
+    player_parts: list = []
+    if tracks:
+        offline_button = (
+            '<button type="button" class="pill-button icon-button" id="offline-toggle" '
+            'aria-pressed="false" title="Télécharger pour écouter sans connexion" disabled>'
+            'Télécharger</button>'
+            if premium else
+            '<span class="premium-hint" title="Réservé aux comptes premium">Premium</span>'
+        )
+        chapters = {str(t.get("id")): (t.get("chapters") or []) for t in tracks}
+        chapters_json = json.dumps(chapters, ensure_ascii=False).replace("<", "\\u003c")
+        player_parts = [
+            '<ul class="player-source" hidden>',
+            "".join(_track_html(t) for t in tracks),
+            '</ul>',
+            '<script type="application/json" id="chapters-data">' + chapters_json + '</script>',
+            *(_player_markup(csrf, offline_button)),
+            '<script src="' + asset_url("player.js") + '"></script>',
+            '<script src="' + asset_url("bookmarks.js") + '"></script>',
+            '<script src="' + asset_url("offline.js") + '"></script>',
+        ]
 
     resume_html = ""
     if resume:
@@ -1689,6 +1715,7 @@ def profile_page(
         '<script defer src="' + asset_url("account-settings.js") + '"></script>',
         '<script defer src="' + asset_url("calendar.js") + '"></script>',
         bottombar,
+        *player_parts,
         '</main>', site_footer(principal), '</body></html>',
     ])
 

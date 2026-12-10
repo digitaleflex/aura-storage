@@ -1975,6 +1975,11 @@ def test_mon_ecoute_accessible_structure():
     assert 'role="progressbar"' in page and "aria-valuenow=" in page
     assert 'role="region"' in page and "Calendrier défilant" in page
     assert "Fuseau : Europe/Paris" in page
+    # Persistent mini-player (#549): the in-progress book is a real source.
+    assert 'id="player-bar"' in page and 'id="player"' in page
+    assert 'class="track-button"' in page
+    assert re.search(r'data-url="/m/[^"]+"', page)
+    assert "/portal-assets/player.js" in page
 
 
 def test_bibliotheque_route_serves_the_full_catalogue():

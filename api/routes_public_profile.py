@@ -98,6 +98,47 @@ def _dashboard_for(principal: dict) -> dict:
     return listen_dashboard(repo, user_id=principal["id"], now=int(time.time()), tz="Europe/Paris")
 
 
+def _player_tracks(dashboard: dict, limit: int = 6) -> list:
+    """Books in progress, shaped for the shared player (``_track_html``).
+
+    Only published, available objects with a public slug get a stream URL:
+    the player must never receive a dead source. Chapters are loaded in one
+    query for the whole list.
+    """
+    entries: list = []
+    resume = dashboard.get("resume")
+    if isinstance(resume, dict):
+        entries.append(resume)
+    entries.extend(e for e in dashboard.get("in_progress") or [] if isinstance(e, dict))
+    tracks: list = []
+    seen: set = set()
+    for entry in entries:
+        oid = str(entry.get("object_id") or "")
+        if not oid or oid in seen or len(tracks) >= limit:
+            continue
+        seen.add(oid)
+        row = repo.get_object_unscoped(oid)
+        obj = dict(row) if row else None
+        if not obj or str(obj.get("status") or "") != "available" or not obj.get("published_at"):
+            continue
+        slug = str(obj.get("public_slug") or entry.get("slug") or "")
+        if not slug:
+            continue
+        tracks.append({
+            "id": oid,
+            "title": entry.get("title") or obj.get("display_name") or "Livre audio",
+            "author": entry.get("author") or "",
+            "duration_seconds": float(entry.get("duration_seconds") or 0),
+            "url": f"/m/{slug}",
+            "progress_seconds": float(entry.get("position_seconds") or 0),
+        })
+    if tracks:
+        chapters = repo.get_audio_chapters_map([t["id"] for t in tracks])
+        for track in tracks:
+            track["chapters"] = chapters.get(track["id"]) or []
+    return tracks
+
+
 @router.get("/api/public/stats")
 def public_stats(principal: dict = Depends(require_public)):
     return _stats_for(principal)
@@ -159,6 +200,8 @@ def public_profile(request: Request):
             principal,
             stats=_stats_for(principal),
             dashboard=dashboard,
+            tracks=_player_tracks(dashboard),
+            premium=str(principal.get("plan") or "free").lower() == "premium",
         ),
         headers=headers,
     )

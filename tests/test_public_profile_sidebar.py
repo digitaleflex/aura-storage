@@ -350,3 +350,34 @@ def test_preferences_expose_the_taste_fields_and_grouped_categories():
     assert 'value="ne-pas-repondre"' in html  # choix « je préfère ne pas répondre »
     for group in ("Se développer", "Comprendre", "S’apaiser"):
         assert group in html, group
+
+
+def _track():
+    return {"id": "b1", "title": "Un livre", "author": "A", "duration_seconds": 3600,
+            "url": "/m/un-livre", "progress_seconds": 60,
+            "chapters": [{"index": 1, "title": "Chapitre 1", "start": 0, "end": 60}]}
+
+
+def test_profile_embeds_the_persistent_player_for_books_in_progress():
+    html = public_ui.profile_page(PRINCIPAL, dashboard=_dashboard(), tracks=[_track()], premium=True)
+
+    assert 'id="player-bar"' in html and 'id="player"' in html
+    assert 'class="track-button"' in html and 'data-url="/m/un-livre"' in html
+    assert 'id="chapters-data"' in html and "Chapitre 1" in html
+    assert public_ui.asset_url("player.js") in html
+    assert public_ui.asset_url("bookmarks.js") in html
+    assert 'id="offline-toggle"' in html  # premium
+
+
+def test_profile_has_no_player_without_tracks():
+    html = public_ui.profile_page(PRINCIPAL, dashboard=_dashboard())
+
+    assert 'id="player-bar"' not in html
+    assert 'player-source' not in html
+    assert public_ui.asset_url("player.js") not in html
+
+
+def test_profile_player_is_free_without_offline_download():
+    html = public_ui.profile_page(PRINCIPAL, dashboard=_dashboard(), tracks=[_track()])
+    assert 'id="offline-toggle"' not in html
+    assert "Premium" in html
