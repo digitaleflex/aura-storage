@@ -53,6 +53,100 @@
 - [Decision: premium subscription and delegated billing](docs/DECISION-PREMIUM-BILLING.md)
 - [Audit complet du site (2026-10-24)](docs/AUDIT-COMPLET-2026-10-24.md)
 
+## Guide collaborateur : URLs de production et points d'entrée
+
+Cartographie des accès réellement configurés, relevée dans `.env` / `.env.example`
+et dans les routeurs Traefik de `docker-compose.yml` (vérifiée le 2026-12-10).
+Aucun identifiant n'est reproduit ici : les secrets restent dans le `.env` local
+du serveur.
+
+### 1. Portail public (écoute) — `PUBLIC_DOMAIN`
+
+Hôte : `https://public.aura-storage.eurinhash.com`
+
+| Point d'entrée | Usage |
+| --- | --- |
+| `/` | Accueil du portail (sélections, reprise, carrousels) |
+| `/bibliotheque` | Catalogue complet (recherche, facettes, tri, pagination) |
+| `/profil` | Espace « Mon écoute » : compte, préférences, bibliothèque personnelle, statistiques (`/profil#bibliotheque`) |
+| `/livre/<slug>` | Fiche d'un livre (écoute, extrait, partage) |
+| `/connexion/...` | Connexion Google (OAuth) |
+| `/aide`, `/confidentialite`, `/conditions`, `/mentions-legales` | Pages d'information |
+| `/hors-ligne`, `/sw.js` | Page et service worker hors connexion |
+| `/api/public/...` | API du portail (session Google ou accès public selon la route) |
+| `/m/…`, `/d/…`, `/a/…`, `/hls/…`, `/covers/…`, `/extrait/…` | Médias, jaquettes, flux HLS et extraits |
+| `/sitemap.xml`, `/robots.txt` | Référencement |
+
+### 2. Console d'administration (AURA Vault) — `APP_DOMAIN`
+
+Hôte : `https://app.aura-storage.eurinhash.com`
+
+| Point d'entrée | Usage |
+| --- | --- |
+| `/` | SPA de la console (aperçu du coffre) |
+| `/login` | Connexion à la console |
+| `/admin`, `/admin/covers` | Administration, gestion des jaquettes |
+| `/transfers` | Transferts en cours et historique |
+| `/audio-classifications` | Classification audio |
+| `/dashboard` | Tableau de bord d'activité |
+| `/shares`, `/trash`, `/settings` | Partages, corbeille, réglages |
+| `/help`, `/diagnostic`, `/onboarding` | Aide, diagnostic, parcours d'accueil |
+| `/s/…`, `/f/…`, `/m/…`, `/d/…`, `/a/…`, `/p/…`, `/hls/…` | Liens de partage publics générés par la plateforme |
+
+### 3. API et documentation — `SWAGGER_DOMAIN`
+
+Hôte : `https://docs.aura-storage.eurinhash.com` (BasicAuth `DOCS_AUTH` **et**
+liste d'IP autorisées `SWAGGER_ADMIN_IP` ; sans IP autorisée, le routeur répond 403
+aux adresses publiques)
+
+| Point d'entrée | Usage |
+| --- | --- |
+| `/` | Swagger UI de l'API de gestion |
+| `/api/…` | Même API de gestion, accessible depuis cet hôte |
+
+L'API de gestion est aussi appelée en même origine depuis `APP_DOMAIN`
+(`/api/v1/...`, `/api/admin/...`, `/api/public/...`).
+
+### 4. Stockage objet S3 et page d'entrée
+
+Hôte : `https://aura-storage.eurinhash.com` (`S3_DOMAIN`)
+
+| Point d'entrée | Usage |
+| --- | --- |
+| `/` (GET sans en-tête `Authorization`) | Page d'entrée statique du service de stockage |
+| `/` et clés d'objet (requêtes signées AWS Signature v4) | Endpoint S3 compatible SeaweedFS |
+
+### 5. Observabilité Traefik
+
+Hôte : `https://traefik.aura-storage.eurinhash.com` (`DASHBOARD_DOMAIN`)
+
+| Point d'entrée | Usage |
+| --- | --- |
+| `/` | Tableau de bord Traefik (routeurs, services, certificats) |
+
+Accès protégé par BasicAuth (`DASHBOARD_AUTH`). L'API interne Traefik n'est
+jamais publiée directement.
+
+### Règles d'exploitation
+
+- **Seuls les ports 80 et 443 sont publiés** sur l'hôte. Les ports internes
+  (API 8000, PostgreSQL 5432, SeaweedFS, Traefik 8080, Swagger) restent sur les
+  réseaux Docker.
+- Chaque hôte obtient son certificat Let's Encrypt via Traefik (HTTP-01).
+- **Déploiement** : depuis la racine du dépôt, `.env` présent et à jour :
+  `bash scripts/deploy.sh` (build web + image API, rolling restart, publication
+  de la release statique).
+- **Contrôle post-déploiement** : `bash scripts/portal-postflight.sh` vérifie la
+  CSP, le hash de `portal.css` servi, `/sw.js`, `/hors-ligne`, la redirection
+  `/profil` (302 sans session), `/robots.txt`.
+- Les bundles statiques de la console sont publiés dans
+  `${AURA_DATA_DIR}/releases/current` (lien symbolique atomique) ; le portail
+  public est servi directement par l'API Python.
+- Les identifiants (`DASHBOARD_AUTH`, `DOCS_AUTH`, `GOOGLE_CLIENT_SECRET`,
+  `S3_*`) ne doivent jamais être commités ni recopiés dans un ticket.
+- Swagger « Try it » déclenche de vraies mutations : ne l'ouvrir qu'aux
+  adresses d'exploitation.
+
 ## Intended topology
 
 - **Traefik** publishes ports 80/443, routes HTTPS, and manages Let's Encrypt certificates through the HTTP-01 challenge.
