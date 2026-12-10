@@ -28,7 +28,7 @@
     "@playwright/test": "^1.65.2",
     "@storybook/addon-a11y": "^10.6.9",
     "@storybook/addon-docs": "^10.6.9",
-    "@storybook/addon-mcp": "^10.6.9",
+    "@storybook/addon-mcp": "^11.0.2",
     "@storybook/addon-vitest": "^10.6.3",
     "@storybook/tanstack-react": "^10.6.9",
     "@types/node": "^26.6.11",
