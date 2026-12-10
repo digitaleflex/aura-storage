@@ -32,6 +32,70 @@ retrait. Il n'y a qu'une couleur d'action : Aurore.
 | Lecteur | Barre `#0A090D`, bouton lecture Craie, états actifs Aurore |
 | Motion | Micro-transitions, désactivées sous `prefers-reduced-motion` |
 
+## Accueil éditorial (refonte)
+
+L'accueil (`home_page` dans `api/public_ui.py`) est une page de découverte,
+pas un catalogue : la grille, les filtres et la pagination restent sur
+`/bibliotheque`.
+
+### Architecture de la page
+
+| Ordre | Bloc | Rôle | Condition |
+| --- | --- | --- | --- |
+| 1 | Hero | Reprise d'écoute si elle existe, sinon accroche « Des histoires qui vous suivent » + livre du mois | toujours |
+| 2 | Recherche | Formulaire compact vers `/bibliotheque`, lien vers les filtres avancés | toujours |
+| 3 | Écoutes rapides (ou Sélection du moment) | 8 contenus courts, puis les plus écoutés et les plus récents | ≥ 4 livres |
+| 4 | Catégories | Tuiles : 3 mini-jaquettes, libellé, nombre de titres | catégories publiées |
+| 5 | Pour vous | Recommandations réelles (favoris, reprise, préférences, co-écoute) | connecté **et** signaux réels |
+| 6 | Collections éditoriales | Tuiles Brian Tracy, Napoleon Hill, Robert Greene… vers la recherche du nom | séries publiées |
+| 7 | Nouveautés | 8 derniers ajouts (tri `created_at`) | ≥ 4 livres restants |
+| 8 | Catalogue | Panneau final vers `/bibliotheque` et le tri récent | toujours |
+
+`_home_rail_rows` attribue chaque livre à **un seul** rail (ensemble `seen`
+partagé) et masque un rail de moins de 4 livres. Un rail masqué ne réserve pas
+ses livres : ils restent disponibles pour le suivant. « Pour vous » n'est
+jamais affiché pour un nouvel auditeur sans signal, et les collections
+d'auteurs ne sont plus des carrousels permanents en doublon.
+
+### AudiobookCard
+
+`_home_card` est la carte unique de l'accueil, rendue via le paramètre
+`card_renderer` de `carousel_shelf` (même coquille de rail, mêmes contrôles) :
+
+- couverture (vraie jaquette si `emblematic_cover`, sinon jaquette
+  typographique AURA), badge de durée et pourcentage ;
+- titre, auteur, durée et première catégorie ;
+- barre de progression réelle si le livre est commencé ;
+- actions : « Écouter » / « Reprendre » (vers `/?lecture=<id>`) et favori pour
+  un auditeur connecté, « Découvrir » vers la fiche livre sinon.
+
+Les états proviennent des données réelles (`progress_seconds`, `favorite`,
+`cover_url`) : aucun état fictif n'est fabriqué. La carte est utilisée dans
+tous les rails de l'accueil et l'ensemble des rails partage la même
+présentation.
+
+### Carrousels et accessibilité
+
+- `carousel.js` ne démarre plus de défilement automatique (WCAG 2.2.2) :
+  flèches explicites, défilement natif tactile, `aria-controls` vers la piste,
+  états `disabled` en début et fin de piste.
+- Chaque carte a un lien de couverture non focalisable (`aria-hidden`,
+  `tabindex="-1"`) et un lien de titre accessible ; aucun bouton n'est imbriqué
+  dans un lien.
+- Le cœur favori utilise `favorites.js` et le jeton CSRF exposé par
+  `<meta name="csrf-token">` sur l'accueil connecté.
+
+### Responsive
+
+- Desktop : hero en deux colonnes, jaquette du livre du mois limitée à 320 px,
+  rails de cartes de 200 px.
+- ≤ 900 px : hero sur une colonne, livre du mois en ligne.
+- ≤ 640 px : recherche sur toute la largeur, cartes de 160 px, tuiles sur une
+  colonne, hero compact. Aucun débordement horizontal de page à 360, 390, 768,
+  1024 et 1440 px.
+
+Captures avant/après : `docs/ui-refactor/evidence/home-redesign/`.
+
 ## Vérification
 
 Le portail a été contrôlé par captures Chromium, sur desktop et mobile, en

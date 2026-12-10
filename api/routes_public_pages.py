@@ -302,6 +302,7 @@ def _render_catalog(request: Request, base_path: str = "/"):
             filter_error=filter_error,
             premium=str(principal.get("plan") or "free").lower() == "premium",
             page=page, recommend_fn=recommend_fn, base_path=base_path,
+            filters_open=request.query_params.get("filtres") == "1",
         ),
         headers=main._public_profile_headers(),
     )
@@ -315,7 +316,16 @@ def public_book_page(oid: str, request: Request):
     try:
         oid = main._canonical_id(oid, "object id")
     except HTTPException:
-        item = None
+        # Shared links may carry the public media slug (/livre/<slug>) instead
+        # of the object id: resolve it to the book it names.
+        from .schemas._common import normalize_slug
+        try:
+            slug = normalize_slug(oid)
+        except ValueError:
+            slug = ""
+        row = main._as_dict(main.repo.get_object_by_slug(slug) or {}) if slug else {}
+        oid = str(row.get("id") or "")
+        item, col = main._find_public_book(oid) if oid else (None, None)
     else:
         item, col = main._find_public_book(oid)
     if item is None:
@@ -323,6 +333,14 @@ def public_book_page(oid: str, request: Request):
             main.public_book.message_page("Livre introuvable", "Ce livre n'existe pas ou n'est plus publié."),
             status_code=404, headers=main._public_profile_headers(),
         )
+    # One canonical book URL: the readable public slug. Old/shared UUID links
+    # keep working but move permanently to it, preserving ?t= resume params.
+    canonical_path = main.public_book.book_path(item)
+    if request.url.path != canonical_path:
+        target = canonical_path
+        if request.url.query:
+            target += "?" + request.url.query
+        return RedirectResponse(target, status_code=301)
     principal = main._optional_public_principal(request)
     position = next(n for n, i in enumerate(col["items"]) if i["id"] == oid)
     # A small pack of ordered titles (a work cut in parts) reads as a series:
@@ -449,7 +467,7 @@ def public_sitemap(request: Request):
     urls = [f"{base}/"] + [
         f"{base}{path}" for path, _label in public_info.footer_links()
     ] + [
-        f"{base}/livre/{i['id']}" for col in main._public_catalog() for i in col["items"]
+        f"{base}{main.public_ui.book_href(i)}" for col in main._public_catalog() for i in col["items"]
     ]
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>'

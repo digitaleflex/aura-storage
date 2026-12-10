@@ -45,6 +45,12 @@ def asset_url(name: str) -> str:
 def ESC(value):  # noqa: N802 - established template helper name
     return html.escape(str(value if value is not None else ""), quote=True)
 
+
+def book_href(item: dict) -> str:
+    """Readable path of a book page: its public slug when published, else its id."""
+    slug = item.get("published_slug") or item.get("slug") or item.get("public_slug")
+    return f"/livre/{slug or item.get('id') or ''}"
+
 # Logo AURA (charte « Nuit & Aurore ») : disque Aurore, arc et point Nuit.
 _BRAND = (
     '<svg viewBox="0 0 32 32" aria-hidden="true">'
@@ -207,8 +213,13 @@ def category_theme_nav(
 
 def carousel_shelf(
     shelf: dict, *, use_covers: bool = False, all_href: str = "", all_label: str = "Tout voir",
+    card_renderer=None,
 ) -> str:
-    """Horizontal book shelf: uniform jackets, or real covers for curated series."""
+    """Horizontal book shelf: uniform jackets, or real covers for curated series.
+
+    ``card_renderer`` lets a page (the home) provide its richer AudiobookCard
+    while sharing the same shelf shell, scroll track and controls.
+    """
     items = list(shelf.get("items") or [])
     if not items:
         return ""
@@ -217,6 +228,9 @@ def carousel_shelf(
     track_id = f"carousel-{slug}"
     cards = []
     for item in items:
+        if card_renderer is not None:
+            cards.append(card_renderer(item))
+            continue
         title = str(item.get("title") or item.get("display_name") or "Livre")
         author = str(item.get("author") or "").strip()
         duration = float(item.get("duration_seconds") or 0)
@@ -233,7 +247,7 @@ def carousel_shelf(
                       if use_covers else '')
         meta_html = f'<span class="carousel-meta">{ESC(meta)}</span>' if meta else ""
         cards.append(
-            f'<li><a class="carousel-card" href="/livre/{ESC(item.get("id") or "")}" '
+            f'<li><a class="carousel-card" href="{ESC(book_href(item))}" '
             f'aria-label="{ESC(title)}{f" de {author}" if author else ""}">'
             f'<span class="carousel-cover" style="--cover-h:{cover_hue(title)}">{inner}</span>'
             f'{title_html}{meta_html}'
@@ -251,10 +265,12 @@ def carousel_shelf(
         all_link,
         '</div><div class="carousel-controls">',
         f'<button type="button" class="carousel-nav" data-carousel="{ESC(track_id)}" '
-        f'data-carousel-direction="prev" aria-label="Faire défiler {ESC(label)} vers la gauche">'
+        f'data-carousel-direction="prev" aria-controls="{ESC(track_id)}" '
+        f'aria-label="Faire défiler {ESC(label)} vers la gauche">'
         f'{_nav_icon("chevron-left")}</button>',
         f'<button type="button" class="carousel-nav" data-carousel="{ESC(track_id)}" '
-        f'data-carousel-direction="next" aria-label="Faire défiler {ESC(label)} vers la droite">'
+        f'data-carousel-direction="next" aria-controls="{ESC(track_id)}" '
+        f'aria-label="Faire défiler {ESC(label)} vers la droite">'
         f'{_nav_icon("chevron-right")}</button>',
         '</div></div>',
         f'<ul class="carousel-track" id="{ESC(track_id)}" tabindex="0" '
@@ -288,98 +304,223 @@ def carousel_shelves(items: list[dict], *, limit: int = 4) -> str:
     return "".join(parts)
 
 
-def _take_unique(seen: set, candidates, limit: int = 12) -> list:
-    """Deduplicate by id across the home sections, in page order (#527 H6)."""
-    out = []
+def _pick_unique(seen: set, candidates, limit: int = 8) -> list:
+    """Preview a deduplicated slice without reserving it yet.
+
+    A row is only committed when it is actually shown, so books of a hidden
+    row stay available to the next section.
+    """
+    out: list[dict] = []
+    local: set = set()
     for item in candidates:
         oid = str(item.get("id") or "")
-        if not oid or oid in seen:
+        if not oid or oid in seen or oid in local:
             continue
-        seen.add(oid)
+        local.add(oid)
         out.append(item)
         if len(out) >= limit:
             break
     return out
 
 
-def _authors_row(items: list[dict]) -> str:
-    counts: dict[str, int] = {}
-    for item in items:
-        author = str(item.get("author") or "").strip()
-        if author:
-            counts[author] = counts.get(author, 0) + 1
-    if not counts:
-        return ""
-    ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0].lower()))[:12]
-    chips = "".join(
-        f'<li><a class="author-chip" href="/bibliotheque?{urlencode({"auteur": author})}">'
-        f'<span class="author-badge" style="--cover-h:{cover_hue(author)}" aria-hidden="true">'
-        f'{ESC("".join(part[:1].upper() for part in author.split()[:2]))}</span>'
-        f'<span class="author-name">{ESC(author)}</span>'
-        f'<span class="author-count">{count} titre{"s" if count > 1 else ""}</span></a></li>'
-        for author, count in ranked
+def _mini_cover(item: dict) -> str:
+    """Small decorative jacket used by the category and collection tiles."""
+    title = str(item.get("title") or item.get("display_name") or "Livre")
+    author = str(item.get("author") or "").strip()
+    return (
+        f'<span class="mini-cover" style="--cover-h:{cover_hue(title)}">'
+        f'{fallback_cover_inner(title, author)}{real_cover_img(item)}</span>'
     )
-    return ('<section class="authors-row" aria-labelledby="authors-title">'
-            '<div class="carousel-head"><h2 id="authors-title">Auteurs</h2></div>'
-            f'<ul class="authors-track">{chips}</ul></section>')
+
+
+def _home_card(item: dict, principal: dict | None) -> str:
+    """AudiobookCard of the home rails: cover, title, author, duration, actions.
+
+    States come from the real item: progress turns the card into "Reprendre",
+    the favourite toggle reflects the stored heart, and a missing cover keeps
+    the AURA typographic jacket. Anonymous visitors get a details link only.
+    """
+    title = str(item.get("title") or item.get("display_name") or "Livre")
+    author = str(item.get("author") or "").strip()
+    oid = str(item.get("id") or "")
+    href = book_href(item)
+    duration = float(item.get("duration_seconds") or 0)
+    progress = float(item.get("progress_seconds") or 0)
+    percent = min(100, round(progress / duration * 100)) if duration and progress else 0
+    categories = public_facets.item_facets(item)["categories"]
+    category = (
+        public_facets.facet_label("category", categories[0]) if categories else ""
+    )
+    meta = " · ".join(part for part in (
+        _duration_text(duration) if duration else "",
+        category,
+    ) if part)
+    badges = (
+        f'<span class="card-duration">{ESC(_duration_text(duration))}</span>'
+        if duration else ""
+    )
+    if percent:
+        badges += f'<span class="card-percent">{percent} %</span>'
+    progress_html = ""
+    if percent:
+        progress_html = (
+            f'<div class="card-progress" role="progressbar" aria-label="Progression : {ESC(title)}" '
+            f'aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percent}">'
+            f'<i style="width:{percent}%"></i></div>'
+        )
+    if principal and oid:
+        listen = (
+            f'<a class="card-listen" href="/?lecture={ESC(oid)}">'
+            f'{"Reprendre" if percent else "Écouter"}</a>'
+        )
+        actions = listen + _heart_button(item)
+    else:
+        actions = f'<a class="card-listen" href="{ESC(href)}">Découvrir</a>'
+    return "".join([
+        f'<li class="audiobook-card" data-book-id="{ESC(oid)}">',
+        f'<a class="card-cover" href="{ESC(href)}" tabindex="-1" aria-hidden="true" '
+        f'style="--cover-h:{cover_hue(title)}">',
+        fallback_cover_inner(title, author), real_cover_img(item),
+        '<span class="card-play">' + _player_icon("play") + '</span>',
+        badges,
+        '</a>',
+        '<div class="card-body">',
+        f'<a class="card-title" href="{ESC(href)}">{ESC(title)}</a>',
+        f'<p class="card-author">{ESC(author)}</p>' if author else '',
+        f'<p class="card-meta">{ESC(meta)}</p>' if meta else '',
+        progress_html,
+        f'<div class="card-actions">{actions}</div>',
+        '</div></li>',
+    ])
+
+
+def _category_tiles(items: list[dict], limit: int = 6) -> str:
+    """Compact category grid: three mini jackets, the label and the count."""
+    grouped: dict[str, list[dict]] = {}
+    for item in items:
+        for category in public_facets.item_facets(item)["categories"]:
+            grouped.setdefault(category, []).append(item)
+    if not grouped:
+        return ""
+    ranked = sorted(grouped.items(), key=lambda pair: (-len(pair[1]), pair[0]))[:limit]
+    tiles = []
+    for slug, shelf_items in ranked:
+        label = public_facets.facet_label("category", slug)
+        count = len(shelf_items)
+        covers = "".join(_mini_cover(i) for i in shelf_items[:3])
+        tiles.append(
+            f'<li><a class="category-tile" href="/bibliotheque?{urlencode({"categorie": slug})}">'
+            f'<span class="tile-covers" aria-hidden="true">{covers}</span>'
+            f'<span class="tile-copy"><span class="tile-name">{ESC(label)}</span>'
+            f'<span class="tile-count">{count} titre{"s" if count > 1 else ""}</span>'
+            '</span></a></li>'
+        )
+    return (
+        '<section class="home-categories" id="categories" aria-labelledby="categories-title">'
+        '<div class="section-head"><h2 id="categories-title">Explorer par catégorie</h2>'
+        '<a class="section-link" href="/bibliotheque">Tout le catalogue</a></div>'
+        '<ul class="category-grid">' + "".join(tiles) + '</ul></section>'
+    )
+
+
+def _home_collections(items: list[dict], limit: int = 6) -> str:
+    """Editorial collections (Brian Tracy, Napoleon Hill…) as compact tiles.
+
+    They used to be full permanent rows on the home; a tile keeps the editorial
+    identity without repeating the same books in several carousels.
+    """
+    series = public_series.group_series(items, limit=limit)
+    if not series:
+        return ""
+    tiles = []
+    for shelf in series:
+        label = str(shelf.get("label") or "Collection")
+        count = len(shelf["items"])
+        covers = "".join(_mini_cover(i) for i in shelf["items"][:3])
+        tiles.append(
+            f'<li><a class="collection-tile" href="/bibliotheque?{urlencode({"q": label})}">'
+            f'<span class="tile-covers" aria-hidden="true">{covers}</span>'
+            f'<span class="tile-copy"><span class="tile-name">{ESC(label)}</span>'
+            f'<span class="tile-count">{count} titre{"s" if count > 1 else ""}</span>'
+            '</span></a></li>'
+        )
+    return (
+        '<section class="home-collections" aria-labelledby="collections-title">'
+        '<div class="section-head"><h2 id="collections-title">Collections éditoriales</h2>'
+        '<a class="section-link" href="/bibliotheque">Parcourir</a></div>'
+        '<ul class="collection-grid">' + "".join(tiles) + '</ul></section>'
+    )
+
+
+def _home_rail(shelf: dict, principal: dict | None) -> str:
+    return carousel_shelf(
+        shelf, all_href=shelf.get("all_href") or "/bibliotheque",
+        all_label=shelf.get("all_label") or "Tout voir",
+        card_renderer=lambda item: _home_card(item, principal),
+    )
+
+
+def _home_rail_rows(
+    items: list[dict], *, principal: dict | None, top_ids: list | None = None,
+    recommend_fn=None, exclude_ids=None,
+) -> list[tuple[str, dict]]:
+    """Discovery rails in priority order, 8 cards max each.
+
+    Responsibilities are explicit: short listens first, then a real-signal
+    "Pour vous" (never faked for a new listener), then the newest additions.
+    A book appears once across the rows and a row with fewer than 4 is hidden.
+    """
+    seen: set = {str(oid) for oid in (exclude_ids or []) if oid}
+    rows: list[tuple[str, dict]] = []
+    by_id = {str(item.get("id")): item for item in items}
+
+    def rail(slot: str, label: str, slug: str, candidates, all_href: str,
+             all_label: str = "Tout voir") -> None:
+        picked = _pick_unique(seen, candidates, 8)
+        if len(picked) < 4:
+            return
+        seen.update(str(item.get("id")) for item in picked)
+        rows.append((slot, {
+            "slug": slug, "label": label, "items": picked,
+            "all_href": all_href, "all_label": all_label,
+        }))
+
+    short = sorted(
+        (item for item in items if 0 < float(item.get("duration_seconds") or 0) <= 30 * 60),
+        key=lambda item: float(item.get("duration_seconds") or 0),
+    )[:8]
+    top = [by_id[oid] for oid in (top_ids or []) if oid in by_id]
+    newest = sorted(items, key=lambda item: int(item.get("created_at") or 0), reverse=True)
+    if short:
+        rail("rapide", "Écoutes rapides", "rapide", short + top + newest,
+             "/bibliotheque?" + urlencode({"duree_max": "30"}))
+    else:
+        rail("selection", "Sélection du moment", "selection", top + newest, "/bibliotheque")
+    if principal:
+        has_signals = any(
+            item.get("favorite") or float(item.get("progress_seconds") or 0) > 0
+            for item in items
+        )
+        if has_signals:
+            rail("pour-vous", "Pour vous", "pour-vous",
+                 (recommend_fn or recommend)(items), "/bibliotheque")
+    rail("nouveautes", "Nouveautés", "nouveautes", newest,
+         "/bibliotheque?" + urlencode({"tri": "recent"}))
+    return rows
 
 
 def home_shelves(
     items: list[dict], *, principal: dict | None, top_ids: list | None = None,
-    recommend_fn=None,
+    recommend_fn=None, exclude_ids=None,
 ) -> str:
-    """Personal and editorial rows of the home page (#527 H2-H4), 12 max each.
-
-    A book appears once across the rows; a row with fewer than 4 books is hidden.
-    """
-    seen: set = set()
-    parts = []
-    if principal:
-        first = _take_unique(seen, (recommend_fn or recommend)(items))
-        first_label = "Pour vous"
-    else:
-        by_id = {str(item.get("id")): item for item in items}
-        first = _take_unique(seen, (by_id[oid] for oid in (top_ids or []) if oid in by_id))
-        first_label = "Les plus écoutés"
-    if len(first) >= 4:
-        parts.append(carousel_shelf(
-            {"slug": "pour-vous", "label": first_label, "items": first},
-            all_href="/bibliotheque",
-        ))
-    newest = _take_unique(seen, sorted(
-        items, key=lambda item: int(item.get("created_at") or 0), reverse=True,
-    ))
-    if len(newest) >= 4:
-        parts.append(carousel_shelf(
-            {"slug": "nouveautes", "label": "Nouveautés", "items": newest},
-            all_href="/bibliotheque?" + urlencode({"tri": "recent"}),
-        ))
-    counts: dict[str, int] = {}
-    for item in items:
-        for category in public_facets.item_facets(item)["categories"]:
-            counts[category] = counts.get(category, 0) + 1
-    for shelf in public_series.group_categories(items, limit=3):
-        shelf_items = _take_unique(seen, shelf["items"])
-        if len(shelf_items) < 4:
-            continue
-        count = counts.get(shelf["slug"], len(shelf_items))
-        parts.append(carousel_shelf(
-            {**shelf, "items": shelf_items},
-            all_href="/bibliotheque?" + urlencode({"categorie": shelf["slug"]}),
-            all_label=f"{count} titres · Tout voir",
-        ))
-    parts.append(_authors_row(items))
-    short = sorted(
-        (item for item in items if 0 < float(item.get("duration_seconds") or 0) <= 30 * 60),
-        key=lambda item: float(item.get("duration_seconds") or 0),
+    """All discovery rails in their default order (used by the home page)."""
+    return "".join(
+        _home_rail(shelf, principal)
+        for _slot, shelf in _home_rail_rows(
+            items, principal=principal, top_ids=top_ids,
+            recommend_fn=recommend_fn, exclude_ids=exclude_ids,
+        )
     )
-    short = _take_unique(seen, short)
-    if len(short) >= 4:
-        parts.append(carousel_shelf(
-            {"slug": "rapide", "label": "Écoutes rapides", "items": short},
-            all_href="/bibliotheque?" + urlencode({"duree_max": "30"}),
-        ))
-    return "".join(parts)
 
 
 def site_header(active: str = "", principal: dict | None = None,
@@ -447,7 +588,7 @@ def mobile_nav(active: str = "Accueil", principal: dict | None = None) -> str:
 
 def search_section(
     query: str = "", hidden_fields: str = "", result_count: int | None = None,
-    base_path: str = "/",
+    base_path: str = "/", suggestions: bool = True,
 ) -> str:
     """Search block shared by the anonymous landing page and the catalogue.
 
@@ -477,6 +618,14 @@ def search_section(
             f'<strong>« {ESC(query)} »</strong>{count} '
             f'<a class="search-current-clear" href="{ESC(base_path)}">Effacer</a></p>'
         )
+    suggest = ""
+    if suggestions:
+        suggest = (
+            '<div class="search-suggest"><span>En ce moment :</span>'
+            f'<a href="{ESC(base_path)}?categorie=litterature&amp;duree_max=240">Romans courts</a>'
+            f'<a href="{ESC(base_path)}?duree_max=60">Moins d’une heure</a>'
+            f'<a href="{ESC(base_path)}?tri=recent">Nouveautés</a></div>'
+        )
     return "".join([
         '<section class="search-section" id="recherche" aria-label="Recherche principale">',
         heading,
@@ -499,10 +648,7 @@ def search_section(
         'role="status" aria-live="polite"></p>',
         '<div class="search-suggestions-body" id="search-suggestions-body"></div>',
         '</div>',
-        '<div class="search-suggest"><span>En ce moment :</span>',
-        f'<a href="{ESC(base_path)}?categorie=litterature&amp;duree_max=240">Romans courts</a>',
-        f'<a href="{ESC(base_path)}?duree_max=60">Moins d’une heure</a>',
-        '<a href="/?tri=recent">Nouveautés</a></div>',
+        suggest,
         current,
         '</section>',
     ])
@@ -1163,7 +1309,7 @@ def _playlists_html(groups: list, csrf: str) -> str:
             parts.append('<ol class="playlist-items">')
             for index, item in enumerate(items):
                 oid = ESC(str(item.get("object_id") or ""))
-                slug = ESC(str(item.get("slug") or ""))
+                slug = ESC(str(item.get("slug") or item.get("object_id") or ""))
                 title = str(item.get("title") or "Livre audio")
                 parts.append(
                     f'<li><a href="/livre/{slug}">{ESC(title)}</a>'
@@ -2187,6 +2333,8 @@ def _home_resume_card(resume: dict, item: dict, track_index: int, others: int) -
         )
     if remaining:
         meta.append(f"encore {_duration_text(remaining)}")
+    if percent:
+        meta.append(f"{percent} % écouté")
     meta.append(f"arrêté à {_clock_text(position)}")
     device = str(resume.get("device") or "")
     if device:
@@ -2207,26 +2355,36 @@ def _home_resume_card(resume: dict, item: dict, track_index: int, others: int) -
         f'<div class="resume-progress" role="progressbar" aria-label="Progression" '
         f'aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percent}"><i style="width:{percent}%"></i></div>',
         '</div><div class="resume-actions">',
-        f'<button type="button" class="primary-button" id="resume-continue" data-track-index="{track_index}">Continuer</button>',
+        f'<button type="button" class="primary-button" id="resume-continue" data-track-index="{track_index}">Reprendre</button>',
         others_link,
         '</div></section>',
     ])
 
 
-def _home_welcome(first_id: str, principal: dict | None = None, with_email: bool = False) -> str:
+def _home_welcome(
+    first_item: dict | None, principal: dict | None = None, with_email: bool = False,
+    featured: dict | None = None,
+) -> str:
     """[H1] Compact hook for a visitor or a listener with nothing in progress."""
+    featured = featured or first_item
     if principal is None:
-        action = ('<a class="google-button" href="/api/public/auth/google">'
-                  + _GOOGLE + '<span>Continuer avec Google</span></a>')
+        primary = (
+            f'<a class="primary-button" href="{ESC(book_href(featured))}">Découvrir le livre</a>'
+            if featured else ''
+        )
+        action = (
+            primary
+            + '<a class="hero-signin" href="/api/public/auth/google">Continuer avec Google</a>'
+        )
     else:
-        start = f"/livre/{ESC(first_id)}" if first_id else "/bibliotheque"
+        start = ESC(book_href(first_item)) if first_item else "/bibliotheque"
         action = f'<a class="primary-button" href="{start}">Commencer à écouter</a>'
     return "".join([
         '<div class="home-welcome">',
         '<p class="eyebrow">La bibliothèque audio</p>',
         '<h1>Des histoires<br>qui vous <em>suivent</em>.</h1>',
-        '<p class="lede">Un extrait pour découvrir, un compte pour tout écouter '
-        'et reprendre exactement là où vous vous êtes arrêté.</p>',
+        '<p class="lede">Des livres audio à écouter en entier, des extraits gratuits '
+        'pour découvrir, et une reprise exacte là où vous vous êtes arrêté.</p>',
         f'<div class="hero-actions">{action}',
         '<a class="secondary-link" href="/bibliotheque">Parcourir la bibliothèque</a></div>',
         email_form() if (with_email and principal is None) else '',
@@ -2234,7 +2392,7 @@ def _home_welcome(first_id: str, principal: dict | None = None, with_email: bool
     ])
 
 
-def _home_book_of_month(item: dict | None, track_index: int) -> str:
+def _home_book_of_month(item: dict | None) -> str:
     if not item:
         return ""
     title = str(item.get("title") or item.get("display_name") or "Livre")
@@ -2244,11 +2402,12 @@ def _home_book_of_month(item: dict | None, track_index: int) -> str:
     return "".join([
         '<aside class="home-book-month" aria-labelledby="book-month-title">',
         '<p class="eyebrow">Livre du mois</p>',
-        f'<a class="bom-cover" href="/livre/{ESC(item.get("id") or "")}" '
+        f'<a class="bom-cover" href="{ESC(book_href(item))}" '
         f'style="--cover-h:{cover_hue(title)}" tabindex="-1" aria-hidden="true">'
         f'{fallback_cover_inner(title, author)}{real_cover_img(item)}</a>',
-        f'<h2 id="book-month-title"><a href="/livre/{ESC(item.get("id") or "")}">{ESC(title)}</a></h2>',
-        f'<p class="fine">{ESC(meta)}</p>' if meta else '',
+        f'<h2 id="book-month-title"><a href="{ESC(book_href(item))}">{ESC(title)}</a></h2>',
+        f'<p class="bom-meta">{ESC(meta)}</p>' if meta else '',
+        f'<a class="bom-cta" href="{ESC(book_href(item))}">Découvrir le livre</a>',
         '</aside>',
     ])
 
@@ -2266,7 +2425,7 @@ def home_page(
     with_email: bool = False,
     base_url: str = "",
 ) -> str:
-    """Home page (#527): resume first, 8 sections max, no grid or pagination."""
+    """Editorial home: hero (resume or welcome), search, short rails, then the catalogue."""
     items = [item for col in collections for item in col.get("items", [])]
     by_id = {str(item.get("id")): item for item in items}
     resume_item = by_id.get(str((resume or {}).get("object_id") or ""))
@@ -2289,7 +2448,7 @@ def home_page(
         _home_resume_card(resume or {}, resume_item, track_index[str(resume_item.get("id"))],
                           max(0, int((resume or {}).get("others_count") or 0)))
         if resume_item else
-        _home_welcome(str(items[0].get("id")) if items else "", principal, with_email)
+        _home_welcome(items[0] if items else None, principal, with_email, featured=book_of_month)
     )
     sources = ""
     if track_items:
@@ -2305,14 +2464,34 @@ def home_page(
         for category in public_facets.item_facets(item)["categories"]:
             categories[category] = categories.get(category, 0) + 1
     top_categories = sorted(categories.items(), key=lambda pair: (-pair[1], pair[0]))[:5]
+    exclude_ids = [
+        str(item.get("id")) for item in (resume_item, book_of_month) if item
+    ]
+    rails = dict(_home_rail_rows(
+        items, principal=principal, top_ids=top_ids,
+        recommend_fn=recommend_fn, exclude_ids=exclude_ids,
+    ))
+    quick = (
+        _home_rail(rails["rapide"], principal) if "rapide" in rails
+        else _home_rail(rails["selection"], principal) if "selection" in rails
+        else ""
+    )
+    for_you = _home_rail(rails["pour-vous"], principal) if "pour-vous" in rails else ""
+    newest = _home_rail(rails["nouveautes"], principal) if "nouveautes" in rails else ""
+    search = search_section(base_path="/bibliotheque", suggestions=False)
+    categories_html = _category_tiles(items)
+    collections_html = _home_collections(items)
     explore = "".join([
         '<section class="explore-all" id="tous" aria-labelledby="explore-title">',
-        '<h2 id="explore-title">Explorer toute la bibliothèque</h2>',
+        '<p class="eyebrow">Le catalogue</p>',
+        '<h2 id="explore-title">Toute la bibliothèque, à portée d’écoute</h2>',
         f'<p>{len(items)} titre{"s" if len(items) != 1 else ""}'
         + (f' · {", ".join(ESC(public_facets.facet_label("category", slug)) for slug, _ in top_categories)}' if top_categories else '')
         + '</p>',
+        '<div class="explore-actions">',
         '<a class="primary-button" href="/bibliotheque">Ouvrir la bibliothèque</a>',
-        '</section>',
+        '<a class="secondary-link" href="/bibliotheque?' + urlencode({"tri": "recent"}) + '">Voir les nouveautés</a>',
+        '</div></section>',
     ])
     description = (
         "Votre bibliothèque audio : reprenez votre écoute, découvrez les nouveautés "
@@ -2331,17 +2510,30 @@ def home_page(
         meta.append(("property", "og:url", base_url + "/"))
         meta += _share_card_meta(base_url)
         canonical = f'<link rel="canonical" href="{ESC(base_url)}/">'
+    if principal:
+        canonical += f'<meta name="csrf-token" content="{ESC(principal.get("csrf") or "")}">'
+    hero_side = (
+        "" if resume_item
+        else _home_book_of_month(book_of_month)
+    )
+    hero_class = "home-hero" + (" is-resume" if resume_item else ("" if hero_side else " is-solo"))
     return "".join([
         page_head("AURA — Accueil", description, meta),
         canonical,
         '</head><body>', _SKIP_LINK,
         site_header("Accueil", principal),
         '<main class="library home" id="main">',
-        '<section class="home-hero" aria-label="En un coup d’œil">',
+        f'<section class="{hero_class}" aria-label="En un coup d’œil">',
         head_main,
-        _home_book_of_month(book_of_month, track_index.get(str(book_of_month.get("id")), 0) if book_of_month else 0),
+        hero_side,
         '</section>',
-        home_shelves(items, principal=principal, top_ids=top_ids, recommend_fn=recommend_fn),
+        '<div class="home-search-wrap">', search,
+        '<a class="filters-link" href="/bibliotheque?filtres=1#filters-fold">Filtres avancés</a></div>',
+        quick,
+        categories_html,
+        for_you,
+        collections_html,
+        newest,
         explore,
         sources,
         ('<script type="application/json" id="chapters-data">' + chapters_json + '</script>'
@@ -2381,6 +2573,7 @@ def catalog_page(
     active_facets: dict | None = None,
     filter_error: str = "",
     base_path: str = "/",
+    filters_open: bool = False,
 ) -> str:
     authors = authors or []
     facet_options = facet_options or {}
@@ -2540,7 +2733,7 @@ def catalog_page(
             'Effacer tous les filtres</a></p>'
         )
     badge = f' <span class="filters-badge">{filter_count}</span>' if filter_count else ""
-    open_attr = " open" if filters_active else ""
+    open_attr = " open" if (filters_active or filters_open) else ""
     parts.append(
         f'<details class="filters-fold" id="filters-fold" data-mobile-sheet{open_attr}>'
         f'<summary>Filtrer et trier{badge}</summary>'
