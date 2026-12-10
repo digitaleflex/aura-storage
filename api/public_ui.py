@@ -114,6 +114,7 @@ _NAV_ICONS = {
     "corbeille": '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.9 12.5h9.2L17.5 7"/>',
     "sortie": '<path d="M14 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H14"/>'
               '<path d="M10.5 12h9M16.5 8.5 20 12l-3.5 3.5"/>',
+    "carte": '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18"/>',
 }
 
 
@@ -1306,6 +1307,10 @@ def _preferences_form(principal: dict, csrf: str) -> str:
     languages = set(prefs.get("languages") or [])
     categories = set(prefs.get("categories") or [])
     duration = str(prefs.get("duration") or "")
+    country = str(prefs.get("country") or "")
+    book_styles = set(prefs.get("book_styles") or [])
+    occupation = str(prefs.get("occupation") or "")
+    gender = str(prefs.get("gender") or "")
 
     def choice(name: str, value: str, label: str, checked: bool, kind: str = "checkbox") -> str:
         return (
@@ -1314,22 +1319,42 @@ def _preferences_form(principal: dict, csrf: str) -> str:
             f'<span>{ESC(label)}</span></label>'
         )
 
+    def select(name: str, label: str, options: dict, current: str, empty: str) -> str:
+        rows = f'<option value="">{ESC(empty)}</option>' + "".join(
+            f'<option value="{ESC(slug)}"{" selected" if slug == current else ""}>{ESC(text)}</option>'
+            for slug, text in sorted(options.items(), key=lambda pair: pair[1].lower())
+        )
+        return (f'<div class="profile-field"><label for="{name}">{ESC(label)}</label>'
+                f'<select id="{name}" name="{name}">{rows}</select></div>')
+
     language_html = "".join(
         choice("pref_languages", slug, label, slug in languages)
         for slug, label in sorted(public_facets.LANGUAGE_LABELS.items(), key=lambda pair: pair[1].lower())
     )
     category_html = "".join(
-        choice("pref_categories", slug, label, slug in categories)
-        for slug, label in sorted(public_classification.CATEGORY_LABELS.items(), key=lambda pair: pair[1].lower())
+        '<div class="preference-subgroup">'
+        f'<p class="preference-sublabel">{ESC(group_label)}</p>'
+        '<div class="preference-chips">'
+        + "".join(choice("pref_categories", slug, label, slug in categories) for slug, label in rows)
+        + '</div></div>'
+        for group_label, rows in public_classification.grouped_categories()
+    )
+    style_html = "".join(
+        choice("pref_book_styles", slug, label, slug in book_styles)
+        for slug, label in sorted(listener_preferences.BOOK_STYLE_LABELS.items(), key=lambda pair: pair[1].lower())
     )
     duration_html = choice("pref_duration", "", "Peu importe", not duration, "radio") + "".join(
         choice("pref_duration", slug, label, slug == duration, "radio")
         for slug, label in listener_preferences.DURATION_BANDS.items()
     )
+    gender_html = choice("pref_gender", "", "Non renseigné", not gender, "radio") + "".join(
+        choice("pref_gender", slug, label, slug == gender, "radio")
+        for slug, label in listener_preferences.GENDER_LABELS.items()
+    )
     return "".join([
         '<h3 class="listen-subtitle preference-title" id="preferences-title">Vos goûts et habitudes</h3>',
         '<p class="preference-lede">Ces préférences orientent les suggestions de la page d’accueil. '
-        'Vous pouvez les modifier ou les effacer à tout moment.</p>',
+        'Vous pouvez les modifier ou les effacer à tout moment. Tout est facultatif.</p>',
         '<form class="profile-form preference-form" method="post" action="/profil" '
         'aria-labelledby="preferences-title">',
         f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
@@ -1337,9 +1362,20 @@ def _preferences_form(principal: dict, csrf: str) -> str:
         '<fieldset class="preference-group"><legend>Langues d’écoute</legend>',
         f'<div class="preference-chips">{language_html}</div></fieldset>',
         '<fieldset class="preference-group"><legend>Catégories</legend>',
-        f'<div class="preference-chips">{category_html}</div></fieldset>',
+        f'{category_html}</fieldset>',
+        '<fieldset class="preference-group"><legend>Styles de livres</legend>',
+        '<p class="preference-hint">Thèmes du catalogue : ils affinent directement les suggestions.</p>',
+        f'<div class="preference-chips">{style_html}</div></fieldset>',
         '<fieldset class="preference-group"><legend>Durée préférée</legend>',
         f'<div class="preference-chips">{duration_html}</div></fieldset>',
+        '<fieldset class="preference-group"><legend>Pour mieux vous connaître</legend>',
+        select("pref_country", "Pays", listener_preferences.COUNTRY_LABELS, country, "Non renseigné"),
+        select("pref_occupation", "Profession", listener_preferences.OCCUPATION_LABELS, occupation, "Non renseigné"),
+        '<div class="preference-chips preference-gender">', gender_html, '</div>',
+        '<p class="preference-hint">Pays, profession et sexe restent sur votre compte et ne sont jamais '
+        'partagés. Les langues, catégories, styles et durée sont les seuls champs utilisés par les '
+        'suggestions.</p>',
+        '</fieldset>',
         '<div class="profile-actions"><button class="primary-button" type="submit">'
         'Enregistrer mes préférences</button></div>',
         '</form>',
@@ -1403,6 +1439,7 @@ def _profile_sidebar(dashboard: dict, has_resume: bool, csrf: str = "") -> str:
         '</li>',
         group("Compte"),
         entry(section("compte", "Mon compte", "profil")),
+        entry(section("abonnement", "Mon abonnement", "carte")),
         entry(section("supprimer", "Supprimer mon compte", "corbeille", " profile-sidebar-link-danger")),
         '</ul>',
         _logout_form(csrf, " profile-logout-sidebar"),
@@ -1453,11 +1490,47 @@ def _profile_bottombar(dashboard: dict, has_resume: bool, csrf: str = "") -> str
         '<a href="/bibliotheque">La bibliothèque</a></div>',
         '<p class="profile-more-title">Mon compte</p>',
         '<div class="profile-more-links">'
+        '<a href="#abonnement">Mon abonnement</a>'
         '<a class="profile-more-danger" href="#supprimer">Supprimer mon compte</a></div>',
         _logout_form(csrf, " profile-logout-sheet"),
         '</div></details></nav>',
     ])
     return "".join(parts)
+
+
+def _subscription_html(principal: dict) -> str:
+    """Informative subscription card: plan, benefits and how it is managed.
+
+    There is no billing inside the portal (see DECISION-PREMIUM-BILLING.md):
+    this section never shows a price or a payment form.
+    """
+    plan = str(principal.get("plan") or "free").strip().lower()
+    premium = plan == "premium"
+    badge = "Formule premium" if premium else "Formule gratuite"
+    included = [
+        "Écoute en streaming du catalogue public",
+        "Favoris, marque-pages, listes et reprise d’écoute",
+        "Statistiques et objectif d’écoute",
+    ]
+    if premium:
+        included.append("Téléchargement hors ligne des livres publiés")
+    features = "".join(f'<li>{ESC(text)}</li>' for text in included)
+    extra = (
+        '' if premium else
+        '<p class="fine">Les formules payantes ne sont pas encore ouvertes : '
+        'la souscription en ligne sera activée prochainement.</p>'
+    )
+    return "".join([
+        '<section class="profile-card" id="abonnement" aria-labelledby="subscription-title">',
+        '<h2 id="subscription-title">Mon abonnement</h2>',
+        f'<p class="plan-badge{" is-premium" if premium else ""}">{ESC(badge)}</p>',
+        '<h3 class="listen-subtitle">Ce que comprend votre formule</h3>',
+        f'<ul class="plan-features">{features}</ul>',
+        extra,
+        '<p class="fine">Le paiement et la résiliation sont gérés par l’équipe AURA et le prestataire '
+        'de paiement. <a class="inline-link" href="/conditions">Voir les conditions</a>.</p>',
+        '</section>',
+    ])
 
 
 def profile_page(
@@ -1585,6 +1658,7 @@ def profile_page(
         '<h2 id="library-title">Ma bibliothèque</h2>',
         _library_tabs(dashboard or {}, csrf),
         '</section>',
+        _subscription_html(principal),
         '<section class="profile-card danger-card sensitive-zone" id="supprimer" aria-labelledby="profile-delete-title">',
         '<p class="section-tag danger-tag">Zone sensible · Paramètres du compte</p>',
         '<h2 id="profile-delete-title">Supprimer mon compte</h2>',

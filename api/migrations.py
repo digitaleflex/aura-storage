@@ -37,7 +37,7 @@ LEGACY_APPLICATION_ID = "00000000-0000-0000-0000-000000000001"
 LEGACY_SPACE_ID = "00000000-0000-0000-0000-000000000002"
 LEGACY_BUCKET_ID = "00000000-0000-0000-0000-000000000003"
 
-SCHEMA_VERSION = "0032_listener_preferences"
+SCHEMA_VERSION = "0033_profile_tastes"
 
 # (table, column, declaration) added only if absent. A constant DEFAULT is
 # allowed by both engines on ADD COLUMN, so existing rows are filled with the
@@ -75,6 +75,13 @@ ADDED_COLUMNS = {
         ("pref_languages", "TEXT DEFAULT ''"),
         ("pref_categories", "TEXT DEFAULT ''"),
         ("pref_duration", "TEXT DEFAULT ''"),
+        # Optional profile tastes (#549 follow-up): country, catalogue themes,
+        # occupation sector and gender. All validated vocabularies, all
+        # erasable by the listener.
+        ("pref_country", "TEXT DEFAULT ''"),
+        ("pref_book_styles", "TEXT DEFAULT ''"),
+        ("pref_occupation", "TEXT DEFAULT ''"),
+        ("pref_gender", "TEXT DEFAULT ''"),
     ],
     "objects": [
         ("actor_kind", "TEXT"),

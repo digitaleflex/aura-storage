@@ -39,8 +39,34 @@ def test_values_are_bounded():
 def test_round_trip_from_stored_row():
     prefs = listener_preferences.from_row({
         "pref_languages": "fr,en", "pref_categories": "finance", "pref_duration": "long",
+        "pref_country": "fr", "pref_book_styles": "histoire,argent",
+        "pref_occupation": "education", "pref_gender": "ne-pas-repondre",
     })
-    assert prefs == {"languages": ["fr", "en"], "categories": ["finance"], "duration": "long"}
+    assert prefs == {
+        "languages": ["fr", "en"], "categories": ["finance"], "duration": "long",
+        "country": "fr", "book_styles": ["histoire", "argent"],
+        "occupation": "education", "gender": "ne-pas-repondre",
+    }
+
+
+def test_taste_fields_are_validated_against_closed_vocabularies():
+    tastes = listener_preferences.serialize_tastes(
+        "FR", ["histoire", "inconnu", "<script>"], "education", "femme",
+    )
+    assert tastes == {
+        "pref_country": "fr", "pref_book_styles": "histoire",
+        "pref_occupation": "education", "pref_gender": "femme",
+    }
+
+    empty = listener_preferences.serialize_tastes("zz", [], "x", "robot")
+    assert empty == {"pref_country": "", "pref_book_styles": "", "pref_occupation": "", "pref_gender": ""}
+
+
+def test_book_styles_feed_the_same_scoring_bucket_as_categories():
+    shaped = listener_preferences.for_scoring(
+        {"categories": ["finance"], "book_styles": ["histoire", "finance"]},
+    )
+    assert shaped["preferred_category_slugs"] == ["finance", "histoire"]
 
 
 def test_scoring_shape_maps_duration_band():

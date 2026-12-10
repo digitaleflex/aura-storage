@@ -179,18 +179,21 @@ class Repository:
     def get_user_preferences(self, uid: str) -> dict:
         """Raw stored preference columns; parsing lives in the use-case."""
         row = self.conn.execute(
-            "SELECT pref_languages, pref_categories, pref_duration FROM users WHERE id = ?",
+            "SELECT pref_languages, pref_categories, pref_duration, pref_country, "
+            "pref_book_styles, pref_occupation, pref_gender FROM users WHERE id = ?",
             (uid,),
         ).fetchone()
         return dict(row) if row else {}
 
     def update_user_preferences(
         self, uid: str, languages: str, categories: str, duration: str,
+        country: str = "", book_styles: str = "", occupation: str = "", gender: str = "",
     ) -> None:
         self.conn.execute(
-            "UPDATE users SET pref_languages = ?, pref_categories = ?, pref_duration = ? "
+            "UPDATE users SET pref_languages = ?, pref_categories = ?, pref_duration = ?, "
+            "pref_country = ?, pref_book_styles = ?, pref_occupation = ?, pref_gender = ? "
             "WHERE id = ?",
-            (languages, categories, duration, uid),
+            (languages, categories, duration, country, book_styles, occupation, gender, uid),
         )
         self.conn.commit()
 

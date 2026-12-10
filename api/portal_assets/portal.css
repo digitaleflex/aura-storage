@@ -802,6 +802,19 @@ body.full-player .mobile-nav{display:none}
   border:1px solid var(--line);font-size:13.5px;color:var(--brume)}
 .preference-chip input:checked + span{background:var(--aurore);border-color:var(--aurore);color:var(--nuit);font-weight:700}
 .preference-chip input:focus-visible + span{outline:2px solid var(--craie);outline-offset:2px}
+.preference-subgroup + .preference-subgroup{margin-top:14px}
+.preference-sublabel{margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--brume)}
+.preference-hint{margin:6px 0 10px;font-size:13px;color:var(--brume)}
+.preference-gender{margin-top:10px}
+.profile-field select{min-height:48px;padding:0 16px;border:1.5px solid transparent;border-radius:12px;
+  background:var(--graphite);color:var(--craie);appearance:none;
+  background-image:linear-gradient(45deg,transparent 50%,var(--brume) 50%),linear-gradient(135deg,var(--brume) 50%,transparent 50%);
+  background-position:calc(100% - 20px) 21px,calc(100% - 14px) 21px;background-size:6px 6px;background-repeat:no-repeat}
+.profile-field select:focus{border-color:var(--aurore);outline:0}
+.plan-badge{display:inline-flex;align-items:center;min-height:32px;margin:4px 0 12px;padding:4px 12px;
+  border-radius:var(--r-pill);background:var(--graphite);color:var(--craie);font-size:13px;font-weight:700}
+.plan-badge.is-premium{background:rgba(249,115,22,.18);color:var(--aurore-pale)}
+.plan-features{margin:6px 0 12px;padding-left:20px;color:var(--brume);font-size:14.5px;line-height:1.7}
 @media (max-width:640px){.preference-chip span{min-height:44px}}
 .danger-card{border:1px solid var(--alerte-fond)}
 .sensitive-zone{border:1.5px solid var(--alerte-fond)}

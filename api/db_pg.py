@@ -265,18 +265,21 @@ class Repository:
     def get_user_preferences(self, uid: str) -> dict:
         """Raw stored preference columns; parsing lives in the use-case."""
         row = self._one(
-            "SELECT pref_languages, pref_categories, pref_duration FROM users WHERE id = %s",
+            "SELECT pref_languages, pref_categories, pref_duration, pref_country, "
+            "pref_book_styles, pref_occupation, pref_gender FROM users WHERE id = %s",
             (uid,),
         )
         return dict(row) if row else {}
 
     def update_user_preferences(
         self, uid: str, languages: str, categories: str, duration: str,
+        country: str = "", book_styles: str = "", occupation: str = "", gender: str = "",
     ) -> None:
         self._run(
-            "UPDATE users SET pref_languages = %s, pref_categories = %s, pref_duration = %s "
+            "UPDATE users SET pref_languages = %s, pref_categories = %s, pref_duration = %s, "
+            "pref_country = %s, pref_book_styles = %s, pref_occupation = %s, pref_gender = %s "
             "WHERE id = %s",
-            (languages, categories, duration, uid),
+            (languages, categories, duration, country, book_styles, occupation, gender, uid),
         )
 
     def delete_public_account(self, uid: str) -> None:

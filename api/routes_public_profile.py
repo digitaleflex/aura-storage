@@ -179,11 +179,20 @@ async def public_profile_update(request: Request, principal: dict = Depends(requ
             form.getlist("pref_languages"), form.getlist("pref_categories"),
             form.get("pref_duration"),
         )
-        repo.update_user_preferences(principal["id"], languages, categories, duration)
+        tastes = listener_preferences.serialize_tastes(
+            form.get("pref_country"), form.getlist("pref_book_styles"),
+            form.get("pref_occupation"), form.get("pref_gender"),
+        )
+        repo.update_user_preferences(
+            principal["id"], languages, categories, duration,
+            country=tastes["pref_country"], book_styles=tastes["pref_book_styles"],
+            occupation=tastes["pref_occupation"], gender=tastes["pref_gender"],
+        )
         principal = {**principal, "preferences": listener_preferences.from_row({
             "pref_languages": languages,
             "pref_categories": categories,
             "pref_duration": duration,
+            **tastes,
         })}
         message = "Préférences enregistrées."
         action = "preferences"

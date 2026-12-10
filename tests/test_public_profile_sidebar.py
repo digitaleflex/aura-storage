@@ -27,7 +27,7 @@ PRINCIPAL = {
     "csrf": "tok",
 }
 
-SECTIONS = ("reprendre", "compte", "stats", "bibliotheque", "supprimer")
+SECTIONS = ("reprendre", "compte", "stats", "bibliotheque", "abonnement", "supprimer")
 PANELS = ("en-cours", "termines", "favoris", "marque-pages", "listes")
 COUNTS = {
     "en-cours": ("En cours", 2),
@@ -91,7 +91,7 @@ def test_sidebar_order_matches_the_page_reading_order():
     sidebar = _sidebar(html)
 
     # Contenus d'abord (reprise, chiffres, bibliothèque), réglages du compte ensuite.
-    nav_order = ("reprendre", "stats", "bibliotheque", "compte", "supprimer")
+    nav_order = ("reprendre", "stats", "bibliotheque", "compte", "abonnement", "supprimer")
     nav_positions = [sidebar.index(f'href="#{section}"') for section in nav_order]
     assert nav_positions == sorted(nav_positions)
     section_positions = [html.index(f'id="{section}"') for section in SECTIONS]
@@ -322,3 +322,31 @@ def test_resume_cards_have_separate_style_scopes():
         0, 0,
     )
     assert 'class="resume-card home-resume"' in home
+
+
+def test_subscription_section_is_informative_only():
+    """Plan, avantages et renvoi aux conditions : aucun prix ni formulaire de paiement."""
+    html = _page()
+    section = html[html.index('id="abonnement"'):html.index('id="supprimer"')]
+
+    assert "Mon abonnement" in section
+    assert "Formule gratuite" in section
+    assert "Téléchargement hors ligne" not in section
+    assert '<form' not in section
+    assert 'href="/conditions"' in section
+
+    premium = public_ui.profile_page({**PRINCIPAL, "plan": "premium"}, dashboard=_dashboard())
+    premium_section = premium[premium.index('id="abonnement"'):premium.index('id="supprimer"')]
+    assert "Formule premium" in premium_section
+    assert "Téléchargement hors ligne" in premium_section
+
+
+def test_preferences_expose_the_taste_fields_and_grouped_categories():
+    html = _page()
+
+    for name in ("pref_country", "pref_occupation", "pref_gender", "pref_book_styles"):
+        assert f'name="{name}"' in html, name
+    assert 'id="pref_country"' in html and 'id="pref_occupation"' in html
+    assert 'value="ne-pas-repondre"' in html  # choix « je préfère ne pas répondre »
+    for group in ("Se développer", "Comprendre", "S’apaiser"):
+        assert group in html, group

@@ -21,6 +21,30 @@ CATEGORY_LABELS = {
     "meditation": "Méditation & audio guidé",
 }
 
+# Editorial grouping used when many category chips are shown at once (the
+# preferences form). Purely a display order: filters keep the flat list.
+CATEGORY_GROUPS = (
+    ("Se développer", ("developpement", "leadership", "finance")),
+    ("Comprendre", ("psychologie", "litterature", "cybersecurite")),
+    ("S’apaiser", ("spiritualite", "meditation")),
+)
+
+
+def grouped_categories() -> list[tuple[str, list[tuple[str, str]]]]:
+    """``[(group label, [(slug, label), ...]), ...]`` covering every category."""
+    seen: set[str] = set()
+    groups: list[tuple[str, list[tuple[str, str]]]] = []
+    for label, slugs in CATEGORY_GROUPS:
+        rows = [(slug, CATEGORY_LABELS[slug]) for slug in slugs if slug in CATEGORY_LABELS]
+        seen.update(slug for slug, _ in rows)
+        if rows:
+            groups.append((label, rows))
+    rest = sorted((slug, label) for slug, label in CATEGORY_LABELS.items() if slug not in seen)
+    if rest:
+        groups.append(("Autres", rest))
+    return groups
+
+
 CATEGORY_ICONS = {
     "developpement": "sprout",
     "finance": "chart",

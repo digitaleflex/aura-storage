@@ -594,17 +594,24 @@ def test_public_profile_preferences_are_validated_and_stored():
         "csrf_token": csrf, "section": "preferences",
         "pref_languages": ["fr", "xx"], "pref_categories": ["finance"],
         "pref_duration": "court",
+        "pref_country": "fr", "pref_book_styles": ["histoire", "inconnu"],
+        "pref_occupation": "education", "pref_gender": "ne-pas-repondre",
     })
     assert r.status_code == 200
     assert "Préférences enregistrées" in r.text
     assert 'name="pref_languages" value="fr" checked' in r.text
     assert 'value="xx"' not in r.text
     assert 'name="pref_duration" value="court" checked' in r.text
+    assert 'name="pref_book_styles" value="histoire" checked' in r.text
 
     stored = main.repo.get_user_preferences(me["id"])
     assert stored["pref_languages"] == "fr"
     assert stored["pref_categories"] == "finance"
     assert stored["pref_duration"] == "court"
+    assert stored["pref_country"] == "fr"
+    assert stored["pref_book_styles"] == "histoire"
+    assert stored["pref_occupation"] == "education"
+    assert stored["pref_gender"] == "ne-pas-repondre"
 
     # The session keeps working and the display-name form is untouched.
     r = c.post("/profil", data={"csrf_token": csrf, "display_name": "Alice"})
