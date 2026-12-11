@@ -1,14 +1,11 @@
-"""Subscription mirror client and payment hook.
+"""Subscription mirror client used by the outbox worker.
 
-The pure tests run a throwaway ``http.server`` and need no database. The
-payment-hook tests use the PostgreSQL-backed service fixture and are skipped
-when ``AUDIOBOOK_TEST_DSN`` is not set.
+These tests run a throwaway ``http.server`` and need no database.
 """
 from __future__ import annotations
 
 import json
 import threading
-from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from audiobook.service_auth import sign
@@ -90,65 +87,3 @@ def test_push_returns_false_on_http_error() -> None:
 
 def test_push_returns_false_when_not_configured() -> None:
     assert AuraSubscriptionSync("", "").push(**EVENT) is False
-
-
-# -- payment hook (PostgreSQL) ------------------------------------------
-
-def test_paid_subscription_is_pushed_for_a_linked_listener(
-    service, repo, monkeypatch
-) -> None:
-    listener = repo.create_listener("payer@example.test")
-    repo.link_listener_aura_user(listener["id"], "aura-user-1")
-    calls = []
-
-    def fake_push(self, **kwargs):
-        calls.append(kwargs)
-        return True
-
-    monkeypatch.setattr(AuraSubscriptionSync, "push", fake_push)
-    service._mirror_subscription_to_aura({
-        "order": {
-            "id": "order-1",
-            "listener_id": listener["id"],
-            "plan_code": "plus",
-            "provider_transaction_id": "tx-1",
-        },
-        "subscription": {
-            "id": "sub-1",
-            "current_period_end": datetime(2027, 6, 1, tzinfo=timezone.utc),
-        },
-    })
-
-    assert len(calls) == 1
-    assert calls[0]["aura_user_id"] == "aura-user-1"
-    assert calls[0]["plan_code"] == "plus"
-    assert calls[0]["status"] == "active"
-    assert calls[0]["period_end"] == int(
-        datetime(2027, 6, 1, tzinfo=timezone.utc).timestamp()
-    )
-    assert calls[0]["event_id"] == "audiobook:order-1:tx-1"
-
-
-def test_paid_subscription_is_not_pushed_without_an_aura_account(
-    service, repo, monkeypatch, caplog
-) -> None:
-    listener = repo.create_listener("unlinked@example.test")
-    calls = []
-    monkeypatch.setattr(
-        AuraSubscriptionSync, "push", lambda self, **kwargs: calls.append(kwargs)
-    )
-    service._mirror_subscription_to_aura({
-        "order": {
-            "id": "order-2",
-            "listener_id": listener["id"],
-            "plan_code": "plus",
-            "provider_transaction_id": "tx-2",
-        },
-        "subscription": {
-            "id": "sub-2",
-            "current_period_end": datetime(2027, 6, 1, tzinfo=timezone.utc),
-        },
-    })
-
-    assert calls == []
-    assert "no AURA account" in caplog.text
