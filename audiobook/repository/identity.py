@@ -66,6 +66,34 @@ class IdentityRepository(BaseRepository):
             )
             return cur.fetchone()
 
+    def get_listener_by_aura_user_id(self, aura_user_id: str) -> dict | None:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT * FROM listeners WHERE aura_user_id = %s", (aura_user_id,)
+            )
+            return cur.fetchone()
+
+    def link_listener_aura_user(self, listener_id: UUID, aura_user_id: str) -> dict:
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT aura_user_id FROM listeners WHERE id = %s FOR UPDATE",
+                (listener_id,),
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise NotFoundError("listener not found", code="LISTENER_NOT_FOUND")
+            if row["aura_user_id"] not in (None, aura_user_id):
+                raise ConflictError(
+                    "listener already linked to another AURA account",
+                    code="LISTENER_ALREADY_LINKED",
+                )
+            cur.execute(
+                "UPDATE listeners SET aura_user_id = %s, updated_at = now() "
+                "WHERE id = %s RETURNING *",
+                (aura_user_id, listener_id),
+            )
+            return cur.fetchone()
+
     def create_identity(self, listener_id: UUID, provider: str, subject: str) -> None:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
