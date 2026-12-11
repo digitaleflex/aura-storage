@@ -79,11 +79,17 @@ def test_push_returns_false_on_http_error() -> None:
     server, thread, _handler = _serve(status=500)
     try:
         base_url = f"http://127.0.0.1:{server.server_port}"
-        assert AuraSubscriptionSync(base_url, "sync-secret").push(**EVENT) is False
+        sender = AuraSubscriptionSync(base_url, "sync-secret")
+        assert sender.push(**EVENT) is False
         thread.join(timeout=5)
     finally:
         server.server_close()
+    # The worker stores this in last_error, so the cause stays diagnosable.
+    assert "HTTP 500" in sender.last_error
+    assert "SSO_EXCHANGE_FAILED" in sender.last_error
 
 
 def test_push_returns_false_when_not_configured() -> None:
-    assert AuraSubscriptionSync("", "").push(**EVENT) is False
+    sender = AuraSubscriptionSync("", "")
+    assert sender.push(**EVENT) is False
+    assert "not configured" in sender.last_error

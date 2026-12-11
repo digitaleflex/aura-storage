@@ -22,6 +22,10 @@ class AuraSubscriptionSync:
     def __init__(self, base_url: str, secret: str) -> None:
         self.base_url = (base_url or "").rstrip("/")
         self.secret = secret or ""
+        # Last failure, formatted with the HTTP status and error code when the
+        # transport provided them. The outbox worker stores it in last_error so
+        # a 400 (payload), a 401 (secret) and a 500 (portal) stay distinguishable.
+        self.last_error = ""
 
     def push(
         self,
@@ -34,8 +38,10 @@ class AuraSubscriptionSync:
         event_id: str,
     ) -> bool:
         """Send one entitlement event. Returns ``False`` on any failure."""
+        self.last_error = ""
         if not self.base_url or not self.secret:
-            logger.warning("AURA subscription mirror is not configured")
+            self.last_error = "AURA subscription mirror is not configured"
+            logger.warning(self.last_error)
             return False
         try:
             post_signed_json(
@@ -51,9 +57,31 @@ class AuraSubscriptionSync:
                 },
                 self.secret,
             )
-        except Exception:  # never let the mirror break the payment path
+        except Exception as exc:  # never let the mirror break the payment path
+            self.last_error = _describe_failure(exc)
             logger.warning(
-                "AURA subscription mirror push failed for event %s", event_id
+                "AURA subscription mirror push failed for event %s: %s",
+                event_id,
+                self.last_error,
             )
             return False
         return True
+
+
+def _describe_failure(exc: Exception) -> str:
+    """Human-readable failure: HTTP status, error code and short body."""
+    details = getattr(exc, "details", None) or {}
+    status = details.get("status") if isinstance(details, dict) else None
+    code = getattr(exc, "code", "") or ""
+    parts = []
+    if status:
+        parts.append(f"HTTP {status}")
+    if code:
+        parts.append(f"[{code}]")
+    message = str(exc).strip()
+    if message:
+        parts.append(message)
+    body = details.get("body") if isinstance(details, dict) else None
+    if body:
+        parts.append(f"body={str(body).strip()[:200]}")
+    return " ".join(parts) or exc.__class__.__name__

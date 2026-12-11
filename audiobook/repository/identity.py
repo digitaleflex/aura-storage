@@ -4,6 +4,8 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
+from psycopg import errors as pg_errors
+
 from ..errors import ConflictError, NotFoundError
 from ..ids import new_id, normalize_email
 from .base import BaseRepository
@@ -87,11 +89,20 @@ class IdentityRepository(BaseRepository):
                     "listener already linked to another AURA account",
                     code="LISTENER_ALREADY_LINKED",
                 )
-            cur.execute(
-                "UPDATE listeners SET aura_user_id = %s, updated_at = now() "
-                "WHERE id = %s RETURNING *",
-                (aura_user_id, listener_id),
-            )
+            try:
+                cur.execute(
+                    "UPDATE listeners SET aura_user_id = %s, updated_at = now() "
+                    "WHERE id = %s RETURNING *",
+                    (aura_user_id, listener_id),
+                )
+            except pg_errors.UniqueViolation as exc:
+                # uq_listeners_aura_user: the AURA account is already attached
+                # to a different listener. A 409 with a clear message beats the
+                # raw 500 a constraint violation would produce.
+                raise ConflictError(
+                    "this AURA account is already linked to another listener",
+                    code="AURA_ACCOUNT_ALREADY_LINKED",
+                ) from exc
             return cur.fetchone()
 
     def create_identity(self, listener_id: UUID, provider: str, subject: str) -> None:

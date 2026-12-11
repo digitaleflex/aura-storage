@@ -10,11 +10,24 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime
+from datetime import datetime, timezone
 
 log = logging.getLogger(__name__)
 
 SUBSCRIPTION_ACTIVATED = "subscription.activated"
+
+# The only event types this worker knows how to deliver. The claim is
+# restricted to them so that events owned by other consumers
+# (entitlement.revoked, listener.deletion.requested, catalog.edition.*,
+# playback.*, ...) are never leased and acknowledged by us.
+SUPPORTED_EVENT_TYPES = frozenset({SUBSCRIPTION_ACTIVATED})
+
+
+def _as_utc(value: datetime) -> datetime:
+    """Interpret a naive datetime as UTC instead of the host local zone."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=timezone.utc)
+    return value
 
 
 def _period_end_timestamp(value) -> int:
@@ -22,14 +35,20 @@ def _period_end_timestamp(value) -> int:
     if value is None:
         return 0
     if isinstance(value, datetime):
-        return int(value.timestamp())
+        return int(_as_utc(value).timestamp())
     if isinstance(value, (int, float)):
         return int(value)
     text = str(value).strip()
     if not text:
         return 0
     # ``fromisoformat`` accepts ``Z`` from Python 3.11 on, but normalise anyway.
-    return int(datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp())
+    return int(_as_utc(datetime.fromisoformat(text.replace("Z", "+00:00"))).timestamp())
+
+
+def _delivery_error(sender, fallback: str) -> str:
+    """Prefer the sender's detailed error (HTTP status and code) when it has one."""
+    detail = str(getattr(sender, "last_error", "") or "").strip()
+    return detail or fallback
 
 
 class SyncWorker:
@@ -53,22 +72,39 @@ class SyncWorker:
     def run_once(self) -> int:
         """Deliver one batch. Returns the number of successfully sent events."""
         delivered = 0
-        for event in self.repo.claim_outbox_events():
+        for event in self.repo.claim_outbox_events(
+            event_types=SUPPORTED_EVENT_TYPES
+        ):
             event_id = event.get("id")
-            if event.get("event_type") != SUBSCRIPTION_ACTIVATED:
-                # Unknown event types are acknowledged so they cannot poison
-                # the queue forever; they are visible in the logs and the table.
-                log.warning(
-                    "outbox event %s has unsupported type %r; skipping",
+            event_type = event.get("event_type")
+            if event_type not in SUPPORTED_EVENT_TYPES:
+                # Defensive: even if a repository ignores event_types, never
+                # acknowledge an event this worker cannot deliver. Leaving it
+                # leased lets the lease expiry hand it to the right consumer.
+                log.error(
+                    "outbox event %s has unsupported type %r; leaving it unacknowledged",
                     event_id,
-                    event.get("event_type"),
+                    event_type,
                 )
-                self.repo.finish_outbox_event(event_id)
                 continue
             error = ""
             try:
-                if not self.sender.push(**self._payload(event)):
-                    raise RuntimeError("AURA subscription mirror rejected the event")
+                payload = self._payload(event)
+                if not payload["aura_user_id"]:
+                    # The portal keys the mirror on aura_user_id and nothing
+                    # else: an e-mail fallback cannot work. Record an explicit
+                    # error so the event retries and eventually dead-letters
+                    # instead of being silently acknowledged.
+                    raise ValueError(
+                        "subscription.activated has no aura_user_id; the portal "
+                        "requires it (there is no e-mail fallback)"
+                    )
+                if not self.sender.push(**payload):
+                    raise RuntimeError(
+                        _delivery_error(
+                            self.sender, "AURA subscription mirror rejected the event"
+                        )
+                    )
                 delivered += 1
             except Exception as exc:  # noqa: BLE001 - one event must not stop the batch
                 error = str(exc)[:500]
@@ -104,13 +140,6 @@ class SyncWorker:
     def _payload(self, event: dict) -> dict:
         payload = event.get("payload") or {}
         aura_user_id = str(payload.get("aura_user_id") or "").strip()
-        if not aura_user_id:
-            # Temporary fallback: the portal may reconcile the account from the
-            # e-mail while listeners are being linked. The event is not lost.
-            log.warning(
-                "outbox event %s has no AURA user id; falling back to e-mail",
-                event.get("id"),
-            )
         return {
             "aura_user_id": aura_user_id,
             "email": str(payload.get("email") or ""),

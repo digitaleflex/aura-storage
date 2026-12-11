@@ -77,7 +77,8 @@ def _login_block(settings) -> str:
     """One primary entry point: the AURA portal. Google stays a quiet fallback."""
     block = (
         '<p><a class="cta" style="display:inline-block;padding:12px 18px" '
-        'href="/api/v1/auth/sso/start">Se connecter avec AURA</a></p>'
+        'href="/api/v1/auth/sso/start?return_to=/abonnement">'
+        "Se connecter avec AURA</a></p>"
     )
     if settings.google_configured:
         block += (

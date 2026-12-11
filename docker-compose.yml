@@ -266,6 +266,13 @@ services:
       # "client=redirect_uri" allow-list (see docs/runbooks/subscription-sso.md).
       AURA_SSO_SECRET: ${AURA_SSO_SECRET:-}
       AURA_SSO_CLIENTS: ${AURA_SSO_CLIENTS:-}
+      # Tolerated clock skew (seconds) for signed SSO and subscription-mirror
+      # requests; 0 disables the window check.
+      AURA_SSO_SKEW: ${AURA_SSO_SKEW:-300}
+      # Subscription mirror written by the audiobook service. Empty disables
+      # /api/v1/internal/subscription-entitlements.
+      AURA_SUBSCRIPTION_SYNC_SECRET: ${AURA_SUBSCRIPTION_SYNC_SECRET:-}
+      AURA_SUBSCRIPTION_SYNC_SKEW: ${AURA_SUBSCRIPTION_SYNC_SKEW:-300}
       # Subscription space of the audiobook service (billing lives there). The
       # explicit URL wins; otherwise the portal derives it from AUDIOBOOK_DOMAIN.
       AURA_PUBLIC_SUBSCRIPTION_URL: ${AURA_PUBLIC_SUBSCRIPTION_URL:-}

@@ -57,7 +57,7 @@ def test_login_block_offers_aura_sso_with_google_as_a_secondary_account():
         google_client_secret="google-client-secret",
     ))
 
-    assert 'href="/api/v1/auth/sso/start"' in block
+    assert 'href="/api/v1/auth/sso/start?return_to=/abonnement"' in block
     assert "Se connecter avec AURA" in block
     assert 'href="/api/v1/auth/google"' in block
     assert "Autre compte" in block
@@ -90,7 +90,7 @@ def test_subscription_page_without_session_offers_aura_sso(ui_client):
     response = ui_client.get("/abonnement")
     assert response.status_code == 200, response.text
     body = response.text
-    assert 'href="/api/v1/auth/sso/start"' in body
+    assert 'href="/api/v1/auth/sso/start?return_to=/abonnement"' in body
     assert "Se connecter avec AURA" in body
     assert "1 500 FCFA" in body
     assert "8 000 FCFA" in body

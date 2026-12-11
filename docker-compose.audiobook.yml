@@ -19,7 +19,7 @@ services:
       TZ: ${TZ:-Africa/Porto-Novo}
       AUDIOBOOK_DSN: ${AUDIOBOOK_DSN:-postgresql://${POSTGRES_USER:-aura}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-aura}}
       AUDIOBOOK_SCHEMA: ${AUDIOBOOK_SCHEMA:-audiobook}
-      AUDIOBOOK_PUBLIC_BASE_URL: ${AUDIOBOOK_PUBLIC_BASE_URL:-https://${APP_DOMAIN:?Set APP_DOMAIN in .env}}
+      AUDIOBOOK_PUBLIC_BASE_URL: ${AUDIOBOOK_PUBLIC_BASE_URL:-https://${AUDIOBOOK_DOMAIN}}
       AUDIOBOOK_POST_LOGIN_REDIRECT: ${AUDIOBOOK_POST_LOGIN_REDIRECT:-/}
       AUDIOBOOK_COOKIE_SECURE: ${AUDIOBOOK_COOKIE_SECURE:-1}
       AUDIOBOOK_COOKIE_DOMAIN: ${AUDIOBOOK_COOKIE_DOMAIN:-}
@@ -47,6 +47,9 @@ services:
       # secret used for the server-to-server code exchange.
       AURA_PUBLIC_URL: ${AURA_PUBLIC_URL:-}
       AURA_SSO_SECRET: ${AURA_SSO_SECRET:-}
+      # Subscription mirror pushed by this service's outbox worker. The skew is
+      # enforced by the receiving AURA API, not here.
+      AURA_SUBSCRIPTION_SYNC_SECRET: ${AURA_SUBSCRIPTION_SYNC_SECRET:-}
       # Optional Google Books key (same as the API service) for cover/metadata
       # lookups; the public endpoint works without it but is rate limited.
       AURA_GOOGLE_BOOKS_API_KEY: ${AURA_GOOGLE_BOOKS_API_KEY:-}

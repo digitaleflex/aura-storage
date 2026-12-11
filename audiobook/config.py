@@ -177,7 +177,9 @@ class Settings:
 
     @property
     def sso_configured(self) -> bool:
-        return bool(self.aura_public_url and self.aura_sso_secret)
+        return bool(
+            self.aura_public_url and self.aura_sso_secret and self.aura_api_base_url
+        )
 
     @property
     def sso_redirect_uri(self) -> str:

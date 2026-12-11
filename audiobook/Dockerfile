@@ -15,4 +15,6 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/live')"
 
-CMD ["uvicorn", "audiobook.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]
+# Access log is disabled: the SSO callback carries the one-time code and the
+# state in its query string, which must never be written to the logs.
+CMD ["uvicorn", "audiobook.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080", "--workers", "1", "--no-access-log"]

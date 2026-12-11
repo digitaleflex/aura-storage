@@ -11,6 +11,11 @@ from ..errors import ConflictError, NotFoundError
 from ..ids import new_id, utcnow
 from .base import BaseRepository, _jsonable
 
+# A claimed event stays leased for this long. A worker that crashes or is
+# redeployed mid-batch leaves the row 'processing'; after the lease expires the
+# claim query puts it back to 'pending' so another worker can deliver it.
+OUTBOX_LEASE_SECONDS = 600
+
 
 class PaymentsRepository(BaseRepository):
     # ------------------------------------------------------------------
@@ -447,28 +452,66 @@ class PaymentsRepository(BaseRepository):
     # ------------------------------------------------------------------
     # Outbox delivery
     # ------------------------------------------------------------------
-    def claim_outbox_events(self, limit: int = 20) -> list[dict]:
+    def claim_outbox_events(
+        self,
+        event_types=None,
+        limit: int = 20,
+        *,
+        lease_seconds: int = OUTBOX_LEASE_SECONDS,
+    ) -> list[dict]:
         """Atomically lease due pending events by marking them processing.
 
-        ``FOR UPDATE SKIP LOCKED`` lets several workers run concurrently without
-        ever handing the same event to two of them.
+        ``event_types`` restricts the claim to the types a worker can actually
+        deliver; without it another consumer's events would be acknowledged and
+        lost. ``FOR UPDATE SKIP LOCKED`` lets several workers run concurrently
+        without ever handing the same event to two of them.
+
+        A processing event whose lease expired (worker crash, redeploy) is put
+        back to pending first, in the same transaction.
         """
+        lease = max(1, int(lease_seconds))
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
                 """
-                SELECT * FROM outbox_events
-                WHERE status = 'pending' AND available_at <= now()
-                ORDER BY id
-                LIMIT %s
-                FOR UPDATE SKIP LOCKED
+                UPDATE outbox_events
+                SET status = 'pending', locked_at = NULL
+                WHERE status = 'processing'
+                  AND (
+                    locked_at IS NULL
+                    OR locked_at < now() - (%s * interval '1 second')
+                  )
                 """,
-                (max(1, limit),),
+                (lease,),
             )
+            if event_types is None:
+                cur.execute(
+                    """
+                    SELECT * FROM outbox_events
+                    WHERE status = 'pending' AND available_at <= now()
+                    ORDER BY id
+                    LIMIT %s
+                    FOR UPDATE SKIP LOCKED
+                    """,
+                    (max(1, limit),),
+                )
+            else:
+                cur.execute(
+                    """
+                    SELECT * FROM outbox_events
+                    WHERE status = 'pending' AND available_at <= now()
+                      AND event_type = ANY(%s)
+                    ORDER BY id
+                    LIMIT %s
+                    FOR UPDATE SKIP LOCKED
+                    """,
+                    (list(event_types), max(1, limit)),
+                )
             rows = cur.fetchall()
             if rows:
                 cur.execute(
                     """
-                    UPDATE outbox_events SET status = 'processing'
+                    UPDATE outbox_events
+                    SET status = 'processing', locked_at = now()
                     WHERE id = ANY(%s)
                     RETURNING *
                     """,
@@ -500,7 +543,8 @@ class PaymentsRepository(BaseRepository):
                         ELSE now() + (power(2, attempts) * interval '10 seconds')
                     END,
                     last_error = NULLIF(%s, ''),
-                    processed_at = CASE WHEN %s = '' THEN now() ELSE processed_at END
+                    processed_at = CASE WHEN %s = '' THEN now() ELSE processed_at END,
+                    locked_at = NULL
                 WHERE id = %s
                 """,
                 (error, error, max_attempts, error, error, error, event_id),

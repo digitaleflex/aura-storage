@@ -2,7 +2,40 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from starlette.responses import Response
+
+from audiobook.config import Settings
 from audiobook.repository import Repository
+from audiobook.routes.sso import _clear_sso_cookies
+
+
+def _standalone_settings(**overrides) -> Settings:
+    return replace(
+        Settings(dsn="postgresql://test/test", cookie_secure=False), **overrides
+    )
+
+
+def test_sso_configured_requires_the_api_base_url() -> None:
+    settings = _standalone_settings(
+        aura_public_url="https://aura.test",
+        aura_sso_secret="sso-secret",
+        aura_api_base_url="",
+    )
+    assert settings.sso_configured is False
+    assert replace(settings, aura_api_base_url="https://api.test").sso_configured
+
+
+def test_sso_cookies_are_cleared_with_the_domain_they_were_set_with() -> None:
+    response = Response()
+    _clear_sso_cookies(
+        response, _standalone_settings(cookie_domain=".aura.test")
+    )
+    headers = response.headers.getlist("set-cookie")
+    for cookie in ("aura_sso_state", "aura_sso_return"):
+        matching = [header for header in headers if header.startswith(cookie + "=")]
+        assert matching, f"{cookie} was not cleared"
+        assert "Domain=.aura.test" in matching[0]
+        assert "Path=/api/v1/auth" in matching[0]
 
 
 def _enable_sso(client, monkeypatch) -> None:
@@ -13,6 +46,7 @@ def _enable_sso(client, monkeypatch) -> None:
             client.app.state.settings,
             aura_public_url="https://aura.test",
             aura_sso_secret="sso-secret",
+            aura_api_base_url="https://api.test",
         ),
     )
 
