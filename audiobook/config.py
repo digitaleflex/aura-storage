@@ -69,6 +69,8 @@ class Settings:
     admin_token: str = ""
     aura_api_base_url: str = ""
     aura_service_token: str = ""
+    aura_public_url: str = ""
+    aura_sso_secret: str = ""
     aura_intent_ttl_seconds: int = 900
     metadata_cache_ttl_seconds: int = 300
     metadata_provider_timeout_seconds: int = 5
@@ -172,6 +174,15 @@ class Settings:
     def google_redirect_uri(self) -> str:
         return f"{self.public_base_url.rstrip('/')}/api/v1/auth/google/callback"
 
+    @property
+    def sso_configured(self) -> bool:
+        return bool(self.aura_public_url and self.aura_sso_secret)
+
+    @property
+    def sso_redirect_uri(self) -> str:
+        """Exact callback URL; must match on the start and the code exchange."""
+        return f"{self.public_base_url.rstrip('/')}/api/v1/auth/sso/callback"
+
     @classmethod
     def from_env(cls) -> Settings:
         origins = tuple(
@@ -212,6 +223,8 @@ class Settings:
             admin_token=_env("AUDIOBOOK_ADMIN_TOKEN"),
             aura_api_base_url=_env("AURA_API_BASE_URL").rstrip("/"),
             aura_service_token=_env("AURA_SERVICE_TOKEN"),
+            aura_public_url=_env("AURA_PUBLIC_URL").rstrip("/"),
+            aura_sso_secret=_env("AURA_SSO_SECRET"),
             aura_intent_ttl_seconds=_int("AUDIOBOOK_AURA_INTENT_TTL_SECONDS", 900),
             metadata_cache_ttl_seconds=_int("AUDIOBOOK_METADATA_CACHE_TTL_SECONDS", 300),
             metadata_provider_timeout_seconds=_int(
