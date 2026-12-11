@@ -2887,3 +2887,40 @@ class Repository:
         return _as_dict(self.conn.execute(
             "SELECT * FROM import_jobs WHERE id = ?", (jid,),
         ).fetchone())
+
+    # -- subscription mirror (pushed by the audiobook service) ------------
+    def upsert_subscription_entitlement(
+        self, user_id: str, email: str, plan_code: str, status: str,
+        period_end: int, event_id: str, now: int,
+    ) -> bool:
+        """Store the latest subscription state for an AURA account.
+
+        Returns ``False`` when ``event_id`` was already applied, so a replayed
+        portal event is a no-op (idempotence) rather than an overwrite.
+        """
+        seen = self.conn.execute(
+            "SELECT 1 FROM subscription_entitlements WHERE event_id = ?",
+            (event_id,),
+        ).fetchone()
+        if seen is not None:
+            return False
+        self.conn.execute(
+            "INSERT INTO subscription_entitlements "
+            "(user_id, email, plan_code, status, period_end, event_id, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(user_id) DO UPDATE SET "
+            "email = excluded.email, plan_code = excluded.plan_code, "
+            "status = excluded.status, period_end = excluded.period_end, "
+            "event_id = excluded.event_id, updated_at = excluded.updated_at",
+            (user_id, email, plan_code, status, period_end, event_id, now),
+        )
+        self.conn.commit()
+        return True
+
+    def get_active_subscription_entitlement(self, user_id: str, now: int):
+        """The active, unexpired entitlement of an account, or ``None``."""
+        return self.conn.execute(
+            "SELECT * FROM subscription_entitlements "
+            "WHERE user_id = ? AND status = 'active' AND period_end > ?",
+            (user_id, now),
+        ).fetchone()

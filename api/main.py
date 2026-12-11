@@ -946,3 +946,5 @@ from .routes_hls import router as hls_router  # noqa: E402
 app.include_router(hls_router)
 from .routes_sso import router as sso_router  # noqa: E402
 app.include_router(sso_router)
+from .routes_subscription_sync import router as subscription_sync_router  # noqa: E402
+app.include_router(subscription_sync_router)

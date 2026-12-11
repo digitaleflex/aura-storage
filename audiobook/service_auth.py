@@ -51,6 +51,7 @@ def post_signed_json(
             "X-AURA-Signature": sign(secret, timestamp, body),
         },
     )
+    raw = b""
     try:
         with urllib.request.urlopen(request, timeout=timeout_seconds) as response:
             raw = response.read()
@@ -70,6 +71,9 @@ def post_signed_json(
             "SSO token exchange is unavailable",
             code="SSO_EXCHANGE_UNAVAILABLE",
         ) from exc
+    if not raw.strip():
+        # A 204 (e.g. the subscription mirror) has no body to decode.
+        return {}
     try:
         decoded = json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as exc:

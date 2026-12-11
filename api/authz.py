@@ -232,6 +232,25 @@ def authorize(scope: str | None = None, human: bool = False):
     return dependency
 
 
+def _effective_public_plan(user) -> str:
+    """Product plan of a public principal.
+
+    A manually granted ``premium`` row is never downgraded. Otherwise an active,
+    unexpired subscription mirror entry (keyed by the AURA account id) upgrades
+    the account to premium; an inactive or expired one leaves it on its stored
+    plan.
+    """
+    stored = str(_row_get(user, "plan") or "free").lower()
+    if stored == "premium":
+        return "premium"
+    user_id = _row_get(user, "id")
+    if user_id and repo.get_active_subscription_entitlement(
+        str(user_id), int(time.time())
+    ) is not None:
+        return "premium"
+    return stored or "free"
+
+
 def authenticate_public(request: Request) -> dict:
     """Authenticate a public-portal session cookie (never the admin cookie).
 
@@ -262,8 +281,10 @@ def authenticate_public(request: Request) -> dict:
         "email": _row_get(user, "email"),
         "display_name": _row_get(user, "display_name") or "",
         # Product plan, not a capability: routes that grant full-file access
-        # check this explicitly in addition to the public session.
-        "plan": str(_row_get(user, "plan") or "free").lower(),
+        # check this explicitly in addition to the public session. The active
+        # subscription mirror (keyed by account id) can upgrade it, never
+        # downgrade a manual premium grant.
+        "plan": _effective_public_plan(user),
         # Voluntary taste/habit preferences: only used to personalise suggestions.
         "preferences": listener_preferences.from_row({
             "pref_languages": _row_get(user, "pref_languages"),

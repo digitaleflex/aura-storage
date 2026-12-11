@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from datetime import timedelta
 from uuid import UUID
@@ -22,7 +23,10 @@ from ..errors import (
 )
 from ..ids import constant_time_equal, new_id, utcnow
 from ..payments import PaymentProviderError
+from ..subscription_sync import AuraSubscriptionSync
 from .base import BaseService
+
+logger = logging.getLogger(__name__)
 
 _IDEMPOTENCY_RE = re.compile(r"^[A-Za-z0-9._:-]{1,200}$")
 _TRANSACTION_RE = re.compile(r"^[A-Za-z0-9_-]{1,200}$")
@@ -315,8 +319,49 @@ class PaymentsService(BaseService):
             target_id=str(order["id"]),
             outcome="success",
         )
+        self._mirror_subscription_to_aura(result)
         return {
             "status": "processed",
             "order_id": str(result["order"]["id"]),
             "subscription_id": str(result["subscription"]["id"]),
         }
+
+    def _mirror_subscription_to_aura(self, result: dict) -> None:
+        """Best-effort push of a paid subscription to the AURA account mirror.
+
+        Only an account already linked to an AURA user can be mirrored; the
+        reconciliation job handles everyone else. A failure is logged and never
+        blocks the payment that has already been granted locally.
+        """
+        order = result.get("order") or {}
+        subscription = result.get("subscription") or {}
+        listener = self.repo.get_listener(order.get("listener_id"))
+        aura_user_id = str((listener or {}).get("aura_user_id") or "").strip()
+        if not aura_user_id:
+            logger.warning(
+                "subscription not mirrored: listener has no AURA account"
+            )
+            return
+        period_end = subscription.get("current_period_end")
+        if hasattr(period_end, "timestamp"):
+            period_end = int(period_end.timestamp())
+        sync = AuraSubscriptionSync(
+            self.settings.aura_api_base_url,
+            self.settings.aura_subscription_sync_secret,
+        )
+        try:
+            sync.push(
+                aura_user_id=aura_user_id,
+                email=str((listener or {}).get("email") or ""),
+                plan_code=str(
+                    order.get("plan_code") or subscription.get("plan_code") or ""
+                ),
+                status="active",
+                period_end=int(period_end or 0),
+                event_id=(
+                    f"audiobook:{order.get('id')}:"
+                    f"{order.get('provider_transaction_id') or ''}"
+                ),
+            )
+        except Exception:  # pragma: no cover - push already never raises
+            logger.warning("subscription mirror push failed")

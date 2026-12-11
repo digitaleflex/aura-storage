@@ -2639,3 +2639,36 @@ class Repository:
 
     def get_import_job_by_id(self, jid: str) -> dict | None:
         return self._one("SELECT * FROM import_jobs WHERE id = %s", (jid,))
+
+    # -- subscription mirror (pushed by the audiobook service) ------------
+    def upsert_subscription_entitlement(
+        self, user_id: str, email: str, plan_code: str, status: str,
+        period_end: int, event_id: str, now: int,
+    ) -> bool:
+        """PostgreSQL mirror of ``Repository.upsert_subscription_entitlement``."""
+        with self._transaction():
+            seen = self._one(
+                "SELECT 1 AS ok FROM subscription_entitlements WHERE event_id = %s",
+                (event_id,),
+            )
+            if seen is not None:
+                return False
+            self._run(
+                "INSERT INTO subscription_entitlements "
+                "(user_id, email, plan_code, status, period_end, event_id, updated_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (user_id) DO UPDATE SET "
+                "email = EXCLUDED.email, plan_code = EXCLUDED.plan_code, "
+                "status = EXCLUDED.status, period_end = EXCLUDED.period_end, "
+                "event_id = EXCLUDED.event_id, updated_at = EXCLUDED.updated_at",
+                (user_id, email, plan_code, status, period_end, event_id, now),
+            )
+            return True
+
+    def get_active_subscription_entitlement(self, user_id: str, now: int) -> dict | None:
+        """PostgreSQL mirror of ``Repository.get_active_subscription_entitlement``."""
+        return self._one(
+            "SELECT * FROM subscription_entitlements "
+            "WHERE user_id = %s AND status = 'active' AND period_end > %s",
+            (user_id, now),
+        )

@@ -512,3 +512,20 @@ CREATE TABLE IF NOT EXISTS audio_chapters (
 );
 CREATE INDEX IF NOT EXISTS idx_audio_chapters_object
   ON audio_chapters(object_id, chapter_index);
+
+-- Subscription mirror pushed by the audiobook service, keyed by the AURA
+-- account (users.id) rather than an e-mail: one person, one entitlement, even
+-- after an address change. Only the commercial state is stored: no payment
+-- method, provider transaction or amount. event_id makes a replayed portal
+-- event idempotent; a row is never deleted, only overwritten or expired.
+CREATE TABLE IF NOT EXISTS subscription_entitlements (
+  user_id TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  plan_code TEXT NOT NULL,
+  status TEXT NOT NULL,
+  period_end INTEGER NOT NULL,
+  event_id TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_subscription_entitlements_period
+  ON subscription_entitlements(status, period_end);
