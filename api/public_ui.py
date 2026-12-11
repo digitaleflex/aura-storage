@@ -1644,11 +1644,13 @@ def _profile_bottombar(dashboard: dict, has_resume: bool, csrf: str = "") -> str
     return "".join(parts)
 
 
-def _subscription_html(principal: dict) -> str:
+def _subscription_html(principal: dict, subscription_url: str = "") -> str:
     """Informative subscription card: plan, benefits and how it is managed.
 
     There is no billing inside the portal (see DECISION-PREMIUM-BILLING.md):
-    this section never shows a price or a payment form.
+    this section never shows a price or a payment form. When the audiobook
+    service exposes its subscription space, the card links to it instead of
+    pretending nothing is available.
     """
     plan = str(principal.get("plan") or "free").strip().lower()
     premium = plan == "premium"
@@ -1661,11 +1663,19 @@ def _subscription_html(principal: dict) -> str:
     if premium:
         included.append("Téléchargement hors ligne des livres publiés")
     features = "".join(f'<li>{ESC(text)}</li>' for text in included)
-    extra = (
-        '' if premium else
-        '<p class="fine">Les formules payantes ne sont pas encore ouvertes : '
-        'la souscription en ligne sera activée prochainement.</p>'
-    )
+    if subscription_url:
+        action = "Gérer mon abonnement" if premium else "Voir les formules d’abonnement"
+        extra = (
+            '<p class="fine">Les formules et le paiement sont gérés sur votre '
+            'espace abonnement.</p>'
+            f'<p><a class="button-secondary" href="{ESC(subscription_url)}">'
+            f'{ESC(action)}</a></p>'
+        )
+    else:
+        extra = (
+            '<p class="fine">La souscription en ligne n’est pas disponible '
+            'depuis ce portail.</p>'
+        )
     return "".join([
         '<section class="profile-card" id="abonnement" aria-labelledby="subscription-title">',
         '<h2 id="subscription-title">Mon abonnement</h2>',
@@ -1683,6 +1693,7 @@ def profile_page(
     principal: dict, message: str = "", error: str = "",
     stats: dict | None = None, dashboard: dict | None = None,
     tracks: list | None = None, premium: bool = False,
+    subscription_url: str = "",
 ) -> str:
     display_name = str(principal.get("display_name") or "")
     email = str(principal.get("email") or "")
@@ -1830,7 +1841,7 @@ def profile_page(
         '<h2 id="library-title">Ma bibliothèque</h2>',
         _library_tabs(dashboard or {}, csrf),
         '</section>',
-        _subscription_html(principal),
+        _subscription_html(principal, subscription_url),
         '<section class="profile-card danger-card sensitive-zone" id="supprimer" aria-labelledby="profile-delete-title">',
         '<p class="section-tag danger-tag">Zone sensible · Paramètres du compte</p>',
         '<h2 id="profile-delete-title">Supprimer mon compte</h2>',

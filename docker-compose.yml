@@ -262,6 +262,14 @@ services:
       # a client Host header): it builds the OAuth redirect URI and guards the
       # HTML root. Google credentials are passed explicitly, never via env_file.
       PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?Set PUBLIC_DOMAIN in .env}
+      # Cross-origin SSO with the audiobook service: shared secret and the exact
+      # "client=redirect_uri" allow-list (see docs/runbooks/subscription-sso.md).
+      AURA_SSO_SECRET: ${AURA_SSO_SECRET:-}
+      AURA_SSO_CLIENTS: ${AURA_SSO_CLIENTS:-}
+      # Subscription space of the audiobook service (billing lives there). The
+      # explicit URL wins; otherwise the portal derives it from AUDIOBOOK_DOMAIN.
+      AURA_PUBLIC_SUBSCRIPTION_URL: ${AURA_PUBLIC_SUBSCRIPTION_URL:-}
+      AUDIOBOOK_DOMAIN: ${AUDIOBOOK_DOMAIN:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       AURA_PUBLIC_SESSION_TTL: ${AURA_PUBLIC_SESSION_TTL:-604800}

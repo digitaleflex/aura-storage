@@ -5,7 +5,14 @@ from dataclasses import replace
 import pytest
 from fastapi.testclient import TestClient
 
+from audiobook.config import Settings
 from audiobook.main import create_app
+from audiobook.routes.commercial_ui import _login_block, _page
+
+
+def _standalone_settings(**overrides) -> Settings:
+    """Settings without a database: the HTML helpers need no PostgreSQL."""
+    return replace(Settings(dsn="postgresql://test/test", cookie_secure=False), **overrides)
 
 
 @pytest.fixture
@@ -44,11 +51,47 @@ def _login(client) -> dict:
     return response.json()
 
 
-def test_subscription_page_without_session_offers_google_login(ui_client):
+def test_login_block_offers_aura_sso_with_google_as_a_secondary_account():
+    block = _login_block(_standalone_settings(
+        google_client_id="google-client-id",
+        google_client_secret="google-client-secret",
+    ))
+
+    assert 'href="/api/v1/auth/sso/start"' in block
+    assert "Se connecter avec AURA" in block
+    assert 'href="/api/v1/auth/google"' in block
+    assert "Autre compte" in block
+
+
+def test_page_header_links_back_to_the_portal_profile_when_configured():
+    html = _page(
+        title="Abonnement",
+        content="",
+        settings=_standalone_settings(aura_public_url="https://public.example"),
+        nonce="n",
+    ).body.decode()
+
+    assert 'href="https://public.example/profil"' in html
+    assert 'href="/abonnement"' in html
+
+
+def test_page_header_omits_the_portal_profile_link_when_unconfigured():
+    html = _page(
+        title="Abonnement",
+        content="",
+        settings=_standalone_settings(aura_public_url=""),
+        nonce="n",
+    ).body.decode()
+
+    assert "/profil" not in html
+
+
+def test_subscription_page_without_session_offers_aura_sso(ui_client):
     response = ui_client.get("/abonnement")
     assert response.status_code == 200, response.text
     body = response.text
-    assert "Se connecter avec Google" in body
+    assert 'href="/api/v1/auth/sso/start"' in body
+    assert "Se connecter avec AURA" in body
     assert "1 500 FCFA" in body
     assert "8 000 FCFA" in body
     assert "15 000 FCFA" in body
@@ -95,5 +138,5 @@ def test_return_page_without_session_does_not_leak_an_order(ui_client):
     order_id = "00000000-0000-4000-8000-000000000123"
     response = ui_client.get(f"/abonnement/retour?order_id={order_id}")
     assert response.status_code == 200
-    assert "Se connecter avec Google" in response.text
+    assert "Se connecter avec AURA" in response.text
     assert order_id not in response.text

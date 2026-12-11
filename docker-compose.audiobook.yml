@@ -43,6 +43,10 @@ services:
       AUDIOBOOK_PAYMENT_ORDER_TTL_SECONDS: ${AUDIOBOOK_PAYMENT_ORDER_TTL_SECONDS:-1800}
       AURA_API_BASE_URL: ${AURA_API_BASE_URL:-http://api:8000}
       AURA_SERVICE_TOKEN: ${AURA_SERVICE_TOKEN:-}
+      # Sign-in goes through the public portal (SSO): its origin and the shared
+      # secret used for the server-to-server code exchange.
+      AURA_PUBLIC_URL: ${AURA_PUBLIC_URL:-}
+      AURA_SSO_SECRET: ${AURA_SSO_SECRET:-}
       # Optional Google Books key (same as the API service) for cover/metadata
       # lookups; the public endpoint works without it but is rate limited.
       AURA_GOOGLE_BOOKS_API_KEY: ${AURA_GOOGLE_BOOKS_API_KEY:-}

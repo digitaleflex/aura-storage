@@ -297,6 +297,18 @@ class Settings:
     # derived from a client-supplied Host header: it builds the OAuth redirect
     # URI and guards the HTML root. Empty = portal disabled (routes answer 503).
     public_domain: str = os.environ.get("PUBLIC_DOMAIN", "").strip().lower()
+    # Where a visitor manages the paid subscription: the audiobook service owns
+    # billing, so the portal only links to it. An explicit
+    # AURA_PUBLIC_SUBSCRIPTION_URL wins; otherwise derive it from
+    # AUDIOBOOK_DOMAIN; empty means no link is shown.
+    public_subscription_url: str = (
+        os.environ.get("AURA_PUBLIC_SUBSCRIPTION_URL", "").strip().rstrip("/")
+        or (
+            f"https://{os.environ['AUDIOBOOK_DOMAIN'].strip().rstrip('/')}/abonnement"
+            if os.environ.get("AUDIOBOOK_DOMAIN", "").strip()
+            else ""
+        )
+    )
     # Separate cookie from the admin console: host-only on the public domain,
     # SameSite=Lax is required for the redirect back from Google (Strict would
     # drop the cookie on a cross-site top-level navigation).

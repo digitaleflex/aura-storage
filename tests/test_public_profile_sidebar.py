@@ -341,6 +341,44 @@ def test_subscription_section_is_informative_only():
     assert "Téléchargement hors ligne" in premium_section
 
 
+def _subscription_section(html: str) -> str:
+    return html[html.index('id="abonnement"'):html.index('id="supprimer"')]
+
+
+def test_subscription_section_without_url_has_no_external_link_or_portal_mention():
+    section = _subscription_section(_page())
+
+    assert "espace abonnement" not in section
+    assert "Les formules payantes ne sont pas encore ouvertes" not in section
+    assert "<form" not in section
+    assert not re.search(r'href="https?://', section)
+
+
+def test_subscription_section_links_to_the_audiobook_subscription_space():
+    url = "https://audiobook.example/abonnement"
+    html = public_ui.profile_page(PRINCIPAL, dashboard=_dashboard(), subscription_url=url)
+    section = _subscription_section(html)
+
+    assert "Les formules et le paiement sont gérés sur votre espace abonnement." in section
+    assert f'href="{url}"' in section
+    assert "Voir les formules d’abonnement" in section
+    assert "<form" not in section
+    assert "FCFA" not in section and "€" not in section
+
+
+def test_premium_subscription_section_offers_to_manage_the_subscription():
+    url = "https://audiobook.example/abonnement"
+    html = public_ui.profile_page(
+        {**PRINCIPAL, "plan": "premium"}, dashboard=_dashboard(), subscription_url=url,
+    )
+    section = _subscription_section(html)
+
+    assert f'href="{url}"' in section
+    assert "Gérer mon abonnement" in section
+    assert "Voir les formules d’abonnement" not in section
+    assert "<form" not in section
+
+
 def test_preferences_expose_the_taste_fields_and_grouped_categories():
     html = _page()
 
