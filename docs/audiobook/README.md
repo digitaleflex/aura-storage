@@ -2,7 +2,7 @@
 
 **Version :** 0.2 — conception acceptée, fondation Lot 1 implémentée
 **Date :** 2026-11-20
-**Statut :** **recommandations D-01 à D-12 acceptées par l'utilisateur** ; une **fondation Lot 1** est implémentée dans `audiobook/` (domaine, services, repository PostgreSQL, API FastAPI, tests). Le service n'est **pas encore déployé/intégré** à la stack Compose et ne remplace pas le portail public AURA en production.
+**Statut :** **recommandations D-01 à D-12 acceptées par l'utilisateur** ; les fondations des Lots 1-2 et le service commercial sont implémentés dans `audiobook/` (domaine, services, repository PostgreSQL, API FastAPI, tests), et le service `audiobook-api` est **déployé sur `AUDIOBOOK_DOMAIN`** (`docker-compose.audiobook.yml`). La connexion est déléguée au portail public (SSO), tandis que l'abonnement et le paiement restent décidés par le service audiobook. L'ouverture payante reste soumise aux conditions du §6 (revue juridique, conformité, fiscalité).
 **Périmètre :** les 12 domaines du brief, leurs règles, invariants, cycles de vie,
 scénarios de défaillance, permissions, tests d'acceptation, plan de réalisation,
 registre des risques, revue de conception et état d'implémentation Lot 1.
@@ -120,6 +120,16 @@ pour le multi-appareils : une vieille position peut écraser une récente.
 Le détail est dans [`02-domain-model.md`](02-domain-model.md) et
 [`04-lifecycles.md`](04-lifecycles.md).
 
+### 2.5 Relation avec le portail public
+
+Le service audiobook et le portail public sont deux origines distinctes, sans cookie partagé (voir [PUBLIC-PORTAL.md](../PUBLIC-PORTAL.md)) :
+
+- **SSO :** la connexion de l'auditeur est déléguée au portail. Le portail émet un code à usage unique (TTL 60 s, lié au client `audiobook` et à l'URI de retour exacte) ; l'audiobook l'échange serveur à serveur contre l'identité AURA, puis crée sa session locale. Le compte canonique est la ligne `users` du portail, rattachée à `listeners.aura_user_id`.
+- **Abonnement :** le service audiobook reste l'autorité (checkout KKiaPay, `subscriptions`, période courante). Il pousse au portail un miroir signé, clé par `user_id`, via l'outbox avec rejeu ; le portail affiche le plan et le laisse expirer à `period_end`. Aucune donnée de paiement ne quitte le service audiobook.
+- **Grants courts :** le portail ne reçoit ni secret de lecture ni droit long sur les médias. Le service audiobook prend la décision d'accès, puis obtient d'AURA une URL courte `/a/{token}` (TTL borné, révocable) qu'il remet au lecteur. Voir §2.3.
+
+Configuration et déploiement : [runbook SSO et abonnement](../runbooks/subscription-sso.md).
+
 ---
 
 ## 3. Audit express de l'existant
@@ -188,10 +198,11 @@ Pour une revue rapide : ce README, puis 09, 10 et 11. Pour l'exploitation : 10/1
 
 ## 6. Condition de passage au déploiement
 
-Les recommandations **D-01 à D-12** sont acceptées et une **fondation Lot 1** est
-implémentée (voir [`10-lot1-implementation.md`](10-lot1-implementation.md)),
-mais le service **ne doit pas être exposé en production** tant que les conditions
-opérationnelles, sécurité et conformité ne sont pas satisfaites :
+Les recommandations **D-01 à D-12** sont acceptées et les fondations des Lots 1-2
+sont implémentées (voir [`10-lot1-implementation.md`](10-lot1-implementation.md)).
+Le service `audiobook-api` est déployé sur `AUDIOBOOK_DOMAIN`, mais l'ouverture
+payante et l'exposition de contenus soumis à droits restent soumises aux
+conditions opérationnelles, de sécurité et de conformité suivantes :
 
 1. **Intégration AURA réelle** : identité de service dédiée, privilèges minimaux,
    `AURA_API_BASE_URL`/jeton configurés (pas de fake storage hors dev).

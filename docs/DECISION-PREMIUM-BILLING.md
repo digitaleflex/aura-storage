@@ -49,3 +49,18 @@ Le portail public reconnaît aujourd'hui un plan `free`/`premium` dans le catalo
 ## Ce qui reste différé
 
 Le DRM/outillage hors-ligne renforcé (Lots 4-5) reste différé après l'abonnement initial : les fichiers téléchargés ne sont pas chiffrés côté client dans cette version, ce qui doit être explicité dans les CGV. La reprise de l'issue #323 nécessitera une nouvelle décision si le modèle à l'unité ou un DRM est retenu.
+
+## Identité unique et abonnement unique (2026-12)
+
+Section ajoutée le 2026-12-11. Elle précise la décision ci-dessus sans la remplacer : la revue juridique et l'intégration fiscale restent ouvertes.
+
+- **Compte canonique :** la ligne `users` du portail public (`role = 'public'`) est l'identité AURA de référence. Le service audiobook rattache son auditeur à ce compte (`listeners.aura_user_id`, unique) en créant l'auditeur local si nécessaire.
+- **SSO par code à usage unique :** le visiteur se connecte une seule fois sur le portail. Le portail émet un code opaque, à usage unique, de durée de vie 60 s, lié au client `audiobook` et à l'URI de retour exacte ; le service audiobook l'échange **serveur à serveur** (requête signée HMAC) contre l'identité du compte, puis ouvre sa propre session locale. Aucun cookie n'est partagé entre les deux origines.
+- **Droit rattaché au `user_id` :** l'abonnement payé reste décidé par le service audiobook, mais le miroir du portail (`subscription_entitlements`) est clé par `users.id`. L'e-mail n'est qu'une information d'audit et un repli de migration.
+- **Livraison par outbox avec rejeu :** chaque changement d'abonnement écrit un événement dans `outbox_events` dans la même transaction que la décision métier. Un worker le pousse au portail avec backoff exponentiel, rejeu et mise en quarantaine (`dead_letter`) au-delà du plafond de tentatives. `scripts/reconcile_subscriptions.py` réenfile les abonnements actifs, de façon idempotente par `event_id`.
+- **Aucune donnée de paiement côté portail :** le portail ne reçoit qu'un plan, un statut et une date de fin de période. Les données de carte et l'historique de facturation restent chez le prestataire du service audiobook.
+- **Expiration :** le droit du portail expire naturellement à `period_end` ; une promotion manuelle `premium` n'est jamais rétrogradée par cette expiration.
+
+**Ce qui n'est pas fait :** la revue juridique/conformité et l'intégration de Stripe Tax décrites plus haut restent à réaliser. Le service audiobook encaisse aujourd'hui via KKiaPay (`KKIAPAY_SANDBOX=1` par défaut) ; la cible Stripe + Stripe Tax n'est pas intégrée.
+
+Procédure d'exploitation : [runbooks/subscription-sso.md](runbooks/subscription-sso.md).
