@@ -96,6 +96,62 @@ présentation.
 
 Captures avant/après : `docs/ui-refactor/evidence/home-redesign/`.
 
+## Bibliothèque (refonte)
+
+`/bibliotheque` reste la page catalogue : grille, filtres, tri et pagination.
+La refonte rend le **contenu prioritaire** et les outils secondaires.
+
+### Hero et navigation
+- Hero plus court : titre plafonné, texte réduit, deux jaquettes au lieu de
+  trois, et « Reprendre l'écoute » seulement lorsqu'une écoute existe.
+- L'onglet actif est « Bibliothèque » dans l'en-tête et la navigation mobile.
+
+### Catégories et recherche
+- La rangée permanente ne garde que les **catégories** (chips horizontales sur
+  mobile). Les thèmes passent dans le panneau de filtres.
+- La recherche existante est conservée (titre, auteur, suggestions, effacement)
+  et pointe vers `/bibliotheque`.
+
+### Filtres et tri
+- Barre compacte : bouton **Filtres** avec badge du nombre de filtres actifs,
+  sélecteur de vue (Liste / Grille / Immersif) et menu **Trier**.
+- Le panneau avancé est replié par défaut, y compris quand des filtres sont
+  actifs ; il ne s'ouvre que sur action explicite (`?filtres=1` ou clic).
+- Les filtres actifs sont visibles **hors du panneau** sous forme d'étiquettes
+  supprimables (`Retirer le filtre …`) avec une action « Tout effacer ».
+- Le panneau garde les champs réels : auteur, collection, catégorie, thème,
+  langue, format, durée min/max. Actions « Afficher les résultats » et
+  « Réinitialiser ».
+- Mobile : le même `<details>` devient une feuille basse (`filters-fold`),
+  avec champs tactiles et bouton d'application fixe en bas. L'application
+  automatique au changement de champ a été retirée : l'utilisateur valide.
+
+### Cartes et grille
+- Jaquettes au ratio **2:3** sur la grille du catalogue, coins arrondis,
+  survol discret, métadonnées sobre.
+- Grille fluide : jusqu'à 5 colonnes en grand écran, 4 en desktop standard,
+  2 colonnes sur téléphone.
+- Les actions existantes des cartes sont conservées : lecture, favori, liste,
+  progression, disponibilité, durée.
+
+### États vides
+Trois messages distincts remplacent le message générique :
+1. recherche sans résultat : terme affiché, conseil, accès aux catégories et
+   effacement de la recherche ;
+2. filtres sans résultat : liste des filtres actifs et réinitialisation ;
+3. bibliothèque réellement vide : présentation accueillante et accès au
+   catalogue.
+
+### Reste à traiter
+- Les skeletons de chargement ne s'appliquent pas à cette page rendue côté
+  serveur ; ils deviendraient utiles si une pagination ou un chargement
+  progressif client est ajouté.
+- L'état « erreur réseau » n'est pas rendu par la page : une erreur serveur
+  reste une réponse HTTP d'erreur, jamais une bibliothèque vide. Un message
+  « réessayer » côté client reste à ajouter.
+
+Captures : `docs/ui-refactor/evidence/library-redesign/`.
+
 ## Vérification
 
 Le portail a été contrôlé par captures Chromium, sur desktop et mobile, en

@@ -163,11 +163,12 @@ def _heart_svg(filled: bool) -> str:
 def category_theme_nav(
     *, facet_options: dict | None = None, active_facets: dict | None = None,
     href, include_categories: bool = True, include_themes: bool = True,
+    category_limit: int = 8,
 ) -> str:
     """Shared category/theme shortcut row for anonymous and signed-in catalogues."""
     facet_options = facet_options or {}
     active_facets = active_facets or {}
-    categories = list(facet_options.get("categories") or [])[:8] if include_categories else []
+    categories = list(facet_options.get("categories") or [])[:category_limit] if include_categories else []
     themes = list(facet_options.get("themes") or [])[:10] if include_themes else []
     if not categories and not themes:
         return ""
@@ -191,7 +192,7 @@ def category_theme_nav(
                 f'<span class="facet-icon">{_nav_icon(icon)}</span><span>{ESC(label)}</span>'
                 f'<small>{count}</small></a>'
             )
-        parts.append('<section class="cat-row" aria-label="Catégories">' + "".join(chips) + '</section>')
+        parts.append('<section class="cat-row" id="categories" aria-label="Catégories">' + "".join(chips) + '</section>')
     if themes:
         all_link = (
             f'<a class="cat-chip theme-chip" href="{ESC(href(theme=None, page=None))}"'
@@ -2213,6 +2214,105 @@ def catalog_filter_fields(
     return "".join(parts)
 
 
+def _option_label(options: list[dict] | None, value: str) -> str:
+    for option in options or []:
+        if str(option.get("value") or "") == value:
+            return str(option.get("label") or value)
+    return value
+
+
+def _active_filter_chips(
+    href, *, query: str, active_author: str, facet_options: dict,
+    active_facets: dict, sort: str,
+) -> str:
+    """Removable chips summarising what is applied, outside the filter panel."""
+    chips = []
+
+    def chip(remove_href: str, label: str, kind: str) -> None:
+        chips.append(
+            f'<a class="filter-chip" href="{ESC(remove_href)}" '
+            f'aria-label="Retirer le filtre {ESC(kind)}">'
+            f'<span>{ESC(label)}</span><span class="chip-x" aria-hidden="true">×</span></a>'
+        )
+
+    if query:
+        chip(href(q=None, page=None), f'« {query} »', f'recherche {query}')
+    if active_author:
+        chip(href(auteur=None, page=None), active_author, f'auteur {active_author}')
+    if active_facets.get("collection"):
+        value = str(active_facets["collection"])
+        chip(href(collection=None, page=None),
+             _option_label(facet_options.get("collections"), value), f'collection {value}')
+    if active_facets.get("category"):
+        value = str(active_facets["category"])
+        chip(href(categorie=None, page=None),
+             public_facets.facet_label("category", value), f'catégorie {value}')
+    if active_facets.get("theme"):
+        value = str(active_facets["theme"])
+        chip(href(theme=None, page=None),
+             public_facets.facet_label("theme", value), f'thème {value}')
+    if active_facets.get("language"):
+        value = str(active_facets["language"])
+        label = public_facets.LANGUAGE_LABELS.get(value, value.upper())
+        chip(href(langue=None, page=None), label, f'langue {value}')
+    if active_facets.get("format"):
+        value = str(active_facets["format"])
+        chip(href(format=None, page=None), value.upper(), f'format {value}')
+    if active_facets.get("duration_min"):
+        value = str(active_facets["duration_min"])
+        chip(href(duree_min=None, page=None), f'≥ {value} min', f'durée minimale {value} minutes')
+    if active_facets.get("duration_max"):
+        value = str(active_facets["duration_max"])
+        chip(href(duree_max=None, page=None), f'≤ {value} min', f'durée maximale {value} minutes')
+    if sort:
+        label = dict(SORTS).get(sort, sort)
+        chip(href(tri=None, page=None), f'Tri : {label}', f'tri {label}')
+    if not chips:
+        return ""
+    return (
+        '<div class="active-filters" aria-label="Filtres actifs">'
+        + "".join(chips)
+        + f'<a class="active-filters-clear" href="{ESC(href(q=None, auteur=None, collection=None, categorie=None, theme=None, langue=None, format=None, duree_min=None, duree_max=None, tri=None, page=None))}">Tout effacer</a>'
+        '</div>'
+    )
+
+
+def _empty_catalog_state(
+    base_path: str, *, query: str, filter_count: int, chips: str,
+) -> str:
+    """A specific empty state: search, filters or a genuinely empty library."""
+    if query:
+        return "".join([
+            '<section class="empty-state" aria-live="polite">',
+            '<p class="eyebrow">Recherche</p>',
+            f'<h2>Aucun résultat pour « {ESC(query)} »</h2>',
+            '<p>Vérifiez l’orthographe, essayez un mot plus court, ou cherchez un auteur ou un thème.</p>',
+            '<div class="empty-actions">',
+            f'<a class="primary-button" href="{ESC(base_path)}?{urlencode({"q": query})}#categories">Voir les catégories</a>',
+            f'<a class="secondary-link" href="{ESC(base_path)}">Effacer la recherche</a></div>',
+            '</section>',
+        ])
+    if filter_count:
+        return "".join([
+            '<section class="empty-state" aria-live="polite">',
+            '<p class="eyebrow">Filtres</p>',
+            '<h2>Aucun livre avec ces filtres</h2>',
+            '<p>Retirez un filtre ou élargissez la sélection pour retrouver des titres.</p>',
+            chips,
+            '<div class="empty-actions">',
+            f'<a class="primary-button" href="{ESC(base_path)}">Réinitialiser les filtres</a></div>',
+            '</section>',
+        ])
+    return "".join([
+        '<section class="empty-state" aria-live="polite">',
+        '<p class="eyebrow">Bibliothèque</p>',
+        '<h2>La bibliothèque est encore vide</h2>',
+        '<p>Les livres publiés apparaîtront ici. Revenez bientôt pour découvrir les premières histoires.</p>',
+        f'<div class="empty-actions"><a class="primary-button" href="{ESC(base_path)}">Parcourir le catalogue</a></div>',
+        '</section>',
+    ])
+
+
 def _player_markup(csrf: str, offline_button: str) -> list:
     """Player bar, dialogs, panels and hidden data shared by the pages."""
     return [
@@ -2594,7 +2694,7 @@ def catalog_page(
         params = {}
         if query:
             params["q"] = query
-        if view not in ("liste", "grille"):
+        if view != "grille":
             params["vue"] = view
         if active_author:
             params["auteur"] = active_author
@@ -2665,7 +2765,7 @@ def catalog_page(
 
     # Couvertures du catalogue pour le hero éditorial : l'artwork réel quand
     # il existe, sinon la jaquette typographique du livre.
-    hero_items = all_items[:3]
+    hero_items = all_items[:2]
     hero_figure = ""
     if hero_items:
         hero_figure = (
@@ -2677,20 +2777,25 @@ def catalog_page(
 
     facet_nav = category_theme_nav(
         facet_options=facet_options, active_facets=active_facets, href=href,
+        include_themes=False,
+    )
+    resume_link = (
+        '<a class="secondary-link" href="#resume-card">Reprendre l’écoute</a>'
+        if resume else ""
     )
 
     parts = [
         _head("AURA — Bibliothèque"),
-        site_header("Accueil", principal),
-        f'<main class="library view-{ESC(view)}{" searching" if query else ""}" id="main">',
-        '<header class="library-header"><div class="hero-grid"><div class="hero-copy">',
+        site_header("Bibliothèque", principal),
+        f'<main class="library catalog view-{ESC(view)}{" searching" if query else ""}" id="main">',
+        '<header class="library-header catalog-hero"><div class="hero-grid"><div class="hero-copy">',
         '<p class="eyebrow">La bibliothèque audio</p>',
         '<h1>Des histoires<br>qui vous <em>suivent</em>.</h1>',
-        '<p class="lede">Une bibliothèque choisie, des voix qui donnent vie aux textes. '
-        'Un extrait pour découvrir, un compte pour tout écouter — et reprendre '
-        'exactement là où vous vous êtes arrêté.</p>',
-        '<div class="hero-actions"><a class="primary-button" href="#decouvrir">Explorer la bibliothèque</a>',
-        '<a class="secondary-link" href="#resume-card">Reprendre l’écoute</a></div>',
+        '<p class="lede">Des voix qui donnent vie aux textes. Découvrez un livre, '
+        'écoutez un extrait, et reprenez exactement là où vous vous êtes arrêté.</p>',
+        f'<div class="hero-actions"><a class="primary-button" href="#decouvrir">Explorer la bibliothèque</a>',
+        resume_link,
+        '</div>',
         f'<p class="hero-caption">{len(all_items)} titres · à écouter où vous voulez.</p>',
         '</div>', hero_figure, '</div></header>',
         search_section(
@@ -2720,47 +2825,31 @@ def catalog_page(
         active_facets.get("format"), active_facets.get("duration_min"),
         active_facets.get("duration_max"),
     )
-    filters_active = bool(
-        query or active_author or sort or view not in ("liste", "grille") or any(facet_values) or filter_error
-    )
+    filters_active = bool(query or active_author or any(facet_values) or filter_error)
     filter_count = (
-        (1 if query else 0) + (1 if active_author else 0) + (1 if sort else 0) +
-        (1 if view not in ("liste", "grille") else 0) + sum(1 for value in facet_values if value)
+        (1 if query else 0) + (1 if active_author else 0)
+        + sum(1 for value in facet_values if value)
     )
-    if filters_active:
-        parts.append(
-            f'<p class="filters-reset"><a class="facet-clear" href="{ESC(base_path)}">'
-            'Effacer tous les filtres</a></p>'
-        )
-    badge = f' <span class="filters-badge">{filter_count}</span>' if filter_count else ""
-    open_attr = " open" if (filters_active or filters_open) else ""
+    chips = _active_filter_chips(
+        href, query=query, active_author=active_author,
+        facet_options=facet_options, active_facets=active_facets, sort=sort,
+    )
+    sort_label = dict(SORTS).get(sort, "Ordre de la collection")
+    badge = f'<span class="filters-badge">{filter_count}</span>' if filter_count else ""
+    open_attr = " open" if filters_open else ""
+
+    parts.append('<div class="catalog-toolbar">')
     parts.append(
         f'<details class="filters-fold" id="filters-fold" data-mobile-sheet{open_attr}>'
-        f'<summary>Filtrer et trier{badge}</summary>'
+        '<summary><span class="filters-trigger-label">Filtres</span>'
+        f'{badge}</summary>'
     )
     parts.append('<div class="controls-block">')
     parts.append(
-        '<div class="filters-sheet-head"><p class="filters-sheet-title">Filtrer et trier</p>'
+        '<div class="filters-sheet-head"><p class="filters-sheet-title">Filtrer la bibliothèque</p>'
         '<button type="button" class="filters-sheet-close" data-sheet-close '
         'aria-label="Fermer les filtres">Fermer</button></div>'
     )
-    parts.append('<nav class="control-row" aria-label="Mode d\'affichage"><span class="label">Vue</span>')
-    for label, value in (("Liste", "liste"), ("Grille", "grille"), ("Immersif", "immersif")):
-        # aria-current must be absent when false, not "false".
-        current = ' aria-current="true"' if view == value else ""
-        parts.append(
-            f'<a class="view-link" href="{ESC(href(vue=None if value == "grille" else value, page=None))}"'
-            f'{current}>{label}</a>'
-        )
-    parts.append('</nav>')
-    parts.append('<nav class="control-row" aria-label="Tri"><span class="label">Tri</span>')
-    for label, value in SORTS:
-        current = ' aria-current="true"' if sort == value else ""
-        parts.append(
-            f'<a class="view-link" href="{ESC(href(tri=value or None, page=None))}"{current}>{label}</a>'
-        )
-    parts.append('</nav>')
-
     parts.append(
         '<form class="catalog-filters" method="get" action="/" '
         'aria-label="Filtrer le catalogue">'
@@ -2771,18 +2860,41 @@ def catalog_page(
         author_counts=author_counts,
         facet_options=facet_options,
         active_facets=active_facets,
-        preserve={"q": query, "vue": view if view != "liste" else "", "tri": sort},
+        preserve={"q": query, "vue": view if view != "grille" else "", "tri": sort},
     ))
     if filter_error:
         parts.append(f'<p class="filter-error" role="alert">{ESC(filter_error)}</p>')
-    parts.append('<button type="submit" class="filter-apply">Appliquer les filtres</button>')
-    parts.append('</form>')
+    parts.append('<div class="filter-actions">')
+    parts.append('<button type="submit" class="filter-apply">Afficher les résultats</button>')
+    parts.append(f'<a class="filters-clear" href="{ESC(base_path)}">Réinitialiser</a>')
+    parts.append('</div></form>')
+    parts.append('</div></details>')
+
+    parts.append('<nav class="toolbar-segment" aria-label="Mode d’affichage">')
+    for label, value in (("Liste", "liste"), ("Grille", "grille"), ("Immersif", "immersif")):
+        current = ' aria-current="true"' if view == value else ""
+        parts.append(
+            f'<a class="view-link" href="{ESC(href(vue=None if value == "grille" else value, page=None))}"'
+            f'{current}>{label}</a>'
+        )
+    parts.append('</nav>')
+
+    parts.append('<details class="sort-fold"><summary><span class="label">Trier</span> ')
+    parts.append(f'<span class="sort-current">{ESC(sort_label)}</span></summary>')
+    parts.append('<nav class="sort-menu" aria-label="Tri">')
+    for label, value in SORTS:
+        current = ' aria-current="true"' if sort == value else ""
+        parts.append(
+            f'<a class="view-link" href="{ESC(href(tri=value or None, page=None))}"{current}>{label}</a>'
+        )
+    parts.append('</nav></details>')
+    parts.append('</div>')
+
+    parts.append(chips)
     parts.append(
         f'<p class="filter-result-count" role="status">{len(all_items)} '
         f'titre{"" if len(all_items) == 1 else "s"} affiché{"" if len(all_items) == 1 else "s"}</p>'
     )
-
-    parts.append('</div></details>')
     parts.append(carousel_shelves(all_items))
 
     # The first book in progress is the resume card itself: the shelf lists the others.
@@ -2808,14 +2920,9 @@ def catalog_page(
         )
 
     if not all_items:
-        parts.extend([
-            '<section class="empty-state" aria-live="polite">',
-            '<p class="eyebrow">Bibliothèque</p>',
-            '<h2>Aucun livre à afficher</h2>',
-            '<p>Essayez d’élargir votre recherche, de retirer un filtre ou de revenir à toute la bibliothèque.</p>',
-            '<p><a class="facet-clear" href="/">Réinitialiser tous les filtres</a></p>',
-            '</section>',
-        ])
+        parts.append(_empty_catalog_state(
+            base_path, query=query, filter_count=filter_count, chips=chips,
+        ))
 
     # Prominent continue card for resumed listening (non-immersive view focus).
     # Construit ici mais inséré après la sélection « À découvrir » pour respecter
@@ -2924,7 +3031,7 @@ def catalog_page(
         '<script src="' + asset_url("playlists.js") + '"></script>',
         '<script src="' + asset_url("offline.js") + '"></script>',
         '<script src="' + asset_url("bookmarks.js") + '"></script>',
-        mobile_nav("Accueil", principal),
+        mobile_nav("Bibliothèque", principal),
         '</main>',
         site_footer(principal),
         '</body></html>',

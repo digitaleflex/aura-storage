@@ -164,8 +164,8 @@ def test_mobile_search_and_filter_sheet_assets_are_progressive():
     assert ".search-suggestions:not([hidden])" in css
     assert ".filters-fold.sheet-open" in css
     assert "body.filters-sheet-open{overflow:hidden}" in css
-    assert "html.filters-auto .filters-fold .filter-apply{display:none}" in css
-    assert "search-suggestions" in js and "requestSubmit" in js
+    assert ".filters-fold.sheet-open .filter-actions" in css
+    assert "search-suggestions" in js and "form.addEventListener('submit'" in js
     assert "filters-backdrop" in js and "sheet-open" in js
     assert "prefers-reduced-motion" in css
 

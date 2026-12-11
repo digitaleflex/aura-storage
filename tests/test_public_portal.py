@@ -212,20 +212,55 @@ def test_catalogue_keeps_the_filters_folded_and_lists_authors_in_a_select():
         assert "Pour commencer" in page
         assert "Reprendre l&#x27;écoute</a>" not in page
 
-        # An active filter opens the panel and keeps its choice.
+        # An active filter keeps its choice and surfaces as a removable chip;
+        # the panel itself stays folded so results remain visible.
         filtered = c.get("/?auteur=Auteur%20Test&vue=grille").text
         assert 'class="filters-fold"' in filtered
         assert 'data-mobile-sheet' in filtered
-        assert ' open' in filtered.split('id="filters-fold"',1)[1].split('>',1)[0]
+        assert ' open' not in filtered.split('id="filters-fold"', 1)[1].split('>', 1)[0]
         assert re.search(r'<option value="Auteur Test" selected>', filtered)
-        assert 'name="vue" value="grille"' in filtered  # the select keeps the view
-        assert "Effacer tous les filtres" in filtered
+        assert 'name="vue"' not in filtered  # the default grid view is implicit
+        assert 'class="filter-chip"' in filtered
+        assert "Retirer le filtre auteur Auteur Test" in filtered
+        assert "Tout effacer" in filtered
 
         # The home's "advanced filters" shortcut opens the panel without
         # pretending a filter is active.
         opened = c.get("/bibliotheque?filtres=1").text
         assert ' open' in opened.split('id="filters-fold"', 1)[1].split('>', 1)[0]
-        assert "Effacer tous les filtres" not in opened
+        assert 'class="filter-chip"' not in opened
+
+        # The list view survives a filter change instead of falling back to grid.
+        listed = c.get("/bibliotheque?vue=liste&categorie=roman").text
+        assert 'name="vue" value="liste"' in listed
+
+
+def test_catalogue_toolbar_categories_and_specific_empty_states():
+    _published_pack()
+    with _FreshVisitor() as c:
+        page = c.get("/bibliotheque").text
+        assert 'class="library catalog view-grille"' in page
+        assert 'class="catalog-toolbar"' in page
+        assert 'class="toolbar-segment"' in page and 'class="sort-fold"' in page
+        assert "Afficher les résultats" in page
+        # Themes moved from the always-visible row into the filter panel.
+        assert 'class="theme-row"' not in page
+
+        # A search with no result names the query and offers a way out.
+        empty = c.get("/bibliotheque?q=zzzz-introuvable").text
+        assert "Aucun résultat pour « zzzz-introuvable »" in empty
+        assert "Effacer la recherche" in empty
+
+        # A filter with no result is a different state: it lists the filters.
+        filtered = c.get("/bibliotheque?categorie=inconnue").text
+        assert "Aucun livre avec ces filtres" in filtered
+        assert "Réinitialiser les filtres" in filtered
+        assert 'class="filter-chip"' in filtered
+
+        # Each active filter can be removed independently.
+        both = c.get("/bibliotheque?q=chapitre&categorie=roman").text
+        assert "Retirer le filtre recherche chapitre" in both
+        assert "Retirer le filtre catégorie roman" in both
 
 
 def test_public_search_suggest_returns_bounded_metadata_and_word_boundaries(monkeypatch):
@@ -1498,8 +1533,8 @@ def test_connected_catalog_exposes_one_accessible_filter_form(monkeypatch):
     assert 'name="langue"' in page.text and 'value="fr" selected' in page.text
     assert 'name="format"' in page.text and 'value="mp3" selected' in page.text
     assert 'aria-label="Catégories"' in page.text and 'class="facet-icon"' in page.text
-    assert '<button type="submit" class="filter-apply">Appliquer les filtres</button>' in page.text
-    assert "Effacer tous les filtres" in page.text
+    assert '<button type="submit" class="filter-apply">Afficher les résultats</button>' in page.text
+    assert "Réinitialiser" in page.text and "Tout effacer" in page.text
 
 
 def test_book_page_and_public_json_expose_only_approved_facets(monkeypatch):
