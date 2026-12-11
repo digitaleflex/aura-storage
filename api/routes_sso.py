@@ -36,7 +36,11 @@ def sso_authorize(request: Request, client: str = "", redirect_uri: str = "", st
     code = sso.mint_code(repo, principal["id"], client, redirect_uri)
     query = urlencode({"code": code, "state": state})
     separator = "&" if "?" in redirect_uri else "?"
-    return RedirectResponse(f"{redirect_uri}{separator}{query}", status_code=302)
+    return RedirectResponse(
+        f"{redirect_uri}{separator}{query}",
+        status_code=302,
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
+    )
 
 
 @router.post("/api/v1/internal/sso/token")
@@ -60,6 +64,9 @@ async def sso_token(request: Request):
     if user_id is None:
         raise HTTPException(status_code=401, detail="invalid code")
     user = repo.get_user(user_id)
+    if user is None:
+        # The account may have been deleted since the code was minted.
+        raise HTTPException(status_code=401, detail="invalid code")
     return {
         "user_id": user_id,
         "email": str(user["email"] or ""),

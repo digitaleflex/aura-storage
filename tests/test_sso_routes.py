@@ -117,6 +117,19 @@ def test_authorize_redirects_with_a_code_and_the_state(monkeypatch):
     assert query["code"][0]
 
 
+def test_authorize_code_redirect_is_not_cacheable(monkeypatch):
+    monkeypatch.setattr(settings, "sso_clients", f"{CLIENT}={REDIRECT}")
+    c, _uid = _signed_client()
+    r = c.get(
+        "/connexion/sso",
+        params={"client": CLIENT, "redirect_uri": REDIRECT, "state": "s"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 302
+    assert r.headers["cache-control"] == "no-store"
+    assert r.headers["referrer-policy"] == "no-referrer"
+
+
 def test_token_exchange_returns_the_account_once(monkeypatch):
     monkeypatch.setattr(settings, "sso_secret", "sso-secret")
     monkeypatch.setattr(settings, "sso_clients", f"{CLIENT}={REDIRECT}")
@@ -132,6 +145,17 @@ def test_token_exchange_returns_the_account_once(monkeypatch):
     assert data["display_name"] == "Lectrice"
 
     # A code is single-use: the same signed request replayed is refused.
+    assert _post_token(c, payload).status_code == 401
+
+
+def test_token_exchange_401_when_the_account_vanished(monkeypatch):
+    # A code can outlive the account it was minted for: that is a 401, not a 500.
+    monkeypatch.setattr(settings, "sso_secret", "sso-secret")
+    monkeypatch.setattr(settings, "sso_clients", f"{CLIENT}={REDIRECT}")
+    c, _uid = _signed_client()
+    code = _authorize_code(c)
+    monkeypatch.setattr(main.repo, "get_user", lambda _uid: None)
+    payload = {"code": code, "client": CLIENT, "redirect_uri": REDIRECT}
     assert _post_token(c, payload).status_code == 401
 
 
@@ -175,3 +199,5 @@ def test_verify_signature_accepts_only_an_intact_recent_request():
     assert not verify_signature("sso-secret", "", body, signature)
     assert not verify_signature("sso-secret", stamp, body, "")
     assert not verify_signature("sso-secret", "not-a-number", body, signature)
+    # A non-ASCII signature is invalid, not a crash (compare_digest raises on it).
+    assert not verify_signature("sso-secret", stamp, body, "signature-é")

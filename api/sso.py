@@ -35,18 +35,34 @@ def consume_code(repo, code: str, client_id: str, redirect_uri: str, *, now=None
 
 
 def allowed_redirect(client_id: str, redirect_uri: str) -> bool:
-    """Exact match against AURA_SSO_CLIENTS (``client=url,client=url``)."""
-    wanted = (client_id, redirect_uri)
-    for entry in settings.sso_clients.split(","):
-        name, _, uri = entry.strip().partition("=")
+    """Exact match against AURA_SSO_CLIENTS (``client=url,client=url``).
+
+    Empty entries (a trailing comma, an empty configuration) are ignored, and
+    an empty client id is never a valid match.
+    """
+    client_id = str(client_id or "")
+    if not client_id:
+        return False
+    wanted = (client_id, str(redirect_uri or ""))
+    for entry in (settings.sso_clients or "").split(","):
+        entry = entry.strip()
+        if not entry:
+            continue
+        name, _, uri = entry.partition("=")
         if (name.strip(), uri.strip()) == wanted:
             return True
     return False
 
 
 def safe_next(target: str) -> str:
-    """Only a local absolute path is a valid post-login target."""
+    """Only a local absolute path is a valid post-login target.
+
+    Backslashes (``/\\evil.com`` is read as ``//evil.com`` by browsers) and
+    control characters (``/<TAB>/evil.com``) are refused as well.
+    """
     target = str(target or "")
+    if "\\" in target or any(ord(char) < 0x20 for char in target):
+        return "/"
     parsed = urlparse(target)
     if target.startswith("/") and not target.startswith("//") and not parsed.scheme:
         return target

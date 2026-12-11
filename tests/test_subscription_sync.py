@@ -92,6 +92,37 @@ def test_replayed_event_id_is_ignored(repo):
     assert row["plan_code"] == "plus" and row["period_end"] == now + 60
 
 
+def test_replayed_event_id_is_scoped_to_one_account(repo):
+    now = int(time.time())
+    assert repo.upsert_subscription_entitlement(
+        "aura-user-1", "one@example.com", "plus", "active",
+        now + 60, "evt-shared", now,
+    )
+    # The same event id for another account is a distinct event, not a replay.
+    assert repo.upsert_subscription_entitlement(
+        "aura-user-2", "two@example.com", "essentiel", "active",
+        now + 60, "evt-shared", now,
+    )
+
+
+def test_an_older_event_never_overwrites_a_newer_one(repo):
+    now = int(time.time())
+    assert repo.upsert_subscription_entitlement(
+        "aura-user-1", "camille@example.com", "premium", "active",
+        now + 1000, "evt-new", now,
+    )
+    # A late delivery of an older event (different id) must change nothing.
+    assert not repo.upsert_subscription_entitlement(
+        "aura-user-1", "camille@example.com", "essentiel", "inactive",
+        now + 500, "evt-old", now,
+    )
+    row = repo.get_active_subscription_entitlement("aura-user-1", now)
+    assert row["plan_code"] == "premium"
+    assert row["status"] == "active"
+    assert row["period_end"] == now + 1000
+    assert row["event_id"] == "evt-new"
+
+
 # -- signed route -------------------------------------------------------
 
 def test_signed_event_is_stored(monkeypatch):
@@ -134,6 +165,8 @@ def test_payload_without_user_id_is_refused(monkeypatch):
         {"period_end": 0},
         {"period_end": -10},
         {"event_id": ""},
+        # More than ten years ahead: an aberrant signed value, refused.
+        {"period_end": int(time.time()) + 10 * 365 * 24 * 3600 + 3600},
     ],
 )
 def test_invalid_payload_is_refused(monkeypatch, overrides):

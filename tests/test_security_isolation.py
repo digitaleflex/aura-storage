@@ -19,6 +19,10 @@ os.environ.setdefault("AURA_API_DB", ":memory:")
 os.environ.setdefault("AURA_COOKIE_SECURE", "0")
 os.environ.setdefault("AURA_AUDIT_LOG", "/tmp/opencode/aura-test-audit.jsonl")
 os.environ.setdefault("AURA_M2M_RATE_LIMIT", "100000")
+# Internal signed routes must answer 401 (not 503 "disabled") to an unsigned
+# request: give them a test secret so the default-deny guard is actually tested.
+os.environ.setdefault("AURA_SSO_SECRET", "test-sso-secret")
+os.environ.setdefault("AURA_SUBSCRIPTION_SYNC_SECRET", "test-subscription-sync-secret")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
@@ -394,7 +398,16 @@ def _iter_api_routes(app) -> list:
     return routes
 
 
-def test_every_sensitive_route_denies_unauthenticated():
+def test_every_sensitive_route_denies_unauthenticated(monkeypatch):
+    from api.config import settings
+
+    # The env vars above are read when the settings singleton is first built.
+    # Another module may have imported it first in a combined run, so pin the
+    # test values here: an unsigned request must get 401, not 503 "disabled".
+    monkeypatch.setattr(settings, "sso_secret", os.environ["AURA_SSO_SECRET"])
+    monkeypatch.setattr(
+        settings, "subscription_sync_secret", os.environ["AURA_SUBSCRIPTION_SYNC_SECRET"]
+    )
     public = {"/api/v1/login"}
     tested = 0
     for route in _iter_api_routes(main.app):

@@ -2895,27 +2895,30 @@ class Repository:
     ) -> bool:
         """Store the latest subscription state for an AURA account.
 
-        Returns ``False`` when ``event_id`` was already applied, so a replayed
-        portal event is a no-op (idempotence) rather than an overwrite.
+        Returns ``False`` when nothing changed: either ``event_id`` was already
+        applied for this account (idempotence), or the incoming event is older
+        than the stored one (``period_end`` would move backwards), so a stale
+        event can never overwrite a fresher state.
         """
         seen = self.conn.execute(
-            "SELECT 1 FROM subscription_entitlements WHERE event_id = ?",
-            (event_id,),
+            "SELECT 1 FROM subscription_entitlements WHERE user_id = ? AND event_id = ?",
+            (user_id, event_id),
         ).fetchone()
         if seen is not None:
             return False
-        self.conn.execute(
+        cur = self.conn.execute(
             "INSERT INTO subscription_entitlements "
             "(user_id, email, plan_code, status, period_end, event_id, updated_at) "
             "VALUES (?, ?, ?, ?, ?, ?, ?) "
             "ON CONFLICT(user_id) DO UPDATE SET "
             "email = excluded.email, plan_code = excluded.plan_code, "
             "status = excluded.status, period_end = excluded.period_end, "
-            "event_id = excluded.event_id, updated_at = excluded.updated_at",
+            "event_id = excluded.event_id, updated_at = excluded.updated_at "
+            "WHERE excluded.period_end >= subscription_entitlements.period_end",
             (user_id, email, plan_code, status, period_end, event_id, now),
         )
         self.conn.commit()
-        return True
+        return cur.rowcount == 1
 
     def get_active_subscription_entitlement(self, user_id: str, now: int):
         """The active, unexpired entitlement of an account, or ``None``."""

@@ -7,6 +7,7 @@ has an active plan. The event carries no payment data, and the row is keyed by
 """
 import json
 import logging
+import time
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
@@ -19,6 +20,9 @@ router = APIRouter()
 
 PLAN_CODES = frozenset({"essentiel", "plus", "premium"})
 STATUSES = frozenset({"active", "inactive"})
+# A signed event is still untrusted input: a period_end far in the future
+# would otherwise grant a plan forever (a bad clock or a compromised sender).
+MAX_PERIOD_END_AHEAD_SECONDS = 10 * 365 * 24 * 60 * 60
 
 
 def _invalid() -> HTTPException:
@@ -67,6 +71,7 @@ async def sync_subscription_entitlement(request: Request):
         or plan_code not in PLAN_CODES
         or status not in STATUSES
         or period_end <= 0
+        or period_end > int(time.time()) + MAX_PERIOD_END_AHEAD_SECONDS
     ):
         raise _invalid()
 

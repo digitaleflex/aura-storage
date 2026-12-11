@@ -35,4 +35,10 @@ def verify_signature(
     if abs(current - stamp) > int(skew):
         return False
     expected = signature_for(secret, timestamp, body)
-    return hmac.compare_digest(expected, str(signature))
+    try:
+        provided = str(signature).encode("ascii")
+    except UnicodeEncodeError:
+        # A hex digest is ASCII: a non-ASCII value can never match, and
+        # compare_digest would raise TypeError on it instead of returning False.
+        return False
+    return hmac.compare_digest(expected.encode("ascii"), provided)
