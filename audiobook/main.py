@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 import secrets
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -34,6 +35,8 @@ from .metadata import (
 from .repository import Repository
 from .services import AudiobookService
 from .storage import AuraStoragePort, FakeStoragePort, StoragePort
+from .subscription_sync import AuraSubscriptionSync
+from .sync_worker import SyncWorker
 
 _REQUEST_ID_RE = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
@@ -110,12 +113,35 @@ def create_app(
         payment_provider=payment_provider,
     )
 
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # The outbox worker is optional: it only runs when the portal mirror is
+        # configured. Without it, events stay queued until a worker or the
+        # reconciliation job picks them up.
+        worker = None
+        if settings.aura_api_base_url and settings.aura_subscription_sync_secret:
+            worker = SyncWorker(
+                repo,
+                AuraSubscriptionSync(
+                    settings.aura_api_base_url,
+                    settings.aura_subscription_sync_secret,
+                ),
+            )
+            worker.start()
+            app.state.sync_worker = worker
+        try:
+            yield
+        finally:
+            if worker is not None:
+                worker.stop()
+
     app = FastAPI(
         title="AURA Audiobook API",
         version="0.1.0",
         docs_url="/docs" if settings.dev_auth else None,
         redoc_url=None,
         openapi_url="/openapi.json" if settings.dev_auth else None,
+        lifespan=lifespan,
     )
     app.state.settings = settings
     app.state.db = db

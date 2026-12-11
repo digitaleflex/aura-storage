@@ -323,6 +323,12 @@ class PaymentsRepository(BaseRepository):
             )
             order = cur.fetchone()
 
+            cur.execute(
+                "SELECT email, aura_user_id FROM listeners WHERE id = %s",
+                (order["listener_id"],),
+            )
+            listener = cur.fetchone() or {}
+
             self._enqueue(
                 cur,
                 aggregate_type="subscription",
@@ -331,6 +337,8 @@ class PaymentsRepository(BaseRepository):
                 payload={
                     "subscription_id": str(subscription_id),
                     "listener_id": str(order["listener_id"]),
+                    "aura_user_id": listener.get("aura_user_id"),
+                    "email": listener.get("email") or "",
                     "plan_code": order["plan_code"],
                     "plan_version": order["plan_version"],
                     "order_id": str(order_id),
@@ -434,4 +442,88 @@ class PaymentsRepository(BaseRepository):
                 """,
                 (listener_id,),
             )
+            return list(cur.fetchall())
+
+    # ------------------------------------------------------------------
+    # Outbox delivery
+    # ------------------------------------------------------------------
+    def claim_outbox_events(self, limit: int = 20) -> list[dict]:
+        """Atomically lease due pending events by marking them processing.
+
+        ``FOR UPDATE SKIP LOCKED`` lets several workers run concurrently without
+        ever handing the same event to two of them.
+        """
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT * FROM outbox_events
+                WHERE status = 'pending' AND available_at <= now()
+                ORDER BY id
+                LIMIT %s
+                FOR UPDATE SKIP LOCKED
+                """,
+                (max(1, limit),),
+            )
+            rows = cur.fetchall()
+            if rows:
+                cur.execute(
+                    """
+                    UPDATE outbox_events SET status = 'processing'
+                    WHERE id = ANY(%s)
+                    RETURNING *
+                    """,
+                    ([row["id"] for row in rows],),
+                )
+                rows = cur.fetchall()
+            return list(rows)
+
+    def finish_outbox_event(
+        self, event_id: int, *, error: str = "", max_attempts: int = 8
+    ) -> None:
+        """Record the outcome of one claimed event.
+
+        Success marks the event processed. A failure increments ``attempts``,
+        schedules an exponential backoff and dead-letters at the ceiling.
+        """
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE outbox_events
+                SET attempts = attempts + CASE WHEN %s <> '' THEN 1 ELSE 0 END,
+                    status = CASE
+                        WHEN %s = '' THEN 'processed'
+                        WHEN attempts + 1 >= %s THEN 'dead_letter'
+                        ELSE 'pending'
+                    END,
+                    available_at = CASE
+                        WHEN %s = '' THEN available_at
+                        ELSE now() + (power(2, attempts) * interval '10 seconds')
+                    END,
+                    last_error = NULLIF(%s, ''),
+                    processed_at = CASE WHEN %s = '' THEN now() ELSE processed_at END
+                WHERE id = %s
+                """,
+                (error, error, max_attempts, error, error, error, event_id),
+            )
+
+    def list_outbox_events(
+        self, status: str | None = None, *, limit: int = 200
+    ) -> list[dict]:
+        """Inspect the outbox, for tests and operations."""
+        with self.db.connect() as conn, conn.cursor() as cur:
+            if status is None:
+                cur.execute(
+                    "SELECT * FROM outbox_events ORDER BY id LIMIT %s",
+                    (max(1, limit),),
+                )
+            else:
+                cur.execute(
+                    """
+                    SELECT * FROM outbox_events
+                    WHERE status = %s
+                    ORDER BY id
+                    LIMIT %s
+                    """,
+                    (status, max(1, limit)),
+                )
             return list(cur.fetchall())
