@@ -114,6 +114,41 @@ class Repository:
         ).fetchone()
         return row["email"] if row else None
 
+    # -- cross-origin SSO codes -------------------------------------------
+    def create_sso_code(
+        self, code_hash: str, user_id: str, client_id: str,
+        redirect_uri: str, now: int, expires_at: int,
+    ) -> None:
+        self.conn.execute("DELETE FROM sso_codes WHERE expires_at < ?", (now,))
+        self.conn.execute(
+            "INSERT INTO sso_codes (code_hash, user_id, client_id, redirect_uri, "
+            "created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (code_hash, user_id, client_id, redirect_uri, now, expires_at),
+        )
+        self.conn.commit()
+
+    def consume_sso_code(
+        self, code_hash: str, client_id: str, redirect_uri: str, now: int,
+    ):
+        """Use a code once: returns its row, or None if unknown, used or expired.
+
+        Read and update happen under the repository lock, so two requests can
+        never both redeem the same code.
+        """
+        row = self.conn.execute(
+            "SELECT * FROM sso_codes WHERE code_hash = ? AND client_id = ? "
+            "AND redirect_uri = ? AND used_at IS NULL AND expires_at > ?",
+            (code_hash, client_id, redirect_uri, now),
+        ).fetchone()
+        if row is None:
+            return None
+        self.conn.execute(
+            "UPDATE sso_codes SET used_at = ? WHERE code_hash = ? AND used_at IS NULL",
+            (now, code_hash),
+        )
+        self.conn.commit()
+        return row
+
     def create_oauth_user(
         self, username: str, pass_hash: str, provider: str, subject: str,
         email: str, role: str = "public", plan: str = "free",

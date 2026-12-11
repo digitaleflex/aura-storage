@@ -387,6 +387,12 @@ class Settings:
     email_link_ttl: int = _int("AURA_EMAIL_LINK_TTL", 900)
     # Google OAuth 2.0 Authorization Code + PKCE. No secret is hard-coded; both
     # values come from .env and are passed to the API container explicitly.
+    # SSO with the audiobook service: shared secret and exact allow-list of
+    # "client=redirect_uri" pairs, e.g.
+    # AURA_SSO_CLIENTS=audiobook=https://audiobook.example/api/v1/auth/sso/callback
+    sso_secret: str = os.environ.get("AURA_SSO_SECRET", "")
+    sso_clients: str = os.environ.get("AURA_SSO_CLIENTS", "")
+    sso_skew: int = _int("AURA_SSO_SKEW", 300)
     google_client_id: str = os.environ.get("GOOGLE_CLIENT_ID", "")
     google_client_secret: str = os.environ.get("GOOGLE_CLIENT_SECRET", "")
     google_allowed_email_domains: tuple[str, ...] = tuple(

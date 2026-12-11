@@ -462,6 +462,20 @@ CREATE TABLE IF NOT EXISTS login_links (
 );
 CREATE INDEX IF NOT EXISTS idx_login_links_expiry ON login_links(expires_at);
 
+-- Cross-origin SSO: one-time codes exchanged server-to-server. Only the
+-- SHA-256 of the code is stored; a code is bound to one client and one exact
+-- redirect URI, expires in 60 s and is consumed once.
+CREATE TABLE IF NOT EXISTS sso_codes (
+  code_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  client_id TEXT NOT NULL,
+  redirect_uri TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_sso_codes_expiry ON sso_codes(expires_at);
+
 -- Public portal favourites: a heart on a book, private to the visitor.
 CREATE TABLE IF NOT EXISTS listen_favorites (
   user_id TEXT NOT NULL REFERENCES users(id),

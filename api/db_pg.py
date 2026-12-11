@@ -211,6 +211,39 @@ class Repository:
         )
         return row["email"] if row else None
 
+    # -- cross-origin SSO codes -------------------------------------------
+    def create_sso_code(
+        self, code_hash: str, user_id: str, client_id: str,
+        redirect_uri: str, now: int, expires_at: int,
+    ) -> None:
+        with self._transaction():
+            self._run("DELETE FROM sso_codes WHERE expires_at < %s", (now,))
+            self._run(
+                "INSERT INTO sso_codes (code_hash, user_id, client_id, redirect_uri, "
+                "created_at, expires_at) VALUES (%s, %s, %s, %s, %s, %s)",
+                (code_hash, user_id, client_id, redirect_uri, now, expires_at),
+            )
+
+    def consume_sso_code(
+        self, code_hash: str, client_id: str, redirect_uri: str, now: int,
+    ) -> dict | None:
+        """Use a code once, atomically: the row is locked until it is marked used."""
+        with self._transaction():
+            row = self._one(
+                "SELECT * FROM sso_codes WHERE code_hash = %s AND client_id = %s "
+                "AND redirect_uri = %s AND used_at IS NULL AND expires_at > %s "
+                "FOR UPDATE",
+                (code_hash, client_id, redirect_uri, now),
+            )
+            if row is None:
+                return None
+            self._run(
+                "UPDATE sso_codes SET used_at = %s "
+                "WHERE code_hash = %s AND used_at IS NULL",
+                (now, code_hash),
+            )
+            return row
+
     def create_oauth_user(
         self, username: str, pass_hash: str, provider: str, subject: str,
         email: str, role: str = "public", plan: str = "free",
