@@ -944,3 +944,5 @@ from .routes_audio_classifications import router as audio_classifications_router
 app.include_router(audio_classifications_router)
 from .routes_hls import router as hls_router  # noqa: E402
 app.include_router(hls_router)
+from .routes_sso import router as sso_router  # noqa: E402
+app.include_router(sso_router)
