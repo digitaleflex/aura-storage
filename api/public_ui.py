@@ -234,7 +234,7 @@ def carousel_shelf(
         meta_html = f'<span class="carousel-meta">{ESC(meta)}</span>' if meta else ""
         cards.append(
             f'<li><a class="carousel-card" href="/livre/{ESC(item.get("id") or "")}" '
-            f'aria-label="{ESC(title)}{f" de {author}" if author else ""}">'
+            f'aria-label="{ESC(title)}{" de " + ESC(author) if author else ""}">'
             f'<span class="carousel-cover" style="--cover-h:{cover_hue(title)}">{inner}</span>'
             f'{title_html}{meta_html}'
             '</a></li>'
@@ -2731,7 +2731,7 @@ def catalog_page(
         '<script src="' + asset_url("playlists.js") + '"></script>',
         '<script src="' + asset_url("offline.js") + '"></script>',
         '<script src="' + asset_url("bookmarks.js") + '"></script>',
-        mobile_nav("Accueil", principal),
+        mobile_nav("Bibliothèque", principal),
         '</main>',
         site_footer(principal),
         '</body></html>',
