@@ -380,9 +380,12 @@ class Repository:
         return [(int(r["created_at"]), float(r["delta_seconds"] or 0.0)) for r in rows]
 
     def listening_totals(self, user_id: str, now: int, retention_seconds: int) -> dict:
-        """Prune expired events, then project one visitor's measured totals."""
+        """Project one visitor's measured totals within the retention window.
+
+        Read-only (#464): expired events are removed by the scheduled purge
+        (``prune_listen_events_batch``), never on a profile read.
+        """
         cutoff = int(now) - max(0, int(retention_seconds))
-        self.conn.execute("DELETE FROM listen_events WHERE created_at < ?", (cutoff,))
         row = self.conn.execute(
             "SELECT COALESCE(SUM(delta_seconds), 0) AS listened, "
             "COALESCE(SUM(CASE WHEN kind = 'start' THEN 1 ELSE 0 END), 0) AS starts, "
@@ -391,7 +394,6 @@ class Repository:
             "FROM listen_events WHERE user_id = ? AND created_at >= ?",
             (user_id, cutoff),
         ).fetchone()
-        self.conn.commit()
         return {
             "listened_seconds": int(float(row["listened"])),
             "starts": int(row["starts"]),
@@ -400,6 +402,20 @@ class Repository:
             "last_event_at": int(row["last_at"]),
         }
 
+
+    def prune_listen_events_batch(self, cutoff: int, batch: int = 5000) -> int:
+        """Delete at most ``batch`` events older than ``cutoff`` (#464).
+
+        One short write per call so a large purge never holds the catalogue
+        lock for long; the caller loops until fewer than ``batch`` rows go.
+        """
+        cur = self.conn.execute(
+            "DELETE FROM listen_events WHERE rowid IN ("
+            "SELECT rowid FROM listen_events WHERE created_at < ? LIMIT ?)",
+            (int(cutoff), max(1, int(batch))),
+        )
+        self.conn.commit()
+        return int(cur.rowcount or 0)
     def portal_stats(self, period: str, available: str) -> dict:
         """Aggregate portal figures per published book: no visitor is identifiable."""
         books = [dict(r) for r in self.conn.execute(

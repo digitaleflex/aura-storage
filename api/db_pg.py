@@ -461,9 +461,12 @@ class Repository:
         return [(int(r["created_at"]), float(r["delta_seconds"] or 0.0)) for r in rows]
 
     def listening_totals(self, user_id: str, now: int, retention_seconds: int) -> dict:
-        """Prune expired events, then project one visitor's measured totals."""
+        """Project one visitor's measured totals within the retention window.
+
+        Read-only (#464): expired events are removed by the scheduled purge
+        (``prune_listen_events_batch``), never on a profile read.
+        """
         cutoff = int(now) - max(0, int(retention_seconds))
-        self._run("DELETE FROM listen_events WHERE created_at < %s", (cutoff,))
         row = self._one(
             "SELECT COALESCE(SUM(delta_seconds), 0) AS listened, "
             "COALESCE(SUM(CASE WHEN kind = 'start' THEN 1 ELSE 0 END), 0) AS starts, "
@@ -480,6 +483,20 @@ class Repository:
             "last_event_at": int(row["last_at"]),
         }
 
+
+    def prune_listen_events_batch(self, cutoff: int, batch: int = 5000) -> int:
+        """Delete at most ``batch`` events older than ``cutoff`` (#464).
+
+        Each call is its own short transaction (autocommit). ``SKIP LOCKED``
+        lets two API replicas purge at the same time without blocking each
+        other or deleting the same row twice.
+        """
+        return int(self._run(
+            "DELETE FROM listen_events WHERE event_id IN ("
+            "SELECT event_id FROM listen_events WHERE created_at < %s "
+            "ORDER BY created_at LIMIT %s FOR UPDATE SKIP LOCKED)",
+            (int(cutoff), max(1, int(batch))),
+        ) or 0)
     def portal_stats(self, period: str, available: str) -> dict:
         """Aggregate portal figures per published book: no visitor is identifiable."""
         books = self._all(

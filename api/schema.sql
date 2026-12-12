@@ -438,6 +438,8 @@ CREATE INDEX IF NOT EXISTS idx_listen_events_user_time
   ON listen_events(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_listen_events_object_time
   ON listen_events(object_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_listen_events_created
+  ON listen_events(created_at);
 
 -- Public portal bookmarks: a named position in a book, private to the visitor.
 CREATE TABLE IF NOT EXISTS listen_bookmarks (
