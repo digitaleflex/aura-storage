@@ -1,10 +1,19 @@
 # Design system AURA Vault — v3 (charte « Nuit & Aurore »)
 
 Système réutilisable de la console (`ObjectsPage`, `AdminPage`,
-`LoginPage`…). **Source unique : `styles.css` (racine `:root`)**, avec un
+`LoginPage`…). **Source unique : `styles.css` (racine `:root`), seule feuille de style de la console**, avec un
 thème clair « Papier » sous `:root[data-theme="light"]`. La charte complète
 (palette, logo, maquettes) se trouve dans
 [`docs/design/charte-nuit-aurore/`](../../docs/design/charte-nuit-aurore/README.md).
+
+## Organisation du fichier
+
+`styles.css` regroupe depuis le 2026-12-12 les quatre feuilles autrefois
+empilées (`styles.css`, `aura-vault-refresh.css`, `transfers.css`,
+`vault-v3.css`), dans leur ordre de chargement d'origine, en quatre sections
+numérotées. La cascade est inchangée : une règle plus bas l'emporte toujours
+sur la même règle plus haut. Pour modifier un composant, retouchez sa
+déclaration la plus basse, ou mieux, rapprochez-la de la première.
 
 ## Principe de consommation
 

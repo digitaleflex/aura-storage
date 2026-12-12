@@ -92,10 +92,10 @@ Reste, dans l'ordre :
 ## Rôle NETTOYAGE — dette et suppressions
 
 - [ ] **N1** Supprimer le gabarit Storybook par défaut (`web/src/stories/`), vérifier qu'aucun import ne subsiste
-- [ ] **N2** `web/package.json` : description à jour ; ranger `AURA Vault File Dashboard.png` et `transfers-ui-audit-report.md` dans `docs/`
+- [x] **N2** `web/package.json` : description à jour ; `AURA Vault File Dashboard.png` retirée (2026-12-12, remplacée par `docs/design/charte-nuit-aurore/captures/`) ; reste à ranger `transfers-ui-audit-report.md` dans `docs/`
 - [ ] **N3** Symboles texte restants (`×`, `✕`, `←`…) → `Icon`
 - [ ] **N4** Migrer les alias `--graphite*` vers `--side*` puis les supprimer
-- [ ] **N5** `transfers.css` : supprimer les règles `.shell-transfers` redondantes avec les règles globales ; garder le gabarit
+- [ ] **N5** `styles.css`, section 3 (ex-`transfers.css`) : supprimer les règles `.shell-transfers` redondantes avec les règles globales ; garder le gabarit
 - [ ] **N6** Un seul bloc de jetons pour le thème sombre
 - [ ] **N7** Échelle typographique (12/13/14/16/20/24/32) : remplacer les `font-size` en px, fichier par fichier (≤ 1 fichier CSS par PR)
 - [ ] **N8** Couleurs hex en dur → jetons, fichier par fichier
