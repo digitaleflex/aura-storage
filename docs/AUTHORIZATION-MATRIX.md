@@ -80,6 +80,11 @@ Grant the minimum needed; e.g. a read-only consumer gets only `objects:read`.
 | DELETE | `/api/v1/objects/{oid}/public-access` | `objects:read` + `objects:write` | revoke every outstanding grant for the object; already emitted storage URLs remain valid until their TTL |
 | GET | `/a/{token}` | public bearer grant | 302 to storage only while the grant is active; redirect TTL is capped by the grant's remaining lifetime |
 | GET | `/m/{slug}` | published-media policy | public-session gate (any signed-in account), explicit open-slug allow-list and restricted-slug denial; 302 to a presigned storage URL. `/d/{slug}` adds the premium download gate |
+| GET | `/api/public/plans`, `/api/public/payments/config` | public | plan grid and widget public key only; no private/secret key |
+| POST | `/api/public/subscriptions/checkout` | public session + CSRF | pending order with a server-frozen amount; idempotent per listener and key; 503 until KKiaPay keys are set |
+| POST | `/api/public/payments/orders/{id}/confirm` | public session + CSRF | own orders only (404 otherwise); grants nothing until KKiaPay confirms status, partner id, amount and currency server-side |
+| GET | `/api/public/subscriptions/me`, `/api/public/payments/orders/{id}` | public session | own subscription and orders only |
+| POST | `/api/public/payments/kkiapay/webhook` | KKiaPay shared secret (`x-kkiapay-secret`) | no session; transaction re-verified with KKiaPay before any right; deduplicated inbox |
 | GET | `/hls/{slug}.m3u8`, `/hls/{slug}/{segment}` | same policy as `/m/{slug}` | HLS playlist and segments cannot bypass the media gate |
 | GET | `/m/{slug}/subtitles.vtt` | same policy as `/m/{slug}` | linked WebVTT cannot bypass the media gate |
 | PUT | `/api/v1/objects/{oid}/tags` | `objects:write`, **human only** | normalized tags (max 20) |
