@@ -68,11 +68,18 @@
     const author = (track.dataset.author || '').trim();
     const jacket = jacketSpan('cover-fallback', '');
     jacket.setAttribute('aria-hidden', 'true');
+    // Même pas de taille que public_ui._cover_length : le titre entier tient.
+    const size = title.length;
+    jacket.dataset.len = size <= 22 ? 's' : size <= 40 ? 'm' : size <= 64 ? 'l' : 'xl';
+    // Même teinte que public_ui.cover_hue (somme des points de code).
+    let sum = 0;
+    for (const ch of title) sum += ch.codePointAt(0);
+    container.style.setProperty('--cover-h', String([215, 350, 175, 85, 265, 25][sum % 6]));
     jacket.appendChild(jacketSpan('cover-spine', ''));
     jacket.appendChild(jacketSpan('cover-monogram', title.slice(0,1).toUpperCase() || 'A'));
     const copy = jacketSpan('cover-copy', '');
     copy.appendChild(jacketSpan('cover-kicker', 'Livre audio'));
-    copy.appendChild(jacketSpan('cover-title', title));
+    copy.appendChild(jacketSpan('cover-title', title.replace(/ ([:;!?»])/g, '\u00a0$1')));
     if(author) copy.appendChild(jacketSpan('cover-author', author));
     jacket.appendChild(copy);
     container.innerHTML = '';

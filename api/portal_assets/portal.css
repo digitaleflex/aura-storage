@@ -1131,6 +1131,168 @@ html.is-offline .track-button:not([data-offline]){opacity:.45}
   .stage{padding-left:16px;padding-right:16px}
 }
 
+/* ==== Aurore nocturne (2026-12-12) ====================================
+ * Bleu nuit profond, lueurs orange et violettes douces, jaquettes carrées
+ * au premier plan, mini-lecteur compact et trois onglets. L'orange reste la
+ * seule couleur d'action ; le violet ne sert qu'à la lumière d'ambiance.
+ * Contrastes recalculés : Craie 18,9:1, Brume 7,4:1 et Aurore 7,0:1 sur
+ * Nuit (#0A0D1C) ; Brume 6,9:1 sur Encre (#121729).                     */
+:root{
+  --nuit:#0A0D1C; --nuit-2:#080B18;
+  --encre:#121729; --encre-2:#1A2036;
+  --graphite:#1A2036; --graphite-2:#262D47; --graphite-3:#343C5C; --line:#262D47;
+  --violet:#8B5CF6;
+  --ombre:0 24px 48px rgba(2,4,14,.55);
+}
+body{background:transparent}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+  radial-gradient(70rem 40rem at 88% -14%,rgba(249,115,22,.15),transparent 62%),
+  radial-gradient(56rem 38rem at -10% 6%,rgba(139,92,246,.17),transparent 62%),
+  radial-gradient(80rem 46rem at 50% 118%,rgba(56,76,170,.22),transparent 62%)}
+.topbar{background:rgba(10,13,28,.78);box-shadow:0 0 0 100vmax rgba(10,13,28,.78);clip-path:inset(0 -100vmax)}
+.profile-bottombar{background:rgba(8,11,24,.96)}
+
+/* Jaquettes : carrées, en dégradé de nuit, une lueur orange en haut et une
+ * violette en bas. Le titre est TOUJOURS complet : la taille baisse selon sa
+ * longueur (data-len), aucun mot n'est coupé, aucune ellipse. */
+.cover,.cover-large,.carousel-cover,.resume-cover,.big-cover,.player-cover,.suggestion-cover,.hero-cover,.bom-cover,
+.home-resume .resume-cover,.profile-resume .resume-cover,.book-hero .cover-large{
+  background:
+    radial-gradient(120% 80% at 100% 0%,rgba(249,115,22,.26),transparent 55%),
+    radial-gradient(110% 80% at 0% 100%,rgba(139,92,246,.24),transparent 60%),
+    linear-gradient(170deg,hsl(var(--cover-h,215) 46% 27%),hsl(var(--cover-h,215) 42% 11%))}
+.cover-title{display:block;-webkit-line-clamp:unset;overflow:visible;word-break:normal;overflow-wrap:break-word;
+  hyphens:none;-webkit-hyphens:none;text-wrap:balance;line-height:1.04}
+.cover-fallback[data-len=m] .cover-title{font-size:calc(var(--cover-title-size) * .88)}
+.cover-fallback[data-len=l] .cover-title{font-size:calc(var(--cover-title-size) * .76)}
+.cover-fallback[data-len=xl] .cover-title{font-size:calc(var(--cover-title-size) * .64)}
+.cover-author{white-space:normal;text-overflow:clip;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  letter-spacing:.12em}
+.carousel-cover,.cover-large,.resume-cover,.bom-cover,.hero-cover{aspect-ratio:1;box-shadow:0 18px 40px rgba(2,4,14,.55),
+  inset 0 0 0 1px rgba(255,255,255,.06)}
+.carousel-track li{flex-basis:188px}
+.carousel-card:hover .carousel-cover{box-shadow:0 22px 48px rgba(2,4,14,.6),0 0 0 1px rgba(249,115,22,.35)}
+
+/* Fiche livre : le bandeau prend la teinte du livre dans la nuit. */
+.book-hero{background:
+  radial-gradient(60% 90% at 100% 0%,rgba(249,115,22,.14),transparent 60%),
+  radial-gradient(50% 90% at 0% 100%,rgba(139,92,246,.18),transparent 60%),
+  linear-gradient(160deg,hsl(var(--cover-h,215) 40% 18%),hsl(var(--cover-h,215) 38% 10%));border:1px solid var(--line)}
+/* L'action principale du lecteur est orange, comme partout ailleurs. */
+.icon-button.main,.icon-button.main:hover{background:var(--aurore);color:var(--nuit)}
+
+/* Accueil : en-tête, livre du mois, auteurs et accès à la bibliothèque.
+ * Ces blocs du gabarit home_page n'avaient pas encore de styles. */
+.home-hero{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;align-items:stretch;margin:24px 0 48px}
+.home-hero > :only-child{grid-column:1 / -1}
+.home-welcome{padding:32px 0 8px}
+.home-welcome h1{font-family:var(--display);font-weight:800;font-size:clamp(40px,5.4vw,72px);line-height:1;
+  letter-spacing:-.035em;margin:12px 0 16px}
+.home-welcome h1 em{font-style:normal;color:var(--aurore)}
+.home-welcome .lede{max-width:34rem;color:var(--brume);font-size:18px}
+.home-welcome .hero-actions,.library-header .hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;margin-top:24px}
+.home-welcome .google-button{width:auto;padding:0 24px}
+.home-book-month{display:flex;flex-direction:column;gap:10px;padding:18px;border-radius:var(--r-panel);
+  background:var(--encre);border:1px solid var(--line)}
+.home-book-month .bom-cover{position:relative;display:block;width:100%;overflow:hidden;border-radius:var(--r-cover)}
+.home-book-month .bom-cover .cover-copy{display:flex}
+.home-book-month .bom-cover .cover-monogram{display:none}
+.home-book-month h2{font-size:18px;line-height:1.25}
+.home-book-month h2 a{text-decoration:none}
+.home-book-month .fine{color:var(--brume);font-size:14px}
+.explore-all{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin:0 0 56px;
+  padding:24px 28px;border-radius:var(--r-panel);border:1px solid var(--line);background:
+  radial-gradient(60% 140% at 100% 0%,rgba(249,115,22,.14),transparent 60%),
+  radial-gradient(50% 140% at 0% 100%,rgba(139,92,246,.16),transparent 60%),var(--encre)}
+.explore-all h2{font-family:var(--display);font-size:22px;font-weight:700;flex-basis:100%}
+.explore-all p{color:var(--brume)}
+.authors-row{margin:0 0 48px}
+.authors-track{display:flex;gap:12px;list-style:none;margin:0;padding:4px 2px 12px;overflow-x:auto;scrollbar-width:none}
+.authors-track::-webkit-scrollbar{display:none}
+.author-chip{display:grid;grid-template-columns:44px auto;grid-template-areas:"badge name" "badge count";column-gap:12px;
+  align-items:center;padding:8px 18px 8px 8px;border-radius:var(--r-pill);background:var(--encre);border:1px solid var(--line);
+  color:var(--craie);text-decoration:none;white-space:nowrap}
+.author-chip:hover{border-color:var(--graphite-3);background:var(--encre-2)}
+.author-badge{grid-area:badge;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;font-size:14px;font-weight:700;
+  background:linear-gradient(160deg,hsl(var(--cover-h,215) 46% 34%),hsl(var(--cover-h,215) 42% 16%))}
+.author-name{grid-area:name;font-size:14px;font-weight:600;line-height:1.2}
+.author-count{grid-area:count;font-size:12px;color:var(--brume);line-height:1.2}
+.fav-button.fav-labeled{display:inline-flex;width:auto;gap:8px;padding:0 14px 0 10px;border-radius:var(--r-pill);white-space:nowrap}
+@media (max-width:640px){
+  .home-hero{grid-template-columns:1fr;margin:12px 0 32px}
+  .home-book-month{flex-direction:row;flex-wrap:wrap;align-items:center}
+  .home-book-month .eyebrow{flex-basis:100%}
+  .home-book-month .bom-cover{width:96px;flex:none}
+  .home-book-month h2{flex:1;min-width:0}
+  .home-welcome{padding:16px 0 0}
+}
+
+/* Reprendre l'écoute : la carte en tête de l'accueil prend la lumière. */
+.home-resume{background:
+  radial-gradient(60% 120% at 100% 0%,rgba(249,115,22,.16),transparent 60%),
+  radial-gradient(50% 120% at 0% 100%,rgba(139,92,246,.16),transparent 60%),
+  var(--encre);border:1px solid var(--line)}
+
+/* Bibliothèque : en-tête court, la liste arrive tout de suite. */
+.library-header-compact{padding:28px 0 12px}
+.library-header-compact h1{font-size:clamp(30px,3.6vw,46px);margin:6px 0 8px}
+.library-header-compact .hero-grid{grid-template-columns:1fr}
+
+/* Lecteur plein écran : grande jaquette avec son titre, ambiance aurore. */
+.full-player .player-bar{background:
+  radial-gradient(60rem 36rem at 80% -10%,rgba(249,115,22,.20),transparent 62%),
+  radial-gradient(50rem 34rem at 10% 110%,rgba(139,92,246,.22),transparent 62%),
+  var(--nuit)}
+.full-player .player-cover{border-radius:20px}
+.full-player .player-cover .cover-copy{display:flex}
+.full-player .player-cover .cover-monogram{display:none}
+.full-player .player-cover .cover-fallback{--cover-title-size:clamp(1.5rem,5vw,2.2rem);padding:10%}
+.full-player .seek{accent-color:var(--aurore)}
+.full-player .icon-button.main{background:var(--aurore);color:var(--nuit)}
+.full-player .player-center{width:100%;max-width:44rem;min-width:0}
+.full-player .seek{min-width:0}
+@media (max-width:720px){
+  .full-player .transport{gap:0}
+  .full-player .transport .icon-button.skip{min-width:40px;padding:0 4px}
+  .full-player .icon-button.main{min-width:64px;min-height:64px;margin:0 6px}
+}
+
+/* Mini-lecteur mobile : jaquette, titre, lecture et une fine barre de
+ * progression. Un appui sur le titre ouvre le lecteur plein écran. */
+@media (max-width:720px){
+  body:not(.full-player) .player-bar{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"now center";
+    gap:10px;padding:8px 10px 12px;overflow:hidden}
+  body:not(.full-player) .player-bar .player-actions,
+  body:not(.full-player) .player-bar #now-chapter,
+  body:not(.full-player) .player-bar .transport > :not(#play-toggle){display:none}
+  body:not(.full-player) .player-bar .player-cover{width:44px;height:44px}
+  body:not(.full-player) .player-bar .seek-row{position:absolute;left:0;right:0;bottom:0;display:block}
+  body:not(.full-player) .player-bar .seek-row .time{display:none}
+  body:not(.full-player) .player-bar .seek{display:block;width:100%;height:3px;margin:0;pointer-events:none;
+    accent-color:var(--aurore)}
+  body:not(.full-player) .player-bar .icon-button.main{min-width:44px;min-height:44px;background:var(--aurore);color:var(--nuit)}
+  body.has-player .library{padding-bottom:8rem}
+  body.has-player:not(.full-player) .queue-panel,body.has-player:not(.full-player) .sync-prompt{bottom:calc(6rem + env(safe-area-inset-bottom))}
+}
+@media (max-width:560px){
+  body.has-player:not(.full-player) .player-bar{background:rgba(26,32,54,.97);box-shadow:0 12px 30px rgba(2,4,14,.6)}
+  body.has-player:not(.full-player) .library{padding-bottom:calc(10rem + env(safe-area-inset-bottom))}
+  body.has-player:not(.full-player) .queue-panel,body.has-player:not(.full-player) .sync-prompt{bottom:calc(10rem + env(safe-area-inset-bottom))}
+  .library-header-compact{padding:16px 0 8px}
+  .library-header-compact h1{font-size:28px;margin:4px 0 4px}
+  .library-header-compact .hero-caption{margin:0}
+  /* Sur mobile, la bibliothèque saute les carrousels (déjà sur l'accueil). */
+  main.library:not(.home) > .carousel-shelf,main.library:not(.home) > #decouvrir.carousel-shelf{display:none}
+  .welcome .lede{display:none}
+  main.library:not(.home) .home-resume{grid-template-columns:88px minmax(0,1fr);grid-template-areas:"cover copy" "actions actions";
+    gap:12px 14px;padding:14px}
+  main.library:not(.home) .home-resume .resume-cover{width:88px}
+  main.library:not(.home) .home-resume .resume-cover .cover-copy{display:none}
+  main.library:not(.home) .home-resume .resume-cover .cover-monogram{display:block}
+  main.library:not(.home) .home-resume h2{font-size:20px}
+  .mobile-nav a{font-size:12.5px}
+}
+
 @keyframes filters-sheet-up{from{transform:translateY(24px);opacity:.65}to{transform:none;opacity:1}}
 @keyframes filters-fade{from{opacity:0}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){

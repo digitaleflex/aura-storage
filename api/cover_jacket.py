@@ -19,6 +19,7 @@ import colorsys
 import contextlib
 import io
 import random
+import re
 import unicodedata
 from pathlib import Path
 
@@ -86,7 +87,9 @@ def _spaced(draw: ImageDraw.ImageDraw, text: str, font, xy: tuple[int, int],
 
 def _wrap(draw: ImageDraw.ImageDraw, text: str, font, max_width: int,
           max_lines: int) -> list[str]:
-    words = str(text or "").split()
+    # Plain spaces only: the no-break spaces of French punctuation (« : », « ? »)
+    # keep the mark with its word instead of orphaning it on the next line.
+    words = [word for word in str(text or "").replace("\t", " ").replace("\n", " ").split(" ") if word]
     lines: list[str] = []
     current = ""
     consumed = 0
@@ -112,36 +115,86 @@ def _wrap(draw: ImageDraw.ImageDraw, text: str, font, max_width: int,
     return lines
 
 
+def _fit_title(draw: ImageDraw.ImageDraw, label: str, max_width: int,
+               max_height: int) -> tuple[int, list[str]]:
+    """Largest size at which the WHOLE title fits, words never cut.
+
+    Shrinks step by step until every line fits the width and the block fits
+    the height. Only a title too long for the smallest size gets an ellipsis.
+    """
+    for size in (72, 66, 60, 54, 48, 43, 38, 34):
+        font = _font(size)
+        words = [word for word in label.split(" ") if word]
+        if any(draw.textlength(word, font=font) > max_width for word in words):
+            continue  # a single word wider than the jacket: never break it
+        lines = _wrap(draw, label, font, max_width, 99)
+        if round(size * 1.04) * len(lines) <= max_height and not lines[-1].endswith("…"):
+            return size, lines
+    size = 34
+    return size, _wrap(draw, label, _font(size), max_width, max(1, max_height // round(size * 1.04)))
+
+
+def _glow(image: Image.Image, colour: tuple[int, int, int], centre: tuple[int, int],
+          radius: int, strength: float) -> Image.Image:
+    """Soft radial light (the « aurore ») blended over the jacket."""
+    steps = 64
+    small = Image.new("L", (steps, steps), 0)
+    for y in range(steps):
+        for x in range(steps):
+            distance = ((x - steps / 2 + .5) ** 2 + (y - steps / 2 + .5) ** 2) ** .5 / (steps / 2)
+            small.putpixel((x, y), int(255 * strength * max(0.0, 1 - distance) ** 2))
+    mask = small.resize((radius * 2, radius * 2), Image.BICUBIC)
+    layer = Image.new("L", image.size, 0)
+    layer.paste(mask, (centre[0] - radius, centre[1] - radius))
+    return Image.composite(Image.new("RGB", image.size, colour), image, layer)
+
+
 def render_jacket(title: str, author: str = "", *, hue: int | None = None) -> bytes:
-    """Render one portrait AURA jacket as JPEG bytes.
+    """Render one square AURA jacket as JPEG bytes.
 
     Rendering is pure and deterministic: the same title/author/hue always
     produces the same bytes. Returns ``b""`` when Pillow cannot encode a JPEG,
     so callers can keep their previous "no cover" behaviour.
+
+    « Aurore nocturne » : a night gradient in the book's hue, an orange glow
+    at the top and a violet one at the bottom, the full title (never cut
+    inside a word) anchored bottom left.
     """
     label = " ".join(str(title or "").split()) or "Livre"
     byline = " ".join(str(author or "").split())
     colour = hue if hue in COVER_HUES else cover_hue(label)
 
-    # Flat field of the book's hue, as in the portal (.cover-fallback).
-    background = _hsl(colour, 0.42, 0.22)
-    image = Image.new("RGB", (WIDTH, HEIGHT), background)
+    # Night gradient of the book's hue, lighter at the top.
+    top, bottom = _hsl(colour, 0.46, 0.27), _hsl(colour, 0.42, 0.11)
+    image = Image.new("RGB", (WIDTH, HEIGHT), bottom)
+    draw = ImageDraw.Draw(image)
+    for row in range(HEIGHT):
+        mix = row / (HEIGHT - 1)
+        draw.line(
+            [(0, row), (WIDTH, row)],
+            fill=tuple(round(a + (b - a) * mix) for a, b in zip(top, bottom)),
+        )
+    image = _glow(image, (0xF9, 0x73, 0x16), (WIDTH - 40, -60), 360, 0.30)
+    image = _glow(image, (0x8B, 0x5C, 0xF6), (40, HEIGHT + 40), 340, 0.26)
     draw = ImageDraw.Draw(image)
     margin = 56
 
-    # Author in spaced capitals at the top, tinted with the hue.
-    kicker = _hsl(colour, 0.75, 0.80)
+    # Author in spaced capitals at the top (two lines at most), tinted.
+    kicker = _hsl(colour, 0.75, 0.82)
+    kicker_bottom = margin
     if byline:
         caps = unicodedata.normalize("NFKC", byline).upper()
         kicker_font = _font(24, weight="Bold")
-        kicker_line = _wrap(draw, caps, kicker_font, WIDTH - 2 * margin - 40, 1)[0]
-        _spaced(draw, kicker_line, kicker_font, (margin, margin), kicker, spacing=4)
+        for line in _wrap(draw, caps, kicker_font, WIDTH - 2 * margin - 60, 2):
+            _spaced(draw, line, kicker_font, (margin, kicker_bottom), kicker, spacing=3)
+            kicker_bottom += 32
 
-    # Title in Bricolage ExtraBold, anchored to the bottom left.
-    size = 72 if len(label) <= 28 else 60 if len(label) <= 48 else 50
+    # Whole title, as large as it fits, anchored to the bottom left.
+    max_height = HEIGHT - margin - (kicker_bottom + 40)
+    typeset = re.sub(r" ([:;!?»])", "\u00a0\\1", label).replace("« ", "«\u00a0")
+    size, lines = _fit_title(draw, typeset, WIDTH - 2 * margin, max_height)
     title_font = _font(size)
-    lines = _wrap(draw, label, title_font, WIDTH - 2 * margin, 4)
-    step = round(size * 1.02)
+    step = round(size * 1.04)
     y = HEIGHT - margin - step * len(lines) + round(size * 0.12)
     for line in lines:
         draw.text((margin, y), line, font=title_font, fill=CRAIE)
@@ -149,7 +202,7 @@ def render_jacket(title: str, author: str = "", *, hue: int | None = None) -> by
 
     # Brand mark (the Aurore disc) in the top right corner.
     cx, cy, radius = WIDTH - margin - 14, margin + 14, 14
-    draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=(0xFF, 0x7A, 0x45))
+    draw.ellipse((cx - radius, cy - radius, cx + radius, cy + radius), fill=(0xF9, 0x73, 0x16))
 
     # Very light grain keeps the flat colour from looking synthetic. A seeded
     # generator (not Image.effect_noise) keeps the JPEG byte-for-byte stable.
