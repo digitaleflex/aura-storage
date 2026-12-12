@@ -88,7 +88,7 @@ def test_audio_names_do_not_treat_episode_numbers_as_authors():
         "", "Objectivité, apprendre à voir",
     )
     assert main._split_audio_name("001_Les_Meditations_Guidees.mp3") == (
-        "", "Les Meditations Guidees",
+        "", "Les Méditations Guidées",
     )
     assert main._split_audio_name("Robert Greene - Stratégie.mp3") == (
         "Robert Greene", "Stratégie",

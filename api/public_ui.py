@@ -272,7 +272,11 @@ def carousel_shelves(items: list[dict], *, limit: int = 4) -> str:
     series = public_series.group_series(items, limit=limit)
     categories = public_series.group_categories(items, limit=limit)
     parts = []
-    short = [i for i in items if 0 < float(i.get("duration_seconds") or 0) <= 30 * 60]
+    # A book listed in two packs must not appear twice on the same shelf.
+    short = list({
+        str(i.get("id")): i for i in items
+        if 0 < float(i.get("duration_seconds") or 0) <= 30 * 60
+    }.values())
     if len(short) >= 4:
         short = sorted(short, key=lambda i: float(i.get("duration_seconds") or 0))[:12]
         parts.append(carousel_shelf({
