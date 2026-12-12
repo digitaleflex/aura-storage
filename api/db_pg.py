@@ -18,6 +18,7 @@ from .migrations import (
     apply_migrations,
 )
 from .object_query import build_object_where, order_clause
+from .subscription_plans import next_period, payment_precheck
 from .transfer import (
     TRANSFER_RECORD_STATUSES,
     build_transfer_where,
@@ -2606,3 +2607,174 @@ class Repository:
 
     def get_import_job_by_id(self, jid: str) -> dict | None:
         return self._one("SELECT * FROM import_jobs WHERE id = %s", (jid,))
+
+    # -- portal subscriptions (KKiaPay) -----------------------------------
+    def create_payment_order(
+        self, user_id: str, *, plan_code: str, plan_version: str,
+        period_months: int, amount_xof: int, currency: str,
+        idempotency_key: str, expires_at: int,
+    ) -> dict:
+        """PostgreSQL mirror of ``Repository.create_payment_order``."""
+        now = self.now()
+        self._run(
+            "INSERT INTO payment_orders (id, user_id, provider, plan_code, "
+            "plan_version, period_months, currency, amount_xof, idempotency_key, "
+            "expires_at, created_at, updated_at) "
+            "VALUES (%s, %s, 'kkiapay', %s, %s, %s, %s, %s, %s, %s, %s, %s) "
+            "ON CONFLICT (user_id, idempotency_key) DO NOTHING",
+            (self.new_id(), user_id, plan_code, plan_version, period_months,
+             currency, amount_xof, idempotency_key, expires_at, now, now),
+        )
+        row = self._one(
+            "SELECT * FROM payment_orders WHERE user_id = %s AND idempotency_key = %s",
+            (user_id, idempotency_key),
+        )
+        assert row is not None  # the unique key guarantees a row
+        return row
+
+    def get_payment_order(self, order_id: str) -> dict | None:
+        return self._one("SELECT * FROM payment_orders WHERE id = %s", (order_id,))
+
+    def get_payment_order_for_user(self, order_id: str, user_id: str) -> dict | None:
+        return self._one(
+            "SELECT * FROM payment_orders WHERE id = %s AND user_id = %s",
+            (order_id, user_id),
+        )
+
+    def list_payment_orders(self, user_id: str, limit: int = 20) -> list[dict]:
+        return list(self._all(
+            "SELECT * FROM payment_orders WHERE user_id = %s "
+            "ORDER BY created_at DESC LIMIT %s",
+            (user_id, max(1, min(int(limit), 100))),
+        ))
+
+    def record_payment_event(
+        self, *, provider: str, event_type: str, transaction_id: str,
+        payload: str, order_id: str | None = None,
+    ) -> tuple[dict, bool]:
+        """PostgreSQL mirror of ``Repository.record_payment_event``."""
+        created = self._run(
+            "INSERT INTO payment_events (id, provider, event_type, transaction_id, "
+            "order_id, payload, created_at) VALUES (%s, %s, %s, %s, %s, %s, %s) "
+            "ON CONFLICT (provider, transaction_id, event_type) DO NOTHING",
+            (self.new_id(), provider, event_type, transaction_id, order_id,
+             payload, self.now()),
+        )
+        row = self._one(
+            "SELECT * FROM payment_events WHERE provider = %s AND transaction_id = %s "
+            "AND event_type = %s", (provider, transaction_id, event_type),
+        )
+        assert row is not None  # the unique key guarantees a row
+        return row, created == 1
+
+    def set_payment_event_outcome(
+        self, event_id: str, outcome: str, order_id: str | None = None,
+    ) -> None:
+        self._run(
+            "UPDATE payment_events SET outcome = %s, order_id = COALESCE(%s, order_id), "
+            "processed_at = %s WHERE id = %s",
+            (outcome, order_id, self.now(), event_id),
+        )
+
+    def mark_payment_order_failed(
+        self, order_id: str, *, failure_code: str = "", failure_message: str = "",
+    ) -> bool:
+        return self._run(
+            "UPDATE payment_orders SET status = 'failed', failure_code = %s, "
+            "failure_message = %s, updated_at = %s WHERE id = %s AND status = 'pending'",
+            (failure_code[:120], failure_message[:500], self.now(), order_id),
+        ) == 1
+
+    def apply_successful_payment(
+        self, order_id: str, *, transaction_id: str, payment_method: str = "",
+        fees_xof: int = 0,
+    ) -> dict:
+        """PostgreSQL mirror of ``Repository.apply_successful_payment``.
+
+        One transaction: the order row is locked (FOR UPDATE) and the listener's
+        subscriptions are serialized with a transaction-scoped advisory lock, so
+        two payments of the same listener never compute the same period.
+        """
+        with self._transaction():
+            return self._apply_successful_payment(
+                order_id, transaction_id, payment_method, fees_xof,
+            )
+
+    def _apply_successful_payment(
+        self, order_id, transaction_id, payment_method, fees_xof,
+    ) -> dict:
+        order = self._one(
+            "SELECT * FROM payment_orders WHERE id = %s FOR UPDATE", (order_id,),
+        )
+        precheck = payment_precheck(order, transaction_id)
+        if precheck is not None:
+            if precheck["outcome"] == "replay":
+                precheck["subscription"] = self.get_subscription(precheck["order"]["subscription_id"])
+            return precheck
+        assert order is not None  # payment_precheck answers a missing order
+        self._one("SELECT pg_advisory_xact_lock(hashtext(%s))", (order["user_id"],))
+        reused = self._one(
+            "SELECT 1 FROM payment_orders WHERE provider = %s "
+            "AND provider_transaction_id = %s AND id <> %s",
+            (order["provider"], transaction_id, order_id),
+        )
+        if reused is not None:
+            return {"outcome": "conflict", "order": order}
+        now = self.now()
+        paid_until = self.get_paid_until(order["user_id"])
+        start, end = next_period(now, int(order["period_months"]), paid_until)
+        sub = self._one(
+            "SELECT id FROM subscriptions WHERE user_id = %s AND plan_code = %s "
+            "AND status = 'active' ORDER BY current_period_end DESC LIMIT 1 FOR UPDATE",
+            (order["user_id"], order["plan_code"]),
+        )
+        if sub is None:
+            sub_id = self.new_id()
+            self._run(
+                "INSERT INTO subscriptions (id, user_id, plan_code, plan_version, "
+                "status, provider, current_period_start, current_period_end, "
+                "created_at, updated_at) "
+                "VALUES (%s, %s, %s, %s, 'active', %s, %s, %s, %s, %s)",
+                (sub_id, order["user_id"], order["plan_code"], order["plan_version"],
+                 order["provider"], start, end, now, now),
+            )
+        else:
+            sub_id = sub["id"]
+            self._run(
+                "UPDATE subscriptions SET current_period_end = %s, "
+                "plan_version = %s, updated_at = %s WHERE id = %s",
+                (end, order["plan_version"], now, sub_id),
+            )
+        self._run(
+            "UPDATE payment_orders SET status = 'paid', provider_transaction_id = %s, "
+            "payment_method = %s, fees_xof = %s, paid_at = %s, subscription_id = %s, "
+            "updated_at = %s WHERE id = %s",
+            (transaction_id, payment_method[:60], int(fees_xof), now, sub_id, now,
+             order_id),
+        )
+        return {
+            "outcome": "applied",
+            "order": self.get_payment_order(order_id),
+            "subscription": self.get_subscription(sub_id),
+        }
+
+    def get_subscription(self, subscription_id: str | None) -> dict | None:
+        if not subscription_id:
+            return None
+        return self._one("SELECT * FROM subscriptions WHERE id = %s", (subscription_id,))
+
+    def get_active_subscription(self, user_id: str, now: int | None = None) -> dict | None:
+        at = self.now() if now is None else int(now)
+        return self._one(
+            "SELECT * FROM subscriptions WHERE user_id = %s AND status = 'active' "
+            "AND current_period_start <= %s AND current_period_end > %s "
+            "ORDER BY current_period_end DESC LIMIT 1",
+            (user_id, at, at),
+        )
+
+    def get_paid_until(self, user_id: str) -> int | None:
+        row = self._one(
+            "SELECT MAX(current_period_end) AS m FROM subscriptions "
+            "WHERE user_id = %s AND status = 'active'", (user_id,),
+        )
+        return int(row["m"]) if row and row["m"] is not None else None

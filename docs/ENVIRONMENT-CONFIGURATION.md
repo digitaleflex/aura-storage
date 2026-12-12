@@ -69,6 +69,18 @@ The audiobook service reads these variables from the environment (see `audiobook
 
 The webhook URL to declare at KKiaPay is `https://<AUDIOBOOK_DOMAIN>/api/v1/payments/kkiapay/webhook`. A payment is never trusted from the webhook payload alone: the service verifies the transaction with the KKiaPay server API, then matches partner id, amount and currency to the stored order before granting a subscription.
 
+### Portal subscriptions
+
+The portal API (`api/`) reads the same `KKIAPAY_*` variables (passed explicitly in `docker-compose.yml`), so one merchant account serves both. The grid is in `api/subscription_plans.py`. `AURA_PAYMENT_ORDER_TTL_SECONDS` (default `1800`) is the lifetime of a portal checkout order.
+
+A listener is premium while a paid subscription is active (`subscriptions.current_period_end` in the future); `AURA_PREMIUM_EMAILS` still grants premium without an end date for operator accounts. Endpoints (public session, CSRF on POST):
+
+- `GET /api/public/plans`, `GET /api/public/payments/config`
+- `POST /api/public/subscriptions/checkout` (`plan_code`, `idempotency_key`): pending order, widget parameters with `partner_id` = order id
+- `POST /api/public/payments/orders/{id}/confirm` (`transaction_id` from the widget): verified with KKiaPay before anything is granted
+- `GET /api/public/subscriptions/me`, `GET /api/public/payments/orders/{id}`
+- Webhook to declare at KKiaPay for the portal: `https://<PUBLIC_DOMAIN>/api/public/payments/kkiapay/webhook`
+
 ## Domain migration
 
 To move from an initial endpoint to a dedicated domain:
