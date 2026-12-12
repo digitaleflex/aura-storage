@@ -348,3 +348,55 @@ def test_adapter_sends_server_keys_and_checks_the_answer():
         other.verify_transaction("tx1")
     with pytest.raises(PaymentProviderError):
         adapter.verify_transaction("bad id/../")
+
+
+# -- « Choisir ma formule » page -------------------------------------------------
+def test_subscription_page_requires_a_session(provider, monkeypatch):
+    monkeypatch.setattr(main.settings, "public_domain", "testserver")
+    r = TestClient(main.app).get("/profil/abonnement", follow_redirects=False)
+    assert r.status_code == 302
+
+
+def test_subscription_page_lists_plans_and_opens_csp_to_kkiapay_only_there(provider, monkeypatch):
+    monkeypatch.setattr(main.settings, "public_domain", "testserver")
+    client, _uid, _headers = _listener()
+    r = client.get("/profil/abonnement")
+    assert r.status_code == 200, r.text
+    html = r.text
+    for code in ("essentiel", "plus", "premium"):
+        assert f'data-plan="{code}"' in html
+    assert "decouverte" not in html
+    assert "15 000 F CFA" in html
+    assert 'data-csrf="csrf-token"' in html
+    assert "https://cdn.kkiapay.me/k.js" in html
+    assert "pk_test_private" not in html and "sk_test_secret" not in html
+    csp = r.headers["content-security-policy"]
+    assert "script-src 'self' https://cdn.kkiapay.me" in csp
+    assert "frame-src https://*.kkiapay.me" in csp
+    assert "frame-ancestors 'none'" in csp
+    # Every other portal page keeps the strict policy.
+    profile = client.get("/profil")
+    assert "kkiapay" not in profile.headers["content-security-policy"]
+    assert 'href="/profil/abonnement"' in profile.text and "S’abonner" in profile.text
+
+
+def test_subscription_page_without_keys_loads_no_payment_script(provider, monkeypatch):
+    monkeypatch.setattr(main.settings, "public_domain", "testserver")
+    monkeypatch.setattr(main.settings, "kkiapay_secret_key", "")
+    client, _uid, _headers = _listener()
+    r = client.get("/profil/abonnement")
+    assert "cdn.kkiapay.me" not in r.text
+    assert "kkiapay" not in r.headers["content-security-policy"]
+    assert " disabled>" in r.text
+
+
+def test_profile_shows_the_premium_end_date(provider, monkeypatch):
+    monkeypatch.setattr(main.settings, "public_domain", "testserver")
+    client, _uid, headers = _listener()
+    order = _checkout(client, headers, "premium")["order"]
+    provider.pay("tx-page", order)
+    client.post(f"/api/public/payments/orders/{order['id']}/confirm",
+                json={"transaction_id": "tx-page"}, headers=headers)
+    page = client.get("/profil/abonnement?etat=paye").text
+    assert "Paiement confirmé" in page and "Premium actif" in page
+    assert "Prolonger mon accès" in client.get("/profil").text

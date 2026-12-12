@@ -1,0 +1,25 @@
+/* « Choisir ma formule » — mêmes jetons que portal.css (nuit, encre, aurore). */
+.subscription-page{padding-bottom:56px}
+.subscription-status{max-width:68ch}
+.subscription-status strong{color:var(--craie)}
+.plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--space-4);
+  margin:24px 0 0;padding:0;list-style:none}
+.plan-card{position:relative;display:flex;flex-direction:column;gap:4px;padding:24px;
+  border:1px solid var(--line);border-radius:var(--r-card);background:var(--encre)}
+.plan-card.is-featured{border-color:var(--aurore)}
+.plan-ribbon{align-self:flex-start;margin:0 0 6px;padding:2px 10px;border-radius:var(--r-pill);
+  background:rgba(249,115,22,.18);color:var(--aurore-pale);font-size:12px;font-weight:700;
+  letter-spacing:.04em}
+.plan-name{margin:0;font-family:var(--display);font-size:20px;font-weight:700;letter-spacing:-.01em}
+.plan-price{margin:10px 0 0;font-family:var(--display);font-size:30px;font-weight:800;
+  letter-spacing:-.02em;color:var(--craie)}
+.plan-period,.plan-monthly{margin:0;color:var(--brume);font-size:14px}
+.plan-choose{min-height:44px;width:100%;justify-content:center}
+.plan-card .plan-choose{margin-top:auto}
+.plan-card > p:nth-last-of-type(1){margin-bottom:18px}
+.plan-choose:disabled{opacity:.45;cursor:not-allowed}
+.subscription-feedback{min-height:1.5em;margin:18px 0 0;color:var(--menthe);font-size:15px}
+.subscription-feedback.is-error{color:var(--alerte)}
+.subscription-fine{text-align:left;max-width:68ch}
+.subscription-cta{margin-top:12px}
+@media (max-width:640px){.plan-card{padding:20px}.plan-price{font-size:26px}}

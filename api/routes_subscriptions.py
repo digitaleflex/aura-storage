@@ -9,9 +9,10 @@ from __future__ import annotations
 import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 from starlette.concurrency import run_in_threadpool
 
-from .authz import require_public
+from .authz import authenticate_public, require_public
 from .config import settings
 from .payments_kkiapay import KKiaPayProvider
 from .schemas.portal import CheckoutIn, PaymentConfirmIn
@@ -110,3 +111,55 @@ async def kkiapay_webhook(request: Request) -> dict:
         )
     except uc.SubscriptionError as exc:
         raise _http(exc) from None
+
+
+# ---------------------------------------------------------------------------
+# « Choisir ma formule » page (/profil/abonnement)
+# ---------------------------------------------------------------------------
+_KKIAPAY_ORIGINS = "https://*.kkiapay.me"
+
+
+def checkout_csp(base: str) -> str:
+    """The portal CSP, opened to KKiaPay on this page only.
+
+    The widget is a script from cdn.kkiapay.me that opens a KKiaPay iframe and
+    styles it; every other portal page keeps the strict same-origin policy.
+    """
+    directives: dict[str, str] = {}
+    for raw in base.split(";"):
+        part = raw.strip()
+        if part:
+            name, _, value = part.partition(" ")
+            directives[name] = value
+    extra = {
+        "script-src": "https://cdn.kkiapay.me",
+        "style-src": "'unsafe-inline' " + _KKIAPAY_ORIGINS,
+        "frame-src": _KKIAPAY_ORIGINS,
+        "connect-src": _KKIAPAY_ORIGINS,
+        "img-src": _KKIAPAY_ORIGINS,
+        "font-src": _KKIAPAY_ORIGINS,
+    }
+    for name, value in extra.items():
+        directives[name] = f"{directives.get(name, '')} {value}".strip()
+    return "; ".join(f"{name} {value}" for name, value in directives.items())
+
+
+@router.get("/profil/abonnement", response_class=HTMLResponse)
+def subscription_page(request: Request, etat: str = ""):
+    from .public_portal import _public_host_ok, _public_profile_headers
+    from .public_subscription_ui import subscription_page as render
+
+    if not _public_host_ok(request):
+        raise HTTPException(status_code=404, detail="not found")
+    try:
+        principal = authenticate_public(request)
+    except HTTPException:
+        return RedirectResponse("/", status_code=302)
+    configured = uc.kkiapay_configured(settings)
+    headers = _public_profile_headers()
+    if configured:
+        headers["Content-Security-Policy"] = checkout_csp(headers["Content-Security-Policy"])
+    return HTMLResponse(
+        render(principal, configured=configured, notice=etat if etat == "paye" else ""),
+        headers=headers,
+    )

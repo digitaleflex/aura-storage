@@ -1499,13 +1499,16 @@ def _profile_bottombar(dashboard: dict, has_resume: bool, csrf: str = "") -> str
 
 
 def _subscription_html(principal: dict) -> str:
-    """Informative subscription card: plan, benefits and how it is managed.
+    """Subscription card: plan, benefits, end date and the way to subscribe.
 
-    There is no billing inside the portal (see DECISION-PREMIUM-BILLING.md):
-    this section never shows a price or a payment form.
+    Prices and payment live on « Choisir ma formule » (/profil/abonnement);
+    this card only links to it.
     """
+    from .public_subscription_ui import date_long_fr
+
     plan = str(principal.get("plan") or "free").strip().lower()
     premium = plan == "premium"
+    until = principal.get("premium_until")
     badge = "Formule premium" if premium else "Formule gratuite"
     included = [
         "Écoute en streaming du catalogue public",
@@ -1515,20 +1518,25 @@ def _subscription_html(principal: dict) -> str:
     if premium:
         included.append("Téléchargement hors ligne des livres publiés")
     features = "".join(f'<li>{ESC(text)}</li>' for text in included)
-    extra = (
-        '' if premium else
-        '<p class="fine">Les formules payantes ne sont pas encore ouvertes : '
-        'la souscription en ligne sera activée prochainement.</p>'
-    )
+    if premium and until:
+        status = (f'<p>Accès premium jusqu’au <strong>{ESC(date_long_fr(until))}</strong>.</p>'
+                  '<p class="subscription-cta"><a class="button-secondary" '
+                  'href="/profil/abonnement">Prolonger mon accès</a></p>')
+    elif premium:
+        status = ''
+    else:
+        status = ('<p>Passez au premium pour télécharger les livres et les écouter hors ligne.</p>'
+                  '<p class="subscription-cta"><a class="primary-button" '
+                  'href="/profil/abonnement">S’abonner</a></p>')
     return "".join([
         '<section class="profile-card" id="abonnement" aria-labelledby="subscription-title">',
         '<h2 id="subscription-title">Mon abonnement</h2>',
         f'<p class="plan-badge{" is-premium" if premium else ""}">{ESC(badge)}</p>',
         '<h3 class="listen-subtitle">Ce que comprend votre formule</h3>',
         f'<ul class="plan-features">{features}</ul>',
-        extra,
-        '<p class="fine">Le paiement et la résiliation sont gérés par l’équipe AURA et le prestataire '
-        'de paiement. <a class="inline-link" href="/conditions">Voir les conditions</a>.</p>',
+        status,
+        '<p class="fine">Paiement par KKiaPay (Mobile Money ou carte), sans renouvellement '
+        'automatique. <a class="inline-link" href="/conditions">Voir les conditions</a>.</p>',
         '</section>',
     ])
 

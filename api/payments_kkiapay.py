@@ -154,52 +154,12 @@ class KKiaPayProvider:
                 "payment provider rejected the verification",
                 code="PAYMENT_PROVIDER_HTTP_ERROR",
             )
-        try:
-            payload = json.loads(body)
-        except (ValueError, UnicodeDecodeError) as exc:
-            raise PaymentProviderError(
-                "payment provider returned invalid JSON",
-                code="PAYMENT_PROVIDER_INVALID_RESPONSE",
-            ) from exc
-        if not isinstance(payload, dict):
-            raise PaymentProviderError(
-                "payment provider returned an invalid payload",
-                code="PAYMENT_PROVIDER_INVALID_RESPONSE",
-            )
-
-        returned_id = payload.get("transactionId")
-        if returned_id != transaction_id:
-            raise PaymentProviderError(
-                "payment provider returned another transaction",
-                code="PAYMENT_PROVIDER_MISMATCH",
-            )
-        status = payload.get("status")
-        if not isinstance(status, str) or not status.strip():
-            raise PaymentProviderError(
-                "payment provider returned no status",
-                code="PAYMENT_PROVIDER_INVALID_RESPONSE",
-            )
-        amount = payload.get("amount")
-        if isinstance(amount, bool) or not isinstance(amount, int) or amount < 0:
-            raise PaymentProviderError(
-                "payment provider returned an invalid amount",
-                code="PAYMENT_PROVIDER_INVALID_RESPONSE",
-            )
-        fees = payload.get("fees", 0)
-        if fees is None:
-            fees = 0
-        if isinstance(fees, bool) or not isinstance(fees, int) or fees < 0:
-            raise PaymentProviderError(
-                "payment provider returned invalid fees",
-                code="PAYMENT_PROVIDER_INVALID_RESPONSE",
-            )
+        payload = _json_object(body)
+        _check_payload(payload, transaction_id)
+        status = payload["status"]
+        amount = payload["amount"]
+        fees = payload.get("fees") or 0
         partner_id = payload.get("partnerId")
-        if partner_id is not None and not isinstance(partner_id, str):
-            raise PaymentProviderError(
-                "payment provider returned an invalid partner id",
-                code="PAYMENT_PROVIDER_INVALID_RESPONSE",
-            )
-
         # KKiaPay only processes XOF and does not echo a currency in the
         # verification payload; the order is always stored in XOF.
         return VerifiedTransaction(
@@ -214,4 +174,52 @@ class KKiaPayProvider:
             performed_at=str(payload.get("performed_at") or ""),
             failure_code=str(payload.get("failureCode") or ""),
             failure_message=str(payload.get("failureMessage") or ""),
+        )
+
+
+def _json_object(body: bytes) -> dict:
+    try:
+        payload = json.loads(body)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise PaymentProviderError(
+            "payment provider returned invalid JSON",
+            code="PAYMENT_PROVIDER_INVALID_RESPONSE",
+        ) from exc
+    if not isinstance(payload, dict):
+        raise PaymentProviderError(
+            "payment provider returned an invalid payload",
+            code="PAYMENT_PROVIDER_INVALID_RESPONSE",
+        )
+    return payload
+
+
+def _check_payload(payload: dict, transaction_id: str) -> None:
+    """Reject any answer that is not about this transaction or is malformed."""
+    returned_id = payload.get("transactionId")
+    if returned_id != transaction_id:
+        raise PaymentProviderError(
+            "payment provider returned another transaction",
+            code="PAYMENT_PROVIDER_MISMATCH",
+        )
+    status = payload.get("status")
+    if not isinstance(status, str) or not status.strip():
+        raise PaymentProviderError(
+            "payment provider returned no status",
+            code="PAYMENT_PROVIDER_INVALID_RESPONSE",
+        )
+    _check_non_negative_int(payload.get("amount"), "amount")
+    _check_non_negative_int(payload.get("fees") or 0, "fees")
+    partner_id = payload.get("partnerId")
+    if partner_id is not None and not isinstance(partner_id, str):
+        raise PaymentProviderError(
+            "payment provider returned an invalid partner id",
+            code="PAYMENT_PROVIDER_INVALID_RESPONSE",
+        )
+
+
+def _check_non_negative_int(value, what: str) -> None:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise PaymentProviderError(
+            f"payment provider returned an invalid {what}",
+            code="PAYMENT_PROVIDER_INVALID_RESPONSE",
         )
