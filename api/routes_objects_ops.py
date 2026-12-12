@@ -12,7 +12,7 @@ from .audit import audit_event
 from .authz import OBJECTS_PURGE, OBJECTS_READ, OBJECTS_WRITE, authorize
 from .config import settings
 from .s3 import presigned_get
-from .schemas.objects import ReplaceObjectIn
+from .schemas.objects import PurgeIn, ReplaceObjectIn
 from .store import repo
 from .thumbnail_service import _THUMBNAIL_POOL, safe_generate_thumbnail as _safe_generate_thumbnail, thumbnail_supported
 from .transfer import AVAILABLE, DELETED
@@ -185,25 +185,45 @@ def set_object_publication(oid: str, body: PublicationIn, principal: dict = Depe
 
 
 @router.post("/api/v1/objects/{oid}/purge")
-def purge(oid: str, principal: dict = Depends(authorize(OBJECTS_PURGE))):
-    # Destructive: requires objects:purge (operator/admin), not merely a session.
-    # A storage failure keeps the catalogue row and surfaces 502 (M06): the
-    # reference is never dropped on a failed backend delete.
-    from .lifecycle import PurgeBlockedError, StorageDeleteError, purge_object
+def purge(
+    oid: str,
+    body: PurgeIn | None = None,
+    principal: dict = Depends(authorize(OBJECTS_PURGE, human=True)),
+):
+    # Destructive: requires objects:purge (operator/admin) from a human session,
+    # as bulk-purge does (#590). Outside master mode the body must repeat the
+    # object id; only a trashed object can be purged. A storage failure keeps
+    # the catalogue row and surfaces 502 (M06): the reference is never dropped
+    # on a failed backend delete.
+    from .authz import master_mode_active
+    from .lifecycle import PurgeBlockedError, StorageDeleteError
     from .main import s3ops
+    from .usecases.object_lifecycle import (
+        ObjectLifecycleConflictError,
+        ObjectNotFoundError,
+        purge_trashed_object,
+    )
+
     oid = _canonical_id(oid, "object id")
+    if not master_mode_active(principal):
+        confirm = ids.canonical(body.confirm) if body and body.confirm else None
+        if confirm != oid:
+            raise HTTPException(status_code=428, detail="purge confirmation required")
     try:
-        purged = purge_object(repo, s3ops, oid, **_object_scope(principal))
+        out = purge_trashed_object(repo, s3ops, oid, **_object_scope(principal))
+    except ObjectNotFoundError:
+        raise HTTPException(status_code=404, detail="object not found") from None
+    except ObjectLifecycleConflictError as exc:
+        audit_event("purge", principal["id"], "blocked", {"object_id": oid, "reason": "not_in_trash"})
+        raise HTTPException(status_code=409, detail=str(exc)) from None
     except PurgeBlockedError:
         audit_event("purge", principal["id"], "blocked", {"object_id": oid})
         raise HTTPException(status_code=409, detail="purge blocked by keep-forever revisions") from None
     except StorageDeleteError:
         audit_event("purge", principal["id"], "storage_failure", {"object_id": oid})
         raise HTTPException(status_code=502, detail="storage delete failed") from None
-    if not purged:
-        raise HTTPException(status_code=404, detail="object not found")
     audit_event("purge", principal["id"], "success", {"object_id": oid})
-    return {"id": oid, "status": "purged"}
+    return out
 
 
 @router.get("/api/v1/objects/{oid}/thumbnail")

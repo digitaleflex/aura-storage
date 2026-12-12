@@ -750,7 +750,10 @@ paths:
       description: >-
         Same capability as the delete it reverses. Only a committed object can
         come back: a soft-deleted pending intent never received its bytes and is
-        refused.
+        refused. The stored bytes are checked first (HEAD on the storage key):
+        a missing key or a size that no longer matches the catalogue keeps the
+        object in the trash (409), and a storage backend that cannot answer
+        changes nothing (502). Refusals are audited.
       parameters:
         - $ref: "#/components/parameters/ObjectId"
       responses:
@@ -760,9 +763,11 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ObjectSummary" }
         "401": { description: Authentication required }
+        "403": { description: Not authorised }
         "404": { description: Object not found or not visible }
-        "409": { description: "Object is not in the trash, or was never uploaded" }
+        "409": { description: "Object is not in the trash, was never uploaded, its bytes are missing from storage, or their size no longer matches the catalogue" }
         "422": { description: Identifier is not a canonical UUID v4 }
+        "502": { description: Storage could not be checked; the object stays in the trash }
   /api/v1/objects/{oid}/share:
     post:
       summary: Mint a public read-only share link (objects:read, human only)
@@ -1445,15 +1450,36 @@ paths:
         "422": { description: Subtitle is not a .vtt file }
   /api/v1/objects/{oid}/purge:
     post:
-      summary: Permanently delete an object (objects:purge, operator/admin)
+      summary: Permanently delete a trashed object (objects:purge, human only)
       tags: [objects]
+      description: >-
+        Guarded like bulk-purge: a human session with objects:purge is required,
+        and only an object already in the trash (status deleted, or purging
+        after an interrupted purge) can be purged. Outside master mode the body
+        must repeat the object id as a confirmation; in master mode it may be
+        omitted. Refusals and failures are audited.
       parameters:
         - $ref: "#/components/parameters/ObjectId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                confirm:
+                  type: string
+                  maxLength: 64
+                  description: The object id, repeated (required outside master mode)
       responses:
         "200": { description: Object purged }
         "401": { description: Authentication required }
-        "403": { description: Not authorised }
+        "403": { description: Not authorised (missing objects:purge, or a machine identity) }
         "404": { description: Object not found or not visible }
+        "409": { description: "Object is not in the trash, or purge is blocked by keep-forever revisions" }
+        "422": { description: Identifier is not a canonical UUID v4 }
+        "428": { description: Confirmation missing or does not repeat the object id (outside master mode) }
         "502": { description: Storage delete failed; the catalogue reference is kept }
   /api/v1/folders:
     get:
@@ -2642,18 +2668,6 @@ paths:
         "200": { description: "Trash emptied; per-object outcome" }
         "401": { description: "Authentication required" }
         "403": { description: "Not authorised" }
-  /api/v1/objects/{oid}/restore:
-    post:
-      summary: "Restore a soft-deleted object from the trash (objects:delete)"
-      tags: [objects]
-      parameters:
-        - $ref: "#/components/parameters/ObjectId"
-      responses:
-        "200": { description: "Object restored" }
-        "401": { description: "Authentication required" }
-        "403": { description: "Not authorised" }
-        "404": { description: "Object not found or not visible" }
-        "409": { description: "Object is not in the trash" }
   /api/v1/objects/{oid}/public-access:
     post:
       summary: Mint a short revocable public media URL (objects:write)

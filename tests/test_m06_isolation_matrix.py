@@ -179,7 +179,7 @@ def test_m06_other_space_and_application_are_isolated():
         assert r.status_code == 404, (method, path, r.status_code)
 
     # Purge is a human capability: a machine token cannot even attempt it.
-    assert c.post(f"/api/v1/objects/{oid}/purge", headers=hb).status_code == 403
+    assert c.post(f"/api/v1/objects/{oid}/purge", json={"confirm": oid}, headers=hb).status_code == 403
 
     # Generic 404: no existence oracle, no storage coordinates.
     r = c.get(f"/api/v1/objects/{oid}", headers=hb)
@@ -285,7 +285,7 @@ def test_m06_authenticated_without_permission_is_denied():
     assert u.post("/api/v1/admin/reconcile", headers=uh).status_code == 403
     assert u.post("/api/v1/admin/applications", json={"name": "nope"},
                   headers=uh).status_code == 403
-    assert u.post(f"/api/v1/objects/{oid}/purge", headers=uh).status_code == 403
+    assert u.post(f"/api/v1/objects/{oid}/purge", json={"confirm": oid}, headers=uh).status_code == 403
 
     # Operator role: read-only administration, still no platform writes.
     oname, opwd = _user_with_role("operator")
@@ -304,7 +304,7 @@ def test_m06_authenticated_without_permission_is_denied():
                   headers=rh).status_code == 403
     assert c.post(f"/api/v1/objects/{oid}/commit", headers=rh).status_code == 403
     assert c.delete(f"/api/v1/objects/{oid}", headers=rh).status_code == 403
-    assert c.post(f"/api/v1/objects/{oid}/purge", headers=rh).status_code == 403
+    assert c.post(f"/api/v1/objects/{oid}/purge", json={"confirm": oid}, headers=rh).status_code == 403
     assert c.get("/api/v1/admin/stats", headers=rh).status_code == 403
     assert c.post("/api/v1/admin/reconcile", headers=rh).status_code == 403
 
@@ -403,12 +403,13 @@ def test_m06_purge_storage_failure_keeps_reference(monkeypatch):
             raise RuntimeError("storage outage")
 
     monkeypatch.setattr(main, "s3ops", BrokenS3())
-    r = c.post(f"/api/v1/objects/{oid}/purge", headers=headers)
+    assert c.delete(f"/api/v1/objects/{oid}", headers=headers).status_code == 200
+    r = c.post(f"/api/v1/objects/{oid}/purge", json={"confirm": oid}, headers=headers)
     assert r.status_code == 502, r.text
     # The catalogue reference survives the failed backend delete.
     kept = c.get(f"/api/v1/objects/{oid}", headers=headers)
     assert kept.status_code == 200
-    assert kept.json()["status"] == "available"
+    assert kept.json()["status"] == "deleted"
 
 
 def test_m06_reconcile_storage_failure_is_reported(monkeypatch):
@@ -515,14 +516,15 @@ def test_m06_admin_can_govern_machine_owned_objects():
     assert listed.status_code == 200, listed.text
     assert oid in {o["id"] for o in listed.json()["items"]}
     assert c.get(f"/api/v1/objects/{oid}", headers=headers).status_code == 200
-    # ... and can purge it.
+    # ... and can purge it, once it is in the trash.
+    assert c.delete(f"/api/v1/objects/{oid}", headers=headers).status_code == 200
     monkeypatch_target = main.s3ops
     class _Ok:
         def delete_object(self, Bucket, Key):
             return {}
     main.s3ops = _Ok()
     try:
-        assert c.post(f"/api/v1/objects/{oid}/purge", headers=headers).status_code == 200
+        assert c.post(f"/api/v1/objects/{oid}/purge", json={"confirm": oid}, headers=headers).status_code == 200
     finally:
         main.s3ops = monkeypatch_target
 

@@ -39,6 +39,12 @@ const KNOWN_DETAILS: Record<string, string> = {
   "invalid credentials": "Identifiant ou mot de passe incorrect.",
   "too many login attempts": "Trop de tentatives de connexion. Patientez une minute.",
   "master mode required": "Activez le mode maître pour cette action.",
+  "purge confirmation required": "Confirmez la purge avant de continuer.",
+  "object content is missing from storage":
+    "Restauration impossible : le fichier n'existe plus dans le stockage.",
+  "object content does not match the catalogue":
+    "Restauration impossible : le fichier stocké ne correspond plus à sa fiche.",
+  "storage check failed": "Le stockage ne répond pas. Réessayez dans un instant.",
   "password does not match": "Mot de passe incorrect.",
   forbidden: "Action non autorisée pour votre compte.",
 };
