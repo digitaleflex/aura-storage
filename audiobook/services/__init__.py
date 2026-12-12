@@ -14,6 +14,7 @@ from .entitlements import EntitlementsService
 from .ingestion import IngestService
 from .library import LibraryService
 from .metadata import MetadataService
+from .payments import PaymentsService
 from .personal_collections import PersonalCollectionsService
 from .playback import PlaybackService
 from .recommendations import RecommendationsService
@@ -32,6 +33,7 @@ class AudiobookService(
     AdminCatalogService,
     AnalyticsService,
     MetadataService,
+    PaymentsService,
     RecommendationsService,
     SerializationService,
 ):

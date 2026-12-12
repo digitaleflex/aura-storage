@@ -17,10 +17,12 @@ class BaseService:
         storage: StoragePort,
         *,
         metadata_providers: Iterable[Any] | None = None,
+        payment_provider: Any | None = None,
     ) -> None:
         self.repo = repo
         self.settings = settings
         self.storage = storage
         self.metadata_providers = tuple(metadata_providers or ())
+        self.payment_provider = payment_provider
         self._metadata_aggregator: Any | None = None
 

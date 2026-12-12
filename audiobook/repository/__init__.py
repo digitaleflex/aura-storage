@@ -12,6 +12,7 @@ from .identity import IdentityRepository
 from .ingestion import IngestRepository
 from .library import LibraryRepository
 from .metadata import MetadataRepository
+from .payments import PaymentsRepository
 from .playback import PlaybackRepository
 from .recommendations import RecommendationsRepository
 
@@ -22,6 +23,7 @@ class Repository(
     IngestRepository,
     LibraryRepository,
     MetadataRepository,
+    PaymentsRepository,
     PlaybackRepository,
     AuditRepository,
     RecommendationsRepository,

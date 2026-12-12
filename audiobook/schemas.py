@@ -198,6 +198,11 @@ class EntitlementRevokeIn(BaseModel):
     reason: str = Field(default="revoked", max_length=500)
 
 
+class CheckoutIn(BaseModel):
+    plan_code: str = Field(min_length=1, max_length=80)
+    idempotency_key: str = Field(default="", max_length=200)
+
+
 class MetadataSearchIn(BaseModel):
     text: str = Field(default="", max_length=500)
     kind: Literal["ebook", "audiobook", "unknown"] = "unknown"

@@ -82,7 +82,9 @@ class Database:
 
     def init_schema(self) -> None:
         """Create the schema, its migration table and apply pending migrations."""
-        with psycopg.connect(self.dsn, autocommit=True) as conn, conn.cursor() as cur:
+        with psycopg.connect(
+            self.dsn, autocommit=True, row_factory=dict_row
+        ) as conn, conn.cursor() as cur:
             cur.execute(f'CREATE SCHEMA IF NOT EXISTS "{self.schema}"')
             cur.execute(f'SET search_path TO "{self.schema}", public')
             cur.execute(

@@ -1,0 +1,80 @@
+from __future__ import annotations
+
+from uuid import UUID
+
+from fastapi import Depends, Query, Request
+from starlette.concurrency import run_in_threadpool
+
+from ..deps import get_admin, get_principal, request_id
+from ..schemas import CheckoutIn
+
+
+def register_payment_routes(app):
+    # ------------------------------------------------------------------
+    # Public catalog and widget configuration (no server secret)
+    # ------------------------------------------------------------------
+    @app.get("/api/v1/plans")
+    def public_plans(request: Request) -> dict:
+        return request.app.state.service.list_plans()
+
+    @app.get("/api/v1/payments/config")
+    def payment_config(request: Request) -> dict:
+        return request.app.state.service.payment_config()
+
+    @app.post("/api/v1/subscriptions/checkout")
+    def checkout(
+        body: CheckoutIn,
+        request: Request,
+        principal=Depends(get_principal),
+    ) -> dict:
+        return request.app.state.service.create_checkout(
+            listener_id=principal.listener_id,
+            plan_code=body.plan_code,
+            idempotency_key=body.idempotency_key,
+            request_id=request_id(request),
+        )
+
+    @app.get("/api/v1/subscriptions/me")
+    def my_subscription(
+        request: Request,
+        principal=Depends(get_principal),
+    ) -> dict:
+        return request.app.state.service.subscription_summary(
+            principal.listener_id
+        )
+
+    @app.get("/api/v1/payments/orders/{order_id}")
+    def payment_order(
+        order_id: UUID,
+        request: Request,
+        principal=Depends(get_principal),
+    ) -> dict:
+        return request.app.state.service.get_order(
+            listener_id=principal.listener_id, order_id=order_id
+        )
+
+    # ------------------------------------------------------------------
+    # KKiaPay webhook: authenticated by the shared header secret, never by
+    # the payload. The transaction is verified server-side before any right.
+    # ------------------------------------------------------------------
+    @app.post("/api/v1/payments/kkiapay/webhook")
+    async def kkiapay_webhook(request: Request) -> dict:
+        raw_body = await request.body()
+        signature = request.headers.get("x-kkiapay-secret", "")
+        return await run_in_threadpool(
+            request.app.state.service.handle_kkiapay_webhook,
+            raw_body,
+            signature,
+        )
+
+    # ------------------------------------------------------------------
+    # Administration
+    # ------------------------------------------------------------------
+    @app.get("/api/v1/admin/payment-orders")
+    def admin_payment_orders(
+        request: Request,
+        admin: dict = Depends(get_admin),
+        limit: int = Query(default=100, ge=1, le=500),
+    ) -> dict:
+        del admin
+        return request.app.state.service.list_admin_orders(limit=limit)
