@@ -248,7 +248,11 @@ def authenticate_public(request: Request) -> dict:
     space_id = _row_get(user, "space_id")
     space = repo.get_space(space_id) if space_id else None
     from .usecases import listener_preferences
+    from .usecases.subscriptions import plan_for_user
 
+    plan, premium_until = plan_for_user(
+        repo, user["id"], _row_get(user, "plan"), int(time.time()),
+    )
     principal = {
         "kind": "user",
         "id": user["id"],
@@ -262,8 +266,11 @@ def authenticate_public(request: Request) -> dict:
         "email": _row_get(user, "email"),
         "display_name": _row_get(user, "display_name") or "",
         # Product plan, not a capability: routes that grant full-file access
-        # check this explicitly in addition to the public session.
-        "plan": str(_row_get(user, "plan") or "free").lower(),
+        # check this explicitly in addition to the public session. Premium is
+        # derived from an active paid subscription (with its end date) or from
+        # an operator grant stored on the account.
+        "plan": plan,
+        "premium_until": premium_until,
         # Voluntary taste/habit preferences: only used to personalise suggestions.
         "preferences": listener_preferences.from_row({
             "pref_languages": _row_get(user, "pref_languages"),

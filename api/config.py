@@ -351,11 +351,15 @@ class Settings:
     # Book highlighted on the home page (#527 H1) until #485 configures it in
     # the console: an object id, empty = no block.
     public_book_of_month: str = os.environ.get("AURA_PUBLIC_BOOK_OF_MONTH", "").strip()
-    # Append-only listening events (#320). Events older than this are pruned
-    # when a visitor's stats are projected; the legacy position-based estimate
-    # remains available for comparisons. Anonymised events keep aggregate value
-    # without identifying a deleted account.
+    # Append-only listening events (#320). Events older than this are removed
+    # by a scheduled purge (#464), never on a profile read; the legacy
+    # position-based estimate remains available for comparisons. Anonymised
+    # events keep aggregate value without identifying a deleted account, and
+    # follow the same retention.
     listen_event_retention_days: int = _int("AURA_LISTEN_EVENT_RETENTION_DAYS", 365)
+    listen_prune_enabled: bool = os.environ.get("AURA_LISTEN_PRUNE_ENABLED", "1") == "1"
+    listen_prune_interval_s: int = _int("AURA_LISTEN_PRUNE_INTERVAL_S", 86400)
+    listen_prune_batch: int = _int("AURA_LISTEN_PRUNE_BATCH", 5000)
     # Legacy switch kept for compatibility: it used to gate full-file access.
     # Listening is now always available to signed-in listeners (/m/{slug});
     # use public_download_require_premium for the paid capability.
@@ -374,6 +378,20 @@ class Settings:
         for part in os.environ.get("AURA_PREMIUM_EMAILS", "").split(",")
         if part.strip()
     )
+    # KKiaPay subscriptions on the portal (ported from the audiobook service).
+    # The same variable names as the audiobook service, so one .env serves
+    # both. Keys are only read from the environment; checkout stays disabled
+    # (503) until the three API keys are set, and the webhook until its secret is.
+    kkiapay_public_key: str = os.environ.get("KKIAPAY_PUBLIC_KEY", "").strip()
+    kkiapay_private_key: str = os.environ.get("KKIAPAY_PRIVATE_KEY", "").strip()
+    kkiapay_secret_key: str = os.environ.get("KKIAPAY_SECRET_KEY", "").strip()
+    kkiapay_webhook_secret: str = os.environ.get("KKIAPAY_WEBHOOK_SECRET", "").strip()
+    kkiapay_sandbox: bool = os.environ.get("KKIAPAY_SANDBOX", "1").strip().lower() not in (
+        "0", "false", "no", "off")
+    kkiapay_base_url: str = os.environ.get("KKIAPAY_API_BASE_URL", "").strip().rstrip("/")
+    kkiapay_callback_url: str = os.environ.get("KKIAPAY_CALLBACK_URL", "").strip()
+    kkiapay_timeout_seconds: int = _int("KKIAPAY_TIMEOUT_SECONDS", 10)
+    payment_order_ttl_seconds: int = _int("AURA_PAYMENT_ORDER_TTL_SECONDS", 1800)
     # E-mail sign-in link ("magic link") for visitors without a Google account.
     # Disabled until a mail server is configured; the link is single-use and
     # short-lived, and it only confirms control of the mailbox.
@@ -414,6 +432,11 @@ if settings.audit_error_window_s < 0:
 # guarding one (#120), so refuse the process at boot.
 if settings.commit_deadline_s < 1:
     raise RuntimeError("AURA_COMMIT_DEADLINE_S must be >= 1")
+# The listening-events purge runs in bounded batches on a timer (#464).
+if settings.listen_prune_interval_s < 60:
+    raise RuntimeError("AURA_LISTEN_PRUNE_INTERVAL_S must be >= 60")
+if settings.listen_prune_batch < 1:
+    raise RuntimeError("AURA_LISTEN_PRUNE_BATCH must be >= 1")
 # A sweep every second would hammer the storage and the catalogue (#144).
 if settings.reconcile_interval_s < 30:
     raise RuntimeError("AURA_RECONCILE_INTERVAL_S must be >= 30")
@@ -425,3 +448,7 @@ if settings.db_pool_min < 1 or settings.db_pool_max < settings.db_pool_min:
     raise RuntimeError("AURA_DB_POOL_MIN/MAX must satisfy 1 <= min <= max")
 if settings.db_pool_timeout_s <= 0:
     raise RuntimeError("AURA_DB_POOL_TIMEOUT must be > 0")
+if settings.kkiapay_timeout_seconds < 1:
+    raise RuntimeError("KKIAPAY_TIMEOUT_SECONDS must be >= 1")
+if settings.payment_order_ttl_seconds < 60:
+    raise RuntimeError("AURA_PAYMENT_ORDER_TTL_SECONDS must be >= 60")

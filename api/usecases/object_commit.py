@@ -6,6 +6,8 @@ commit/finalize rules testable without FastAPI.
 """
 from __future__ import annotations
 
+import contextlib
+
 import time
 from dataclasses import dataclass, field
 
@@ -54,6 +56,10 @@ class CommitResult:
     thumbnail_row: dict | None = None
     log_timing: dict | None = None
     cacheable: bool = False
+
+
+class _SwapConflict(Exception):
+    """Internal: the CAS swap matched no row; rolls the transaction back."""
 
 
 def _as_dict(row) -> dict:
@@ -218,59 +224,75 @@ def finalize_replacement_commit(
     # Free intent's (bucket,object_key) uniqueness before adopting it on target.
     now = int(time.time())
     if hasattr(repo, "_run"):
-        if intent_oid:
-            repo._run("DELETE FROM objects WHERE id = %s", (intent_oid,))
-        res = repo._run(
+        swap_sql = (
             "UPDATE objects SET bucket = %s, object_key = %s, size_bytes = %s, "
             "checksum_sha256 = %s, content_type = %s, expected_size_bytes = %s, "
             "content_encoding = %s, version = COALESCE(version,0)+1, "
             "revision_count = %s, current_revision_id = %s, replaced_at = %s, "
             "status = 'available', updated_at = %s, scrubbed_at = %s, scrub_result = 'ok' "
-            "WHERE id = %s AND status = 'available' AND COALESCE(version,0) = COALESCE(%s,0) AND object_key = %s",
-            (intent["bucket"], intent["object_key"], size, digest,
-             intent.get("content_type") or target.get("content_type"),
-             intent.get("expected_size_bytes"),
-             intent.get("content_encoding"),
-             max(int(target.get("revision_count") or 0), archive_no), archive_rid, now, now, now,
-             target_id, target_version, old_key),
+            "WHERE id = %s AND status = 'available' AND COALESCE(version,0) = COALESCE(%s,0) AND object_key = %s"
         )
-        updated = int(getattr(res, "rowcount", 0) or 0)
-        if updated == 0:
+        swap_params = (
+            intent["bucket"], intent["object_key"], size, digest,
+            intent.get("content_type") or target.get("content_type"),
+            intent.get("expected_size_bytes"),
+            intent.get("content_encoding"),
+            max(int(target.get("revision_count") or 0), archive_no), archive_rid, now, now, now,
+            target_id, target_version, old_key,
+        )
+        # The intent row is only released together with a successful swap: on a
+        # CAS conflict the transaction rolls back and the intent survives, so the
+        # client can retry instead of losing the upload (and orphaning its bytes).
+        # ``_run`` returns the row count as an int.
+        transaction = getattr(repo, "_transaction", None)
+        try:
+            with (transaction() if transaction else contextlib.nullcontext()):
+                if intent_oid:
+                    repo._run("DELETE FROM objects WHERE id = %s", (intent_oid,))
+                res = repo._run(swap_sql, swap_params)
+                updated = int(res if isinstance(res, int) else (getattr(res, "rowcount", 0) or 0))
+                if updated == 0:
+                    raise _SwapConflict()
+        except _SwapConflict:
             fresh = repo.get_object(target_id, space_id=intent.get("space_id"))
             fresh = _as_dict(fresh) if fresh else None
             if fresh and fresh.get("status") == AVAILABLE and fresh.get("object_key") == intent.get("object_key") and fresh.get("checksum_sha256") == digest:
+                _delete_intent_row_best_effort(repo, intent_oid)
                 return {"id": target_id, "status": "available", "size_bytes": int(fresh.get("size_bytes") or size),
                         "checksum_sha256": digest, "checksum_algorithm": "sha256"}
-            raise CommitError(409, "replacement target changed concurrently")
+            raise CommitError(409, "replacement target changed concurrently") from None
     else:
-        if intent_oid:
-            repo.conn.execute("DELETE FROM objects WHERE id = ?", (intent_oid,))
-        cur = repo.conn.execute(
-            "UPDATE objects SET bucket = ?, object_key = ?, size_bytes = ?, "
-            "checksum_sha256 = ?, content_type = ?, expected_size_bytes = ?, "
-            "content_encoding = ?, version = COALESCE(version,0)+1, "
-            "revision_count = ?, current_revision_id = ?, replaced_at = ?, "
-            "status = 'available', updated_at = ?, scrubbed_at = ?, scrub_result = 'ok' "
-            "WHERE id = ? AND status = 'available' AND COALESCE(version,0) = COALESCE(?,0) AND object_key = ?",
-            (intent["bucket"], intent["object_key"], size, digest,
-             intent.get("content_type") or target.get("content_type"),
-             intent.get("expected_size_bytes"),
-             intent.get("content_encoding"),
-             max(int(target.get("revision_count") or 0), archive_no), archive_rid, now, now, now,
-             target_id, target_version, old_key),
-        )
-        updated = int(getattr(cur, "rowcount", 0) or 0)
-        if updated == 0:
-            fresh = repo.get_object(target_id, space_id=intent.get("space_id"))
-            fresh = _as_dict(fresh) if fresh else None
-            if fresh and fresh.get("status") == AVAILABLE and fresh.get("object_key") == intent.get("object_key") and fresh.get("checksum_sha256") == digest:
-                repo.conn.commit()
-                return {"id": target_id, "status": "available", "size_bytes": int(fresh.get("size_bytes") or size),
-                        "checksum_sha256": digest, "checksum_algorithm": "sha256"}
-            if hasattr(repo.conn, "rollback"):
-                repo.conn.rollback()
-            raise CommitError(409, "replacement target changed concurrently")
-        repo.conn.commit()
+        # SQLite shares one connection between threads: hold the repository
+        # lock so the DELETE + UPDATE pair is not interleaved with other writes.
+        with getattr(repo, "_lock", None) or contextlib.nullcontext():
+            if intent_oid:
+                repo.conn.execute("DELETE FROM objects WHERE id = ?", (intent_oid,))
+            cur = repo.conn.execute(
+                "UPDATE objects SET bucket = ?, object_key = ?, size_bytes = ?, "
+                "checksum_sha256 = ?, content_type = ?, expected_size_bytes = ?, "
+                "content_encoding = ?, version = COALESCE(version,0)+1, "
+                "revision_count = ?, current_revision_id = ?, replaced_at = ?, "
+                "status = 'available', updated_at = ?, scrubbed_at = ?, scrub_result = 'ok' "
+                "WHERE id = ? AND status = 'available' AND COALESCE(version,0) = COALESCE(?,0) AND object_key = ?",
+                (intent["bucket"], intent["object_key"], size, digest,
+                 intent.get("content_type") or target.get("content_type"),
+                 intent.get("expected_size_bytes"),
+                 intent.get("content_encoding"),
+                 max(int(target.get("revision_count") or 0), archive_no), archive_rid, now, now, now,
+                 target_id, target_version, old_key),
+            )
+            updated = int(getattr(cur, "rowcount", 0) or 0)
+            if updated == 0:
+                fresh = repo.get_object(target_id, space_id=intent.get("space_id"))
+                fresh = _as_dict(fresh) if fresh else None
+                if fresh and fresh.get("status") == AVAILABLE and fresh.get("object_key") == intent.get("object_key") and fresh.get("checksum_sha256") == digest:
+                    repo.conn.commit()
+                    return {"id": target_id, "status": "available", "size_bytes": int(fresh.get("size_bytes") or size),
+                            "checksum_sha256": digest, "checksum_algorithm": "sha256"}
+                if hasattr(repo.conn, "rollback"):
+                    repo.conn.rollback()
+                raise CommitError(409, "replacement target changed concurrently")
+            repo.conn.commit()
 
     return {
         "id": target_id, "status": "available", "size_bytes": size,

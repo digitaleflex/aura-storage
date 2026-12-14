@@ -9,6 +9,7 @@ warm library — ivory paper, night ink, brass accents, one clear action.
 import hashlib
 import html
 import json
+import re
 import unicodedata
 from pathlib import Path
 from urllib.parse import urlencode
@@ -234,7 +235,7 @@ def carousel_shelf(
         meta_html = f'<span class="carousel-meta">{ESC(meta)}</span>' if meta else ""
         cards.append(
             f'<li><a class="carousel-card" href="/livre/{ESC(item.get("id") or "")}" '
-            f'aria-label="{ESC(title)}{f" de {author}" if author else ""}">'
+            f'aria-label="{ESC(title)}{" de " + ESC(author) if author else ""}">'
             f'<span class="carousel-cover" style="--cover-h:{cover_hue(title)}">{inner}</span>'
             f'{title_html}{meta_html}'
             '</a></li>'
@@ -272,7 +273,11 @@ def carousel_shelves(items: list[dict], *, limit: int = 4) -> str:
     series = public_series.group_series(items, limit=limit)
     categories = public_series.group_categories(items, limit=limit)
     parts = []
-    short = [i for i in items if 0 < float(i.get("duration_seconds") or 0) <= 30 * 60]
+    # A book listed in two packs must not appear twice on the same shelf.
+    short = list({
+        str(i.get("id")): i for i in items
+        if 0 < float(i.get("duration_seconds") or 0) <= 30 * 60
+    }.values())
     if len(short) >= 4:
         short = sorted(short, key=lambda i: float(i.get("duration_seconds") or 0))[:12]
         parts.append(carousel_shelf({
@@ -382,6 +387,19 @@ def home_shelves(
     return "".join(parts)
 
 
+def _nav_links(principal: dict | None) -> list[tuple[str, str, str]]:
+    """Les trois destinations du portail, identiques sur desktop et mobile.
+
+    « Mon écoute » regroupe la reprise, les livres en cours, les favoris et
+    les listes. Un visiteur y est invité à se connecter.
+    """
+    return [
+        ("/", "Accueil", "accueil"),
+        ("/bibliotheque", "Bibliothèque", "bibliotheque"),
+        ("/profil" if principal else "/api/public/auth/google", "Mon écoute", "encours"),
+    ]
+
+
 def site_header(active: str = "", principal: dict | None = None,
                 search_href: str = "/bibliotheque#recherche") -> str:
     """En-tête éditorial : navigation complète sur desktop, icônes sur mobile.
@@ -389,18 +407,11 @@ def site_header(active: str = "", principal: dict | None = None,
     ``search_href`` permet d'envoyer la recherche vers la bibliothèque du profil
     quand l'utilisateur est connecté, sans changer le défaut des autres pages.
     """
-    links = [
-        ("/", "Accueil", "accueil"),
-        ("/#decouvrir", "Découvrir", "decouvrir"),
-        ("/bibliotheque", "Bibliothèque", "bibliotheque"),
-    ]
-    if principal:
-        links.append(("/profil", "En cours", "encours"))
-        links.append(("/profil", "Mon écoute", "profil"))
     nav = "".join(
         f'<a href="{href}"{cur}>{label}</a>'
         for href, label, cur in (
-            (h, l, ' aria-current="page"' if l == active else '') for h, l, _ in links
+            (h, l, ' aria-current="page"' if l == active else '')
+            for h, l, _ in _nav_links(principal)
         )
     )
     name = ""
@@ -427,19 +438,12 @@ def site_header(active: str = "", principal: dict | None = None,
 
 
 def mobile_nav(active: str = "Accueil", principal: dict | None = None) -> str:
-    """Navigation mobile simplifiée, à portée de pouce."""
-    items = [
-        ("/", "Accueil", "accueil"),
-        ("/#decouvrir", "Découvrir", "decouvrir"),
-        ("/bibliotheque", "Bibliothèque", "bibliotheque"),
-    ]
-    if principal:
-        items.append(("/profil", "En cours", "encours"))
-    items.append(("/profil", "Mon écoute", "profil"))
+    """Navigation mobile simplifiée, à portée de pouce : trois onglets."""
     links = "".join(
         f'<a href="{href}"{cur}>{_nav_icon(icon)}<span>{label}</span></a>'
         for href, label, icon, cur in (
-            (h, l, i, ' aria-current="page"' if l == active else '') for h, l, i in items
+            (h, l, i, ' aria-current="page"' if l == active else '')
+            for h, l, i in _nav_links(principal)
         )
     )
     return f'<nav class="mobile-nav" aria-label="Navigation mobile">{links}</nav>'
@@ -1499,13 +1503,16 @@ def _profile_bottombar(dashboard: dict, has_resume: bool, csrf: str = "") -> str
 
 
 def _subscription_html(principal: dict) -> str:
-    """Informative subscription card: plan, benefits and how it is managed.
+    """Subscription card: plan, benefits, end date and the way to subscribe.
 
-    There is no billing inside the portal (see DECISION-PREMIUM-BILLING.md):
-    this section never shows a price or a payment form.
+    Prices and payment live on « Choisir ma formule » (/profil/abonnement);
+    this card only links to it.
     """
+    from .public_subscription_ui import date_long_fr
+
     plan = str(principal.get("plan") or "free").strip().lower()
     premium = plan == "premium"
+    until = principal.get("premium_until")
     badge = "Formule premium" if premium else "Formule gratuite"
     included = [
         "Écoute en streaming du catalogue public",
@@ -1515,20 +1522,25 @@ def _subscription_html(principal: dict) -> str:
     if premium:
         included.append("Téléchargement hors ligne des livres publiés")
     features = "".join(f'<li>{ESC(text)}</li>' for text in included)
-    extra = (
-        '' if premium else
-        '<p class="fine">Les formules payantes ne sont pas encore ouvertes : '
-        'la souscription en ligne sera activée prochainement.</p>'
-    )
+    if premium and until:
+        status = (f'<p>Accès premium jusqu’au <strong>{ESC(date_long_fr(until))}</strong>.</p>'
+                  '<p class="subscription-cta"><a class="button-secondary" '
+                  'href="/profil/abonnement">Prolonger mon accès</a></p>')
+    elif premium:
+        status = ''
+    else:
+        status = ('<p>Passez au premium pour télécharger les livres et les écouter hors ligne.</p>'
+                  '<p class="subscription-cta"><a class="primary-button" '
+                  'href="/profil/abonnement">S’abonner</a></p>')
     return "".join([
         '<section class="profile-card" id="abonnement" aria-labelledby="subscription-title">',
         '<h2 id="subscription-title">Mon abonnement</h2>',
         f'<p class="plan-badge{" is-premium" if premium else ""}">{ESC(badge)}</p>',
         '<h3 class="listen-subtitle">Ce que comprend votre formule</h3>',
         f'<ul class="plan-features">{features}</ul>',
-        extra,
-        '<p class="fine">Le paiement et la résiliation sont gérés par l’équipe AURA et le prestataire '
-        'de paiement. <a class="inline-link" href="/conditions">Voir les conditions</a>.</p>',
+        status,
+        '<p class="fine">Paiement par KKiaPay (Mobile Money ou carte), sans renouvellement '
+        'automatique. <a class="inline-link" href="/conditions">Voir les conditions</a>.</p>',
         '</section>',
     ])
 
@@ -1800,18 +1812,33 @@ def real_cover_img(item: dict) -> str:
     )
 
 
+def _cover_length(title: str) -> str:
+    """Size step of a generated jacket so the WHOLE title fits (see portal.css)."""
+    size = len(title)
+    return "s" if size <= 22 else "m" if size <= 40 else "l" if size <= 64 else "xl"
+
+
+def french_spacing(text: str) -> str:
+    """No-break spaces before « : ; ! ? » so a mark never starts a line."""
+    return re.sub(r" ([:;!?»])", "\u00a0\\1", text).replace("« ", "«\u00a0")
+
+
 def fallback_cover_inner(label: str, author: str = "") -> str:
-    """Typographic AURA jacket shown until/unless the real cover loads."""
-    title = str(label or "").strip() or "Livre"
+    """Typographic AURA jacket shown until/unless the real cover loads.
+
+    The full title is always printed: its size step (``data-len``) shrinks the
+    type instead of truncating, and words are never broken (no hyphenation).
+    """
+    title = " ".join(str(label or "").split()) or "Livre"
     byline = str(author or "").strip()
     author_html = f'<span class="cover-author">{ESC(byline)}</span>' if byline else ""
     return "".join([
-        '<span class="cover-fallback" aria-hidden="true">',
+        f'<span class="cover-fallback" data-len="{_cover_length(title)}" aria-hidden="true">',
         '<span class="cover-spine"></span>',
         f'<span class="cover-monogram">{ESC(title[:1].upper())}</span>',
         '<span class="cover-copy">',
         '<span class="cover-kicker">Livre audio</span>',
-        f'<span class="cover-title">{ESC(title)}</span>',
+        f'<span class="cover-title">{ESC(french_spacing(title))}</span>',
         author_html,
         '</span></span>',
     ])
@@ -2470,36 +2497,21 @@ def catalog_page(
     featured = resume[0] if resume else (all_items[0] if all_items else None)
     featured_idx = id_to_index.get(str(featured.get("id"))) if featured else -1
 
-    # Couvertures du catalogue pour le hero éditorial : l'artwork réel quand
-    # il existe, sinon la jaquette typographique du livre.
-    hero_items = all_items[:3]
-    hero_figure = ""
-    if hero_items:
-        hero_figure = (
-            '<div class="hero-figure"><div class="hero-stack">'
-            + "".join(hero_cover_html(i) for i in hero_items)
-            + '</div><div class="hero-note"><p class="eyebrow">À découvrir</p>'
-              '<p>Un catalogue choisi, à écouter à votre rythme.</p></div></div>'
-        )
-
     facet_nav = category_theme_nav(
         facet_options=facet_options, active_facets=active_facets, href=href,
     )
 
     parts = [
         _head("AURA — Bibliothèque"),
-        site_header("Accueil", principal),
+        site_header("Bibliothèque", principal),
         f'<main class="library view-{ESC(view)}{" searching" if query else ""}" id="main">',
-        '<header class="library-header"><div class="hero-grid"><div class="hero-copy">',
-        '<p class="eyebrow">La bibliothèque audio</p>',
-        '<h1>Des histoires<br>qui vous <em>suivent</em>.</h1>',
-        '<p class="lede">Une bibliothèque choisie, des voix qui donnent vie aux textes. '
-        'Un extrait pour découvrir, un compte pour tout écouter — et reprendre '
-        'exactement là où vous vous êtes arrêté.</p>',
-        '<div class="hero-actions"><a class="primary-button" href="#decouvrir">Explorer la bibliothèque</a>',
-        '<a class="secondary-link" href="#resume-card">Reprendre l’écoute</a></div>',
-        f'<p class="hero-caption">{len(all_items)} titres · à écouter où vous voulez.</p>',
-        '</div>', hero_figure, '</div></header>',
+        # En-tête court : sur mobile, la recherche et la liste arrivent tout de
+        # suite (audit du 12/12). Le grand discours éditorial reste sur l'accueil.
+        '<header class="library-header library-header-compact"><div class="hero-grid"><div class="hero-copy">',
+        '<h1>La bibliothèque</h1>',
+        f'<p class="hero-caption">{len(all_items)} titre{"s" if len(all_items) != 1 else ""} '
+        '· un extrait gratuit sur chaque livre.</p>',
+        '</div></div></header>',
         search_section(
             query=query,
             hidden_fields=catalog_hidden_fields({
@@ -2690,9 +2702,9 @@ def catalog_page(
             parts.append(_track_html(item))
         parts.append('</ul></section>')
 
-    # Ordre voulu : sélection à découvrir, puis reprise, puis le reste.
-    shelf("decouvrir", "À découvrir", discover, "Une sélection pour varier vos prochaines écoutes.")
+    # Ordre voulu : la reprise d'abord, puis la sélection et le reste.
     parts.extend(resume_card_parts)
+    shelf("decouvrir", "À découvrir", discover, "Une sélection pour varier vos prochaines écoutes.")
     shelf("resume", "Vos autres lectures", resume_shelf, "Les livres commencés, à reprendre à la dernière position.")
     shelf("pour-vous", "Pour vous", suggested, "Dans la veine de vos favoris et de vos écoutes.")
     shelf("nouveautes", "Nouveautés", newest, "Les titres récemment ajoutés à votre bibliothèque.")
@@ -2731,7 +2743,7 @@ def catalog_page(
         '<script src="' + asset_url("playlists.js") + '"></script>',
         '<script src="' + asset_url("offline.js") + '"></script>',
         '<script src="' + asset_url("bookmarks.js") + '"></script>',
-        mobile_nav("Accueil", principal),
+        mobile_nav("Bibliothèque", principal),
         '</main>',
         site_footer(principal),
         '</body></html>',

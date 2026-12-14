@@ -41,7 +41,8 @@ The API container reads its own settings from Compose/environment (see `docker-c
 - `AURA_API_ADMIN_USER` / `AURA_API_ADMIN_PASSWORD`: bootstrap administrator, created on first boot with an argon2-hashed password.
 - `AURA_API_BACKEND` / `AURA_API_DSN`: catalogue backend; the Compose stack uses PostgreSQL.
 - `AURA_DB_POOL_MIN` / `AURA_DB_POOL_MAX` / `AURA_DB_POOL_TIMEOUT` (defaults `2` / `10` / `5` seconds, #325): bounds of the integrated `psycopg_pool` used by the PostgreSQL repository. `min <= max`, both >= 1, timeout > 0 (fail fast at boot otherwise). Metrics are exposed by `Repository.pool_metrics()`; see `docs/POSTGRES-POOL-2026-11-27.md`. All three are passed explicitly by `docker-compose.yml`.
-- `AURA_LISTEN_EVENT_RETENTION_DAYS` (default `365`, minimum `1`, #320): retention window for append-only listening events; older rows are pruned when a visitor's stats are projected. Passed explicitly by `docker-compose.yml`.
+- `AURA_LISTEN_EVENT_RETENTION_DAYS` (default `365`, minimum `1`, #320): retention window for append-only listening events. Older rows are removed by a scheduled background purge, in batches (#464); reading the profile never deletes. Passed explicitly by `docker-compose.yml`.
+- `AURA_LISTEN_PRUNE_ENABLED` (default `1`), `AURA_LISTEN_PRUNE_INTERVAL_S` (default `86400`, minimum `60`) and `AURA_LISTEN_PRUNE_BATCH` (default `5000`): schedule and batch size of that purge. The first run happens one minute after startup.
 - `AURA_SEARCH_ENRICHMENT` (default `1`, #321): set to `0` to disable local synonym canonicalisation and fall back to accent-folded keywords; passed explicitly by `docker-compose.yml` so the kill-switch works without a code change.
 - `AURA_SESSION_TTL`: human session cookie lifetime in seconds. Default `28800` (8 hours), overridable from `.env`; the expiry is fixed at login and the cookie is HttpOnly, `Secure` and `SameSite=Strict`. Raise it deliberately only for a specific operational need.
 - Optional guard rails (sensible defaults in `api/config.py`; uncomment in `.env` to override): `AURA_SESSION_TTL`, `AURA_INTENT_TTL`, `AURA_INTENT_GRACE_SECONDS`, `AURA_MAX_OBJECT_BYTES`, `AURA_COMMIT_CHUNK_BYTES`, `AURA_MAX_PENDING_INTENTS`, `AURA_M2M_RATE_LIMIT`, `AURA_M2M_RATE_WINDOW`, `AURA_LOGIN_RATE_LIMIT`, `AURA_LOGIN_RATE_WINDOW`, and the multipart settings `AURA_MULTIPART_ENABLED` (default `0`), `AURA_MULTIPART_THRESHOLD_BYTES`, `AURA_MULTIPART_PART_BYTES`, `AURA_MULTIPART_MAX_OBJECT_BYTES`, `AURA_MULTIPART_SESSION_TTL` (see `docs/MULTIPART-UPLOAD-PLAN.md`), and the integrity worker settings `AURA_VERIFY_ASYNC_THRESHOLD_BYTES` (default 32 MiB), `AURA_VERIFY_PAUSE_WHILE_UPLOADING` (default `1`: the verifier waits while uploads run) / `AURA_VERIFY_PAUSE_WINDOW_S` (default 300) / `AURA_VERIFY_MAX_STARVATION_S` (default 300: after this wait, one object is verified even if uploads continue), `AURA_VERIFY_WORKER` (`inline` or `off`), `AURA_VERIFY_LEASE_SECONDS`, `AURA_VERIFY_HEARTBEAT_BYTES`, `AURA_VERIFY_MAX_ATTEMPTS`, `AURA_VERIFY_POLL_SECONDS` (see `api/verifier.py`), `AURA_AV_SCAN_CMD` / `AURA_AV_SCAN_TIMEOUT_S` (default 120; the scan runs on the synchronous commit and in the verification worker, see `api/avscan.py`), and master mode `AURA_MASTER_MODE_SECONDS` (default 900) / `AURA_MASTER_BULK_MAX` (default 500).
@@ -68,6 +69,18 @@ The audiobook service reads these variables from the environment (see `audiobook
 - `AUDIOBOOK_PAYMENT_ORDER_TTL_SECONDS` (default `1800`): lifetime of a checkout order.
 
 The webhook URL to declare at KKiaPay is `https://<AUDIOBOOK_DOMAIN>/api/v1/payments/kkiapay/webhook`. A payment is never trusted from the webhook payload alone: the service verifies the transaction with the KKiaPay server API, then matches partner id, amount and currency to the stored order before granting a subscription.
+
+### Portal subscriptions
+
+The portal API (`api/`) reads the same `KKIAPAY_*` variables (passed explicitly in `docker-compose.yml`), so one merchant account serves both. The grid is in `api/subscription_plans.py`. `AURA_PAYMENT_ORDER_TTL_SECONDS` (default `1800`) is the lifetime of a portal checkout order.
+
+A listener is premium while a paid subscription is active (`subscriptions.current_period_end` in the future); `AURA_PREMIUM_EMAILS` still grants premium without an end date for operator accounts. Endpoints (public session, CSRF on POST):
+
+- `GET /api/public/plans`, `GET /api/public/payments/config`
+- `POST /api/public/subscriptions/checkout` (`plan_code`, `idempotency_key`): pending order, widget parameters with `partner_id` = order id
+- `POST /api/public/payments/orders/{id}/confirm` (`transaction_id` from the widget): verified with KKiaPay before anything is granted
+- `GET /api/public/subscriptions/me`, `GET /api/public/payments/orders/{id}`
+- Webhook to declare at KKiaPay for the portal: `https://<PUBLIC_DOMAIN>/api/public/payments/kkiapay/webhook`
 
 ## Domain migration
 

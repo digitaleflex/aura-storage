@@ -20,7 +20,7 @@ Elle s'applique à toutes les surfaces :
 | --- | --- |
 | Portail public (audiolivres) | `api/portal_assets/portal.css`, `api/public_ui.py`, `api/public_book.py` |
 | Jaquettes générées | `api/cover_jacket.py` (+ `api/fonts/bricolage-grotesque.ttf`) |
-| Console AURA Vault | `web/src/styles.css`, `web/src/aura-vault-refresh.css`, `web/tokens.json` |
+| Console AURA Vault | `web/src/styles.css` (feuille unique), `web/tokens.json` |
 | Page d'entrée S3 | `landing/index.template.html` |
 | Marque | `web/public/brand/`, `web/public/favicon.svg`, `api/portal_assets/icon*.{svg,png}` |
 
@@ -43,6 +43,28 @@ alors que le produit les embarque.
 | [`Admin-Fichiers.html`](maquettes/Admin-Fichiers.html) | Console, bibliothèque de fichiers |
 | [`AdminNav.html`](maquettes/AdminNav.html) | Composant : navigation latérale de la console |
 | [`Espace-Ecoute.html`](maquettes/Espace-Ecoute.html) | Portail, « Mon écoute » (lot 1) : reprise, objectif, chiffres, calendrier, bibliothèque, compte — blocs repérés [L1.x] = issues |
+
+### Console : référence unique
+
+La console n'a qu'une direction visuelle : celle des maquettes `Admin-*.html`
+et `Mobile-Admin.html` ci-dessus, en thème sombre par défaut avec un thème clair
+« Papier ». L'ancienne capture claire vert/bleu `AURA Vault File Dashboard.png`
+(racine du dépôt) a été retirée le 2026-12-12 : elle ne correspondait plus à la
+console livrée et montrait à tort la pastille « Supprimé » en vert succès. Les
+captures de la console livrée sont dans [`captures/`](captures/) :
+
+| Capture | Écran |
+| --- | --- |
+| [`console-fichiers-sombre-desktop.jpg`](captures/console-fichiers-sombre-desktop.jpg) | Fichiers, thème sombre |
+| [`console-fichiers-clair-desktop.jpg`](captures/console-fichiers-clair-desktop.jpg) | Fichiers, thème clair « Papier » |
+| [`console-fichiers-sombre-mobile.jpg`](captures/console-fichiers-sombre-mobile.jpg) | Fichiers, mobile 390 px |
+| [`console-transferts-sombre-desktop.jpg`](captures/console-transferts-sombre-desktop.jpg) | Transferts |
+| [`console-admin-sombre-desktop.jpg`](captures/console-admin-sombre-desktop.jpg) / [`console-admin-clair-desktop.jpg`](captures/console-admin-clair-desktop.jpg) | Administration |
+
+Pastilles d'état des objets : « Disponible » en Menthe, « En cours » en Lilas,
+« Échec » en Alerte, et **« Supprimé » toujours en gris neutre** (`--faint`),
+jamais dans la couleur de succès. Le test `web/e2e/status-colors.spec.ts` le
+vérifie dans les deux thèmes.
 
 ## Palette
 

@@ -5,10 +5,8 @@ import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { router } from "./router";
+// Single console stylesheet (charte « Nuit & Aurore »).
 import "./styles.css";
-import "./aura-vault-refresh.css";
-import "./transfers.css";
-import "./vault-v3.css";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 
 const queryClient = new QueryClient({

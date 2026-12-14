@@ -68,12 +68,13 @@ def _admin():
 
 def _published_pack():
     c, headers = _admin()
+    slug = f"livre-{uuid.uuid4().hex[:8]}"
+    # A distinct title per book: identical uploads are listed once (duplicates).
     oid = c.post("/api/v1/objects/upload-intents", json={
-        "display_name": "Auteur Test - Chapitre 1.mp3", "size_bytes": 5000,
+        "display_name": f"Auteur Test - Chapitre 1 {slug}.mp3", "size_bytes": 5000,
         "content_type": "audio/mpeg",
     }, headers=headers).json()["id"]
     main.repo.mark_available(oid, 5000, uuid.uuid4().hex)
-    slug = f"livre-{uuid.uuid4().hex[:8]}"
     mark = c.put(f"/api/v1/objects/{oid}/publication", json={
         "slug": f"{slug}-ch1", "published": True,
     }, headers=headers)
@@ -415,6 +416,13 @@ def test_listen_events_retention_and_account_deletion_anonymise(monkeypatch):
         main.repo.record_listen_event(uid, oid, "position", 200, 70, now - 10)
         totals = main.repo.listening_totals(uid, now, 86400)
         assert totals["listened_seconds"] == 70
+        # #464: reading the profile no longer deletes; the scheduled purge does.
+        assert catalogue_sql.fetch_one(
+            "SELECT COUNT(*) AS n FROM listen_events WHERE user_id = ?", (uid,)
+        )["n"] == 2
+        from api import listen_retention
+
+        assert listen_retention.prune(main.repo, now, 86400, batch=1) >= 1
         assert catalogue_sql.fetch_one(
             "SELECT COUNT(*) AS n FROM listen_events WHERE user_id = ?", (uid,)
         )["n"] == 1

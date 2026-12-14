@@ -33,6 +33,9 @@ class S3Ops:
     def __init__(self):
         self.deleted = []
 
+    def head_object(self, Bucket, Key):
+        return {"ContentLength": 1}
+
     def delete_object(self, Bucket, Key):
         self.deleted.append((Bucket, Key))
         return {}
@@ -74,7 +77,7 @@ def test_soft_delete_and_restore_without_http_route(s3ops):
     out = soft_delete_object(main.repo, s3ops, row["id"], **scope)
     assert out == {"id": row["id"], "status": "deleted"}
 
-    restored = restore_object(main.repo, row["id"], **scope)
+    restored = restore_object(main.repo, s3ops, row["id"], **scope)
     assert restored["id"] == row["id"]
     assert restored["status"] == "available"
 
@@ -91,7 +94,7 @@ def test_restore_rejects_never_uploaded_object(s3ops):
     soft_delete_object(main.repo, s3ops, oid, **scope)
 
     with pytest.raises(ObjectLifecycleConflictError, match="never uploaded"):
-        restore_object(main.repo, oid, **scope)
+        restore_object(main.repo, s3ops, oid, **scope)
 
 
 def test_bulk_purge_reports_outcomes_without_http_route(s3ops):

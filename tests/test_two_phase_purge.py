@@ -80,16 +80,18 @@ def _status(oid):
 def test_a_successful_purge_removes_bytes_then_row(store):
     c, headers = _admin()
     oid, _ = _available(c, headers)
-    assert c.post(f"/api/v1/objects/{oid}/purge", headers=headers).status_code == 200
+    assert c.delete(f"/api/v1/objects/{oid}", headers=headers).status_code == 200
+    assert c.post(f"/api/v1/objects/{oid}/purge", json={"confirm": oid}, headers=headers).status_code == 200
     assert _status(oid) is None and len(store.deleted) == 1
 
 
 def test_a_failed_storage_delete_puts_the_row_back(store):
     c, headers = _admin()
     oid, _ = _available(c, headers)
+    assert c.delete(f"/api/v1/objects/{oid}", headers=headers).status_code == 200
     store.down = True
-    assert c.post(f"/api/v1/objects/{oid}/purge", headers=headers).status_code == 502
-    assert _status(oid) == "available"
+    assert c.post(f"/api/v1/objects/{oid}/purge", json={"confirm": oid}, headers=headers).status_code == 502
+    assert _status(oid) == "deleted"
 
 
 def test_a_crash_between_bytes_and_row_is_finished_by_the_sweep(store):

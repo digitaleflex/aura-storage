@@ -80,16 +80,22 @@ def restore_object(oid: str, principal: dict = Depends(authorize(OBJECTS_DELETE)
     from .usecases.object_lifecycle import (
         ObjectLifecycleConflictError,
         ObjectNotFoundError,
+        StorageUnavailableError,
         restore_object as restore_object_uc,
     )
+    from .main import s3ops
 
     oid = _canonical_id(oid, "object id")
     try:
-        row = restore_object_uc(repo, oid, **_object_scope(principal))
+        row = restore_object_uc(repo, s3ops, oid, **_object_scope(principal))
     except ObjectNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from None
     except ObjectLifecycleConflictError as exc:
+        audit_event("restore", principal["id"], "blocked", {"object_id": oid, "reason": str(exc)})
         raise HTTPException(status_code=409, detail=str(exc)) from None
+    except StorageUnavailableError:
+        audit_event("restore", principal["id"], "storage_failure", {"object_id": oid})
+        raise HTTPException(status_code=502, detail="storage check failed") from None
     audit_event("restore", principal["id"], "success", {"object_id": oid})
     return _object_public(row)
 

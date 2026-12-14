@@ -105,9 +105,9 @@ d'action en toasts + barre de sélection collante.
 | Gabarit Storybook par défaut (`Button`, `Header`, `Page` + CSS) | `web/src/stories/` | Fichiers générés par l'assistant, sans lien avec le produit [V] |
 | Barre « Vue de contrôle » | `ObjectsPage.tsx:2280` | Doublon du sous-titre [V] |
 | Description « neutral scaffold… No visual direction applied yet » | `web/package.json` | Périmée [V] |
-| `AURA Vault File Dashboard.png` (1,4 Mo) et `transfers-ui-audit-report.md` à la racine | racine du dépôt | À ranger dans `docs/` [V] |
+| `transfers-ui-audit-report.md` à la racine (`AURA Vault File Dashboard.png` retirée le 2026-12-12) | racine du dépôt | À ranger dans `docs/` [V] |
 | Anciens alias `--graphite*` | `styles.css` | « Encore lus par l'administration et le login » : migrer vers `--side*` puis supprimer [V] |
-| Alias `--aura-*` et règles `.shell-transfers` redondantes (`.btn-primary`, `.btn-ghost`, `.field`…) | `transfers.css` | Répètent désormais les règles globales ; garder seulement le gabarit [V] |
+| Alias `--aura-*` et règles `.shell-transfers` redondantes (`.btn-primary`, `.btn-ghost`, `.field`…) | `styles.css`, section 3 (ex-`transfers.css`) | Répètent désormais les règles globales ; garder seulement le gabarit [V] |
 | Bandeaux d'erreur copiés (`dashboard-error`, `shares-error`, `trash-error`) | 3 pages | Remplacés par `ErrorState` [V] |
 | Boutons Thème/Densité/Déconnexion nus dans la barre du haut | `Layout.tsx` | Menu compte (A4) [V] |
 | Lien « Mode maître » dans l'en-tête de Fichiers | `ObjectsPage.tsx:2351` | Fonction de maintenance, pas d'usage courant [?] |

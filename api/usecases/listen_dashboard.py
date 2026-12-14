@@ -9,8 +9,19 @@ from datetime import datetime, timedelta, UTC
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from ..public_titles import split_audio_name
+
 
 _EPOCH_DAY = __import__("datetime").date(1970, 1, 1)
+
+
+def _book_title(row: dict) -> str:
+    """The book's readable title, never the raw file name (« X - Y.mp3 »)."""
+    return split_audio_name(str(row.get("display_name") or ""))[1] or "Livre audio"
+
+
+def _book_author(row: dict) -> str:
+    return str(row.get("author") or "") or split_audio_name(str(row.get("display_name") or ""))[0]
 
 
 def _local_parts(ts: int, zone, offsets: dict, days: dict) -> tuple:
@@ -99,8 +110,8 @@ def _resume_item(row: dict, chapters: list[dict] | None = None) -> dict:
     return {
         "object_id": row.get("object_id"),
         "slug": slug,
-        "title": row.get("display_name") or "Livre audio",
-        "author": row.get("author") or "",
+        "title": _book_title(row),
+        "author": _book_author(row),
         "cover_key": row.get("cover_key") or "",
         "position_seconds": int(pos),
         "duration_seconds": int(dur),
@@ -305,7 +316,7 @@ def _playlists_section(repo, user_id: str) -> list[dict]:
             "items": [
                 {
                     "object_id": item.get("object_id"),
-                    "title": item.get("display_name") or "Livre audio",
+                    "title": _book_title(item),
                     "slug": str(item.get("slug") or item.get("object_id") or ""),
                     "duration_seconds": int(float(item.get("duration_seconds") or 0)),
                     "cover_key": item.get("cover_key") or "",
@@ -337,7 +348,7 @@ def _bookmarks_section(repo, user_id: str) -> list[dict]:
         group = groups.setdefault(oid, {
             "object_id": oid,
             "slug": str(row.get("slug") or oid),
-            "title": row.get("display_name") or "Livre audio",
+            "title": _book_title(row),
             "cover_key": row.get("cover_key") or "",
             "items": [],
         })
@@ -389,7 +400,7 @@ def _progress_sections(repo, user_id: str) -> tuple[list, list, list]:
             {
                 "object_id": row.get("object_id"),
                 "slug": str(row.get("slug") or row.get("object_id") or ""),
-                "title": row.get("display_name") or "Livre audio",
+                "title": _book_title(row),
                 "cover_key": row.get("cover_key") or "",
                 "created_at": int(row.get("created_at") or 0),
             }

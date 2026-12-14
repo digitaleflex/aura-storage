@@ -29,6 +29,22 @@ SERIES_BY_FOLDER = {
     "joseph murphy": "Joseph Murphy",
 }
 
+# Folders named after one author: their books carry that author even when the
+# file name does not say it (« Les règles du succès.mp3 » in « Brian Tracy »).
+AUTHOR_BY_FOLDER = {
+    "brian tracy": "Brian Tracy",
+    "brian tracy - capsules": "Brian Tracy",
+    "robert greene": "Robert Greene",
+    "robert kiyosaki": "Robert Kiyosaki",
+    "louise hay": "Louise Hay",
+    "napoleon hill": "Napoleon Hill",
+    "wayne dyer": "Wayne Dyer",
+    "dale carnegie": "Dale Carnegie",
+    "stephen covey": "Stephen Covey",
+    "dan millman": "Dan Millman",
+    "joseph murphy": "Joseph Murphy",
+}
+
 
 def _fold(value: str) -> str:
     value = unicodedata.normalize("NFKD", str(value or ""))
@@ -38,6 +54,10 @@ def _fold(value: str) -> str:
 
 def series_for_folder(folder_name: str) -> str:
     return SERIES_BY_FOLDER.get(_fold(folder_name), "")
+
+
+def author_for_folder(folder_name: str) -> str:
+    return AUTHOR_BY_FOLDER.get(_fold(folder_name), "")
 
 
 def series_slug(label: str) -> str:

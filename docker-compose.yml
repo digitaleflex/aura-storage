@@ -292,6 +292,16 @@ services:
       # is set to 0 in .env (which only disabled the old full-file restriction).
       AURA_PUBLIC_DOWNLOAD_REQUIRE_PREMIUM: ${AURA_PUBLIC_DOWNLOAD_REQUIRE_PREMIUM:-1}
       AURA_PREMIUM_EMAILS: "${AURA_PREMIUM_EMAILS:-}"
+      # Portal subscriptions (KKiaPay). Paid premium is derived from an active
+      # subscription with an end date; checkout stays off until the keys are set.
+      KKIAPAY_PUBLIC_KEY: ${KKIAPAY_PUBLIC_KEY:-}
+      KKIAPAY_PRIVATE_KEY: ${KKIAPAY_PRIVATE_KEY:-}
+      KKIAPAY_SECRET_KEY: ${KKIAPAY_SECRET_KEY:-}
+      KKIAPAY_WEBHOOK_SECRET: ${KKIAPAY_WEBHOOK_SECRET:-}
+      KKIAPAY_SANDBOX: ${KKIAPAY_SANDBOX:-1}
+      KKIAPAY_CALLBACK_URL: ${KKIAPAY_CALLBACK_URL:-}
+      KKIAPAY_TIMEOUT_SECONDS: ${KKIAPAY_TIMEOUT_SECONDS:-10}
+      AURA_PAYMENT_ORDER_TTL_SECONDS: ${AURA_PAYMENT_ORDER_TTL_SECONDS:-1800}
       # D-08 guard: slugs excluded from the permanent public media URL.
       AURA_PUBLIC_MEDIA_RESTRICTED_SLUGS: "${AURA_PUBLIC_MEDIA_RESTRICTED_SLUGS:-}"
       # Operator cover review: mounted read-write so the admin UI can validate

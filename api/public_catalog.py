@@ -6,14 +6,14 @@ monkeypatching.
 """
 from __future__ import annotations
 
-import re
 import sys
 
 from fastapi import Request
 
-from . import public_facets, public_series, public_ui
+from . import public_facets, public_series, public_titles, public_ui
 from .config import settings
 from .normalizers import as_dict as _as_dict
+from .public_catalog_rules import listable_items
 from .store import repo
 from .transfer import AVAILABLE
 
@@ -33,17 +33,7 @@ def _split_audio_name(display_name: str) -> tuple[str, str]:
     _f = _main_override("_split_audio_name", _split_audio_name)
     if _f is not None:
         return _f(display_name)
-    stem = display_name.rsplit(".", 1)[0] if "." in display_name else display_name
-    if " - " in stem:
-        author, title = stem.split(" - ", 1)
-        author, title = author.strip(), title.strip()
-        # `06 - Titre` is an episode number, not an author.
-        if author.isdigit():
-            return "", title
-        return author, title
-    # `001_Titre` and `06 - Titre` fall back to a clean, unnumbered title.
-    stem = re.sub(r"^\d{1,3}\s*[-_]\s*", "", stem)
-    return "", stem.replace("_", " ").strip()
+    return public_titles.split_audio_name(display_name)
 
 
 def _folder_names(folder_ids: list[str]) -> dict:
@@ -81,15 +71,15 @@ def _library_items(col: dict, only_published: bool = False) -> list:
     items = []
     for pos, row, published in rows:
         author, title = _split_audio_name(row["display_name"])
+        folder_name = folder_names.get(row.get("folder_id"), "")
+        author = author or public_series.author_for_folder(folder_name)
         items.append({
             "position": pos,
             "id": row["id"],
             "display_name": row["display_name"],
             "title": title,
             "author": author,
-            "series": public_series.series_for_folder(
-                folder_names.get(row.get("folder_id"), "")
-            ),
+            "series": public_series.series_for_folder(folder_name),
             "created_at": row.get("created_at"),
             "content_type": row["content_type"],
             "size_bytes": row["size_bytes"],
@@ -140,7 +130,7 @@ def _public_catalog() -> list:
             "updated_at": col["updated_at"],
             "items": _library_items(col, only_published=True),
         })
-    return _attach_public_facets(collections)
+    return _attach_public_facets(listable_items(collections))
 
 
 def _public_collections(principal: dict) -> list:

@@ -926,6 +926,8 @@ from .routes_public_pages import router as public_pages_router  # noqa: E402
 app.include_router(public_pages_router)
 from .routes_bookmarks_playlists import router as bookmarks_playlists_router  # noqa: E402
 app.include_router(bookmarks_playlists_router)
+from .routes_subscriptions import router as subscriptions_router  # noqa: E402
+app.include_router(subscriptions_router)
 from .routes_admin import router as admin_router  # noqa: E402
 app.include_router(admin_router)
 from .routes_access import router as access_router  # noqa: E402

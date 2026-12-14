@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from ..lifecycle import PurgeBlockedError, StorageDeleteError, purge_object
 from ..s3 import abort_multipart, is_no_such_upload
-from ..transfer import AVAILABLE, DELETED, PENDING
+from ..transfer import AVAILABLE, DELETED, PENDING, PURGING
 
 
 class ObjectNotFoundError(LookupError):
@@ -17,6 +17,21 @@ class ObjectNotFoundError(LookupError):
 
 class ObjectLifecycleConflictError(RuntimeError):
     """The requested transition is not allowed in the current state."""
+
+
+class StorageUnavailableError(RuntimeError):
+    """The storage backend could not be asked about the object's bytes."""
+
+
+_MISSING_CODES = frozenset({"404", "NoSuchKey", "NotFound"})
+
+
+def _is_missing(exc: Exception) -> bool:
+    """True when the backend says the key does not exist (not an outage)."""
+    response = getattr(exc, "response", None) or {}
+    code = str(response.get("Error", {}).get("Code", ""))
+    status = response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+    return code in _MISSING_CODES or status == 404
 
 
 def _as_dict(row) -> dict:
@@ -63,18 +78,50 @@ def soft_delete_object(repo, s3ops, oid: str, *, space_id: str, owner_id: str | 
     return {"id": oid, "status": DELETED}
 
 
-def restore_object(repo, oid: str, *, space_id: str, owner_id: str | None) -> dict:
-    """Restore a soft-deleted object that still has uploaded bytes."""
+def restore_object(repo, s3ops, oid: str, *, space_id: str, owner_id: str | None) -> dict:
+    """Restore a soft-deleted object whose bytes are still in storage.
+
+    The catalogue is not trusted on its own (#590): the stored object is
+    checked with a ``HEAD`` before the row comes back as ``available``. A
+    missing key or a size that no longer matches the catalogue keeps the
+    object in the trash (conflict); a backend that cannot answer raises
+    :class:`StorageUnavailableError` and nothing changes either.
+    """
     row = _get_object_or_404(repo, oid, space_id=space_id, owner_id=owner_id)
     if row["status"] != DELETED:
         raise ObjectLifecycleConflictError("object is not in the trash")
     if int(row["size_bytes"]) < 0:
         raise ObjectLifecycleConflictError("object was never uploaded")
+    try:
+        head = s3ops.head_object(Bucket=row["bucket"], Key=row["object_key"])
+    except Exception as exc:
+        if _is_missing(exc):
+            raise ObjectLifecycleConflictError("object content is missing from storage") from None
+        raise StorageUnavailableError("storage check failed") from exc
+    stored_size = (head or {}).get("ContentLength")
+    if stored_size is not None and int(stored_size) != int(row["size_bytes"]):
+        raise ObjectLifecycleConflictError("object content does not match the catalogue")
     repo.set_status(oid, AVAILABLE)
     restored = repo.get_object(oid, space_id=space_id, owner_id=owner_id)
     if restored is None:  # pragma: no cover - defensive: row vanished mid-transition
         raise ObjectNotFoundError("object not found")
     return _as_dict(restored)
+
+
+def purge_trashed_object(repo, s3ops, oid: str, *, space_id: str, owner_id: str | None) -> dict:
+    """Purge one object, but only from the trash (#590).
+
+    An object must be soft-deleted first, as in the trash UI; a ``purging``
+    row (an interrupted purge) may be finished. Raises ``ObjectNotFoundError``
+    or ``ObjectLifecycleConflictError``, and propagates ``PurgeBlockedError``
+    and ``StorageDeleteError`` from the two-phase purge.
+    """
+    row = _get_object_or_404(repo, oid, space_id=space_id, owner_id=owner_id)
+    if row["status"] not in (DELETED, PURGING):
+        raise ObjectLifecycleConflictError("object is not in the trash")
+    if not purge_object(repo, s3ops, oid, space_id=space_id, owner_id=owner_id):
+        raise ObjectNotFoundError("object not found")  # pragma: no cover - vanished mid-call
+    return {"id": oid, "status": "purged"}
 
 
 def purge_object_lifecycle(repo, s3ops, oid: str, *, space_id: str, owner_id: str | None) -> bool:
