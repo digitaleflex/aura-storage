@@ -10,6 +10,7 @@ from .audit import audit_event
 from .authz import authenticate_public, require_public
 from .config import settings
 from .normalizers import clean_display_name
+from .public_titles import display_title
 from .schemas.portal import GOAL_CHOICES, ListenGoalIn, PublicProfilePatch
 from .store import repo
 from .usecases.listen_dashboard import listen_dashboard
@@ -126,7 +127,7 @@ def _player_tracks(dashboard: dict, limit: int = 6) -> list:
             continue
         tracks.append({
             "id": oid,
-            "title": entry.get("title") or obj.get("display_name") or "Livre audio",
+            "title": entry.get("title") or display_title(str(obj.get("display_name") or "")) or "Livre audio",
             "author": entry.get("author") or "",
             "duration_seconds": float(entry.get("duration_seconds") or 0),
             "url": f"/m/{slug}",

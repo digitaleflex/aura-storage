@@ -68,12 +68,13 @@ def _admin():
 
 def _published_pack():
     c, headers = _admin()
+    slug = f"livre-{uuid.uuid4().hex[:8]}"
+    # A distinct title per book: identical uploads are listed once (duplicates).
     oid = c.post("/api/v1/objects/upload-intents", json={
-        "display_name": "Auteur Test - Chapitre 1.mp3", "size_bytes": 5000,
+        "display_name": f"Auteur Test - Chapitre 1 {slug}.mp3", "size_bytes": 5000,
         "content_type": "audio/mpeg",
     }, headers=headers).json()["id"]
     main.repo.mark_available(oid, 5000, uuid.uuid4().hex)
-    slug = f"livre-{uuid.uuid4().hex[:8]}"
     mark = c.put(f"/api/v1/objects/{oid}/publication", json={
         "slug": f"{slug}-ch1", "published": True,
     }, headers=headers)
