@@ -1,10 +1,10 @@
 # AURA Management API dependencies (issue #18).
-fastapi==0.165.0
-uvicorn==0.54.0
-boto3==1.44.12
+fastapi==0.167.0
+uvicorn==0.56.0
+boto3==1.44.23
 argon2-cffi==25.1.0
-psycopg==3.3.9
-psycopg-binary==3.3.9
-psycopg-pool==3.3.3
+psycopg==3.3.10
+psycopg-binary==3.3.10
+psycopg-pool==3.3.4
 python-multipart==0.0.34
 Pillow==13.0.0
