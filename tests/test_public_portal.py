@@ -415,6 +415,13 @@ def test_listen_events_retention_and_account_deletion_anonymise(monkeypatch):
         main.repo.record_listen_event(uid, oid, "position", 200, 70, now - 10)
         totals = main.repo.listening_totals(uid, now, 86400)
         assert totals["listened_seconds"] == 70
+        # #464: reading the profile no longer deletes; the scheduled purge does.
+        assert catalogue_sql.fetch_one(
+            "SELECT COUNT(*) AS n FROM listen_events WHERE user_id = ?", (uid,)
+        )["n"] == 2
+        from api import listen_retention
+
+        assert listen_retention.prune(main.repo, now, 86400, batch=1) >= 1
         assert catalogue_sql.fetch_one(
             "SELECT COUNT(*) AS n FROM listen_events WHERE user_id = ?", (uid,)
         )["n"] == 1

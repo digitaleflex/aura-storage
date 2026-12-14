@@ -351,11 +351,15 @@ class Settings:
     # Book highlighted on the home page (#527 H1) until #485 configures it in
     # the console: an object id, empty = no block.
     public_book_of_month: str = os.environ.get("AURA_PUBLIC_BOOK_OF_MONTH", "").strip()
-    # Append-only listening events (#320). Events older than this are pruned
-    # when a visitor's stats are projected; the legacy position-based estimate
-    # remains available for comparisons. Anonymised events keep aggregate value
-    # without identifying a deleted account.
+    # Append-only listening events (#320). Events older than this are removed
+    # by a scheduled purge (#464), never on a profile read; the legacy
+    # position-based estimate remains available for comparisons. Anonymised
+    # events keep aggregate value without identifying a deleted account, and
+    # follow the same retention.
     listen_event_retention_days: int = _int("AURA_LISTEN_EVENT_RETENTION_DAYS", 365)
+    listen_prune_enabled: bool = os.environ.get("AURA_LISTEN_PRUNE_ENABLED", "1") == "1"
+    listen_prune_interval_s: int = _int("AURA_LISTEN_PRUNE_INTERVAL_S", 86400)
+    listen_prune_batch: int = _int("AURA_LISTEN_PRUNE_BATCH", 5000)
     # Legacy switch kept for compatibility: it used to gate full-file access.
     # Listening is now always available to signed-in listeners (/m/{slug});
     # use public_download_require_premium for the paid capability.
@@ -414,6 +418,11 @@ if settings.audit_error_window_s < 0:
 # guarding one (#120), so refuse the process at boot.
 if settings.commit_deadline_s < 1:
     raise RuntimeError("AURA_COMMIT_DEADLINE_S must be >= 1")
+# The listening-events purge runs in bounded batches on a timer (#464).
+if settings.listen_prune_interval_s < 60:
+    raise RuntimeError("AURA_LISTEN_PRUNE_INTERVAL_S must be >= 60")
+if settings.listen_prune_batch < 1:
+    raise RuntimeError("AURA_LISTEN_PRUNE_BATCH must be >= 1")
 # A sweep every second would hammer the storage and the catalogue (#144).
 if settings.reconcile_interval_s < 30:
     raise RuntimeError("AURA_RECONCILE_INTERVAL_S must be >= 30")

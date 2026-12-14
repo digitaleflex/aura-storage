@@ -38,6 +38,14 @@ def _stop_workers() -> None:
     _STOP_EVENTS.clear()
 
 
+def _start_listen_prune(repo, settings) -> None:
+    """Purge expired listening events on a schedule (#464), not on profile reads."""
+    if getattr(settings, "listen_prune_enabled", False):
+        from .listen_retention import start_background
+
+        _register_stop(start_background(repo, settings))
+
+
 @asynccontextmanager
 async def lifespan(app, *, repo, s3ops, settings, audit):
     """Start background services and stop them cleanly on shutdown."""
@@ -102,6 +110,7 @@ async def lifespan(app, *, repo, s3ops, settings, audit):
             from .reconciler import start_background as start_reconciler
 
             _register_stop(start_reconciler(repo, s3ops, settings, audit=audit))
+        _start_listen_prune(repo, settings)
         # Bulk import jobs booked by the API are processed in the background.
         if settings.import_worker_enabled:
             from .import_worker import start_background as start_import_worker

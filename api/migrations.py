@@ -369,6 +369,11 @@ def apply_migrations(conn, dialect: str = "sqlite") -> None:
         "CREATE INDEX IF NOT EXISTS idx_listen_events_object_time "
         "ON listen_events(object_id, created_at)"
     )
+    # The scheduled retention purge filters on created_at alone (#464).
+    runner.exec(
+        "CREATE INDEX IF NOT EXISTS idx_listen_events_created "
+        "ON listen_events(created_at)"
+    )
     # Public portal bookmarks (additive, private to the visitor).
     runner.exec(
         "CREATE TABLE IF NOT EXISTS listen_bookmarks ("
