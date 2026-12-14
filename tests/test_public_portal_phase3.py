@@ -70,7 +70,13 @@ def _published_book(name="Auteur - Livre.mp3"):
 
 
 def _seed_published_books():
-    return _published_book(), _published_book("Autre auteur - Suite.mp3")
+    # Unique titles: the shared test database keeps the books of earlier tests,
+    # and the catalogue lists only one of several same-title, same-length copies.
+    tag = uuid.uuid4().hex[:8]
+    return (
+        _published_book(f"Auteur - Livre {tag}.mp3"),
+        _published_book(f"Autre auteur - Suite {tag}.mp3"),
+    )
 
 
 def test_private_playlist_crud_and_ownership():
