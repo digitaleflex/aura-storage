@@ -2,7 +2,7 @@
   "name": "aura-frontend",
   "private": true,
   "version": "0.1.0",
-  "description": "AURA storage frontend — neutral scaffold (issue #20). No visual direction applied yet.",
+  "description": "AURA Vault console — charte « Nuit & Aurore », feuille de style unique src/styles.css.",
   "type": "module",
   "scripts": {
     "dev": "vite",
