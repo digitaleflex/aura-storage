@@ -65,3 +65,24 @@ def can_listen_full(user: Any, book: Any, settings: PortalSettings, now: int, *,
     if effective_plan(user) == "premium":
         return True
     return is_grandfathered(user, book, settings, now, has_progress=has_progress)
+
+def _int_or_none(value: Any) -> int | None:
+    try:
+        return int(value) if value not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def portal_settings_from_store(raw: dict | None, *, default_preview_seconds: int = 60) -> PortalSettings:
+    """Build the policy from the ``portal_settings`` rows the console writes.
+
+    Values are stored as text; a missing or malformed value falls back to the
+    default instead of failing the request.
+    """
+    raw = raw or {}
+    preview = _int_or_none(raw.get("preview_seconds"))
+    return PortalSettings(
+        preview_seconds=preview if preview and preview > 0 else default_preview_seconds,
+        book_of_month=(raw.get("book_of_month") or None),
+        grandfather_until=_int_or_none(raw.get("grandfather_until")),
+    )

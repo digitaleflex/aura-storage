@@ -114,3 +114,27 @@ def test_subtitle_must_be_vtt_and_is_published_with_the_video(monkeypatch):
     sub = client.get(f"/m/{slug}/subtitles.vtt", follow_redirects=False)
     assert sub.status_code == 302
     assert "X-Amz-Signature=" in sub.headers["location"]
+
+
+def test_public_hls_and_subtitles_enforce_premium_access(monkeypatch):
+    """A premium book must not be streamable in full through HLS (#485)."""
+    monkeypatch.setattr(main.settings, "public_media_require_auth", False)
+    c, headers = _admin()
+    video = _object(c, headers)
+    vtt = _object(c, headers, ctype="text/vtt", name="fr.vtt", size=200)
+    monkeypatch.setattr(main, "s3ops", PlaylistS3())
+    main.repo.set_object_hls(video, "ready", "aura/test/cours.mp4.hls")
+    assert c.put(f"/api/v1/objects/{video}/subtitle",
+                 json={"subtitle_object_id": vtt}, headers=headers).status_code == 200
+    slug = f"prem-{uuid.uuid4().hex[:8]}"
+    assert c.put(f"/api/v1/objects/{video}/publication",
+                 json={"slug": slug, "published": True}, headers=headers).status_code == 200
+    main.repo.set_object_access(video, "premium", 1)
+
+    for path in (f"/m/{slug}", f"/hls/{slug}.m3u8", f"/hls/{slug}/seg_00000.ts",
+                 f"/m/{slug}/subtitles.vtt"):
+        r = client.get(path, follow_redirects=False)
+        assert r.status_code == 403, (path, r.status_code)
+
+    main.repo.set_object_access(video, "free", None)
+    assert client.get(f"/hls/{slug}.m3u8").status_code == 200
