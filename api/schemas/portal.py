@@ -87,3 +87,19 @@ class ListenGoalIn(BaseModel):
         if value is not None and value not in GOAL_CHOICES:
             raise ValueError("minutes must be 30, 60, 120, 180, 300 or null")
         return value
+
+
+class CheckoutIn(BaseModel):
+    """Start a KKiaPay checkout for a plan of the current catalogue.
+
+    The amount is never sent by the client: the server freezes it in the order.
+    """
+    model_config = ConfigDict(extra="forbid")
+    plan_code: str = Field(min_length=1, max_length=40)
+    idempotency_key: str = Field(default="", max_length=200)
+
+
+class PaymentConfirmIn(BaseModel):
+    """Transaction id returned by the KKiaPay widget, verified server-side."""
+    model_config = ConfigDict(extra="forbid")
+    transaction_id: str = Field(min_length=1, max_length=200)

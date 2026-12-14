@@ -139,3 +139,61 @@ def test_postgres_repository_parity():
             cur.execute("DELETE FROM objects WHERE owner_id = %s", (uid,))
             cur.execute("DELETE FROM folders WHERE owner_id = %s", (uid,))
             cur.execute("DELETE FROM users WHERE id = %s", (uid,))
+
+
+def test_postgres_portal_subscriptions():
+    pytest.importorskip("psycopg")
+    from api.db_pg import Repository  # imported lazily: needs psycopg
+
+    repo = Repository(DSN)
+    uid = f"pg-sub-{uuid.uuid4().hex[:12]}"
+    try:
+        order = repo.create_payment_order(
+            uid, plan_code="essentiel", plan_version="v1", period_months=1,
+            amount_xof=1500, currency="XOF", idempotency_key="k1",
+            expires_at=repo.now() + 600,
+        )
+        again = repo.create_payment_order(
+            uid, plan_code="essentiel", plan_version="v1", period_months=1,
+            amount_xof=1500, currency="XOF", idempotency_key="k1",
+            expires_at=repo.now() + 600,
+        )
+        assert again["id"] == order["id"] and order["status"] == "pending"
+        event, created = repo.record_payment_event(
+            provider="kkiapay", event_type="transaction.success",
+            transaction_id=f"tx-{uid}", payload="{}", order_id=order["id"],
+        )
+        assert created
+        assert repo.record_payment_event(
+            provider="kkiapay", event_type="transaction.success",
+            transaction_id=f"tx-{uid}", payload="{}",
+        )[1] is False
+        repo.set_payment_event_outcome(event["id"], "verified", order["id"])
+
+        applied = repo.apply_successful_payment(order["id"], transaction_id=f"tx-{uid}")
+        assert applied["outcome"] == "applied"
+        assert repo.apply_successful_payment(
+            order["id"], transaction_id=f"tx-{uid}")["outcome"] == "replay"
+        assert repo.apply_successful_payment(
+            order["id"], transaction_id="other")["outcome"] == "conflict"
+        assert repo.get_active_subscription(uid)["id"] == applied["subscription"]["id"]
+        first_end = repo.get_paid_until(uid)
+
+        second = repo.create_payment_order(
+            uid, plan_code="plus", plan_version="v1", period_months=6,
+            amount_xof=8000, currency="XOF", idempotency_key="k2",
+            expires_at=repo.now() + 600,
+        )
+        # A transaction that already paid an order cannot pay another one.
+        assert repo.apply_successful_payment(
+            second["id"], transaction_id=f"tx-{uid}")["outcome"] == "conflict"
+        stacked = repo.apply_successful_payment(second["id"], transaction_id=f"tx2-{uid}")
+        assert stacked["subscription"]["current_period_start"] == first_end
+        assert repo.mark_payment_order_failed(second["id"]) is False
+        assert len(repo.list_payment_orders(uid)) == 2
+    finally:
+        with repo.conn.cursor() as cur:
+            cur.execute("DELETE FROM payment_events WHERE transaction_id LIKE %s",
+                        (f"%{uid}",))
+            cur.execute("DELETE FROM payment_orders WHERE user_id = %s", (uid,))
+            cur.execute("DELETE FROM subscriptions WHERE user_id = %s", (uid,))

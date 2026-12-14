@@ -15,6 +15,7 @@ from .migrations import (
     apply_migrations,
 )
 from .object_query import build_object_where, order_clause
+from .subscription_plans import next_period, payment_precheck
 from .transfer import (
     TRANSFER_RECORD_STATUSES,
     build_transfer_where,
@@ -2868,3 +2869,190 @@ class Repository:
         return _as_dict(self.conn.execute(
             "SELECT * FROM import_jobs WHERE id = ?", (jid,),
         ).fetchone())
+
+    # -- portal subscriptions (KKiaPay) -----------------------------------
+    def create_payment_order(
+        self, user_id: str, *, plan_code: str, plan_version: str,
+        period_months: int, amount_xof: int, currency: str,
+        idempotency_key: str, expires_at: int,
+    ) -> dict:
+        """Create a pending order once per ``(user_id, idempotency_key)``.
+
+        A retried checkout with the same key returns the existing order.
+        """
+        now = self.now()
+        self.conn.execute(
+            "INSERT INTO payment_orders (id, user_id, provider, plan_code, "
+            "plan_version, period_months, currency, amount_xof, idempotency_key, "
+            "expires_at, created_at, updated_at) "
+            "VALUES (?, ?, 'kkiapay', ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT (user_id, idempotency_key) DO NOTHING",
+            (self.new_id(), user_id, plan_code, plan_version, period_months,
+             currency, amount_xof, idempotency_key, expires_at, now, now),
+        )
+        self.conn.commit()
+        return _as_dict(self.conn.execute(
+            "SELECT * FROM payment_orders WHERE user_id = ? AND idempotency_key = ?",
+            (user_id, idempotency_key),
+        ).fetchone())
+
+    def get_payment_order(self, order_id: str) -> dict | None:
+        return _as_dict(self.conn.execute(
+            "SELECT * FROM payment_orders WHERE id = ?", (order_id,),
+        ).fetchone())
+
+    def get_payment_order_for_user(self, order_id: str, user_id: str) -> dict | None:
+        return _as_dict(self.conn.execute(
+            "SELECT * FROM payment_orders WHERE id = ? AND user_id = ?",
+            (order_id, user_id),
+        ).fetchone())
+
+    def list_payment_orders(self, user_id: str, limit: int = 20) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT * FROM payment_orders WHERE user_id = ? "
+            "ORDER BY created_at DESC LIMIT ?",
+            (user_id, max(1, min(int(limit), 100))),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+    def record_payment_event(
+        self, *, provider: str, event_type: str, transaction_id: str,
+        payload: str, order_id: str | None = None,
+    ) -> tuple[dict, bool]:
+        """Insert a provider event once. Returns ``(row, created)``."""
+        cur = self.conn.execute(
+            "INSERT INTO payment_events (id, provider, event_type, transaction_id, "
+            "order_id, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT (provider, transaction_id, event_type) DO NOTHING",
+            (self.new_id(), provider, event_type, transaction_id, order_id,
+             payload, self.now()),
+        )
+        self.conn.commit()
+        row = self.conn.execute(
+            "SELECT * FROM payment_events WHERE provider = ? AND transaction_id = ? "
+            "AND event_type = ?", (provider, transaction_id, event_type),
+        ).fetchone()
+        return dict(row), cur.rowcount == 1
+
+    def set_payment_event_outcome(
+        self, event_id: str, outcome: str, order_id: str | None = None,
+    ) -> None:
+        self.conn.execute(
+            "UPDATE payment_events SET outcome = ?, order_id = COALESCE(?, order_id), "
+            "processed_at = ? WHERE id = ?",
+            (outcome, order_id, self.now(), event_id),
+        )
+        self.conn.commit()
+
+    def mark_payment_order_failed(
+        self, order_id: str, *, failure_code: str = "", failure_message: str = "",
+    ) -> bool:
+        """Fail a pending order. Returns False when it was not pending."""
+        cur = self.conn.execute(
+            "UPDATE payment_orders SET status = 'failed', failure_code = ?, "
+            "failure_message = ?, updated_at = ? WHERE id = ? AND status = 'pending'",
+            (failure_code[:120], failure_message[:500], self.now(), order_id),
+        )
+        self.conn.commit()
+        return cur.rowcount == 1
+
+    def apply_successful_payment(
+        self, order_id: str, *, transaction_id: str, payment_method: str = "",
+        fees_xof: int = 0,
+    ) -> dict:
+        """Atomically mark the order paid and extend the subscription.
+
+        Returns ``{"outcome": ...}``: ``applied``, ``replay`` (same transaction
+        already applied), ``conflict`` (another transaction, or this transaction
+        already paid another order), ``not_payable`` or ``not_found``. The
+        repository lock serializes this read-modify-write for SQLite.
+        """
+        try:
+            result = self._apply_successful_payment(
+                order_id, transaction_id, payment_method, fees_xof,
+            )
+        except BaseException:
+            self.conn.rollback()
+            raise
+        self.conn.commit()
+        return result
+
+    def _apply_successful_payment(
+        self, order_id, transaction_id, payment_method, fees_xof,
+    ) -> dict:
+        order = _as_dict(self.conn.execute(
+            "SELECT * FROM payment_orders WHERE id = ?", (order_id,),
+        ).fetchone())
+        precheck = payment_precheck(order, transaction_id)
+        if precheck is not None:
+            if precheck["outcome"] == "replay":
+                precheck["subscription"] = self.get_subscription(precheck["order"]["subscription_id"])
+            return precheck
+        reused = self.conn.execute(
+            "SELECT 1 FROM payment_orders WHERE provider = ? "
+            "AND provider_transaction_id = ? AND id <> ?",
+            (order["provider"], transaction_id, order_id),
+        ).fetchone()
+        if reused is not None:
+            return {"outcome": "conflict", "order": order}
+        now = self.now()
+        paid_until = self.get_paid_until(order["user_id"])
+        start, end = next_period(now, int(order["period_months"]), paid_until)
+        sub = self.conn.execute(
+            "SELECT id FROM subscriptions WHERE user_id = ? AND plan_code = ? "
+            "AND status = 'active' ORDER BY current_period_end DESC LIMIT 1",
+            (order["user_id"], order["plan_code"]),
+        ).fetchone()
+        if sub is None:
+            sub_id = self.new_id()
+            self.conn.execute(
+                "INSERT INTO subscriptions (id, user_id, plan_code, plan_version, "
+                "status, provider, current_period_start, current_period_end, "
+                "created_at, updated_at) VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)",
+                (sub_id, order["user_id"], order["plan_code"], order["plan_version"],
+                 order["provider"], start, end, now, now),
+            )
+        else:
+            sub_id = sub["id"]
+            self.conn.execute(
+                "UPDATE subscriptions SET current_period_end = ?, "
+                "plan_version = ?, updated_at = ? WHERE id = ?",
+                (end, order["plan_version"], now, sub_id),
+            )
+        self.conn.execute(
+            "UPDATE payment_orders SET status = 'paid', provider_transaction_id = ?, "
+            "payment_method = ?, fees_xof = ?, paid_at = ?, subscription_id = ?, "
+            "updated_at = ? WHERE id = ?",
+            (transaction_id, payment_method[:60], int(fees_xof), now, sub_id, now,
+             order_id),
+        )
+        return {
+            "outcome": "applied",
+            "order": self.get_payment_order(order_id),
+            "subscription": self.get_subscription(sub_id),
+        }
+
+    def get_subscription(self, subscription_id: str | None) -> dict | None:
+        if not subscription_id:
+            return None
+        return _as_dict(self.conn.execute(
+            "SELECT * FROM subscriptions WHERE id = ?", (subscription_id,),
+        ).fetchone())
+
+    def get_active_subscription(self, user_id: str, now: int | None = None) -> dict | None:
+        """The subscription that currently grants premium, if any."""
+        at = self.now() if now is None else int(now)
+        return _as_dict(self.conn.execute(
+            "SELECT * FROM subscriptions WHERE user_id = ? AND status = 'active' "
+            "AND current_period_start <= ? AND current_period_end > ? "
+            "ORDER BY current_period_end DESC LIMIT 1",
+            (user_id, at, at),
+        ).fetchone())
+
+    def get_paid_until(self, user_id: str) -> int | None:
+        """End of the last paid period (including periods not yet started)."""
+        row = self.conn.execute(
+            "SELECT MAX(current_period_end) AS m FROM subscriptions "
+            "WHERE user_id = ? AND status = 'active'", (user_id,),
+        ).fetchone()
+        return int(row["m"]) if row and row["m"] is not None else None
