@@ -148,7 +148,7 @@ def landing_page(
         page_head("AURA — Bibliothèque de livres audio", description, meta),
         (f'<link rel="canonical" href="{ESC(base_url)}/">'
          if base_url and _href() == "/" else ''),
-        '</head><body>', _SKIP_LINK, _brand_bar(None),
+        '</head><body>', _SKIP_LINK, _brand_bar(None, "Bibliothèque"),
         f'<main class="library view-grille{" searching" if query else ""}" id="main">',
         '<section class="welcome"><div class="hero-grid"><div class="hero-copy">',
         '<p class="kicker">La bibliothèque audio</p>',
@@ -248,7 +248,7 @@ def landing_page(
         parts.append('</section>')
     parts.extend([
         f'<script defer src="{asset_url("carousel.js")}"></script>',
-        mobile_nav("Accueil"),
+        mobile_nav("Bibliothèque"),
         '</main>', site_footer(), '</body></html>',
     ])
     return "".join(parts)
@@ -331,18 +331,31 @@ def book_page(
     if series_total:
         facts.append(f"Tome {series_position} sur {series_total}")
     parts.append('<p class="book-facts">' + " · ".join(ESC(f) for f in facts) + '</p>')
+    # A track shorter than the free excerpt is served whole by /extrait: say
+    # so, and never ask a visitor to sign in "to listen in full" (audit 12/12).
+    whole = bool(preview_seconds) and 0 < duration <= preview_seconds
+    if whole:
+        preview_seconds = max(1, int(round(duration)))
+        preview_label = f"Écoute libre · {_duration_text(duration)}, sans compte"
+        play_label = "Lire le livre"
+        seek_label = "Position dans l’écoute"
+    else:
+        minutes = max(1, int(preview_seconds) // 60)
+        preview_label = f"Extrait gratuit · {minutes} min, sans compte"
+        play_label = "Lire l’extrait"
+        seek_label = "Position dans l’extrait"
     if preview_seconds:
         parts += [
-            '<div class="preview"><p class="eyebrow">Extrait gratuit · 1 min, sans compte</p>',
+            f'<div class="preview"><p class="eyebrow">{ESC(preview_label)}</p>',
             '<div class="preview-player" data-preview-player>',
             f'<audio preload="metadata" controlsList="nodownload" disablePictureInPicture '
             f'data-preview-audio data-preview-duration="{int(preview_seconds)}" '
             f'src="/extrait/{ESC(item["id"])}">Votre navigateur ne sait pas lire l’audio.</audio>',
             f'<button type="button" class="preview-play" data-preview-toggle '
-            f'aria-label="Lire l’extrait" title="Lire l’extrait">{_player_icon("play")}</button>',
+            f'aria-label="{play_label}" title="{play_label}">{_player_icon("play")}</button>',
             '<span class="preview-time" data-preview-current>0:00</span>',
             '<input class="preview-seek" data-preview-seek type="range" min="0" max="100" '
-            'value="0" step="0.1" aria-label="Position dans l’extrait" aria-valuetext="0:00">',
+            f'value="0" step="0.1" aria-label="{seek_label}" aria-valuetext="0:00">',
             f'<span class="preview-time" data-preview-total>{_position_text(preview_seconds)}</span>',
             '</div>',
             '<noscript><audio controls controlsList="nodownload" preload="none" '
@@ -353,6 +366,13 @@ def book_page(
         t = f"&t={int(start_at)}" if int(start_at or 0) > 0 else ""
         parts.append(f'<p class="book-cta"><a class="primary-button" href="/?lecture={ESC(item["id"])}{t}">'
                      'Écouter le livre</a></p>')
+    elif whole:
+        parts += [
+            '<p class="fine book-whole-note">Ce titre est plus court que l’extrait gratuit : '
+            'vous l’écoutez en entier, sans compte.</p>',
+            '<p class="book-cta"><a class="secondary-link-button" href="/api/public/auth/google">'
+            'Créer un compte pour suivre vos écoutes</a></p>',
+        ]
     else:
         parts += [
             '<p class="book-cta"><a class="google-button" href="/api/public/auth/google">', _GOOGLE,

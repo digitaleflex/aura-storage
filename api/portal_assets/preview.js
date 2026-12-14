@@ -46,10 +46,14 @@
         seek.value = String(pct);
         seek.setAttribute('aria-valuetext', format(audio.currentTime));
       }
+      // Un titre plus court que l'extrait est lu en entier : « Lire le livre ».
+      var whole = toggle.getAttribute('aria-label') === 'Lire le livre';
       function state(playing) {
         toggle.innerHTML = playing ? PAUSE : PLAY;
-        toggle.setAttribute('aria-label', playing ? 'Mettre l’extrait en pause' : 'Lire l’extrait');
-        toggle.setAttribute('title', playing ? 'Mettre l’extrait en pause' : 'Lire l’extrait');
+        var label = playing ? (whole ? 'Mettre en pause' : 'Mettre l’extrait en pause')
+                            : (whole ? 'Lire le livre' : 'Lire l’extrait');
+        toggle.setAttribute('aria-label', label);
+        toggle.setAttribute('title', label);
       }
 
       audio.addEventListener('loadedmetadata', paint);
