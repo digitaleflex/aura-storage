@@ -364,14 +364,19 @@ def test_soft_delete_and_purge(monkeypatch):
     r = c.post(f"/api/v1/objects/{oid}/download-intent", headers=headers)
     assert r.status_code == 409
     # purge removes it permanently
-    r = c.post(f"/api/v1/objects/{oid}/purge", headers=headers)
+    r = c.post(f"/api/v1/objects/{oid}/purge", json={"confirm": oid}, headers=headers)
     assert r.status_code == 200, r.text
     assert c.get(f"/api/v1/objects/{oid}").status_code == 404
     # purging twice is a clean 404
-    assert c.post(f"/api/v1/objects/{oid}/purge", headers=headers).status_code == 404
+    assert c.post(f"/api/v1/objects/{oid}/purge", json={"confirm": oid}, headers=headers).status_code == 404
 
 
 def test_restore_brings_a_soft_deleted_object_back(monkeypatch):
+    # Restore checks the bytes with a HEAD first (#590): fake a healthy backend.
+    class HealthyS3:
+        def head_object(self, Bucket, Key):
+            return {"ContentLength": 1}
+    monkeypatch.setattr(main, "s3ops", HealthyS3())
     c, headers = authed_client()
     oid = c.post(
         "/api/v1/objects/upload-intents",

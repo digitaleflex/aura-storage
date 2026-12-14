@@ -97,7 +97,8 @@ test("the details panel leads with status and keeps destructive actions apart", 
   const danger = panel.locator(".drawer-danger");
   await expect(danger.getByRole("heading", { name: "Zone sensible" })).toBeVisible();
   await expect(danger.getByRole("button", { name: "Supprimer" })).toBeVisible();
-  await expect(danger.getByRole("button", { name: "Purger définitivement" })).toBeVisible();
+  // A live file cannot be purged: it has to go through the trash first (#590).
+  await expect(danger.getByRole("button", { name: "Purger définitivement" })).toHaveCount(0);
   // The primary actions stay outside the sensitive zone.
   await expect(panel.getByRole("button", { name: "Télécharger" })).toBeVisible();
   await expect(danger.getByRole("button", { name: "Télécharger" })).toHaveCount(0);

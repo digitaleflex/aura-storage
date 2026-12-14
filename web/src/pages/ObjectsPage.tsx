@@ -4179,7 +4179,9 @@ export function ObjectsPage() {
                             }),
                           title: `Supprimer "${item.display_name}"`,
                         },
-                        ...(canPurge
+                        // Only the trash can be purged (#590): the server 409s
+                        // any other status.
+                        ...(canPurge && item.status === "deleted"
                           ? [
                               {
                                 label: "Purger définitivement",
@@ -4577,7 +4579,7 @@ export function ObjectsPage() {
                 pending={deletePendingId === details.id}
                 onConfirm={() => deleteObjectMutation.mutate(details.id)}
               />
-              {canPurge ? (
+              {canPurge && details.status === "deleted" ? (
                 <ConfirmAction
                   label="Purger définitivement"
                   title="Purger définitivement"

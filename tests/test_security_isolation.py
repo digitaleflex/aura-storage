@@ -154,7 +154,7 @@ def test_ordinary_user_is_forbidden_on_admin_and_purge():
                  headers=uheaders).json()["id"]
     assert u.delete(f"/api/v1/objects/{oid}", headers=uheaders).status_code == 200
     # ...but destructive/maintenance actions are refused even with a valid CSRF.
-    assert u.post(f"/api/v1/objects/{oid}/purge", headers=uheaders).status_code == 403
+    assert u.post(f"/api/v1/objects/{oid}/purge", json={"confirm": oid}, headers=uheaders).status_code == 403
     assert u.post("/api/v1/admin/reconcile", headers=uheaders).status_code == 403
     assert u.get("/api/v1/admin/stats").status_code == 403
     assert u.get("/api/v1/admin/identities").status_code == 403

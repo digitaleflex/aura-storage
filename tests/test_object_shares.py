@@ -315,7 +315,8 @@ def test_purge_removes_share_rows(monkeypatch):
     oid = _object(c, headers)
     created = _share(c, headers, oid)
 
-    assert c.post(f"/api/v1/objects/{oid}/purge", headers=headers).status_code == 200
+    assert c.delete(f"/api/v1/objects/{oid}", headers=headers).status_code == 200
+    assert c.post(f"/api/v1/objects/{oid}/purge", json={"confirm": oid}, headers=headers).status_code == 200
     # The row is gone, so a still-bookmarked link cannot resolve to anything.
     assert main.repo.get_share(created["id"]) is None
     assert _redeem(created["token"]).status_code == 404

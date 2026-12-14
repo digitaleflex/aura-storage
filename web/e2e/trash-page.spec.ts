@@ -36,7 +36,8 @@ async function setup(page: Page, scopes: string[], purged: string[]) {
     } else if (path === "/api/v1/objects") {
       await route.fulfill({ json: { items: [trashed] } });
     } else if (path === "/api/v1/objects/t1/purge") {
-      purged.push("t1");
+      // The server wants the id repeated as a confirmation (#590).
+      purged.push(route.request().postDataJSON()?.confirm ?? "<no confirm>");
       await route.fulfill({ json: { id: "t1", status: "purged" } });
     } else {
       await route.fulfill({ status: 404, json: { detail: "not mocked" } });

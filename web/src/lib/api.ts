@@ -1614,11 +1614,15 @@ export const api = {
     );
   },
 
-  /** Permanently delete an object (objects:purge; operator/admin only). */
+  /**
+   * Permanently delete a trashed object (objects:purge; operator/admin only).
+   * The server wants the id repeated as a confirmation outside master mode
+   * (#590); callers show their own confirmation before calling this.
+   */
   purgeObject(id: string, csrf: string): Promise<{ id: string; status: string }> {
     return request<{ id: string; status: string }>(
       `/api/v1/objects/${encodeURIComponent(id)}/purge`,
-      { method: "POST", csrf },
+      { method: "POST", csrf, body: { confirm: id } },
     );
   },
 
