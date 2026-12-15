@@ -18,10 +18,8 @@ export default tseslint.config(
       "dist.bak-*/**",
       ".vite/**",
       "node_modules/**",
-      "storybook-static/**",
       "playwright-report/**",
       "test-results/**",
-      "src/stories/**",
       "*.config.ts",
       "pw.local.config.ts",
       // Script de capture d'écran documenté, pas du code applicatif.
