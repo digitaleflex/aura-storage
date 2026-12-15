@@ -25,7 +25,7 @@ HTTP = {"get", "post", "put", "patch", "delete", "head", "options"}
 # (domain, regex on the path). First match wins; order matters.
 DOMAINS = [
     ("médias publics (/m /d /a /hls /covers)", r"^/(m/|d/|a/|hls/|covers/)"),
-    ("portail public", r"^/(api/public/|livre/|extrait/|sitemap\.xml|robots\.txt|sw\.js|hors-ligne|portal-assets/|profil|connexion/|$)"),
+    ("portail public", r"^/(api/public/|livre/|extrait/|sitemap\.xml|robots\.txt|sw\.js|hors-ligne|portal-assets/|profil|bibliotheque|connexion/|$)"),
     ("partages (objets et dossiers)", r"^/(s/|f/|p/|api/v1/(shares|folder-shares|objects/\{oid\}/shares?))"),
     ("administration", r"^/api/v1/(admin/|me/master-mode)"),
     ("authentification console", r"^/api/v1/(login|logout|me\b|session|auth)"),
@@ -33,6 +33,7 @@ DOMAINS = [
     ("collections", r"^/api/v1/collections"),
     ("dossiers", r"^/api/v1/folders"),
     ("import et révisions", r"^/api/v1/(import|objects/\{oid\}/revisions)"),
+    ("classifications audio", r"^/api/v1/audio-classifications"),
     ("objets (catalogue, médias, corbeille)", r"^/api/v1/(objects|trash|tags)"),
     ("santé et diagnostic", r"^/(health|ready|metrics|api/v1/(health|diag|netinfo))"),
 ]
@@ -63,14 +64,75 @@ def complexity(node) -> int:
     return n
 
 
-def route_of(func):
-    """(method, path) of the first @app.<verb>("path") decorator, else None."""
+def routes_of(func, prefixes=None):
+    """Every (method, full path) from @<receiver>.<verb>("path") decorators of a function.
+
+    The receiver may be any Name (`app`, `router`, ...). When the receiver name
+    matches a module-level APIRouter prefix and the raw path does not already
+    start with that prefix, the full path is prefix + raw path.
+    """
+    prefixes = prefixes or {}
+    found = []
     for dec in func.decorator_list:
         if (isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute)
-                and isinstance(dec.func.value, ast.Name) and dec.func.value.id == "app"
-                and dec.func.attr in HTTP and dec.args and isinstance(dec.args[0], ast.Constant)):
-            return dec.func.attr.upper(), dec.args[0].value
-    return None
+                and isinstance(dec.func.value, ast.Name)
+                and dec.func.attr in HTTP and dec.args
+                and isinstance(dec.args[0], ast.Constant)
+                and isinstance(dec.args[0].value, str)):
+            raw_path = dec.args[0].value
+            prefix = prefixes.get(dec.func.value.id, "")
+            path = prefix + raw_path if prefix and not raw_path.startswith(prefix) else raw_path
+            found.append((dec.func.attr.upper(), path))
+    return found
+
+
+def router_prefixes(tree):
+    """Module-level `NAME = APIRouter(prefix="...")` assignments: {name: prefix}."""
+    prefixes = {}
+    for node in tree.body:
+        if not isinstance(node, ast.Assign) or not isinstance(node.value, ast.Call):
+            continue
+        callee = node.value.func
+        is_router = (isinstance(callee, ast.Name) and callee.id == "APIRouter") or \
+            (isinstance(callee, ast.Attribute) and callee.attr == "APIRouter")
+        if not is_router:
+            continue
+        for kw in node.value.keywords:
+            if kw.arg == "prefix" and isinstance(kw.value, ast.Constant) \
+                    and isinstance(kw.value.value, str):
+                for target in node.targets:
+                    if isinstance(target, ast.Name):
+                        prefixes[target.id] = kw.value.value
+    return prefixes
+
+
+def collect_routes():
+    """All HTTP routes of the api and audiobook services, AST only.
+
+    Scans sorted api/*.py (service "api") and sorted audiobook/**/*.py
+    (service "audiobook"), walking every function definition so nested
+    register_* functions are covered. One entry per matching decorator.
+    """
+    collected = []
+    services = [("api", sorted(API.glob("*.py"))),
+                ("audiobook", sorted((ROOT / "audiobook").rglob("*.py")))]
+    for service, files in services:
+        for path in files:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            prefixes = router_prefixes(tree)
+            rel = path.relative_to(ROOT).as_posix()
+            for node in ast.walk(tree):
+                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                for method, full_path in routes_of(node, prefixes):
+                    collected.append({
+                        "service": service, "method": method, "path": full_path,
+                        "domain": domain_of(full_path), "file": rel, "line": node.lineno,
+                        "lines": span(node), "cx": complexity(node),
+                        "guards": guards_of(node), "name": node.name,
+                    })
+    collected.sort(key=lambda r: (r["service"], r["path"], r["method"], r["file"], r["line"]))
+    return collected
 
 
 def guards_of(func) -> str:
@@ -106,14 +168,18 @@ def analyse_main():
     routes, models, functions, classes = [], [], [], []
     globals_state, global_stmts, lazy_imports, threads = [], [], [], []
     handlers = []
+    main_prefixes = router_prefixes(tree)
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             info = {"name": node.name, "line": node.lineno, "lines": span(node), "cx": complexity(node),
                     "async": isinstance(node, ast.AsyncFunctionDef), "node": node}
-            r = route_of(node)
-            if r:
-                info.update(method=r[0], path=r[1], guards=guards_of(node), domain=domain_of(r[1]))
-                routes.append(info)
+            found_routes = routes_of(node, main_prefixes)
+            if found_routes:
+                for method, full_path in found_routes:
+                    entry = dict(info)
+                    entry.update(method=method, path=full_path, guards=guards_of(node),
+                                 domain=domain_of(full_path))
+                    routes.append(entry)
             else:
                 for dec in node.decorator_list:
                     text = ast.unparse(dec)
@@ -302,15 +368,30 @@ def domain_analysis(main):
 
 def build():
     main = analyse_main()
+    collected = collect_routes()
     graph, lazy = import_graph()
     cycles = find_cycles(graph)
     counts, files = test_coupling()
-    dom = domain_analysis(main)
+    # Domain table: route counts/lines/complexity from ALL collected routes;
+    # models/private/shared/state per domain still derived from main.py.
+    dom_main = domain_analysis(main)
+    dom = collections.defaultdict(lambda: {"routes": 0, "route_lines": 0, "models": set(), "private": [],
+                                           "shared": set(), "state": set(), "cx_max": 0})
+    for name, d in dom_main.items():
+        for key in ("models", "private", "shared", "state"):
+            dom[name][key] = d[key]
+    for r in collected:
+        d = dom[r["domain"]]
+        d["routes"] += 1
+        d["route_lines"] += r["lines"]
+        d["cx_max"] = max(d["cx_max"], r["cx"])
     documented = openapi_paths()
-    v1 = [r for r in main["routes"] if r["path"].startswith("/api/v1")]
+    v1 = [r for r in collected if r["service"] == "api" and r["path"].startswith("/api/v1")]
     undocumented = sorted({r["path"] for r in v1} - documented)
-    dup = [k for k, v in collections.Counter((r["method"], r["path"]) for r in main["routes"]).items() if v > 1]
-    return main, graph, lazy, cycles, counts, files, dom, documented, undocumented, dup
+    counter = collections.Counter((r["service"], r["method"], r["path"]) for r in collected)
+    dup = [{"service": service, "method": method, "path": path}
+           for (service, method, path), n in sorted(counter.items()) if n > 1]
+    return main, graph, lazy, cycles, counts, files, dom, documented, undocumented, dup, collected
 
 
 def commit() -> str:
@@ -325,8 +406,10 @@ def commit() -> str:
 
 
 def markdown() -> str:
-    main, graph, lazy, cycles, counts, files, dom, documented, undocumented, dup = build()
+    main, graph, lazy, cycles, counts, files, dom, documented, undocumented, dup, collected = build()
     routes = main["routes"]
+    routes_api = sum(1 for r in collected if r["service"] == "api")
+    routes_audiobook = sum(1 for r in collected if r["service"] == "audiobook")
     out = []
     w = out.append
     w("# Audit structurel de l'API — données (généré)\n")
@@ -337,20 +420,23 @@ def markdown() -> str:
     route_total = sum(r["lines"] for r in routes)
     model_total = sum(m["lines"] for m in main["models"])
     w("| Mesure | Valeur |\n|---|---:|")
-    w(f"| Lignes | {main['lines']} |\n| Taille (octets) | {main['bytes']} |")
-    w(f"| Routes HTTP | {len(routes)} |\n| Modèles Pydantic | {len(main['models'])} ({model_total} lignes) |")
+    w(f"| Lignes (`api/main.py`) | {main['lines']} |\n| Taille (octets) | {main['bytes']} |")
+    w(f"| Routes HTTP (api + audiobook) | {len(collected)} |")
+    w(f"| Routes HTTP du service api | {routes_api} |\n| Routes HTTP du service audiobook | {routes_audiobook} |")
+    w(f"| Routes HTTP dans `api/main.py` | {len(routes)} |")
+    w(f"| Modèles Pydantic (`api/main.py`) | {len(main['models'])} ({model_total} lignes) |")
     w(f"| Fonctions de premier niveau hors routes | {len(main['functions'])} ({fn_total} lignes) |")
-    w(f"| Lignes des fonctions de route | {route_total} |")
+    w(f"| Lignes des fonctions de route (`api/main.py`) | {route_total} |")
     w(f"| Autres classes | {len(main['classes'])} |")
     w(f"| Gestionnaires (on_event, middleware, exception) | {len(main['handlers'])} |")
-    w(f"| Routes (méthode, chemin) dupliquées | {len(dup)} |")
-    w(f"| Routes `/api/v1` absentes d'`openapi.yaml` | {len(undocumented)} |")
-    w(f"| Routes hors `/api/v1` (hors contrat OpenAPI) | {len([r for r in routes if not r['path'].startswith('/api/v1')])} |")
+    w(f"| Routes (service, méthode, chemin) dupliquées | {len(dup)} |")
+    w(f"| Routes `/api/v1` absentes d'`openapi.yaml` (service api) | {len(undocumented)} |")
+    w(f"| Routes hors `/api/v1` (services api + audiobook) | {len([r for r in collected if not r['path'].startswith('/api/v1')])} |")
     w("")
     w("## 2. Routes par domaine (classement par chemin)\n")
     w("| Domaine | Routes | Lignes de routes | Modèles utilisés | Helpers privés (lignes) | Helpers partagés | États globaux touchés | Complexité max |")
     w("|---|---:|---:|---:|---:|---:|---:|---:|")
-    for name, d in sorted(dom.items(), key=lambda kv: -kv[1]["routes"]):
+    for name, d in sorted(dom.items(), key=lambda kv: (-kv[1]["routes"], kv[0])):
         priv_lines = sum(f["lines"] for f in d["private"])
         w(f"| {name} | {d['routes']} | {d['route_lines']} | {len(d['models'])} | {len(d['private'])} ({priv_lines}) "
           f"| {len(d['shared'])} | {len(d['state'])} | {d['cx_max']} |")
@@ -417,30 +503,49 @@ def markdown() -> str:
         w(f"| `{f['name']}` | {f['line']} | {f['cx']} | {f['lines']} |")
     w(f"\nFonctions de plus de 80 lignes : **{sum(1 for f in allf if f['lines'] > 80)}** sur {len(allf)}.\n")
     w("## 8. Inventaire des routes\n")
-    w("| Méthode | Chemin | Fonction | Ligne | Lignes | Domaine | Règle d'accès (Depends) |\n|---|---|---|---:|---:|---|---|")
-    for r in routes:
+    w("| Méthode | Chemin | Fonction | Fichier | Ligne | Lignes | Domaine | Règle d'accès (Depends) |\n|---|---|---|---|---:|---:|---|---|")
+    for r in collected:
         guard = r["guards"] or "**aucune dépendance déclarée**"
-        w(f"| {r['method']} | `{r['path']}` | `{r['name']}` | {r['line']} | {r['lines']} | {r['domain']} | `{guard[:90]}` |")
+        w(f"| {r['method']} | `{r['path']}` | `{r['name']}` | `{r['file']}` | {r['line']} | {r['lines']} | {r['domain']} | `{guard[:90]}` |")
     w("")
     w("## 9. Modèles Pydantic\n")
     w("| Modèle | Ligne | Lignes |\n|---|---:|---:|")
     for m in main["models"]:
         w(f"| `{m['name']}` | {m['line']} | {m['lines']} |")
     w("")
+    w("## 10. Routes `/api/v1` non documentées dans `openapi.yaml`\n")
+    w("Périmètre : service `api` uniquement (les routes du service `audiobook` "
+      "ne sont pas comparées à `docs/openapi.yaml`).\n")
     if undocumented:
-        w("## 10. Routes `/api/v1` non documentées dans `openapi.yaml`\n")
         for p in undocumented:
             w(f"- `{p}`")
-        w("")
+    else:
+        w("- aucune")
+    w("")
     return "\n".join(out) + "\n"
 
 
 def as_json():
-    main, graph, lazy, cycles, counts, files, dom, documented, undocumented, dup = build()
+    """Raw figures. `lines`/`models`/`functions`/`state`/`test_names`/`cycles` are
+    scoped to `api/main.py` (and the `api/` import graph for cycles);
+    `routes` is the total of collected routes (api + audiobook)."""
+    main, graph, lazy, cycles, counts, files, dom, documented, undocumented, dup, collected = build()
+    routes_by_file = {}
+    for r in collected:
+        routes_by_file[r["file"]] = routes_by_file.get(r["file"], 0) + 1
+    route_details = [{"service": r["service"], "method": r["method"], "path": r["path"],
+                      "domain": r["domain"], "file": r["file"], "line": r["line"]}
+                     for r in sorted(collected, key=lambda r: (r["service"], r["path"], r["method"],
+                                                                r["file"], r["line"]))]
     return json.dumps({
-        "lines": main["lines"], "routes": len(main["routes"]), "models": len(main["models"]),
+        "lines": main["lines"], "routes": len(collected),
+        "routes_api": sum(1 for r in collected if r["service"] == "api"),
+        "routes_audiobook": sum(1 for r in collected if r["service"] == "audiobook"),
+        "routes_by_file": {k: routes_by_file[k] for k in sorted(routes_by_file)},
+        "route_details": route_details,
+        "models": len(main["models"]),
         "functions": len(main["functions"]), "state": [s["name"] for s in main["state"]],
-        "cycles": cycles, "undocumented": undocumented, "duplicates": [list(d) for d in dup],
+        "cycles": cycles, "undocumented": undocumented, "duplicates": dup,
         "domains": {k: {"routes": v["routes"], "route_lines": v["route_lines"]} for k, v in dom.items()},
         "test_names": len(counts),
     }, indent=2, ensure_ascii=False)
