@@ -27,7 +27,8 @@ os.environ.setdefault("AURA_AUDIT_LOG", "/tmp/opencode/aura-test-audit-c01-c10.j
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 from api import authz, lifecycle  # noqa: E402
 from api.verifier import verify_one  # noqa: E402
 
@@ -157,7 +158,7 @@ def test_c02_commit_vs_reconcile_pending_cas() -> None:
 
 def test_c03_abort_then_commit_after_grace(monkeypatch):
     """C-03: abort puis commit après grace -> refus terminal, jamais available."""
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin()
     oid = _intent(c, headers, name="c03.bin", size_bytes=1).json()["id"]
 
@@ -178,7 +179,7 @@ def test_c03_abort_then_commit_after_grace(monkeypatch):
 def test_c04_idempotency_key_replay_pending_then_available(monkeypatch):
     """C-04: replay Idempotency-Key pending puis après available -> même objet, pas de doublon."""
     data = b"c04-payload"
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin()
     key = f"c04-{uuid.uuid4().hex}"
 
@@ -219,7 +220,7 @@ def test_c05_crash_between_mark_available_and_transfer_journal(monkeypatch):
     l'available.
     """
     data = b"c05-journal-boundary"
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin()
     oid = _intent(c, headers, name="c05.bin", size_bytes=len(data)).json()["id"]
 
@@ -264,7 +265,7 @@ def test_c07_verifier_lease_prevents_double_claim(monkeypatch):
     monkeypatch.setattr(main.settings, "commit_chunk_bytes", 500)
     monkeypatch.setattr(main.settings, "verify_heartbeat_bytes", 1000)
     s3 = DummyS3(data)
-    monkeypatch.setattr(main, "s3ops", s3)
+    monkeypatch.setattr(s3clients, "s3ops", s3)
     c, headers = _admin()
     oid = _intent(c, headers, name="c07.bin", size_bytes=len(data)).json()["id"]
 
@@ -375,7 +376,7 @@ def test_c09_replacement_crash_after_archive_copy_before_swap(monkeypatch):
             return {"CopyObjectResult": {"ETag": '"copied"'}}
 
     s3 = DictS3({old_key: old_data, intent_key: new_data})
-    monkeypatch.setattr(main, "s3ops", s3)
+    monkeypatch.setattr(s3clients, "s3ops", s3)
 
     calls: list[dict] = []
 
@@ -426,7 +427,7 @@ def test_c10_abort_with_s3_delete_failure_orphan_cleanup(monkeypatch):
     """C-10: abort avec delete S3 en échec -> bytes nettoyés après rétention par reconcile_terminal."""
     data = b"c10-orphan"
     s3 = DummyS3(data, fail_delete=True)
-    monkeypatch.setattr(main, "s3ops", s3)
+    monkeypatch.setattr(s3clients, "s3ops", s3)
     c, headers = _admin()
     oid = _intent(c, headers, name="c10.bin", size_bytes=len(data)).json()["id"]
 

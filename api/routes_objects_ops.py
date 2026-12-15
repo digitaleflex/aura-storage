@@ -47,7 +47,7 @@ router = APIRouter()
 @router.post("/api/v1/objects/bulk-purge")
 def bulk_purge(body: BulkIdsIn, principal: dict = Depends(authorize(OBJECTS_PURGE, human=True))):
     from .authz import require_master
-    from .main import s3ops
+    from .s3clients import s3ops
     from .usecases.object_lifecycle import bulk_purge_objects
 
     require_master(principal)
@@ -69,7 +69,7 @@ def bulk_purge(body: BulkIdsIn, principal: dict = Depends(authorize(OBJECTS_PURG
 @router.post("/api/v1/objects/trash/empty")
 def empty_trash(principal: dict = Depends(authorize(OBJECTS_PURGE, human=True))):
     from .authz import require_master
-    from .main import s3ops
+    from .s3clients import s3ops
     from .usecases.object_lifecycle import bulk_purge_objects
 
     require_master(principal)
@@ -150,7 +150,7 @@ def revoke_public_access(oid: str, principal: dict = Depends(authorize(OBJECTS_W
 
 @router.put("/api/v1/objects/{oid}/publication")
 def set_object_publication(oid: str, body: PublicationIn, principal: dict = Depends(authorize(OBJECTS_WRITE, human=True))):
-    from .main import _object_public
+    from .serializers import object_public as _object_public
     from .usecases.object_publication import (
         ObjectNotFoundError,
         PublicationConflictError,
@@ -197,7 +197,7 @@ def purge(
     # on a failed backend delete.
     from .authz import master_mode_active
     from .lifecycle import PurgeBlockedError, StorageDeleteError
-    from .main import s3ops
+    from .s3clients import s3ops
     from .usecases.object_lifecycle import (
         ObjectLifecycleConflictError,
         ObjectNotFoundError,
@@ -233,7 +233,7 @@ def object_thumbnail(oid: str, principal: dict = Depends(authorize(OBJECTS_READ)
     The browser loads this directly in an `<img>` (same-origin cookies), so a
     302 is enough and the API still never proxies object bytes.
     """
-    from .main import s3
+    from .s3clients import s3
 
     oid = _canonical_id(oid, "object id")
     row = repo.get_object(oid, **_object_scope(principal))
@@ -271,7 +271,8 @@ def replace_object_content(
     upload the new version normally, then replace. The source row is removed and
     the target's previous bytes are deleted (no automatic rollback yet).
     """
-    from .main import _object_public, s3ops
+    from .s3clients import s3ops
+    from .serializers import object_public as _object_public
 
     oid = _canonical_id(oid, "object id")
     source_id = _canonical_id(body.source_object_id, "source object id")

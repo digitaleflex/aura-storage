@@ -38,7 +38,7 @@ _BOOKMARKS_PER_BOOK = 50
 
 
 def _rate_check(request: Request) -> None:
-    from .main import _public_rate_check
+    from .request_limits import _public_rate_check
 
     _public_rate_check("progress", request)
 
@@ -63,8 +63,6 @@ def public_bookmarks(object_id: str, principal: dict = Depends(require_public)):
 
 @router.post("/api/public/bookmarks")
 def public_bookmark_add(body: BookmarkIn, request: Request, principal: dict = Depends(require_public)):
-    from .main import _BOOKMARKS_PER_BOOK
-
     _rate_check(request)
     try:
         return add_bookmark_uc(

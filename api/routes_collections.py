@@ -65,7 +65,7 @@ def set_object_tags(
     audit_event("object.tags", principal["id"], "success",
                 {"object_id": oid, "tags": body.tags})
     fresh = repo.get_object(oid, **_object_scope(principal))
-    from .main import _object_public
+    from .serializers import object_public as _object_public
     return _object_public(fresh, repo.get_object_tags(oid))
 
 
@@ -96,7 +96,7 @@ def create_collection(
 def get_collection(cid: str, principal: dict = Depends(authorize(OBJECTS_READ, human=True))):
     col = _owned_collection(cid, principal)
     items = repo.get_collection_items(col["id"])
-    from .main import _object_public
+    from .serializers import object_public as _object_public
     return {
         **_collection_public({**col, "item_count": len(items)}),
         "items": [_object_public(row) for row in items],
@@ -168,7 +168,7 @@ def public_collection_manifest(slug: str):
     if col is None or not col.get("published_at"):
         raise HTTPException(status_code=404, detail="not found")
     set_request_principal(col["space_id"], None)
-    from .main import _library_items
+    from .public_catalog import _library_items
     items = _library_items(col)
     audit_event("collection.access", None, "success", {
         "collection_id": col["id"], "slug": slug,

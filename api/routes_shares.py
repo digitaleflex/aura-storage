@@ -68,7 +68,8 @@ router = APIRouter()
 @router.get("/s/{token}")
 def redeem_share(token: str, request: Request):
     def _main():
-        from .main import presigned_get, s3
+        from .s3 import presigned_get
+        from .s3clients import s3
         from .public_portal import _require_premium
         from .space_metering import (
             _check_egress_quota,
@@ -283,7 +284,9 @@ def get_transfer(tid: str, principal: dict = Depends(authorize(OBJECTS_READ))):
 
 @router.post("/api/v1/objects/{oid}/download-intent")
 def download_intent(oid: str, principal: dict = Depends(authorize(OBJECTS_READ))):
-    from .main import _assert_bytes_intact, presigned_get, s3
+    from .object_integrity import _assert_bytes_intact
+    from .s3 import presigned_get
+    from .s3clients import s3
     from .space_metering import (
         _check_egress_quota,
         _record_egress,
@@ -331,7 +334,9 @@ def download_intent(oid: str, principal: dict = Depends(authorize(OBJECTS_READ))
 
 @router.post("/api/v1/objects/{oid}/preview-intent")
 def preview_intent(oid: str, principal: dict = Depends(authorize(OBJECTS_READ))):
-    from .main import _assert_bytes_intact, presigned_get, s3
+    from .object_integrity import _assert_bytes_intact
+    from .s3 import presigned_get
+    from .s3clients import s3
     from .space_metering import (
         _check_egress_quota,
         _record_egress,

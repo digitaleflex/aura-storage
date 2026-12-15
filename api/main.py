@@ -55,7 +55,7 @@ from .transfer import (
     AVAILABLE,
 )
 
-from .app_factory import create_app
+from .app_factory import BOOT_TIME as _BOOT_TIME, create_app  # noqa: F401
 
 _DUPLICATE_SCAN_PAGE = 1000  # compat: monkeypatched by tests
 
@@ -113,15 +113,16 @@ from .app_lifecycle import lifespan as _app_lifespan
 
 @asynccontextmanager
 async def _lifespan(_app):
-    async with _app_lifespan(_app, repo=repo, s3ops=s3ops, settings=settings, audit=audit_event):
+    from . import s3clients
+
+    async with _app_lifespan(_app, repo=repo, s3ops=s3clients.s3ops, settings=settings, audit=audit_event):
         yield
 
 
 app.router.lifespan_context = _lifespan
 
 
-# Process boot time for the M07 supervision endpoint (uptime is informational).
-_BOOT_TIME = int(time.time())
+# Process boot time for the M07 supervision endpoint lives in app_factory.
 
 from .http_middleware import register_exception_handlers, register_http_middlewares
 
@@ -419,7 +420,7 @@ from .public_catalog import (  # noqa: E402,F401
 
 
 
-_BOOKMARKS_PER_BOOK = 50
+# _BOOKMARKS_PER_BOOK lives in api.routes_bookmarks_playlists (M1).
 
 
 

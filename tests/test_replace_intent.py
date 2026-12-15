@@ -14,7 +14,8 @@ os.environ.setdefault("AURA_MULTIPART_ENABLED", "0")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 
 
 class FakeBody:
@@ -126,8 +127,8 @@ def test_replace_intent_commit_archives_head_and_swaps_target(monkeypatch):
     assert intent_key != old_key
 
     s3 = DummyS3({old_key: old_data, intent_key: new_data})
-    monkeypatch.setattr(main, "s3ops", s3)
-    monkeypatch.setattr(main, "s3", _FakePresignClient())
+    monkeypatch.setattr(s3clients, "s3ops", s3)
+    monkeypatch.setattr(s3clients, "s3", _FakePresignClient())
 
     r = c.post(f"/api/v1/objects/{intent_id}/commit", headers=headers)
     assert r.status_code == 200, r.text
@@ -171,7 +172,7 @@ def test_replace_intent_commit_idempotent_replay_same_key(monkeypatch):
     intent_key = main.repo.get_object(intent_id, space_id=space_id)["object_key"]
 
     s3 = DummyS3({old_key: old_data, intent_key: new_data})
-    monkeypatch.setattr(main, "s3ops", s3)
+    monkeypatch.setattr(s3clients, "s3ops", s3)
     idem = {"Idempotency-Key": "replace-commit-1", **headers}
 
     r1 = c.post(f"/api/v1/objects/{intent_id}/commit", headers=idem)

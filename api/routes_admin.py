@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 from .schemas.maintenance import OrphanCleanupIn
 
-from . import ids
+from . import ids, s3clients
 from .audit import audit_event
 from .authz import (
     ADMIN_READ,
@@ -16,6 +16,7 @@ from .authz import (
     authorize,
     effective_scopes,
 )
+from .app_factory import APP_VERSION, BOOT_TIME
 from .config import settings
 from .identity import fingerprint, format_token, new_secret
 from .store import repo
@@ -52,11 +53,6 @@ from .usecases.admin_catalog import (
     update_bucket as update_bucket_uc,
     update_space as update_space_uc,
 )
-
-
-def _main():
-    import api.main as m
-    return m
 
 
 
@@ -101,7 +97,7 @@ router = APIRouter()
 @router.post("/api/v1/admin/reconcile")
 def reconcile(limit: int = 500,
               principal: dict = Depends(authorize(ADMIN_WRITE))):
-    out = admin_ops_uc.run_reconcile(repo, _main().s3ops, settings, limit=limit)
+    out = admin_ops_uc.run_reconcile(repo, s3clients.s3ops, settings, limit=limit)
     audit_event("admin.reconcile", principal["id"], "success", out)
     return out
 
@@ -109,7 +105,7 @@ def reconcile(limit: int = 500,
 @router.post("/api/v1/admin/reconcile-terminal")
 def reconcile_terminal_route(limit: int = 500,
                             principal: dict = Depends(authorize(ADMIN_WRITE))):
-    out = admin_ops_uc.run_reconcile_terminal(repo, _main().s3ops, limit=limit)
+    out = admin_ops_uc.run_reconcile_terminal(repo, s3clients.s3ops, limit=limit)
     audit_event("admin.reconcile_terminal", principal["id"], "success", out)
     return out
 
@@ -117,7 +113,7 @@ def reconcile_terminal_route(limit: int = 500,
 @router.post("/api/v1/admin/reconcile-reverse")
 def reconcile_reverse_route(dry_run: bool = True,
                            principal: dict = Depends(authorize(ADMIN_WRITE))):
-    out = admin_ops_uc.run_reconcile_reverse(repo, _main().s3ops, dry_run=dry_run)
+    out = admin_ops_uc.run_reconcile_reverse(repo, s3clients.s3ops, dry_run=dry_run)
     audit_event("admin.reconcile_reverse", principal["id"], "success", out)
     return out
 
@@ -137,7 +133,7 @@ def integrity_report(limit: int = 100,
 @router.post("/api/v1/admin/integrity/scrub")
 def integrity_scrub_now(principal: dict = Depends(authorize(ADMIN_WRITE))):
     """Run one bounded scrub pass now (same byte budget as the periodic one)."""
-    out = admin_ops_uc.run_integrity_scrub(repo, _main().s3ops, settings, audit=audit_event)
+    out = admin_ops_uc.run_integrity_scrub(repo, s3clients.s3ops, settings, audit=audit_event)
     audit_event("admin.scrub", principal["id"], "success", out)
     return out
 
@@ -161,7 +157,7 @@ def reverify_object(oid: str, principal: dict = Depends(authorize(ADMIN_WRITE)))
     )
     try:
         return admin_ops_uc.reverify_object(
-            repo, _main().s3ops, settings,
+            repo, s3clients.s3ops, settings,
             oid=oid, scope=scope, audit=audit_event, actor_id=principal["id"],
         )
     except admin_ops_uc.AdminOpsReverifyMismatchError as exc:
@@ -180,7 +176,7 @@ def list_orphan_candidates(limit: int = 100,
     signal alone; a transient outage also produces candidates, so an operator
     confirms before any destructive action. Bounded scan, oldest first.
     """
-    return admin_ops_uc.list_orphan_candidates(repo, _main().s3ops, limit=limit)
+    return admin_ops_uc.list_orphan_candidates(repo, s3clients.s3ops, limit=limit)
 
 
 @router.get("/api/v1/admin/storage-orphans")
@@ -197,7 +193,7 @@ def storage_orphans(
     """
     try:
         return admin_ops_uc.storage_orphans_report(
-            repo, _main().s3ops, settings,
+            repo, s3clients.s3ops, settings,
             bucket=bucket, start_after=start_after, max_keys=max_keys,
         )
     except Exception as exc:
@@ -219,7 +215,7 @@ def storage_orphans_cleanup(
     """
     try:
         out = admin_ops_uc.storage_orphans_cleanup(
-            repo, _main().s3ops, settings,
+            repo, s3clients.s3ops, settings,
             bucket=body.bucket, keys=body.keys,
             uploads=[u.model_dump() for u in body.uploads],
         )
@@ -329,9 +325,9 @@ def admin_health(principal: dict = Depends(authorize(ADMIN_READ))):
     """
     from .audit import audit_path
     return admin_ops_uc.admin_health(
-        repo, _main().s3probe, settings,
-        boot_time=_main()._BOOT_TIME,
-        app_version=_main().app.version,
+        repo, s3clients.s3probe, settings,
+        boot_time=BOOT_TIME,
+        app_version=APP_VERSION,
         audit_path=audit_path(),
     )
 
@@ -645,9 +641,9 @@ def rotate_identity(iid: str, principal: dict = Depends(authorize(ADMIN_WRITE)))
         out = admin_identities_uc.rotate_identity(
             repo,
             iid=iid,
-            new_secret=_main().new_secret,
-            fingerprint=_main().fingerprint,
-            format_token=_main().format_token,
+            new_secret=new_secret,
+            fingerprint=fingerprint,
+            format_token=format_token,
         )
     except Exception as exc:
         raise _catalog_http_error(exc) from None

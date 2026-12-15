@@ -19,7 +19,8 @@ os.environ.setdefault("AURA_M2M_RATE_LIMIT", "100000")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 from api.auth import hash_password  # noqa: E402
 from tests.test_transfer_engine import DummyS3  # noqa: E402
 
@@ -141,7 +142,7 @@ def test_slug_is_unique_validated_and_human_only():
 def test_replacing_content_keeps_the_published_url(monkeypatch):
     monkeypatch.setattr(main.settings, "public_media_require_auth", False)
     c, headers = _admin()
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     target = _object(c, headers, size=1000, name="cours.pdf")
     source = _object(c, headers, size=2048, name="cours-v2.pdf")
     slug = f"stable-{uuid.uuid4().hex[:8]}"

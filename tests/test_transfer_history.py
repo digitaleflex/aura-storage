@@ -22,7 +22,8 @@ os.environ.setdefault("AURA_M2M_RATE_LIMIT", "100000")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 from api import authz, lifecycle  # noqa: E402
 from api.auth import hash_password  # noqa: E402
 
@@ -136,7 +137,7 @@ def _list_all(c, **params):
 def test_success_commit_creates_available_record_with_session(monkeypatch):
     data = b"history-success"
     digest = hashlib.sha256(data).hexdigest()
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin()
     sid = str(uuid.uuid4())
 
@@ -163,7 +164,7 @@ def test_success_commit_creates_available_record_with_session(monkeypatch):
 
 def test_failed_commit_creates_failed_record(monkeypatch):
     # Declared size differs from stored bytes -> commit fails terminally.
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"stored-longer"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"stored-longer"))
     c, headers = _admin()
     r = _intent(c, headers, name="bad.bin", size_bytes=5)
     assert r.status_code == 200, r.text
@@ -181,7 +182,7 @@ def test_failed_commit_creates_failed_record(monkeypatch):
 
 
 def test_abort_creates_aborted_record(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin()
     r = _intent(c, headers, name="abort.bin", size_bytes=1)
     assert r.status_code == 200, r.text
@@ -197,7 +198,7 @@ def test_abort_creates_aborted_record(monkeypatch):
 
 
 def test_expired_intent_creates_expired_record(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b""))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b""))
     c, headers = _admin()
     r = _intent(c, headers, name="exp.bin", size_bytes=1)
     assert r.status_code == 200, r.text
@@ -218,7 +219,7 @@ def test_expired_intent_creates_expired_record(monkeypatch):
             (expired_at, expired_at, oid),
         )
 
-    result = lifecycle.reconcile_pending(main.repo, main.s3ops, expire_after_s=1)
+    result = lifecycle.reconcile_pending(main.repo, s3clients.s3ops, expire_after_s=1)
     assert result.get("expired", 0) >= 0  # may include others; record is what matters
 
     body = _list_all(c)
@@ -233,7 +234,7 @@ def test_expired_intent_creates_expired_record(monkeypatch):
 # ---------------------------------------------------------------------------
 def test_get_transfer_detail_and_not_found(monkeypatch):
     data = b"detail"
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin()
     oid = _intent(c, headers, name="d.bin", size_bytes=len(data)).json()["id"]
     assert c.post(f"/api/v1/objects/{oid}/commit", headers=headers).status_code == 200
@@ -256,7 +257,7 @@ def test_get_transfer_detail_and_not_found(monkeypatch):
 
 
 def test_filters_status_session_and_date_bounds(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin()
     sid_a = str(uuid.uuid4())
     sid_b = str(uuid.uuid4())
@@ -286,7 +287,7 @@ def test_filters_status_session_and_date_bounds(monkeypatch):
 # ---------------------------------------------------------------------------
 def test_commit_replay_does_not_duplicate_record(monkeypatch):
     data = b"idempotent"
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin()
     oid = _intent(c, headers, name="idem.bin", size_bytes=len(data)).json()["id"]
     first = c.post(f"/api/v1/objects/{oid}/commit", headers=headers)
@@ -302,7 +303,7 @@ def test_commit_replay_does_not_duplicate_record(monkeypatch):
 
 def test_other_user_cannot_read_history(monkeypatch):
     data = b"secret-owner"
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     admin_c, headers = _admin()
     oid = _intent(admin_c, headers, name="private.bin", size_bytes=len(data)).json()["id"]
     assert admin_c.post(f"/api/v1/objects/{oid}/commit", headers=headers).status_code == 200
@@ -339,7 +340,7 @@ def test_other_user_cannot_read_history(monkeypatch):
 # ---------------------------------------------------------------------------
 def test_purge_removes_only_records_older_than_cutoff(monkeypatch):
     data = b"purge-me"
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin()
     oid = _intent(c, headers, name="purge.bin", size_bytes=len(data)).json()["id"]
     assert c.post(f"/api/v1/objects/{oid}/commit", headers=headers).status_code == 200

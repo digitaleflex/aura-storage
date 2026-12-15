@@ -18,7 +18,8 @@ os.environ.setdefault("AURA_AUDIT_LOG", "/tmp/opencode/aura-test-audit.jsonl")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 
 # NOTE: the SigV4 access key *ID* legitimately appears in presigned URLs
 # (X-Amz-Credential); it is an identifier, not a secret. Only the secret
@@ -350,7 +351,7 @@ def test_soft_delete_and_purge(monkeypatch):
     class HealthyS3:
         def delete_object(self, Bucket, Key):
             return {}
-    monkeypatch.setattr(main, "s3ops", HealthyS3())
+    monkeypatch.setattr(s3clients, "s3ops", HealthyS3())
     c, headers = authed_client()
     oid = c.post(
         "/api/v1/objects/upload-intents",
@@ -376,7 +377,7 @@ def test_restore_brings_a_soft_deleted_object_back(monkeypatch):
     class HealthyS3:
         def head_object(self, Bucket, Key):
             return {"ContentLength": 1}
-    monkeypatch.setattr(main, "s3ops", HealthyS3())
+    monkeypatch.setattr(s3clients, "s3ops", HealthyS3())
     c, headers = authed_client()
     oid = c.post(
         "/api/v1/objects/upload-intents",

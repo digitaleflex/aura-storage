@@ -34,7 +34,8 @@ os.environ.setdefault("AURA_M2M_RATE_LIMIT", "100000")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 from api import shares  # noqa: E402
 from api.auth import hash_password  # noqa: E402
 from tests import catalogue_sql  # noqa: E402
@@ -310,7 +311,7 @@ def test_purge_removes_share_rows(monkeypatch):
         def delete_object(self, Bucket, Key):
             return {}
 
-    monkeypatch.setattr(main, "s3ops", HealthyS3())
+    monkeypatch.setattr(s3clients, "s3ops", HealthyS3())
     c, headers = _admin()
     oid = _object(c, headers)
     created = _share(c, headers, oid)

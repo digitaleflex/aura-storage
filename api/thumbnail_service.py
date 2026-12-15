@@ -5,6 +5,7 @@ whole object bytes. Generation is best-effort and never fails commits.
 """
 from __future__ import annotations
 
+import logging
 import shutil
 import subprocess
 import threading
@@ -15,18 +16,15 @@ from .s3 import SSE_ALGORITHM, presigned_get
 from .store import repo
 from .transfer import AVAILABLE
 
+log = logging.getLogger("uvicorn.error")
+
 _THUMBNAIL_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="aura-thumb")
 _THUMBNAIL_LOCKS: dict[str, threading.Lock] = {}
 _THUMBNAIL_LOCKS_LOCK = threading.Lock()
 
 
-def _log():
-    from .main import log
-    return log
-
-
 def _s3ops():
-    from .main import s3ops
+    from .s3clients import s3ops
     return s3ops
 
 
@@ -124,7 +122,7 @@ def safe_generate_thumbnail(row: dict) -> None:
             if fresh and not fresh.get("thumbnail_key") and fresh["status"] == AVAILABLE:
                 generate_thumbnail(fresh)
     except Exception as exc:  # never fail a commit because a poster failed
-        _log().info("thumbnail generation failed oid=%s: %s", row["id"], exc)
+        log.info("thumbnail generation failed oid=%s: %s", row["id"], exc)
     finally:
         with _THUMBNAIL_LOCKS_LOCK:
             _THUMBNAIL_LOCKS.pop(row["id"], None)

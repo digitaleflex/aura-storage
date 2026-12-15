@@ -78,7 +78,7 @@ def download_revision_intent(
     Served as an attachment to avoid rendering user-controlled content inline on
     the storage origin. Storage keys are never exposed.
     """
-    from .main import s3
+    from .s3clients import s3
 
     try:
         intent = build_download_intent(
@@ -101,7 +101,7 @@ def delete_object_revision(
     deletion: if the bytes are already gone, the catalogue record is still
     removed so the state is consistent.
     """
-    from .main import s3ops
+    from .s3clients import s3ops
 
     try:
         result = delete_object_revision_uc(repo, oid, rid, **_object_scope(principal), s3ops=s3ops)
@@ -153,7 +153,7 @@ def restore_object_revision(
     preserves history without moving bytes in place. Best-effort toward the
     crash-recovery invariant described in docs/CONTENT-REVISIONS.md.
     """
-    from .main import s3ops
+    from .s3clients import s3ops
 
     try:
         result = restore_object_revision_uc(

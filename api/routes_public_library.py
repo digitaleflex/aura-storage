@@ -63,7 +63,7 @@ router = APIRouter()
 
 @router.get("/api/public/library")
 def public_library(principal: dict = Depends(require_public)):
-    from .main import _public_collections
+    from .public_catalog import _public_collections
     collections = _public_collections(principal)
     set_request_principal(principal.get("space_id"), principal.get("application_id"))
     audit_event("public-library", principal["id"], "success")
@@ -79,10 +79,11 @@ def public_search_suggest(request: Request):
     """
     from . import portal_search, public_facets
     from .config import settings
-    from .main import (
+    from .public_catalog import (
         _catalog_author_counts, _filter_collections, _public_catalog,
-        _public_host_ok, _public_rate_check,
     )
+    from .public_portal import _public_host_ok
+    from .request_limits import _public_rate_check
     if not _public_host_ok(request) or not settings.public_browse:
         raise _not_found()
     raw = " ".join((request.query_params.get("q") or "").split())[:80]
@@ -197,7 +198,7 @@ def public_search_suggest(request: Request):
 
 @router.post("/api/public/progress")
 def public_progress(body: ProgressIn, request: Request, principal: dict = Depends(require_public)):
-    from .main import _public_rate_check
+    from .request_limits import _public_rate_check
     _public_rate_check("progress", request)
     oid = _canonical_id(body.object_id, "object id")
     # Public users are not scoped to the publisher's space: they may only save
@@ -248,7 +249,7 @@ def public_progress(body: ProgressIn, request: Request, principal: dict = Depend
 
 @router.get("/api/public/progress")
 def public_progress_get(object_id: str, principal: dict = Depends(require_public)):
-    from .main import _published_book_or_404
+    from .public_portal import _published_book_or_404
     oid = _published_book_or_404(object_id)
     position = repo.get_progress_map(principal["id"], [oid]).get(oid, 0)
     return {"object_id": oid, "position_seconds": position}
@@ -256,7 +257,7 @@ def public_progress_get(object_id: str, principal: dict = Depends(require_public
 
 def _progress_action(oid: str, request: Request, principal: dict, action: str):
     """Finish/restart/dismiss a book of "Mon écoute" (#440), idempotent."""
-    from .main import _public_rate_check
+    from .request_limits import _public_rate_check
     _public_rate_check("progress", request)
     oid = _canonical_id(oid, "object id")
     row = repo.get_object_unscoped(oid)
@@ -319,7 +320,7 @@ def public_favorite_remove_form(oid: str, request: Request, principal: dict = De
 
 
 def _set_public_favorite(oid: str, request: Request, principal: dict, favorite: bool) -> dict:
-    from .main import _public_rate_check
+    from .request_limits import _public_rate_check
     _public_rate_check("progress", request)
     oid = _canonical_id(oid, "object id")
     row = repo.get_object_unscoped(oid)

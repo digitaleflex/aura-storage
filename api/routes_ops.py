@@ -34,7 +34,7 @@ def live():
 
 @router.get("/health/ready")
 def ready():
-    from .main import s3ops
+    from .s3clients import s3ops
 
     ok, payload = ready_status(s3ops.list_buckets, now=time.time())
     if not ok:  # never leak backend details

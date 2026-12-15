@@ -41,7 +41,7 @@ def _clear_public_session_cookie(response: Response) -> None:
 
 
 def _stats_for(principal: dict) -> dict:
-    from .main import _public_collections
+    from .public_catalog import _public_collections
 
     return public_listening_stats(
         repo,
@@ -185,7 +185,7 @@ async def public_goal_form(request: Request, principal: dict = Depends(require_p
 
 @router.get("/profil", response_class=HTMLResponse)
 def public_profile(request: Request):
-    from .main import public_ui
+    from . import public_ui
     from .public_portal import _public_host_ok, _public_profile_headers
 
     if not _public_host_ok(request):
@@ -210,7 +210,7 @@ def public_profile(request: Request):
 
 @router.post("/profil", response_class=HTMLResponse)
 async def public_profile_update(request: Request, principal: dict = Depends(require_public)):
-    from .main import public_ui
+    from . import public_ui
     from .public_portal import _public_host_ok, _public_profile_headers
 
     if not _public_host_ok(request):

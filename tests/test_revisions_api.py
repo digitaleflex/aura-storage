@@ -12,7 +12,8 @@ os.environ.setdefault("AURA_IMPORT_WORKER_ENABLED", "0")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 
 
 class _FakeS3:
@@ -119,7 +120,7 @@ def test_revision_download_intent(monkeypatch):
         size_bytes=55, checksum_sha256="c" * 64, content_type="application/pdf",
         created_by_id=owner_id, created_by_kind="human",
     )
-    monkeypatch.setattr(main, "s3", _FakePresignClient())
+    monkeypatch.setattr(s3clients, "s3", _FakePresignClient())
 
     r = c.get(f"/api/v1/objects/{oid}/revisions/{rid}/download-intent", headers=headers)
     assert r.status_code == 200, r.text
@@ -142,7 +143,7 @@ def test_delete_revision_and_keep_forever(monkeypatch):
         created_by_id=owner_id, created_by_kind="human",
     )
     fake = _FakeS3()
-    monkeypatch.setattr(main, "s3ops", fake)
+    monkeypatch.setattr(s3clients, "s3ops", fake)
 
     r = c.put(f"/api/v1/objects/{oid}/revisions/{rid}/keep-forever", headers=headers)
     assert r.status_code == 200, r.text

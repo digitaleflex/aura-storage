@@ -21,7 +21,8 @@ os.environ.setdefault("AURA_COOKIE_SECURE", "0")
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 from api import authz  # noqa: E402
 
 
@@ -102,7 +103,7 @@ def test_idempotent_replay_keeps_sse_header():
 @pytest.mark.parametrize("sse", [None, "aws:kms"])
 def test_commit_refuses_object_not_encrypted_at_rest(monkeypatch, sse):
     s3 = S3Stub(b"data", sse)
-    monkeypatch.setattr(main, "s3ops", s3)
+    monkeypatch.setattr(s3clients, "s3ops", s3)
     c, h = _client()
     oid = _intent(c, h)["id"]
     r = c.post(f"/api/v1/objects/{oid}/commit", headers=h)
@@ -113,7 +114,7 @@ def test_commit_refuses_object_not_encrypted_at_rest(monkeypatch, sse):
 
 
 def test_commit_accepts_aes256(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", S3Stub(b"data", "AES256"))
+    monkeypatch.setattr(s3clients, "s3ops", S3Stub(b"data", "AES256"))
     c, h = _client()
     oid = _intent(c, h)["id"]
     r = c.post(f"/api/v1/objects/{oid}/commit", headers=h)
@@ -123,7 +124,7 @@ def test_commit_accepts_aes256(monkeypatch):
 
 def test_require_sse_can_be_disabled(monkeypatch):
     monkeypatch.setattr(main.settings, "require_sse", False)
-    monkeypatch.setattr(main, "s3ops", S3Stub(b"data", None))
+    monkeypatch.setattr(s3clients, "s3ops", S3Stub(b"data", None))
     c, h = _client()
     oid = _intent(c, h)["id"]
     assert c.post(f"/api/v1/objects/{oid}/commit", headers=h).status_code == 200

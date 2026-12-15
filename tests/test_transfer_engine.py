@@ -34,7 +34,8 @@ os.environ.setdefault("AURA_M2M_RATE_LIMIT", "100000")
 from fastapi.testclient import TestClient  # noqa: E402
 from urllib.parse import parse_qs, urlparse  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 from api import authz  # noqa: E402
 from api.auth import hash_password  # noqa: E402
 
@@ -131,7 +132,7 @@ def _backdate_intent(oid, seconds):
 def test_upload_success_verifies_sha256_and_returns_expected_headers(monkeypatch):
     data = b"M03 transfer engine payload"
     digest = hashlib.sha256(data).hexdigest()
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin()
 
     r = _intent(c, headers, name="report.pdf", size_bytes=len(data),
@@ -154,7 +155,7 @@ def test_upload_success_verifies_sha256_and_returns_expected_headers(monkeypatch
 
 
 def test_presigned_url_binds_content_length_and_type(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin()
     r = _intent(c, headers, size_bytes=4096, content_type="text/plain")
     signed = parse_qs(urlparse(r.json()["upload_url"]).query)["X-Amz-SignedHeaders"][0]
@@ -182,7 +183,7 @@ def test_presigned_put_signs_sse_s3_and_get_does_not():
 
 
 def test_intent_tells_the_client_to_send_the_sse_header(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin()
     r = _intent(c, headers, size_bytes=4096, content_type="text/plain")
     assert r.status_code == 200, r.text
@@ -206,7 +207,7 @@ def test_empty_file_is_rejected_by_default():
 
 def test_empty_file_is_accepted_and_committed_when_enabled(monkeypatch):
     monkeypatch.setattr(main.settings, "allow_empty_objects", True)
-    monkeypatch.setattr(main, "s3ops", DummyS3(b""))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b""))
     c, headers = _admin()
     r = _intent(c, headers, name="empty.bin", size_bytes=0)
     assert r.status_code == 200, r.text
@@ -229,7 +230,7 @@ def test_size_over_cap_is_refused_at_intent(monkeypatch):
 
 def test_object_larger_than_declared_is_refused_at_commit(monkeypatch):
     monkeypatch.setattr(main.settings, "max_object_bytes", 1024)
-    monkeypatch.setattr(main, "s3ops", DummyS3(os.urandom(4096)))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(os.urandom(4096)))
     c, headers = _admin()
     oid = _intent(c, headers, size_bytes=1).json()["id"]
     r = c.post(f"/api/v1/objects/{oid}/commit", headers=headers)
@@ -247,7 +248,7 @@ def test_stored_size_differs_from_declared_is_failed_and_bytes_dropped(monkeypat
     # cross-checks the catalogue here). The object must never become
     # available, and its bytes are dropped best-effort like the SSE branch.
     s3 = DummyS3(b"stored-7")
-    monkeypatch.setattr(main, "s3ops", s3)
+    monkeypatch.setattr(s3clients, "s3ops", s3)
     c, headers = _admin()
     oid = _intent(c, headers, size_bytes=5).json()["id"]
     r = c.post(f"/api/v1/objects/{oid}/commit", headers=headers)
@@ -261,7 +262,7 @@ def test_stored_size_differs_from_declared_is_failed_and_bytes_dropped(monkeypat
 def test_stored_size_matching_declared_still_commits(monkeypatch):
     # The happy path is unaffected: equal declared/stored/streamed sizes.
     data = b"declared==stored"
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin()
     oid = _intent(c, headers, size_bytes=len(data)).json()["id"]
     r = c.post(f"/api/v1/objects/{oid}/commit", headers=headers)
@@ -273,7 +274,7 @@ def test_stored_size_matching_declared_still_commits(monkeypatch):
 # Network/storage interruption: retryable, never a false success
 # ---------------------------------------------------------------------------
 def test_storage_unreachable_keeps_intent_pending_for_retry(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x", head_error=RuntimeError("timeout")))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x", head_error=RuntimeError("timeout")))
     c, headers = _admin()
     oid = _intent(c, headers).json()["id"]
     r = c.post(f"/api/v1/objects/{oid}/commit", headers=headers)
@@ -284,7 +285,7 @@ def test_storage_unreachable_keeps_intent_pending_for_retry(monkeypatch):
 
 
 def test_unreadable_storage_does_not_mark_available(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x", get_error=RuntimeError("reset")))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x", get_error=RuntimeError("reset")))
     c, headers = _admin()
     oid = _intent(c, headers).json()["id"]
     r = c.post(f"/api/v1/objects/{oid}/commit", headers=headers)
@@ -293,7 +294,7 @@ def test_unreadable_storage_does_not_mark_available(monkeypatch):
 
 
 def test_truncated_upload_is_failed_and_not_downloadable(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"short", declared_size=200))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"short", declared_size=200))
     c, headers = _admin()
     oid = _intent(c, headers).json()["id"]
     r = c.post(f"/api/v1/objects/{oid}/commit", headers=headers)
@@ -312,7 +313,7 @@ def test_commit_past_the_global_deadline_hands_over_to_the_verifier(monkeypatch)
     monkeypatch.setattr(main.settings, "commit_deadline_s", 0)
     data = os.urandom(64 * 1024)
     s3 = DummyS3(data)
-    monkeypatch.setattr(main, "s3ops", s3)
+    monkeypatch.setattr(s3clients, "s3ops", s3)
     c, headers = _admin()
     oid = _intent(c, headers, size_bytes=len(data)).json()["id"]
     r = c.post(f"/api/v1/objects/{oid}/commit", headers=headers)
@@ -358,7 +359,7 @@ def test_commit_uses_one_deadline_for_head_and_hash(monkeypatch):
     monkeypatch.setattr(oc_uc, "stream_sha256", spy)
     monkeypatch.setattr(rot.settings, "commit_deadline_s", 10)
     data = b"x" * 4096
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin()
     oid = _intent(c, headers, size_bytes=len(data)).json()["id"]
 
@@ -395,7 +396,7 @@ def test_transfer_client_has_bounded_timeouts_and_adaptive_retries():
 # Expired intent / URL
 # ---------------------------------------------------------------------------
 def test_expired_intent_is_refused_and_terminal(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin()
     oid = _intent(c, headers).json()["id"]
     _backdate_intent(oid, main.settings.intent_ttl + main.settings.intent_grace_s + 60)
@@ -412,7 +413,7 @@ def test_expired_intent_is_refused_and_terminal(monkeypatch):
 def test_repeated_commit_is_idempotent(monkeypatch):
     data = b"commit-once"
     s3 = DummyS3(data)
-    monkeypatch.setattr(main, "s3ops", s3)
+    monkeypatch.setattr(s3clients, "s3ops", s3)
     c, headers = _admin()
     oid = _intent(c, headers, size_bytes=len(data)).json()["id"]
     first = c.post(f"/api/v1/objects/{oid}/commit", headers=headers)
@@ -431,7 +432,7 @@ def test_concurrent_commits_converge_to_one_available_object(monkeypatch):
     import threading
 
     data = b"concurrent-commit"
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin()
     oid = _intent(c, headers, size_bytes=len(data)).json()["id"]
     expected = hashlib.sha256(data).hexdigest()
@@ -464,7 +465,7 @@ def test_concurrent_commits_converge_to_one_available_object(monkeypatch):
 # ---------------------------------------------------------------------------
 def test_abort_pending_intent_deletes_bytes_and_is_idempotent(monkeypatch):
     s3 = DummyS3(b"partial")
-    monkeypatch.setattr(main, "s3ops", s3)
+    monkeypatch.setattr(s3clients, "s3ops", s3)
     c, headers = _admin()
     oid = _intent(c, headers).json()["id"]
     r = c.post(f"/api/v1/objects/{oid}/abort", headers=headers)
@@ -481,7 +482,7 @@ def test_abort_pending_intent_deletes_bytes_and_is_idempotent(monkeypatch):
 
 def test_abort_refused_for_available_object(monkeypatch):
     data = b"kept"
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin()
     oid = _intent(c, headers, size_bytes=len(data)).json()["id"]
     assert c.post(f"/api/v1/objects/{oid}/commit", headers=headers).status_code == 200
@@ -494,7 +495,7 @@ def test_abort_tolerates_storage_failure(monkeypatch):
         def delete_object(self, Bucket, Key):
             raise RuntimeError("storage down")
 
-    monkeypatch.setattr(main, "s3ops", FailingDelete(b"partial"))
+    monkeypatch.setattr(s3clients, "s3ops", FailingDelete(b"partial"))
     c, headers = _admin()
     oid = _intent(c, headers).json()["id"]
     r = c.post(f"/api/v1/objects/{oid}/abort", headers=headers)
@@ -505,7 +506,7 @@ def test_abort_tolerates_storage_failure(monkeypatch):
 # Idempotency: accidental double submit does not create a second object
 # ---------------------------------------------------------------------------
 def test_same_idempotency_key_replays_the_same_intent(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin()
     key = f"dbl-{uuid.uuid4().hex}"
     first = _intent(c, headers, name="once.bin", idem=key)
@@ -521,7 +522,7 @@ def test_same_idempotency_key_replays_the_same_intent(monkeypatch):
 
 
 def test_idempotency_key_is_scoped_to_the_actor(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin()
     key = f"shared-{uuid.uuid4().hex}"
     a_ids = {_intent(c, headers, idem=key).json()["id"] for _ in range(2)}
@@ -537,7 +538,7 @@ def test_idempotency_key_is_scoped_to_the_actor(monkeypatch):
 
 
 def test_invalid_idempotency_key_is_refused(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin()
     assert _intent(c, headers, idem="short").status_code == 200  # >=1 char is fine
     assert _intent(c, headers, idem="x" * 500).status_code == 422
@@ -548,7 +549,7 @@ def test_invalid_idempotency_key_is_refused(monkeypatch):
 # Server-side content-type policy
 # ---------------------------------------------------------------------------
 def test_content_type_allow_list_is_enforced_server_side(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     monkeypatch.setattr(main.settings, "allowed_content_types", ("image/png", "text/*"))
     c, headers = _admin()
     assert _intent(c, headers, content_type="image/png").status_code == 200
@@ -559,7 +560,7 @@ def test_content_type_allow_list_is_enforced_server_side(monkeypatch):
 
 
 def test_malformed_content_type_is_refused(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin()
     for bad in ("not-a-type", "text/", "/plain", "a/b/c", "text/plain\r\nX: y"):
         r = _intent(c, headers, content_type=bad)
@@ -567,7 +568,7 @@ def test_malformed_content_type_is_refused(monkeypatch):
 
 
 def test_content_type_is_normalized(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin()
     r = _intent(c, headers, content_type="TEXT/PLAIN")
     assert r.status_code == 200, r.text
@@ -592,7 +593,7 @@ def _make_identity(c, headers, scopes):
 
 
 def test_abort_and_commit_deny_cross_space(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin()
     _, token_a = _make_identity(c, headers, ["objects:read", "objects:write"])
     _, token_b = _make_identity(c, headers, ["objects:read", "objects:write"])
@@ -604,7 +605,7 @@ def test_abort_and_commit_deny_cross_space(monkeypatch):
 
 
 def test_read_only_identity_cannot_create_or_abort(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin()
     _, token = _make_identity(c, headers, ["objects:read"])
     assert c.post("/api/v1/objects/upload-intents",
@@ -624,7 +625,7 @@ def test_anonymous_abort_is_rejected():
 def test_download_intent_reports_size_type_and_checksum(monkeypatch):
     data = b"download-me"
     digest = hashlib.sha256(data).hexdigest()
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin()
     oid = _intent(c, headers, name="dl.txt", size_bytes=len(data),
                   content_type="text/plain").json()["id"]
@@ -645,7 +646,7 @@ def test_download_intent_reports_size_type_and_checksum(monkeypatch):
 # ---------------------------------------------------------------------------
 def test_preview_intent_renders_inline_with_object_type(monkeypatch):
     data = b"%PDF-1.4 preview-bytes"
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin()
     oid = _intent(c, headers, name="preview.pdf", size_bytes=len(data),
                   content_type="application/pdf").json()["id"]
@@ -666,7 +667,7 @@ def test_preview_intent_renders_inline_with_object_type(monkeypatch):
 def test_preview_intent_refuses_types_that_can_run_script(monkeypatch):
     # A user-uploaded HTML/SVG/XML file must never be served inline from the
     # storage origin: preview-intent answers 415 and the UI offers a download.
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"<script>1</script>"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"<script>1</script>"))
     c, headers = _admin()
     for name, ctype in (("page.html", "text/html"), ("logo.svg", "image/svg+xml"),
                         ("data.xml", "application/xml"), ("doc.bin", "application/octet-stream")):
@@ -693,7 +694,7 @@ def test_preview_intent_serves_video_inline(monkeypatch):
     # Video is streamed by the browser from the presigned URL with Range
     # requests; the API still binds the object's own type and disposes inline.
     data = b"\x00\x00\x00\x18ftypmp42preview-bytes"
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin()
     oid = _intent(c, headers, name="clip.mp4", size_bytes=len(data),
                   content_type="video/mp4").json()["id"]
@@ -708,7 +709,7 @@ def test_preview_intent_serves_video_inline(monkeypatch):
 
 
 def test_preview_intent_matches_download_scoping(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin()
     _, token_b = _make_identity(c, headers, ["objects:read"])
     oid = _intent(c, headers, name="scoped.bin").json()["id"]
@@ -731,7 +732,7 @@ def test_audit_log_never_records_presigned_urls(monkeypatch, tmp_path):
     import json
     log = tmp_path / "audit.jsonl"
     monkeypatch.setenv("AURA_AUDIT_LOG", str(log))
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin()
     key = f"audit-{uuid.uuid4().hex}"
     oid = _intent(c, headers, idem=key).json()["id"]
@@ -752,7 +753,7 @@ def test_audit_log_never_records_presigned_urls(monkeypatch, tmp_path):
 def test_commit_catalogue_failure_keeps_intent_pending(monkeypatch):
     from fastapi.testclient import TestClient as _TestClient
     data = b"no-false-success"
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c = _TestClient(main.app, raise_server_exceptions=False)
     r = c.post("/api/v1/login", json={
         "username": "admin", "password": os.environ["AURA_API_ADMIN_PASSWORD"],

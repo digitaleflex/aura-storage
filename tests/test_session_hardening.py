@@ -20,6 +20,7 @@ os.environ.setdefault("AURA_COOKIE_SECURE", "0")
 from fastapi.testclient import TestClient  # noqa: E402
 
 import api.main as main  # noqa: E402
+import api.auth as auth_api  # noqa: E402
 from api.auth import session_key  # noqa: E402
 from api.db import Repository  # noqa: E402
 
@@ -77,7 +78,7 @@ def test_unknown_username_still_verifies_a_hash(monkeypatch):
         verified.append(stored_hash)
         return real_verify(stored_hash, password)
 
-    monkeypatch.setattr(main, "verify_password", spy)
+    monkeypatch.setattr(auth_api, "verify_password", spy)
     c = TestClient(main.app)
     r = c.post("/api/v1/login", json={"username": "no-such-user", "password": "x"})
     assert r.status_code == 401

@@ -16,7 +16,8 @@ os.environ.setdefault("AURA_COOKIE_SECURE", "0")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 from api import authz, ids  # noqa: E402
 from api.usecases.object_lifecycle import (  # noqa: E402
     ObjectLifecycleConflictError,
@@ -46,7 +47,7 @@ def s3ops(monkeypatch):
     main.reset_login_attempts()
     authz.reset_m2m_attempts()
     ops = S3Ops()
-    monkeypatch.setattr(main, "s3ops", ops)
+    monkeypatch.setattr(s3clients, "s3ops", ops)
     return ops
 
 

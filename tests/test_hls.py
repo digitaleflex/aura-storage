@@ -16,7 +16,8 @@ os.environ.setdefault("AURA_MEDIA_WORKER", "0")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 from api.auth import hash_password  # noqa: E402
 
 client = TestClient(main.app)
@@ -77,7 +78,7 @@ def test_playlist_is_rewritten_for_auth_and_public(monkeypatch):
     monkeypatch.setattr(main.settings, "public_media_require_auth", False)
     c, headers = _admin()
     video = _object(c, headers)
-    monkeypatch.setattr(main, "s3ops", PlaylistS3())
+    monkeypatch.setattr(s3clients, "s3ops", PlaylistS3())
     main.repo.set_object_hls(video, "ready", "aura/test/cours.mp4.hls")
 
     auth = c.get(f"/api/v1/objects/{video}/hls/index.m3u8", headers=headers)
@@ -122,7 +123,7 @@ def test_public_hls_and_subtitles_enforce_premium_access(monkeypatch):
     c, headers = _admin()
     video = _object(c, headers)
     vtt = _object(c, headers, ctype="text/vtt", name="fr.vtt", size=200)
-    monkeypatch.setattr(main, "s3ops", PlaylistS3())
+    monkeypatch.setattr(s3clients, "s3ops", PlaylistS3())
     main.repo.set_object_hls(video, "ready", "aura/test/cours.mp4.hls")
     assert c.put(f"/api/v1/objects/{video}/subtitle",
                  json={"subtitle_object_id": vtt}, headers=headers).status_code == 200

@@ -15,7 +15,8 @@ os.environ.setdefault("AURA_M2M_RATE_LIMIT", "100000")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 from api.auth import hash_password  # noqa: E402
 from tests.test_transfer_engine import DummyS3  # noqa: E402
 
@@ -51,7 +52,7 @@ def _object(c, headers, size=1000, ctype="application/pdf"):
 
 def test_counts_views_downloads_shares_and_egress(monkeypatch):
     data = b"x" * 1000
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     monkeypatch.setattr(main.settings, "public_media_require_auth", False)
     monkeypatch.setattr(main.settings, "public_require_premium", False)
     monkeypatch.setattr(main.settings, "public_download_require_premium", False)
