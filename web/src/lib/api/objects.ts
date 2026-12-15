@@ -338,6 +338,7 @@ export const objectsApi = {
     if (query.order) params.set("order", query.order);
     if (query.limit !== undefined) params.set("limit", String(query.limit));
     if (query.offset !== undefined) params.set("offset", String(query.offset));
+    if (query.cursor !== undefined) params.set("cursor", query.cursor);
     const query2 = params.toString();
     return request<ObjectsListResponse>(
       `/api/v1/objects${query2 ? `?${query2}` : ""}`,
