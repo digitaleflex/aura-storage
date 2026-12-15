@@ -17,7 +17,8 @@ os.environ.setdefault("AURA_COOKIE_SECURE", "0")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 from api import authz  # noqa: E402
 from api.lifecycle import purge_object, resume_purges  # noqa: E402
 
@@ -52,7 +53,7 @@ def store(monkeypatch):
     main.reset_login_attempts()
     authz.reset_m2m_attempts()
     s = Store()
-    monkeypatch.setattr(main, "s3ops", s)
+    monkeypatch.setattr(s3clients, "s3ops", s)
     return s
 
 

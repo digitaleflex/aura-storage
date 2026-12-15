@@ -10,11 +10,10 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from . import folder_shares, shares
+from . import folder_shares, ids, shares
 from .audit import audit_event, set_request_principal
 from .authz import OBJECTS_DELETE, OBJECTS_READ, OBJECTS_WRITE, authorize
 from .config import settings
-from .http_validation import canonical_id as _canonical_id
 from .schemas.folders import FolderIn, FolderPatchIn
 from .schemas.shares import FolderShareIn
 from .store import repo
@@ -30,9 +29,11 @@ from .usecases.folders import (
 )
 
 
-def _main():
-    import api.main as m
-    return m
+def _canonical_id(value: str, field: str) -> str:
+    canonical = ids.canonical(value)
+    if canonical is None:
+        raise HTTPException(status_code=422, detail=f"invalid {field}")
+    return canonical
 
 
 def _folder_owner(principal: dict) -> str:
@@ -326,14 +327,17 @@ def redeem_folder_share_object(
                 _record_object_event,
             )
 
-            m = _main()
+            from .public_portal import _require_premium
+            from .s3 import presigned_get
+            from .s3clients import s3
+
             main_deps = {
-                "require_premium": lambda: m._require_premium(request),
+                "require_premium": lambda: _require_premium(request),
                 "check_egress_quota": _check_egress_quota,
                 "record_egress": _record_egress,
                 "record_object_event": _record_object_event,
-                "presign_get": lambda bucket, key, ttl, **kw: m.presigned_get(
-                    m.s3, bucket, key, ttl, **kw
+                "presign_get": lambda bucket, key, ttl, **kw: presigned_get(
+                    s3, bucket, key, ttl, **kw
                 ),
             }
         return main_deps

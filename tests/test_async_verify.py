@@ -19,7 +19,8 @@ os.environ.setdefault("AURA_COOKIE_SECURE", "0")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 from api import authz  # noqa: E402
 from api.verifier import verify_one  # noqa: E402
 
@@ -69,7 +70,7 @@ def _setup(monkeypatch):
     monkeypatch.setattr(main.settings, "commit_chunk_bytes", 500)
     monkeypatch.setattr(main.settings, "verify_heartbeat_bytes", 1000)
     store = Store(DATA)
-    monkeypatch.setattr(main, "s3ops", store)
+    monkeypatch.setattr(s3clients, "s3ops", store)
     # Drain anything a previous test left in 'verifying' so each test sees its own.
     while verify_one(main.repo, store, main.settings) is not None:
         pass

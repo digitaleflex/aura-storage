@@ -6,6 +6,7 @@ import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
+from . import s3clients
 from .audit import audit_event
 from .avscan import INFECTED as AV_INFECTED, TIMEOUT as AV_TIMEOUT, scan_object as av_scan_object
 from .authz import OBJECTS_READ, OBJECTS_WRITE, authorize, effective_scopes
@@ -19,6 +20,8 @@ from .transfer import (
     AVAILABLE,
     PENDING,
 )
+from .normalizers import as_dict as _as_dict
+from .quota import _charge_quota
 from .response_cache import _cache_get, _cache_key, _cache_set
 from .space_metering import _check_storage_quota
 from .thumbnail_service import _THUMBNAIL_POOL, safe_generate_thumbnail as _safe_generate_thumbnail
@@ -63,11 +66,11 @@ def upload_intent(
             body=body,
             idempotency_key=idem_key,
             settings=settings,
-            s3_client=_m().s3,
-            s3ops=_m().s3ops,
+            s3_client=s3clients.s3,
+            s3ops=s3clients.s3ops,
             check_capacity=_check_capacity,
             check_storage_quota=_check_storage_quota,
-            charge_quota=_m()._charge_quota,
+            charge_quota=_charge_quota,
         )
     except ou_uc.UploadIntentError as exc:
         for event, outcome, details in exc.audits:
@@ -94,7 +97,7 @@ def create_replace_intent(
     target = repo.get_object(target_id, **_m()._object_scope(principal))
     if target is None:
         raise HTTPException(status_code=404, detail="object not found")
-    target = _m()._as_dict(target)
+    target = _as_dict(target)
     if target.get("status") != AVAILABLE:
         raise HTTPException(status_code=409, detail="object not available")
 
@@ -107,11 +110,11 @@ def create_replace_intent(
             body=body,
             idempotency_key=idem_key,
             settings=settings,
-            s3_client=_m().s3,
-            s3ops=_m().s3ops,
+            s3_client=s3clients.s3,
+            s3ops=s3clients.s3ops,
             check_capacity=_check_capacity,
             check_storage_quota=_check_storage_quota,
-            charge_quota=_m()._charge_quota,
+            charge_quota=_charge_quota,
         )
     except ou_uc.UploadIntentError as exc:
         for event, outcome, details in exc.audits:
@@ -200,7 +203,7 @@ def multipart_status(oid: str, principal: dict = Depends(authorize(OBJECTS_WRITE
     scope = _m()._object_scope(principal)
     try:
         return ot_uc.get_multipart_status(
-            repo, _m().s3ops, oid,
+            repo, s3clients.s3ops, oid,
             space_id=scope["space_id"], owner_id=scope["owner_id"],
             intent_grace_s=settings.intent_grace_s,
         )
@@ -217,7 +220,7 @@ def multipart_part_urls(
     scope = _m()._object_scope(principal)
     try:
         return ot_uc.build_multipart_part_urls(
-            repo, _m().s3ops, _m().s3, oid,
+            repo, s3clients.s3ops, s3clients.s3, oid,
             space_id=scope["space_id"], owner_id=scope["owner_id"],
             part_numbers=body.part_numbers,
             intent_grace_s=settings.intent_grace_s,
@@ -247,7 +250,7 @@ def commit_object(
     scope = _m()._object_scope(principal)
     try:
         result = oc_uc.commit_object(
-            repo, _m().s3ops,
+            repo, s3clients.s3ops,
             oid=oid,
             principal=principal,
             scope=scope,
@@ -302,7 +305,7 @@ def abort_object(oid: str, principal: dict = Depends(authorize(OBJECTS_WRITE))):
     scope = _m()._object_scope(principal)
     try:
         result, changed = ot_uc.abort_upload_intent(
-            repo, _m().s3ops, oid,
+            repo, s3clients.s3ops, oid,
             space_id=scope["space_id"], owner_id=scope["owner_id"],
         )
     except ot_uc.ObjectNotFoundError as exc:

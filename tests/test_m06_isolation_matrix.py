@@ -27,7 +27,9 @@ os.environ.setdefault("AURA_M2M_RATE_LIMIT", "100000")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3 as s3_api  # noqa: E402
+from api import s3clients  # noqa: E402  # noqa: E402
 from tests import catalogue_sql  # noqa: E402
 from api import authz  # noqa: E402
 from api.auth import hash_password  # noqa: E402
@@ -402,7 +404,7 @@ def test_m06_purge_storage_failure_keeps_reference(monkeypatch):
         def delete_object(self, Bucket, Key):
             raise RuntimeError("storage outage")
 
-    monkeypatch.setattr(main, "s3ops", BrokenS3())
+    monkeypatch.setattr(s3clients, "s3ops", BrokenS3())
     assert c.delete(f"/api/v1/objects/{oid}", headers=headers).status_code == 200
     r = c.post(f"/api/v1/objects/{oid}/purge", json={"confirm": oid}, headers=headers)
     assert r.status_code == 502, r.text
@@ -518,15 +520,15 @@ def test_m06_admin_can_govern_machine_owned_objects():
     assert c.get(f"/api/v1/objects/{oid}", headers=headers).status_code == 200
     # ... and can purge it, once it is in the trash.
     assert c.delete(f"/api/v1/objects/{oid}", headers=headers).status_code == 200
-    monkeypatch_target = main.s3ops
+    monkeypatch_target = s3clients.s3ops
     class _Ok:
         def delete_object(self, Bucket, Key):
             return {}
-    main.s3ops = _Ok()
+    s3clients.s3ops = _Ok()
     try:
         assert c.post(f"/api/v1/objects/{oid}/purge", json={"confirm": oid}, headers=headers).status_code == 200
     finally:
-        main.s3ops = monkeypatch_target
+        s3clients.s3ops = monkeypatch_target
 
 
 def test_m06_download_intent_forces_attachment(monkeypatch):
@@ -543,13 +545,13 @@ def test_m06_download_intent_forces_attachment(monkeypatch):
         captured["disposition"] = content_disposition
         return "https://example.invalid/object"
 
-    monkeypatch.setattr(main, "presigned_get", _fake_presign)
+    monkeypatch.setattr(s3_api, "presigned_get", _fake_presign)
     class _Head:
         def head_object(self, **kwargs):
             return {"ContentLength": 1, "ServerSideEncryption": "AES256"}
         def get_object(self, **kwargs):
             return {"Body": None}
-    monkeypatch.setattr(main, "s3ops", _Head())
+    monkeypatch.setattr(s3clients, "s3ops", _Head())
     r = c.post(f"/api/v1/objects/{oid}/download-intent", headers=headers)
     assert r.status_code == 200, r.text
     assert captured["disposition"].startswith("attachment;")
@@ -577,7 +579,7 @@ def test_m06_reverify_recovers_suspect_object(monkeypatch):
     main.repo.mark_available(oid, 3, hashlib.sha256(b"abc").hexdigest())
     main.repo.set_status(oid, "suspect")
 
-    monkeypatch.setattr(main, "s3ops", _fake_storage(b"abc"))
+    monkeypatch.setattr(s3clients, "s3ops", _fake_storage(b"abc"))
     r = c.post(f"/api/v1/admin/objects/{oid}/reverify", headers=headers)
     assert r.status_code == 200, r.text
     assert r.json()["status"] == "available"
@@ -593,7 +595,7 @@ def test_m06_reverify_keeps_suspect_on_mismatch(monkeypatch):
     main.repo.mark_available(oid, 3, hashlib.sha256(b"abc").hexdigest())
     main.repo.set_status(oid, "suspect")
 
-    monkeypatch.setattr(main, "s3ops", _fake_storage(b"abd"))
+    monkeypatch.setattr(s3clients, "s3ops", _fake_storage(b"abd"))
     r = c.post(f"/api/v1/admin/objects/{oid}/reverify", headers=headers)
     assert r.status_code == 409, r.text
     assert r.json()["status"] == "suspect"

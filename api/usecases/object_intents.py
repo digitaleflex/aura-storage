@@ -9,19 +9,8 @@ import time
 from dataclasses import dataclass
 
 from .. import shares
+from ..normalizers import PREVIEWABLE_CONTENT_TYPES, is_previewable  # noqa: F401
 from ..transfer import AVAILABLE
-
-PREVIEWABLE_CONTENT_TYPES = frozenset({
-    "image/png", "image/jpeg", "image/gif", "image/webp", "image/avif",
-    "application/pdf",
-    "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/ogg",
-    "audio/webm", "audio/mp4", "audio/aac", "audio/flac",
-    "video/mp4", "video/webm", "video/ogg",
-})
-
-
-def is_previewable(content_type: str) -> bool:
-    return (content_type or "").split(";", 1)[0].strip().lower() in PREVIEWABLE_CONTENT_TYPES
 
 
 class ObjectNotFoundError(LookupError):

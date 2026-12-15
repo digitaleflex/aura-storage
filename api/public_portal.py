@@ -140,6 +140,18 @@ def _require_premium(request: Request) -> dict:
 
 
 
+def _published_book_or_404(oid: str) -> str:
+    _f = _main_override("_published_book_or_404", _published_book_or_404)
+    if _f is not None:
+        return _f(oid)
+    oid = _canonical_id(oid, "object id")
+    row = repo.get_object_unscoped(oid)
+    row = _as_dict(row) if row is not None else None
+    if row is None or not row.get("published_at") or row["status"] != AVAILABLE:
+        raise HTTPException(status_code=404, detail="object not found")
+    return oid
+
+
 def _find_public_book(oid: str):
     """``(item, collection)`` of a published book, or ``(None, None)``.
 

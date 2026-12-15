@@ -18,7 +18,8 @@ os.environ.setdefault("AURA_COOKIE_SECURE", "0")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 from api import authz  # noqa: E402
 from api.scrubber import scrub_one, scrub_run  # noqa: E402
 
@@ -73,7 +74,7 @@ def store(monkeypatch):
     main.reset_login_attempts()
     authz.reset_m2m_attempts()
     s = Store()
-    monkeypatch.setattr(main, "s3ops", s)
+    monkeypatch.setattr(s3clients, "s3ops", s)
     monkeypatch.setattr(main.settings, "verify_async_threshold_bytes", 10 ** 12)
     # Every object already in the catalogue counts as freshly checked, so each
     # test only sees the objects it creates.

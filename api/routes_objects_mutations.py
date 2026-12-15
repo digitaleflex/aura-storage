@@ -42,7 +42,7 @@ def object_analytics(oid: str, principal: dict = Depends(authorize(OBJECTS_READ)
 
 @router.delete("/api/v1/objects/{oid}")
 def soft_delete_object(oid: str, principal: dict = Depends(authorize(OBJECTS_DELETE))):
-    from .main import s3ops
+    from .s3clients import s3ops
     from .usecases.object_lifecycle import (
         ObjectLifecycleConflictError,
         ObjectNotFoundError,
@@ -62,14 +62,14 @@ def soft_delete_object(oid: str, principal: dict = Depends(authorize(OBJECTS_DEL
 
 @router.post("/api/v1/objects/{oid}/restore")
 def restore_object(oid: str, principal: dict = Depends(authorize(OBJECTS_DELETE))):
-    from .main import _object_public
+    from .serializers import object_public as _object_public
     from .usecases.object_lifecycle import (
         ObjectLifecycleConflictError,
         ObjectNotFoundError,
         StorageUnavailableError,
         restore_object as restore_object_uc,
     )
-    from .main import s3ops
+    from .s3clients import s3ops
 
     oid = _canonical_id(oid, "object id")
     try:
@@ -88,7 +88,7 @@ def restore_object(oid: str, principal: dict = Depends(authorize(OBJECTS_DELETE)
 
 @router.patch("/api/v1/objects/{oid}")
 def update_object(oid: str, body: ObjectPatchIn, principal: dict = Depends(authorize(OBJECTS_WRITE, human=True))):
-    from .main import _object_public
+    from .serializers import object_public as _object_public
     oid = _canonical_id(oid, "object id")
     if "folder_id" not in body.model_fields_set:
         raise HTTPException(status_code=422, detail="no fields to update")

@@ -22,7 +22,8 @@ os.environ.setdefault("AURA_M2M_RATE_LIMIT", "100000")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 
 client = TestClient(main.app)
 
@@ -105,7 +106,7 @@ def test_commit_streams_large_object_with_bounded_chunks(monkeypatch):
     data = os.urandom(300_000)  # ~4.6 chunks of 64 KiB
     digest = hashlib.sha256(data).hexdigest()
     s3 = DummyS3(data)
-    monkeypatch.setattr(main, "s3ops", s3)
+    monkeypatch.setattr(s3clients, "s3ops", s3)
 
     c, headers = _admin_headers()
     oid = _intent(c, headers, "large.bin", size_bytes=len(data))
@@ -122,7 +123,7 @@ def test_commit_streams_large_object_with_bounded_chunks(monkeypatch):
 
 def test_commit_is_idempotent(monkeypatch):
     data = b"idempotent-payload"
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin_headers()
     oid = _intent(c, headers, size_bytes=len(data))
     first = c.post(f"/api/v1/objects/{oid}/commit", headers=headers)
@@ -133,7 +134,7 @@ def test_commit_is_idempotent(monkeypatch):
 
 def test_truncated_upload_is_rejected_and_not_available(monkeypatch):
     data = b"short"
-    monkeypatch.setattr(main, "s3ops", DummyS3(data, declared_size=len(data) + 50))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data, declared_size=len(data) + 50))
     c, headers = _admin_headers()
     oid = _intent(c, headers, "truncated.bin")
     r = c.post(f"/api/v1/objects/{oid}/commit", headers=headers)
@@ -150,7 +151,7 @@ def test_oversized_upload_is_rejected(monkeypatch):
     # signed Content-Length, which a real backend enforces).
     monkeypatch.setattr(main.settings, "max_object_bytes", 1024)
     data = os.urandom(4096)
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin_headers()
     oid = _intent(c, headers, "big.bin")
     r = c.post(f"/api/v1/objects/{oid}/commit", headers=headers)
@@ -159,7 +160,7 @@ def test_oversized_upload_is_rejected(monkeypatch):
 
 
 def test_expired_intent_is_refused(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"x"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"x"))
     c, headers = _admin_headers()
     oid = _intent(c, headers, "expired.bin")
     _backdate_intent(oid, main.settings.intent_ttl + main.settings.intent_grace_s + 60)
@@ -169,7 +170,7 @@ def test_expired_intent_is_refused(monkeypatch):
 
 
 def test_pending_object_is_not_visible_as_available(monkeypatch):
-    monkeypatch.setattr(main, "s3ops", DummyS3(b"pending"))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(b"pending"))
     c, headers = _admin_headers()
     oid = _intent(c, headers, "notyet.bin", size_bytes=len(b"pending"))
     items = c.get("/api/v1/objects").json()["items"]
@@ -180,7 +181,7 @@ def test_pending_object_is_not_visible_as_available(monkeypatch):
 def test_commit_emits_server_timing(monkeypatch, caplog):
     """The success path carries the same numbers in a header and one log line."""
     data = b"timed-payload"
-    monkeypatch.setattr(main, "s3ops", DummyS3(data))
+    monkeypatch.setattr(s3clients, "s3ops", DummyS3(data))
     c, headers = _admin_headers()
     oid = _intent(c, headers, "timed.bin", size_bytes=len(data))
 

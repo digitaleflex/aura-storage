@@ -20,6 +20,7 @@ os.environ.setdefault("AURA_M2M_RATE_LIMIT", "100000")
 from fastapi.testclient import TestClient  # noqa: E402
 
 import api.main as main  # noqa: E402
+from api import routes_bookmarks_playlists as bookmarks_routes  # noqa: E402
 from api.auth import hash_password  # noqa: E402
 from api import google_oauth  # noqa: E402
 from tests import catalogue_sql  # noqa: E402
@@ -1720,7 +1721,7 @@ def test_bookmarks_are_private_validated_and_capped(monkeypatch):
     finally:
         globals()["SUBJECT"] = "google-subject-123456"
     assert len(r.get(f"/api/public/bookmarks?object_id={oid}").json()["bookmarks"]) == 1
-    monkeypatch.setattr(main, "_BOOKMARKS_PER_BOOK", 2)
+    monkeypatch.setattr(bookmarks_routes, "_BOOKMARKS_PER_BOOK", 2)
     assert r.post("/api/public/bookmarks", headers=hdr, json={"object_id": oid, "position_seconds": 6}).status_code == 200
     assert r.post("/api/public/bookmarks", headers=hdr, json={"object_id": oid, "position_seconds": 7}).status_code == 409
     assert TestClient(main.app).get(f"/api/public/bookmarks?object_id={oid}").status_code in (401, 403)

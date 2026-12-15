@@ -11,7 +11,8 @@ os.environ.setdefault("AURA_IMPORT_WORKER_ENABLED", "0")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 
 
 class _FakeS3Ops:
@@ -76,7 +77,7 @@ def test_restore_revision_creates_archive_and_updates_head(monkeypatch):
         size_bytes=9, checksum_sha256="bb" * 32, content_type="text/plain",
         created_by_id=owner_id, created_by_kind="human",
     )
-    monkeypatch.setattr(main, "s3ops", _FakeS3Ops())
+    monkeypatch.setattr(s3clients, "s3ops", _FakeS3Ops())
     r = c.post(f"/api/v1/objects/{oid}/revisions/{rid}/restore", headers=headers)
     assert r.status_code == 200, r.text
     body = r.json()

@@ -26,7 +26,8 @@ os.environ.setdefault("AURA_M2M_RATE_LIMIT", "100000")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 import api.s3 as s3mod  # noqa: E402
 from api import authz  # noqa: E402
 from api.lifecycle import reconcile_pending  # noqa: E402
@@ -125,7 +126,7 @@ def _multipart(monkeypatch):
     monkeypatch.setattr(main.settings, "multipart_max_object_bytes", 10_000)
     monkeypatch.setattr(main.settings, "max_object_bytes", 20)
     fake = FakeMultipartS3()
-    monkeypatch.setattr(main, "s3ops", fake)
+    monkeypatch.setattr(s3clients, "s3ops", fake)
     yield fake
     main.reset_login_attempts()
 

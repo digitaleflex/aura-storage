@@ -22,7 +22,9 @@ os.environ.setdefault("AURA_M2M_RATE_LIMIT", "100000")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3 as s3_api  # noqa: E402
+from api import s3clients  # noqa: E402  # noqa: E402
 from api.config import _csv_lower  # noqa: E402
 from tests import catalogue_sql  # noqa: E402
 
@@ -146,13 +148,13 @@ def _stub_public_video(monkeypatch):
     monkeypatch.setattr(main.repo, "get_object_by_slug", lambda slug: row)
     monkeypatch.setattr(main.repo, "get_object_global", lambda oid: subtitle)
     monkeypatch.setattr(main, "_record_object_event", lambda *args, **kwargs: None)
-    monkeypatch.setattr(main, "s3ops", SimpleNamespace(
+    monkeypatch.setattr(s3clients, "s3ops", SimpleNamespace(
         get_object=lambda **kwargs: {
             "Body": SimpleNamespace(read=lambda: b"#EXTM3U\n#EXTINF:6.0,\nseg_00000.ts\n"),
         },
     ))
     monkeypatch.setattr(
-        main, "presigned_get",
+        s3_api, "presigned_get",
         lambda *args, **kwargs: "https://media.invalid/signed",
     )
 
@@ -273,7 +275,7 @@ def test_service_issued_media_grant_is_revocable(monkeypatch):
         redirect_ttls.append(ttl)
         return "https://media.invalid/granted"
 
-    monkeypatch.setattr(main, "presigned_get", fake_presigned_get)
+    monkeypatch.setattr(s3_api, "presigned_get", fake_presigned_get)
     admin = TestClient(main.app)
     login = admin.post("/api/v1/login", json={
         "username": "admin", "password": os.environ["AURA_API_ADMIN_PASSWORD"],
@@ -365,7 +367,7 @@ def test_media_grant_redirect_is_capped_by_remaining_lifetime(monkeypatch):
     })
     ttls = []
     monkeypatch.setattr(
-        main, "presigned_get",
+        s3_api, "presigned_get",
         lambda *args, **kwargs: ttls.append(args[3]) or "https://media.invalid/signed",
     )
     monkeypatch.setattr(main, "_record_object_event", lambda *args, **kwargs: None)
@@ -399,7 +401,7 @@ def test_media_grant_expiring_during_lookup_is_not_presigned(monkeypatch):
 
     monkeypatch.setattr(main.repo, "get_object_unscoped", slow_lookup)
     monkeypatch.setattr(
-        main, "presigned_get",
+        s3_api, "presigned_get",
         lambda *args, **kwargs: pytest.fail("expired grant was presigned"),
     )
     r = TestClient(main.app).get("/a/slow-lookup", follow_redirects=False)
@@ -427,7 +429,7 @@ def test_fractional_time_does_not_extend_a_media_grant(monkeypatch):
         "display_name": "Livre.mp3",
     })
     monkeypatch.setattr(
-        main, "presigned_get",
+        s3_api, "presigned_get",
         lambda *args, **kwargs: pytest.fail("fractional grant was over-extended"),
     )
     r = TestClient(main.app).get("/a/fractional", follow_redirects=False)

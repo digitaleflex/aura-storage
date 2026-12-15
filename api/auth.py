@@ -49,6 +49,11 @@ def session_key(token: str) -> str:
 # so it is never a guessable literal committed to the repo.
 _DUMMY_HASH = hash_password(secrets.token_urlsafe(32))
 
+# Login-path name for the same throwaway hash (moved from api.main, M1): the
+# unknown-username branch verifies against it so response time cannot reveal
+# whether the account exists. Alias keeps a single Argon2 hash at import.
+_DUMMY_PASS_HASH = _DUMMY_HASH
+
 
 def verify_dummy() -> None:
     """Burn one password verification against the throwaway hash.

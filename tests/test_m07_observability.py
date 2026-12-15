@@ -22,7 +22,8 @@ os.environ.setdefault("AURA_M2M_RATE_LIMIT", "100000")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 from tests import catalogue_sql  # noqa: E402
 from api import authz  # noqa: E402
 from api.auth import hash_password  # noqa: E402
@@ -341,7 +342,7 @@ def test_m07_health_ok_when_dependencies_answer(monkeypatch):
             return {"Buckets": []}
 
     # Supervision probes the storage with its own fast-failing client.
-    monkeypatch.setattr(main, "s3probe", HealthyS3())
+    monkeypatch.setattr(s3clients, "s3probe", HealthyS3())
     c, headers = _admin()
     body = c.get("/api/v1/admin/health", headers=headers).json()
     assert body["status"] == "ok"
@@ -583,7 +584,7 @@ def test_m07_orphan_candidates_are_read_only(monkeypatch):
         def list_buckets(self):
             return {"Buckets": []}
 
-    monkeypatch.setattr(main, "s3ops", SelectiveS3())
+    monkeypatch.setattr(s3clients, "s3ops", SelectiveS3())
     r = c.get("/api/v1/admin/orphans", headers=headers)
     assert r.status_code == 200, r.text
     body = r.json()
@@ -621,7 +622,7 @@ def test_m07_reconcile_sweep_is_bounded(monkeypatch):
         def delete_object(self, Bucket, Key):
             return {}
 
-    monkeypatch.setattr(main, "s3ops", HealthyS3())
+    monkeypatch.setattr(s3clients, "s3ops", HealthyS3())
     first = c.post("/api/v1/admin/reconcile", params={"limit": 2},
                    headers=headers)
     assert first.status_code == 200, first.text

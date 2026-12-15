@@ -1,8 +1,16 @@
 #!/usr/bin/env python3
 """Architecture import guard for the modular monolith (#331, ADR-0004, #350).
 
-Rules (top-level imports only; lazy imports inside functions are allowed):
-1. No module other than ``api/main.py`` may import from ``api.main``.
+Rules:
+1. No module other than ``api/main.py`` may import from ``api.main`` at ANY
+   nesting depth: top-level and lazy (in-function) imports are both refused
+   (M1). A small transitional allowlist (TRANSITIONAL_MAIN_IMPORT_ALLOWLIST
+   below) covers shims scheduled for phase 2 or pending the M2 canonical-id
+   migration; allowlisted files pass silently and are listed here:
+   ``routes_public_pages.py`` (MainProxy, phase 2),
+   ``routes_objects_transfers.py`` and ``routes_audio_classifications.py``
+   (``_canonical_id``/``_object_scope`` pending M2), ``request_limits.py``
+   (``_main_override`` test-patch shim, no import node).
 2. No top-level circular imports among ``api`` modules.
 3. Forbidden dependencies: low-level/infrastructure modules must not import
    HTTP route modules, the composition root, or the app factory at top level.
@@ -19,6 +27,16 @@ import argparse
 import ast
 import sys
 from pathlib import Path
+
+# Transitional exemptions to rule 1 (M1 phase 2 / pending M2), by filename.
+# Each entry must disappear with its phase; do not add new ones lightly.
+TRANSITIONAL_MAIN_IMPORT_ALLOWLIST = {
+    "routes_public_pages.py": "MainProxy delegating to api.main - phase 2",
+    "routes_objects_transfers.py": "_canonical_id/_object_scope pending M2",
+    "routes_audio_classifications.py": "_canonical_id/_object_scope pending M2",
+    "request_limits.py": "_main_override test-patch shim (no import node)",
+}
+
 
 FORBIDDEN_SOURCES = {
     "db.py",
@@ -57,6 +75,26 @@ def _iter_top_level_imports(tree: ast.Module):
                 yield node, alias.name
 
 
+def _is_main_import(node) -> bool:
+    """True when an Import/ImportFrom node targets api.main (any alias form)."""
+    if isinstance(node, ast.ImportFrom):
+        if node.level == 1:
+            if node.module == "main" or (node.module or "").startswith("main."):
+                return True
+            if node.module is None and any(a.name == "main" for a in node.names):
+                return True
+        if node.level == 0 and node.module:
+            if node.module == "api.main" or node.module.startswith("api.main."):
+                return True
+        return False
+    if isinstance(node, ast.Import):
+        return any(
+            a.name == "api.main" or a.name.startswith("api.main.")
+            for a in node.names
+        )
+    return False
+
+
 def check(root: Path) -> list[str]:
     bad: list[str] = []
     api_dir = root / "api"
@@ -78,10 +116,6 @@ def check(root: Path) -> list[str]:
         for node, resolved in _iter_top_level_imports(tree):
             if not resolved:
                 continue
-            # Rule 1: no top-level import from api.main outside main.py
-            if path.name != "main.py" and (resolved == "api.main" or resolved == "main"):
-                bad.append(f"{rel}:{node.lineno}: top-level import from main")
-
             # Rule 3: forbidden dependencies
             if path.name in FORBIDDEN_SOURCES and (
                 resolved == "api.main" or resolved.startswith("api.routes") or resolved == "api.app_factory"
@@ -94,6 +128,23 @@ def check(root: Path) -> list[str]:
                 dep_mod = dep
                 if dep_mod in {p.stem for p in api_dir.glob("*.py")}:
                     graph.setdefault(mod, set()).add(dep_mod)
+
+        # Rule 1: no import from api.main at any nesting depth (M1), except
+        # api/main.py itself and the transitional allowlist by filename.
+        if path.name != "main.py" and path.name not in TRANSITIONAL_MAIN_IMPORT_ALLOWLIST:
+            top_level = {id(item) for item in tree.body}
+            for node in ast.walk(tree):
+                if not isinstance(node, (ast.Import, ast.ImportFrom)):
+                    continue
+                if not _is_main_import(node):
+                    continue
+                if id(node) in top_level:
+                    bad.append(f"{rel}:{node.lineno}: top-level import from main")
+                else:
+                    bad.append(
+                        f"{rel}:{node.lineno}: lazy import from main "
+                        "(api.main) inside a function is forbidden"
+                    )
 
     # Rule 2: cycles among top-level api modules
     visited: set[str] = set()

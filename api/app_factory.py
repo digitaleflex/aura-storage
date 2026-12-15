@@ -5,7 +5,14 @@ explicitly later. `api.main:app` remains the compatibility entrypoint.
 """
 from __future__ import annotations
 
+import time
+
 from fastapi import FastAPI
+
+# App metadata + process boot instant (M1): api.main builds the app through
+# create_app() and supervision routes read these instead of importing main.
+APP_VERSION = "0.2.0"
+BOOT_TIME = int(time.time())
 
 
 def create_app() -> FastAPI:
@@ -16,6 +23,6 @@ def create_app() -> FastAPI:
     # explicitly with a pinned, tested otel stack.
     return FastAPI(
         title="AURA Management API",
-        version="0.2.0",
+        version=APP_VERSION,
         telemetry={"tracing": False, "metrics": False, "logs": False},
     )

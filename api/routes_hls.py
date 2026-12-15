@@ -6,9 +6,9 @@ from fastapi.responses import RedirectResponse
 
 from . import ids
 from .audit import audit_event
-from .authz import OBJECTS_READ, OBJECTS_WRITE, authorize, object_scope as _object_scope
-from .http_validation import canonical_id as _canonical_id
-from .normalizers import as_dict as _as_dict  # noqa: F401
+from .authz import (
+    ADMIN_READ, ADMIN_WRITE, OBJECTS_READ, OBJECTS_WRITE, authorize, effective_scopes,
+)
 from .schemas.hls import SubtitleIn
 from .store import repo
 from .usecases.hls import (
@@ -35,7 +35,7 @@ from .usecases.public_media import (
 
 
 def _presigned_get(*args, **kwargs):
-    from .main import presigned_get
+    from .s3 import presigned_get
     return presigned_get(*args, **kwargs)
 
 
@@ -79,8 +79,26 @@ def _require_full_listening(slug: str, request: Request) -> None:
         )
 
 
+def _canonical_id(value: str, field: str) -> str:
+    canonical = ids.canonical(value)
+    if canonical is None:
+        raise HTTPException(status_code=422, detail=f"invalid {field}")
+    return canonical
+
+
+def _object_scope(principal: dict) -> dict:
+    owner_id = principal["id"] if principal["kind"] == "user" else None
+    if principal["kind"] == "user" and effective_scopes(principal) & {ADMIN_READ, ADMIN_WRITE}:
+        owner_id = None
+    return {"space_id": principal["space_id"], "owner_id": owner_id}
+
+
+def _as_dict(row) -> dict:
+    return dict(row) if not isinstance(row, dict) else row
+
+
 def _fetch_playlist(bucket: str, key: str) -> str:
-    from .main import s3ops
+    from .s3clients import s3ops
     return s3ops.get_object(Bucket=bucket, Key=key)["Body"].read().decode("utf-8")
 
 
@@ -146,7 +164,7 @@ def hls_playlist(oid: str, principal: dict = Depends(authorize(OBJECTS_READ))):
 
 @router.get("/api/v1/objects/{oid}/hls/{segment}")
 def hls_segment(oid: str, segment: str, principal: dict = Depends(authorize(OBJECTS_READ))):
-    from .main import s3
+    from .s3clients import s3
     oid = _canonical_id(oid, "object id")
     scope = _object_scope(principal)
     try:
@@ -165,7 +183,7 @@ def set_subtitle(
     oid: str, body: SubtitleIn,
     principal: dict = Depends(authorize(OBJECTS_WRITE, human=True)),
 ):
-    from .main import _object_public
+    from .serializers import object_public as _object_public
     oid = _canonical_id(oid, "object id")
     scope = _object_scope(principal)
     try:
@@ -183,7 +201,7 @@ def set_subtitle(
 
 @router.get("/hls/{slug}.m3u8")
 def public_hls_playlist(slug: str, request: Request):
-    from .main import _public_rate_check
+    from .request_limits import _public_rate_check
     from .public_portal import _guard_public_media_slug
     _public_rate_check("hls", request)
     _guard_public_media_slug(slug, request)
@@ -207,7 +225,8 @@ def public_hls_playlist(slug: str, request: Request):
 
 @router.get("/hls/{slug}/{segment}")
 def public_hls_segment(slug: str, segment: str, request: Request):
-    from .main import _public_rate_check, s3
+    from .request_limits import _public_rate_check
+    from .s3clients import s3
     from .public_portal import _guard_public_media_slug
     _public_rate_check("hls", request)
     _guard_public_media_slug(slug, request)
@@ -230,7 +249,8 @@ def public_hls_segment(slug: str, segment: str, request: Request):
 
 @router.get("/m/{slug}/subtitles.vtt")
 def public_subtitle(slug: str, request: Request):
-    from .main import _public_rate_check, s3
+    from .request_limits import _public_rate_check
+    from .s3clients import s3
     from .public_portal import _guard_public_media_slug
     _public_rate_check("subtitle", request)
     _guard_public_media_slug(slug, request)
@@ -261,10 +281,10 @@ def public_media(slug: str, request: Request):
     """
     from .audit import audit_event as _audit_event, set_request_principal
     from .config import settings
-    from .main import (
-        _public_rate_check,
-        is_previewable, s3, shares,
-    )
+    from . import shares
+    from .normalizers import is_previewable
+    from .request_limits import _public_rate_check
+    from .s3clients import s3
     from .public_portal import _guard_public_media_slug
     from .space_metering import _record_object_event
     _public_rate_check("media", request)
@@ -308,10 +328,11 @@ def public_download(slug: str, request: Request):
     """
     from .audit import audit_event as _audit_event, set_request_principal
     from .config import settings
-    from .main import (
-        _public_rate_check,
-        _require_premium, authenticate_public, s3, shares,
-    )
+    from . import shares
+    from .authz import authenticate_public
+    from .public_portal import _require_premium
+    from .request_limits import _public_rate_check
+    from .s3clients import s3
     from .space_metering import _record_object_event
     from .normalizers import _PUBLIC_SLUG_RE
     _public_rate_check("media", request)
@@ -359,7 +380,10 @@ def public_granted_media(token: str, request: Request):
     """
     from .audit import audit_event as _audit_event, set_request_principal
     from .config import settings
-    from .main import _public_rate_check, is_previewable, s3, shares
+    from . import shares
+    from .normalizers import is_previewable
+    from .request_limits import _public_rate_check
+    from .s3clients import s3
     from .space_metering import _record_object_event
     from .usecases.object_public_access import (
         PublicAccessNotFoundError,

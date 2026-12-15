@@ -56,7 +56,7 @@ def _send_login_email(email: str, link: str) -> None:
 
 
 def _public_auth_failed(request: Request, reason: str) -> JSONResponse:
-    from .main import _client_ip, _public_login_record_failure
+    from .request_limits import _client_ip, _public_login_record_failure
     # The reason goes to the audit log only; the client gets one generic error.
     _public_login_record_failure(_client_ip(request))
     audit_event("google-login", None, "failure", {"reason": reason})
@@ -71,7 +71,7 @@ def _public_auth_failed(request: Request, reason: str) -> JSONResponse:
 def _public_login_response(
     user_id: str, request: Request, event: str, clear_oauth_cookie: bool = False,
 ) -> RedirectResponse:
-    from .main import _client_ip, _public_login_clear
+    from .request_limits import _client_ip, _public_login_clear
     """Open a public session for ``user_id`` and redirect to the catalogue."""
     csrf = new_token(16)
     sid = repo.create_session(
@@ -95,9 +95,9 @@ def _public_login_response(
 
 @router.post("/api/v1/login")
 def login(body: LoginIn, request: Request, response: Response):
-    from .main import (
-        _DUMMY_PASS_HASH, _client_ip, _login_blocked, _login_clear, _login_record_failure,
-        verify_password as _verify_password,
+    from .auth import _DUMMY_PASS_HASH, verify_password as _verify_password
+    from .request_limits import (
+        _client_ip, _login_blocked, _login_clear, _login_record_failure,
     )
     client_ip = _client_ip(request)
     if _login_blocked(client_ip):
@@ -180,9 +180,9 @@ def master_mode_on(
     body: MasterModeIn, request: Request,
     principal: dict = Depends(authorize(OBJECTS_PURGE, human=True)),
 ):
-    from .main import (
+    from .auth import verify_password as _verify_password
+    from .request_limits import (
         _client_ip, _login_blocked, _login_clear, _login_record_failure,
-        verify_password as _verify_password,
     )
     client_ip = _client_ip(request)
     if _login_blocked(client_ip):
@@ -212,7 +212,7 @@ def master_mode_off(principal: dict = Depends(authorize(human=True))):
 @router.get("/api/public/auth/google")
 def public_auth_google(request: Request):
     """Start Google sign-in with a one-time state and PKCE verifier."""
-    from .main import _client_ip, _public_login_blocked
+    from .request_limits import _client_ip, _public_login_blocked
     if not google_oauth.is_configured():
         raise HTTPException(status_code=503, detail="public portal not configured")
     if _public_login_blocked(_client_ip(request)):
@@ -243,7 +243,7 @@ def public_auth_callback(
     error: str | None = None,
 ):
     """Verify Google's answer, create the portal user and set its own cookie."""
-    from .main import _client_ip, _public_login_blocked
+    from .request_limits import _client_ip, _public_login_blocked
     from .public_portal import _public_plan_for_email
     if not google_oauth.is_configured():
         raise HTTPException(status_code=503, detail="public portal not configured")
@@ -300,7 +300,7 @@ def public_auth_callback(
 
 @router.post("/api/public/auth/email", response_class=HTMLResponse)
 async def public_email_link_request(request: Request, background: BackgroundTasks):
-    from .main import _client_ip, _public_rate_hit
+    from .request_limits import _client_ip, _public_rate_hit
     from .public_portal import _public_base_url, _public_profile_headers
     if not _email_login_open(request):
         raise HTTPException(status_code=404, detail="not found")
@@ -351,7 +351,7 @@ def public_email_link_open(request: Request, token: str = ""):
 
 @router.post("/api/public/auth/email/confirm")
 async def public_email_link_confirm(request: Request):
-    from .main import _client_ip, _public_login_blocked, _public_login_record_failure
+    from .request_limits import _client_ip, _public_login_blocked, _public_login_record_failure
     from .public_portal import _public_plan_for_email, _public_profile_headers
     if not _email_login_open(request):
         raise HTTPException(status_code=404, detail="not found")

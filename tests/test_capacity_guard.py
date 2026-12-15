@@ -14,7 +14,8 @@ os.environ.setdefault("AURA_COOKIE_SECURE", "0")
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-import api.main as main  # noqa: E402
+import api.main as main
+from api import s3clients  # noqa: E402  # noqa: E402
 from api import authz  # noqa: E402
 
 
@@ -71,7 +72,7 @@ def test_aborting_an_upload_frees_its_reservation(capacity, monkeypatch):
     class S3:
         def delete_object(self, Bucket, Key):
             pass
-    monkeypatch.setattr(main, "s3ops", S3())
+    monkeypatch.setattr(s3clients, "s3ops", S3())
     c, headers = _admin()
     capacity(100)
     oid = _intent(c, headers, 100).json()["id"]
