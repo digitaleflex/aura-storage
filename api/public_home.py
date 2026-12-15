@@ -537,6 +537,7 @@ def catalog_page(
     active_facets: dict | None = None,
     filter_error: str = "",
     base_path: str = "/",
+    filters_open: bool = False,
 ) -> str:
     authors = authors or []
     facet_options = facet_options or {}
@@ -681,7 +682,7 @@ def catalog_page(
             'Effacer tous les filtres</a></p>'
         )
     badge = f' <span class="filters-badge">{filter_count}</span>' if filter_count else ""
-    open_attr = " open" if filters_active else ""
+    open_attr = " open" if filters_open else ""
     parts.append(
         f'<details class="filters-fold" id="filters-fold" data-mobile-sheet{open_attr}>'
         f'<summary>Filtrer et trier{badge}</summary>'
