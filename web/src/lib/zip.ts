@@ -174,17 +174,17 @@ export function ensureUniqueZipPaths(
   return out;
 }
 
-/** Liste paginée de tous les objets d'un dossier (limite serveur : 100). */
+/** Liste paginée (curseur) de tous les objets d'un dossier (limite serveur : 100). */
 async function listAllFolderObjects(folderId: string): Promise<ObjectItem[]> {
   const out: ObjectItem[] = [];
-  let offset = 0;
+  let cursor = "";
   const limit = 100;
-  // Garde-fou : un serveur qui ignorerait `offset` ne boucle jamais à l'infini.
+  // Garde-fou : un serveur qui bouclerait sur le même curseur ne boucle jamais à l'infini.
   for (let guard = 0; guard < 1000; guard += 1) {
-    const page = await api.listObjects({ folderId, limit, offset });
+    const page = await api.listObjects({ folderId, limit, cursor });
     out.push(...page.items);
-    if (page.items.length < limit) break;
-    offset += page.items.length;
+    if (!page.next_cursor || page.items.length === 0) break;
+    cursor = page.next_cursor;
   }
   return out;
 }

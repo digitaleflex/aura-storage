@@ -121,6 +121,10 @@ export interface RevisionDownloadIntentResponse {
 
 export interface ObjectsListResponse {
   items: ObjectItem[];
+  /** Cursor mode only (C5): pass back as `cursor` for the next page. */
+  next_cursor?: string | null;
+  /** Cursor mode only (C5): whether another page exists. */
+  has_more?: boolean;
 }
 
 /**
@@ -152,6 +156,11 @@ export interface ObjectQuery {
   order?: "asc" | "desc";
   limit?: number;
   offset?: number;
+  /**
+   * Keyset cursor (C5). Undefined = offset mode (historical shape);
+   * "" = first cursor page; otherwise a `next_cursor` from a prior page.
+   */
+  cursor?: string;
 }
 
 /**
@@ -1193,6 +1202,7 @@ export const api = {
     if (query.order) params.set("order", query.order);
     if (query.limit !== undefined) params.set("limit", String(query.limit));
     if (query.offset !== undefined) params.set("offset", String(query.offset));
+    if (query.cursor !== undefined) params.set("cursor", query.cursor);
     const query2 = params.toString();
     return request<ObjectsListResponse>(
       `/api/v1/objects${query2 ? `?${query2}` : ""}`,
