@@ -1,0 +1,111 @@
+"""Shared Repository base for the SQLite and PostgreSQL catalogue backends.
+
+Each backend implements only the execution primitives (``_all`` / ``_one`` /
+``_run``) in its native idiom plus its ``ph`` placeholder; the domain methods
+defined here are written once with ``self.ph`` interpolated in the SQL.
+
+Placeholder audit: psycopg treats ``%s`` as a placeholder, so a literal ``%``
+in a parametrized statement (for example a LIKE pattern or a modulo) must be
+written ``%%`` for PostgreSQL. The bookmarks tranche migrated here contains
+no literal ``%`` - only placeholders - so no escaping is needed yet.
+"""
+from contextlib import nullcontext
+
+
+class BaseRepository:
+    """Common domain methods for both catalogue backends (phase 1: bookmarks)."""
+
+    ph = "?"
+
+    # -- execution primitives (implemented by each backend) ----------------
+    def _all(self, sql: str, params: tuple = ()) -> list:
+        raise NotImplementedError
+
+    def _one(self, sql: str, params: tuple = ()) -> dict | None:
+        raise NotImplementedError
+
+    def _run(self, sql: str, params: tuple = ()) -> int:
+        raise NotImplementedError
+
+    def _locked(self):
+        """Optional serializing lock for multi-statement methods.
+
+        SQLite overrides this with its per-instance lock so a logical
+        operation still runs as a unit on the single shared connection.
+        PostgreSQL keeps the no-op default: its pool checks out one
+        connection per primitive and needs no serialization.
+        """
+        return nullcontext()
+
+    # -- public portal bookmarks -------------------------------------------
+    def list_bookmarks(self, user_id: str, object_id: str) -> list:
+        with self._locked():
+            return [dict(r) for r in self._all(
+                f"SELECT id, position_seconds, note, created_at FROM listen_bookmarks "
+                f"WHERE user_id = {self.ph} AND object_id = {self.ph} "
+                f"ORDER BY position_seconds, created_at",
+                (user_id, object_id),
+            )]
+
+    def list_all_bookmarks(self, user_id: str, limit: int = 500) -> list:
+        """Every bookmark of one visitor, newest first, joined with its book (#446)."""
+        with self._locked():
+            rows = self._all(
+                "SELECT b.id, b.object_id, b.position_seconds, b.note, b.created_at, "
+                "o.display_name, o.duration_seconds, o.public_slug AS slug, o.cover_key "
+                "FROM listen_bookmarks b JOIN objects o ON o.id = b.object_id "
+                f"WHERE b.user_id = {self.ph} AND o.published_at IS NOT NULL "
+                "AND o.status = 'available' "
+                f"ORDER BY b.created_at DESC, b.position_seconds LIMIT {self.ph}",
+                (user_id, int(limit)),
+            )
+            return [dict(row) for row in rows]
+
+    def update_bookmark_note(self, user_id: str, bookmark_id: str, note: str) -> dict | None:
+        with self._locked():
+            self._run(
+                f"UPDATE listen_bookmarks SET note = {self.ph} "
+                f"WHERE id = {self.ph} AND user_id = {self.ph}",
+                (note, bookmark_id, user_id),
+            )
+            row = self._one(
+                "SELECT id, object_id, position_seconds, note, created_at "
+                f"FROM listen_bookmarks WHERE id = {self.ph} AND user_id = {self.ph}",
+                (bookmark_id, user_id),
+            )
+            return dict(row) if row else None
+
+    def count_bookmarks(self, user_id: str) -> int:
+        with self._locked():
+            row = self._one(
+                f"SELECT COUNT(*) AS n FROM listen_bookmarks WHERE user_id = {self.ph}",
+                (user_id,),
+            )
+            return int(row["n"]) if row else 0
+
+    def add_bookmark(self, user_id: str, object_id: str, position: float, note: str,
+                     now: int, limit: int) -> dict | None:
+        """Store a bookmark; None when the visitor already has ``limit`` on this book."""
+        with self._locked():
+            count = self._one(
+                f"SELECT COUNT(*) AS n FROM listen_bookmarks "
+                f"WHERE user_id = {self.ph} AND object_id = {self.ph}",
+                (user_id, object_id),
+            )["n"]
+            if count >= limit:
+                return None
+            bid = self.new_id()
+            self._run(
+                "INSERT INTO listen_bookmarks "
+                "(id, user_id, object_id, position_seconds, note, created_at) "
+                f"VALUES ({self.ph}, {self.ph}, {self.ph}, {self.ph}, {self.ph}, {self.ph})",
+                (bid, user_id, object_id, position, note, now),
+            )
+            return {"id": bid, "position_seconds": position, "note": note, "created_at": now}
+
+    def delete_bookmark(self, user_id: str, bookmark_id: str) -> bool:
+        with self._locked():
+            return self._run(
+                f"DELETE FROM listen_bookmarks WHERE id = {self.ph} AND user_id = {self.ph}",
+                (bookmark_id, user_id),
+            ) == 1

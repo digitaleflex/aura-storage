@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import ids, listen_events
 from .auth import new_token, session_key
+from .db_base import BaseRepository
 from .dblock import synchronized
 from .migrations import (
     DEFAULT_APPLICATION_NAME,
@@ -30,8 +31,9 @@ def _as_dict(row):
 
 
 @synchronized
-class Repository:
+class Repository(BaseRepository):
     dialect = "sqlite"
+    ph = "?"
 
     def __init__(self, path: str):
         self.path = path
@@ -62,6 +64,23 @@ class Repository:
 
     def new_id(self) -> str:
         return ids.new_id()
+
+    # -- execution primitives for BaseRepository (SQLite) ------------------
+    @contextlib.contextmanager
+    def _locked(self):
+        with self._lock:
+            yield
+
+    def _all(self, sql: str, params: tuple = ()) -> list:
+        return self.conn.execute(sql, params).fetchall()
+
+    def _one(self, sql: str, params: tuple = ()) -> sqlite3.Row | None:
+        return self.conn.execute(sql, params).fetchone()
+
+    def _run(self, sql: str, params: tuple = ()) -> int:
+        cur = self.conn.execute(sql, params)
+        self.conn.commit()
+        return cur.rowcount
 
     # -- users ------------------------------------------------------------
     def get_user_by_name(self, username: str) -> sqlite3.Row | None:
@@ -434,70 +453,6 @@ class Repository:
         accounts = self.conn.execute(
             "SELECT COUNT(*) AS n FROM users WHERE role = 'public'").fetchone()["n"]
         return {"books": books, "accounts": accounts}
-
-    # -- public portal bookmarks -------------------------------------------
-    def list_bookmarks(self, user_id: str, object_id: str) -> list:
-        return [dict(r) for r in self.conn.execute(
-            "SELECT id, position_seconds, note, created_at FROM listen_bookmarks "
-            "WHERE user_id = ? AND object_id = ? ORDER BY position_seconds, created_at",
-            (user_id, object_id),
-        ).fetchall()]
-
-    def list_all_bookmarks(self, user_id: str, limit: int = 500) -> list:
-        """Every bookmark of one visitor, newest first, joined with its book (#446)."""
-        rows = self.conn.execute(
-            "SELECT b.id, b.object_id, b.position_seconds, b.note, b.created_at, "
-            "o.display_name, o.duration_seconds, o.public_slug AS slug, o.cover_key "
-            "FROM listen_bookmarks b JOIN objects o ON o.id = b.object_id "
-            "WHERE b.user_id = ? AND o.published_at IS NOT NULL AND o.status = 'available' "
-            "ORDER BY b.created_at DESC, b.position_seconds LIMIT ?",
-            (user_id, int(limit)),
-        ).fetchall()
-        return [dict(row) for row in rows]
-
-    def update_bookmark_note(self, user_id: str, bookmark_id: str, note: str) -> dict | None:
-        self.conn.execute(
-            "UPDATE listen_bookmarks SET note = ? WHERE id = ? AND user_id = ?",
-            (note, bookmark_id, user_id),
-        )
-        self.conn.commit()
-        row = self.conn.execute(
-            "SELECT id, object_id, position_seconds, note, created_at FROM listen_bookmarks "
-            "WHERE id = ? AND user_id = ?",
-            (bookmark_id, user_id),
-        ).fetchone()
-        return dict(row) if row else None
-
-    def count_bookmarks(self, user_id: str) -> int:
-        row = self.conn.execute(
-            "SELECT COUNT(*) AS n FROM listen_bookmarks WHERE user_id = ?",
-            (user_id,),
-        ).fetchone()
-        return int(row["n"]) if row else 0
-
-    def add_bookmark(self, user_id: str, object_id: str, position: float, note: str,
-                     now: int, limit: int) -> dict | None:
-        """Store a bookmark; None when the visitor already has ``limit`` on this book."""
-        count = self.conn.execute(
-            "SELECT COUNT(*) AS n FROM listen_bookmarks WHERE user_id = ? AND object_id = ?",
-            (user_id, object_id),
-        ).fetchone()["n"]
-        if count >= limit:
-            return None
-        bid = self.new_id()
-        self.conn.execute(
-            "INSERT INTO listen_bookmarks (id, user_id, object_id, position_seconds, note, created_at) "
-            "VALUES (?, ?, ?, ?, ?, ?)", (bid, user_id, object_id, position, note, now),
-        )
-        self.conn.commit()
-        return {"id": bid, "position_seconds": position, "note": note, "created_at": now}
-
-    def delete_bookmark(self, user_id: str, bookmark_id: str) -> bool:
-        cur = self.conn.execute(
-            "DELETE FROM listen_bookmarks WHERE id = ? AND user_id = ?", (bookmark_id, user_id),
-        )
-        self.conn.commit()
-        return cur.rowcount == 1
 
     # -- private playlists (issue #302) ------------------------------------
     def list_listen_playlists(self, user_id: str) -> list:
