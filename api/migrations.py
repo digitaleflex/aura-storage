@@ -37,7 +37,7 @@ LEGACY_APPLICATION_ID = "00000000-0000-0000-0000-000000000001"
 LEGACY_SPACE_ID = "00000000-0000-0000-0000-000000000002"
 LEGACY_BUCKET_ID = "00000000-0000-0000-0000-000000000003"
 
-SCHEMA_VERSION = "0034_portal_subscriptions"
+SCHEMA_VERSION = "0035_objects_cursor_pagination"
 
 # (table, column, declaration) added only if absent. A constant DEFAULT is
 # allowed by both engines on ADD COLUMN, so existing rows are filled with the
@@ -768,6 +768,17 @@ def apply_migrations(conn, dialect: str = "sqlite") -> None:
     runner.exec(
         "CREATE INDEX IF NOT EXISTS idx_objects_status_expiry "
         "ON objects(status, intent_expires_at)"
+    )
+    # Keyset (cursor) pagination of the catalogue in its default sort (C5):
+    # the (space_id, created_at, id) key lets a cursor page seek straight to
+    # its row instead of scanning past an OFFSET. Like the other
+    # idx_objects_* indexes above, this lives here only - schema.sql runs
+    # solely on fresh installs before the additive columns exist, and
+    # apply_migrations runs on every start for both fresh and upgraded
+    # catalogues, so one definition serves both.
+    runner.exec(
+        "CREATE INDEX IF NOT EXISTS idx_objects_space_created_id "
+        "ON objects(space_id, created_at DESC, id)"
     )
     runner.commit()
     _canonicalize_legacy_ids(runner)

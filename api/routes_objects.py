@@ -24,6 +24,7 @@ router = APIRouter()
 @router.get("/api/v1/objects")
 def list_objects(
     principal: dict = Depends(authorize(OBJECTS_READ)), limit: int = 50, offset: int = 0,
+    cursor: str | None = Query(default=None, max_length=512),
     folder_id: str | None = None,
     q: str | None = Query(default=None, max_length=200),
     search: str | None = Query(default=None, max_length=200),
@@ -45,6 +46,7 @@ def list_objects(
             principal=principal,
             limit=limit,
             offset=offset,
+            cursor=cursor,
             folder_id=folder_id,
             q=q,
             search=search,

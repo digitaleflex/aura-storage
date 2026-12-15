@@ -78,7 +78,7 @@ import {
 } from "../components/MasterMode";
 import { isPreviewable } from "../lib/preview";
 
-/** Objects fetched per page ("Charger plus" increments the offset). */
+/** Objects fetched per page ("Charger plus" follows the next cursor). */
 const OBJECTS_PAGE_SIZE = 50;
 
 /**
@@ -1013,12 +1013,9 @@ export function ObjectsPage() {
   const objectsQuery = useInfiniteQuery({
     queryKey: ["objects", filters],
     queryFn: ({ pageParam }) =>
-      api.listObjects({ ...filters, limit: OBJECTS_PAGE_SIZE, offset: pageParam }),
-    initialPageParam: 0,
-    getNextPageParam: (lastPage, _pages, lastOffset) =>
-      lastPage.items.length === OBJECTS_PAGE_SIZE
-        ? lastOffset + lastPage.items.length
-        : undefined,
+      api.listObjects({ ...filters, limit: OBJECTS_PAGE_SIZE, cursor: pageParam }),
+    initialPageParam: "",
+    getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
   });
 
   // Infinite scroll : charger automatiquement quand le bouton "Charger plus" est visible
@@ -2229,10 +2226,10 @@ export function ObjectsPage() {
     return out;
   }
 
-  // Offset pagination refetches each loaded page at its old offset; if objects
-  // were inserted at the top (an import finishing), the same row can appear on
-  // two pages. Deduplicate by id so the ledger never shows a file twice or
-  // loses one to a duplicate React key.
+  // Refetching loaded pages replays each page's cursor chain; if objects
+  // were inserted at the top (an import finishing) between pages, the same
+  // row can appear on two pages. Deduplicate by id so the ledger never
+  // shows a file twice or loses one to a duplicate React key.
   const items = useMemo(() => {
     const seen = new Set<string>();
     const out: ObjectItem[] = [];

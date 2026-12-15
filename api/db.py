@@ -14,7 +14,8 @@ from .migrations import (
     DEFAULT_SPACE_NAME,
     apply_migrations,
 )
-from .object_query import build_object_where, order_clause
+from .object_query import build_object_where, cursor_predicate, order_clause, sort_expression
+from .pagination_cursor import decode_cursor
 from .subscription_plans import next_period, payment_precheck
 from .transfer import (
     TRANSFER_RECORD_STATUSES,
@@ -1606,7 +1607,7 @@ class Repository:
         min_size: int | None = None, max_size: int | None = None,
         created_after: int | None = None, created_before: int | None = None,
         sort: str = "created_at", order: str = "desc",
-        limit: int = 50, offset: int = 0,
+        limit: int = 50, offset: int = 0, cursor: str | None = None,
     ):
         # Filters and sort are built by api/object_query.py so this stays in
         # lockstep with the PostgreSQL repository (M02). Every argument is
@@ -1621,11 +1622,30 @@ class Repository:
             max_size=max_size, created_after=created_after,
             created_before=created_before,
         )
+        if cursor is None:
+            sql = (
+                f"SELECT * FROM objects WHERE {where} "
+                f"{order_clause(sort=sort, order=order)} LIMIT ? OFFSET ?"
+            )
+            params += [limit, offset]
+            return self.conn.execute(sql, params).fetchall()
+        # Cursor mode (C5): "" is the first page, anything else must decode
+        # and match the requested sort/order. The caller passes limit+1 so
+        # an extra row signals has_more without a COUNT query.
+        predicate, pred_params = "", []
+        if cursor != "":
+            value, oid, cursor_sort, cursor_order = decode_cursor(cursor)
+            if cursor_sort != sort or cursor_order != order:
+                raise ValueError("cursor does not match sort/order")
+            predicate, pred_params = cursor_predicate(sort, order, "?", value, oid)
+        clauses = [clause for clause in (where, predicate) if clause]
+        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        expr = sort_expression(sort)
         sql = (
-            f"SELECT * FROM objects WHERE {where} "
-            f"{order_clause(sort=sort, order=order)} LIMIT ? OFFSET ?"
+            f"SELECT *, {expr} AS _cursor_sort FROM objects {where_sql} "
+            f"{order_clause(sort=sort, order=order)} LIMIT ?"
         )
-        params += [limit, offset]
+        params += pred_params + [limit]
         return self.conn.execute(sql, params).fetchall()
 
     def count_pending(
