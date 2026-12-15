@@ -6,6 +6,7 @@ without FastAPI.
 """
 from __future__ import annotations
 
+import logging
 import time
 from dataclasses import dataclass
 
@@ -13,6 +14,8 @@ from .. import ids, shares
 from ..normalizers import as_dict as _as_dict
 from ..s3 import copy_object, presigned_get
 from ..transfer import AVAILABLE
+
+log = logging.getLogger("uvicorn.error")
 
 REVISION_KEEP_FOREVER_MAX_PER_OWNER = 200
 
@@ -165,10 +168,13 @@ def delete_object_revision(
         raise RevisionConflictError("revision is marked keep-forever; unpin it before deletion")
     try:
         s3ops.delete_object(Bucket=rev["bucket"], Key=rev["storage_key"])
-    except Exception:
+    except Exception as exc:
         # Best-effort: a missing/failed backend delete must not strand the
         # catalogue row. Orphan reconciliation can clean up leftovers.
-        pass
+        log.warning(
+            "best-effort revision bytes delete failed oid=%s revision_id=%s: %s: %s",
+            obj["id"], rev["id"], type(exc).__name__, exc,
+        )
     deleted = repo.delete_revision(rev["id"])
     if not deleted:
         raise RevisionNotFoundError("revision not found")
