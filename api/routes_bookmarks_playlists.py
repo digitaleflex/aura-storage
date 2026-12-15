@@ -53,11 +53,26 @@ def _map_uc_error(exc: Exception) -> HTTPException:
     raise exc
 
 
+# Domain errors raised by the use-cases above and translated by
+# _map_uc_error. _map_uc_error re-raised every other exception unchanged,
+# so narrowing the handlers to this tuple preserves the propagation of
+# unexpected errors exactly.
+_UC_ERRORS = (
+    PublishedBookNotFoundError,
+    BookmarkNotFoundError,
+    PlaylistNotFoundError,
+    PlaylistItemNotFoundError,
+    InvalidIdError,
+    PlaylistValidationError,
+    BookmarkLimitError,
+)
+
+
 @router.get("/api/public/bookmarks")
 def public_bookmarks(object_id: str, principal: dict = Depends(require_public)):
     try:
         return list_bookmarks_uc(repo, user_id=principal["id"], object_id=object_id)
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _map_uc_error(exc) from exc
 
 
@@ -74,7 +89,7 @@ def public_bookmark_add(body: BookmarkIn, request: Request, principal: dict = De
             bookmarks_per_book=_BOOKMARKS_PER_BOOK,
             now=int(time.time()),
         )
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _map_uc_error(exc) from exc
 
 
@@ -83,7 +98,7 @@ def public_bookmark_delete(bookmark_id: str, request: Request, principal: dict =
     _rate_check(request)
     try:
         return delete_bookmark_uc(repo, user_id=principal["id"], bookmark_id=bookmark_id)
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _map_uc_error(exc) from exc
 
 
@@ -122,7 +137,7 @@ def public_bookmark_delete_form(
     _rate_check(request)
     try:
         delete_bookmark_uc(repo, user_id=principal["id"], bookmark_id=bookmark_id)
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _map_uc_error(exc) from exc
     return RedirectResponse("/profil#bibliotheque", status_code=303)
 
@@ -139,7 +154,7 @@ def public_playlist_create(body: PlaylistIn, request: Request, principal: dict =
         return create_playlist_uc(
             repo, user_id=principal["id"], name=body.name, now=int(time.time())
         )
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _map_uc_error(exc) from exc
 
 
@@ -154,7 +169,7 @@ def public_playlist_rename(pid: str, body: PlaylistIn, request: Request, princip
             name=body.name,
             now=int(time.time()),
         )
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _map_uc_error(exc) from exc
 
 
@@ -163,7 +178,7 @@ def public_playlist_delete(pid: str, request: Request, principal: dict = Depends
     _rate_check(request)
     try:
         return delete_playlist_uc(repo, user_id=principal["id"], playlist_id=pid)
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _map_uc_error(exc) from exc
 
 
@@ -223,7 +238,7 @@ async def public_playlist_rename_form(
 def public_playlist_items(pid: str, principal: dict = Depends(require_public)):
     try:
         return list_playlist_items_uc(repo, user_id=principal["id"], playlist_id=pid)
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _map_uc_error(exc) from exc
 
 
@@ -238,7 +253,7 @@ def public_playlist_add_item(pid: str, oid: str, request: Request, principal: di
             object_id=oid,
             now=int(time.time()),
         )
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _map_uc_error(exc) from exc
 
 
@@ -253,7 +268,7 @@ def public_playlist_remove_item(pid: str, oid: str, request: Request, principal:
             object_id=oid,
             now=int(time.time()),
         )
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _map_uc_error(exc) from exc
 
 
@@ -278,6 +293,6 @@ async def public_playlist_delete_form(
 ):
     try:
         delete_playlist_form_uc(repo, user_id=principal["id"], playlist_id=pid)
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _map_uc_error(exc) from exc
     return RedirectResponse("/profil", status_code=303)
