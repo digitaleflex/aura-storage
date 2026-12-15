@@ -48,6 +48,7 @@ if (not os.environ.get("AURA_API_BACKEND") and not os.environ.get("AURA_API_DB")
 import boto3  # noqa: E402
 
 from api.config import settings  # noqa: E402
+from api.db_columns import OBJECTS_COLUMNS  # noqa: E402
 from api.s3 import SSE_ALGORITHM  # noqa: E402
 from api.store import repo  # noqa: E402
 
@@ -71,7 +72,7 @@ def published_without_cover(limit: int, include_probed: bool = False) -> list[di
     """Published audio objects with no cover, oldest first."""
     marks = ",".join(placeholder() for _ in AUDIO_TYPES)
     sql = (
-        "SELECT * FROM objects WHERE status = 'available' AND published_at IS NOT NULL "
+        f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE status = 'available' AND published_at IS NOT NULL "
         f"AND cover_key IS NULL AND content_type IN ({marks})"
     )
     if not include_probed:
@@ -83,7 +84,7 @@ def published_without_cover(limit: int, include_probed: bool = False) -> list[di
 
 def find_object(object_id: str) -> dict | None:
     row = repo.conn.execute(
-        f"SELECT * FROM objects WHERE id = {placeholder()}", (object_id,)
+        f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE id = {placeholder()}", (object_id,)
     ).fetchone()
     return dict(row) if row else None
 
