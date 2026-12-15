@@ -29,12 +29,32 @@ STATUS_WORDS = (
 )
 
 
+def count_routes_ast() -> int:
+    """Count HTTP route decorators across api/ and audiobook/ (not just main.py)."""
+    import ast
+    total = 0
+    http = {"get", "post", "put", "patch", "delete", "head", "options"}
+    for base in ("api", "audiobook"):
+        for path in (ROOT / base).rglob("*.py"):
+            if "__pycache__" in path.parts:
+                continue
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except SyntaxError:
+                continue
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    for dec in node.decorator_list:
+                        if (isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute)
+                                and dec.func.attr in http and dec.args
+                                and isinstance(dec.args[0], ast.Constant)
+                                and isinstance(dec.args[0].value, str)):
+                            total += 1
+    return total
+
+
 def routes() -> int:
-    out = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "audit_backend.py"), "--json"],
-        cwd=ROOT, capture_output=True, text=True, check=True,
-    ).stdout
-    return json.loads(out)["routes"]
+    return count_routes_ast()
 
 
 def backend_tests() -> int:
@@ -96,7 +116,7 @@ def markdown(data: dict) -> str:
 
 | Indicateur | Valeur régénérée | Méthode |
 |---|---:|---|
-| Routes HTTP dans `api/main.py` | {data['routes_http']} | AST via `scripts/audit_backend.py --json` |
+| Routes HTTP (`api/` + `audiobook/`) | {data['routes_http']} | AST des décorateurs de route |
 | Fonctions de test Python | {data['tests_backend_functions']} | AST de `tests/test_*.py` (la suite collecte les paramétrisations, donc davantage de cas) |
 | Fichiers de test frontend | {data['tests_frontend_files']} | `web/src/**/*.test.ts(x)` |
 | Cas de test frontend | {data['tests_frontend_cases']} | occurrences de `it(`/`test(` dans ces fichiers |

@@ -173,7 +173,8 @@ def build_public_robots(*, base_url: str, browse_enabled: bool) -> str:
 
 def build_public_sitemap(*, base_url: str, collections: list, escape) -> str:
     urls = [f"{base_url}/"] + [
-        f"{base_url}/livre/{i['id']}" for col in collections for i in col["items"]
+        f"{base_url}/livre/{i.get('published_slug') or i['id']}"
+        for col in collections for i in col["items"]
     ]
     return (
         '<?xml version="1.0" encoding="UTF-8"?>'

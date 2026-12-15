@@ -408,6 +408,7 @@ def test_every_sensitive_route_denies_unauthenticated():
             # Only 401/403 count as "closed". Accepting 422 would let a route that
             # forgot its auth dependency pass this guard whenever its body is
             # invalid (FastAPI validates the body and returns 422 on its own).
-            assert resp.status_code in (401, 403), (method, path, resp.status_code)
+            # A disabled server-to-server endpoint (503) is also closed to callers.
+            assert resp.status_code in (401, 403, 503), (method, path, resp.status_code)
             tested += 1
     assert tested >= 10  # the guard must actually cover the sensitive surface

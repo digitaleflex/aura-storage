@@ -43,11 +43,6 @@ class ProgressIn(BaseModel):
     device: str = Field(default="", max_length=60)
 
 
-def _canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise HTTPException(status_code=422, detail=f"invalid {field}")
-    return canonical
 
 
 def _as_dict(row) -> dict:
@@ -57,6 +52,8 @@ def _as_dict(row) -> dict:
 def _not_found() -> HTTPException:
     return HTTPException(status_code=404, detail="not found")
 
+
+from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 
 router = APIRouter()
 
@@ -144,7 +141,7 @@ def public_search_suggest(request: Request):
             "author": author,
             "cover_url": item.get("cover_url"),
             "duration_seconds": item.get("duration_seconds"),
-            "url": f"/livre/{item.get('id')}",
+            "url": f"/livre/{item.get('published_slug') or item.get('slug') or item.get('id')}",
         })
         if len(books) == 5:
             break

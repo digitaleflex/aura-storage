@@ -10,7 +10,7 @@ from urllib.parse import quote, quote_plus, urlencode
 from . import public_facets
 from .public_ui import (
     _share_card_meta,
-    ESC, _GOOGLE, _SKIP_LINK, _duration_text, _heart_button, _player_icon, _position_text, asset_url, carousel_shelves, catalog_filter_fields,
+    ESC, _GOOGLE, _SKIP_LINK, _duration_text, _heart_button, _player_icon, _position_text, asset_url, book_href, carousel_shelves, catalog_filter_fields,
     category_theme_nav, cover_hue, email_form, fallback_cover_inner,
     hero_cover_html, mobile_nav, page_head, real_cover_img, search_section,
     site_footer, site_header, use_real_cover,
@@ -20,7 +20,7 @@ SITE_NAME = "AURA"
 
 
 def book_path(item: dict) -> str:
-    return f"/livre/{item['id']}"
+    return book_href(item)
 
 
 def _cover(item: dict) -> str:

@@ -213,14 +213,55 @@ def test_catalogue_keeps_the_filters_folded_and_lists_authors_in_a_select():
         assert "Pour commencer" in page
         assert "Reprendre l&#x27;écoute</a>" not in page
 
-        # An active filter opens the panel and keeps its choice.
+        # An active filter keeps its choice and surfaces as a removable chip;
+        # the panel itself stays folded so results remain visible.
         filtered = c.get("/?auteur=Auteur%20Test&vue=grille").text
         assert 'class="filters-fold"' in filtered
         assert 'data-mobile-sheet' in filtered
-        assert ' open' in filtered.split('id="filters-fold"',1)[1].split('>',1)[0]
+        assert ' open' not in filtered.split('id="filters-fold"', 1)[1].split('>', 1)[0]
         assert re.search(r'<option value="Auteur Test" selected>', filtered)
-        assert 'name="vue" value="grille"' in filtered  # the select keeps the view
-        assert "Effacer tous les filtres" in filtered
+        assert 'name="vue"' not in filtered  # the default grid view is implicit
+        assert 'class="filter-chip"' in filtered
+        assert "Retirer le filtre auteur Auteur Test" in filtered
+        assert "Tout effacer" in filtered
+
+        # The home's "advanced filters" shortcut opens the panel without
+        # pretending a filter is active.
+        opened = c.get("/bibliotheque?filtres=1").text
+        assert ' open' in opened.split('id="filters-fold"', 1)[1].split('>', 1)[0]
+        assert 'class="filter-chip"' not in opened
+
+        # The list view survives a filter change instead of falling back to grid.
+        listed = c.get("/bibliotheque?vue=liste&categorie=roman").text
+        assert 'name="vue" value="liste"' in listed
+
+
+def test_catalogue_toolbar_categories_and_specific_empty_states():
+    _published_pack()
+    with _FreshVisitor() as c:
+        page = c.get("/bibliotheque").text
+        assert 'class="library catalog view-grille"' in page
+        assert 'class="catalog-toolbar"' in page
+        assert 'class="toolbar-segment"' in page and 'class="sort-fold"' in page
+        assert "Afficher les résultats" in page
+        # Themes moved from the always-visible row into the filter panel.
+        assert 'class="theme-row"' not in page
+
+        # A search with no result names the query and offers a way out.
+        empty = c.get("/bibliotheque?q=zzzz-introuvable").text
+        assert "Aucun résultat pour « zzzz-introuvable »" in empty
+        assert "Effacer la recherche" in empty
+
+        # A filter with no result is a different state: it lists the filters.
+        filtered = c.get("/bibliotheque?categorie=inconnue").text
+        assert "Aucun livre avec ces filtres" in filtered
+        assert "Réinitialiser les filtres" in filtered
+        assert 'class="filter-chip"' in filtered
+
+        # Each active filter can be removed independently.
+        both = c.get("/bibliotheque?q=chapitre&categorie=roman").text
+        assert "Retirer le filtre recherche chapitre" in both
+        assert "Retirer le filtre catégorie roman" in both
 
 
 def test_public_search_suggest_returns_bounded_metadata_and_word_boundaries(monkeypatch):
@@ -820,14 +861,14 @@ def _book(duration=600, size=60000, content_type="audio/mpeg"):
     return slug, f"{slug}-ch1", row["id"]
 
 
-def test_anonymous_landing_lists_books_and_never_exposes_the_media_slug(monkeypatch):
+def test_anonymous_landing_lists_books_and_never_exposes_a_direct_media_link(monkeypatch):
     monkeypatch.setattr(main.settings, "public_domain", "portail.example.org")
     _, media_slug, oid = _book()
     r = TestClient(main.app, base_url="https://portail.example.org").get("/bibliotheque")
     assert r.status_code == 200
-    assert f'href="/livre/{oid}"' in r.text
+    assert f'href="/livre/{media_slug}"' in r.text
     assert "Continuer avec Google" in r.text
-    assert media_slug not in r.text and "/m/" not in r.text  # no direct media link
+    assert "/m/" not in r.text and f'href="/m/{media_slug}"' not in r.text
     assert "noindex" not in r.headers.get("x-robots-tag", "")
     assert r.headers["cache-control"] == "public, max-age=60"
     assert "Un livre audio" in r.text
@@ -882,9 +923,8 @@ def test_public_search_suggestions_are_bounded_to_published_metadata(monkeypatch
     assert payload["query"] == "chapitre"
     assert payload["total"] >= 1
     assert any(book["id"] == oid for book in payload["books"])
-    assert payload["books"][0]["url"].startswith("/livre/")
+    assert payload["books"][0]["url"] == f"/livre/{media_slug}"
     assert payload["search_url"] == "/?q=chapitre"
-    assert media_slug not in response.text
     assert "/m/" not in response.text
 
     authors = c.get("/api/public/search/suggest", params={"q": "auteur"}).json()
@@ -960,14 +1000,14 @@ def test_book_page_has_share_metadata_chapters_and_the_right_call_to_action(monk
     # generic brand card is shown instead.
     assert "/covers/" not in t.split("</head>")[0]
     assert 'property="og:image" content="https://testserver/portal-assets/og-card.png?v=' in t
-    assert f'rel="canonical" href="https://testserver/livre/{oid}"' in t
+    assert f'rel="canonical" href="https://testserver/livre/{media_slug}"' in t
     assert '"@type": "Audiobook"' in t and "Ouverture" in t and "La rencontre" in t
     assert "1 h 02 min" in t and "Extrait gratuit" in t
     assert f'src="/extrait/{oid}"' in t
     assert 'controlsList="nodownload"' in t and "Extrait gratuit · 1 min, sans compte" in t
     assert 'data-preview-player' in t and 'data-preview-audio' in t
     assert "Continuer avec Google pour écouter en entier" in t
-    assert media_slug not in t and "/m/" not in t
+    assert "/m/" not in t
     assert "noindex" not in page.headers.get("x-robots-tag", "")
     assert "wa.me" in t and "data-copy=" in t
     _assert_strict_markup(t)
@@ -986,6 +1026,20 @@ def test_unknown_or_malformed_book_is_a_404_page_not_a_json_error():
         assert r.status_code == 404
         assert "Livre introuvable" in r.text
         assert r.headers["x-robots-tag"] == "noindex, nofollow"
+
+
+def test_book_page_accepts_the_public_media_slug(monkeypatch):
+    monkeypatch.setattr(main.settings, "public_domain", "testserver")
+    _, media_slug, oid = _book()
+    anon = TestClient(main.app)
+    page = anon.get(f"/livre/{media_slug}")
+    assert page.status_code == 200, page.text
+    assert f'rel="canonical" href="https://testserver/livre/{media_slug}"' in page.text
+    # The old UUID address still works but moves permanently to the readable one.
+    moved = anon.get(f"/livre/{oid}", follow_redirects=False)
+    assert moved.status_code == 301
+    assert moved.headers["location"] == f"/livre/{media_slug}"
+    assert anon.get("/livre/inconnu-slug").status_code == 404
 
 
 def test_free_preview_streams_only_the_first_part_of_an_mp3(monkeypatch):
@@ -1038,9 +1092,9 @@ def test_sitemap_and_robots_describe_only_the_browsable_pages(monkeypatch):
     web = TestClient(main.app, base_url="https://portail.example.org")
     sitemap = web.get("/sitemap.xml")
     assert sitemap.headers["content-type"].startswith("application/xml")
-    assert f"<loc>https://portail.example.org/livre/{oid}</loc>" in sitemap.text
+    assert f"<loc>https://portail.example.org/livre/{media_slug}</loc>" in sitemap.text
     assert "<loc>https://portail.example.org/</loc>" in sitemap.text
-    assert media_slug not in sitemap.text
+    assert oid not in sitemap.text
     robots = web.get("/robots.txt").text
     assert "Allow: /livre/" in robots and "Disallow: /" in robots
     assert "Sitemap: https://portail.example.org/sitemap.xml" in robots
@@ -1432,13 +1486,13 @@ def test_fold_ignores_accents_and_case_and_sorts_keep_unknown_values_untouched()
 
 def test_search_is_accent_insensitive_matches_every_word_and_sort_is_validated(monkeypatch):
     monkeypatch.setattr(main.settings, "public_domain", "testserver")
-    _, _, oid = _book()
+    _, media_slug, oid = _book()
     catalogue_sql.execute("UPDATE objects SET display_name = ? WHERE id = ?",
                            ("Éléonore Dupré - Le Grand Départ.mp3", oid))
     c = TestClient(main.app)
-    assert f'href="/livre/{oid}"' in c.get("/?q=eleonore+depart").text
-    assert f'href="/livre/{oid}"' in c.get("/?q=DUPRE").text
-    assert f'href="/livre/{oid}"' not in c.get("/?q=eleonore+zzz").text  # every word must match
+    assert f'href="/livre/{media_slug}"' in c.get("/?q=eleonore+depart").text
+    assert f'href="/livre/{media_slug}"' in c.get("/?q=DUPRE").text
+    assert f'href="/livre/{media_slug}"' not in c.get("/?q=eleonore+zzz").text  # every word must match
     page = c.get("/?tri=titre")
     assert 'option value="titre" selected' in page.text
     assert page.headers["x-robots-tag"] == "noindex, nofollow"  # sorted views are not indexed
@@ -1447,7 +1501,7 @@ def test_search_is_accent_insensitive_matches_every_word_and_sort_is_validated(m
 
 def test_public_catalog_filters_by_category_theme_language_format_collection_and_duration(monkeypatch):
     monkeypatch.setattr(main.settings, "public_domain", "testserver")
-    collection_slug, _, oid = _book(duration=3600, content_type="audio/mpeg")
+    collection_slug, media_slug, oid = _book(duration=3600, content_type="audio/mpeg")
     main.repo.set_object_tags(oid, [
         "categorie-roman", "theme-histoire", "langue-fr", "interne-secret",
     ])
@@ -1466,10 +1520,10 @@ def test_public_catalog_filters_by_category_theme_language_format_collection_and
     ):
         page = client.get(path)
         assert page.status_code == 200, path
-        assert f'href="/livre/{oid}"' in page.text, path
+        assert f'href="/livre/{media_slug}"' in page.text, path
         assert page.headers["x-robots-tag"] == "noindex, nofollow", path
-    assert f'href="/livre/{oid}"' not in client.get("/?categorie=science").text
-    assert f'href="/livre/{oid}"' not in client.get("/?format=ogg").text
+    assert f'href="/livre/{media_slug}"' not in client.get("/?categorie=science").text
+    assert f'href="/livre/{media_slug}"' not in client.get("/?format=ogg").text
     assert "interne-secret" not in client.get("/").text
     invalid = client.get("/?duree_min=90&duree_max=30")
     assert "Durée invalide" in invalid.text
@@ -1487,8 +1541,8 @@ def test_connected_catalog_exposes_one_accessible_filter_form(monkeypatch):
     assert 'name="langue"' in page.text and 'value="fr" selected' in page.text
     assert 'name="format"' in page.text and 'value="mp3" selected' in page.text
     assert 'aria-label="Catégories"' in page.text and 'class="facet-icon"' in page.text
-    assert '<button type="submit" class="filter-apply">Appliquer les filtres</button>' in page.text
-    assert "Effacer tous les filtres" in page.text
+    assert '<button type="submit" class="filter-apply">Afficher les résultats</button>' in page.text
+    assert "Réinitialiser" in page.text and "Tout effacer" in page.text
 
 
 def test_book_page_and_public_json_expose_only_approved_facets(monkeypatch):
@@ -2024,19 +2078,21 @@ def test_home_starts_with_resume_and_has_no_catalogue_grid():
         page = c.get("/").text
         assert 'id="resume-card"' in page
         assert 'id="resume-continue"' in page
-        # Resume comes before any editorial row.
-        assert page.index('id="resume-card"') < page.index('class="carousel-shelf"')
-        # No full library grid, filters, search form or pagination on the home.
+        # Resume comes before the search entry point and any editorial row.
+        assert page.index('id="resume-card"') < page.index('class="home-search-wrap"')
+        if 'class="carousel-shelf"' in page:
+            assert page.index('id="resume-card"') < page.index('class="carousel-shelf"')
+        # A compact search entry point, but no full library grid, filters or pagination.
+        assert 'class="search-form"' in page and 'aria-label="Recherche principale"' in page
         assert '<section class="shelf"' not in page
         assert 'class="filters-fold"' not in page
         assert 'class="catalog-pages"' not in page
-        assert 'class="search-form"' not in page
         # The final block keeps the /#tous anchor and links to the library.
         assert 'id="tous"' in page and 'href="/bibliotheque"' in page
         _assert_strict_markup(page)
 
 
-def test_home_rows_dedupe_cap_authors_and_hide_small_rows():
+def test_home_rows_dedupe_cap_and_hide_small_rows():
     from api import public_ui
 
     def book(i, category="roman"):
@@ -2052,19 +2108,71 @@ def test_home_rows_dedupe_cap_authors_and_hide_small_rows():
     )
     # Every book id appears at most once across the rows.
     for i in range(30):
-        assert html.count(f'href="/livre/o{i}"') <= 1, i
-    # A row never shows more than 12 cards.
+        assert html.count(f'data-book-id="o{i}"') <= 1, i
+    # A row never shows more than 8 cards, and cards carry real metadata.
     tracks = html.split('class="carousel-track"')[1:]
-    assert tracks and all(track.count('class="carousel-card"') <= 12 for track in tracks)
-    # The single Authors row replaces per-author carousels.
-    assert 'class="authors-row"' in html
-    assert html.count('class="authors-row"') == 1
-    assert "Auteur 0" in html and "titre" in html
+    assert tracks and all(track.count('class="audiobook-card"') <= 8 for track in tracks)
+    assert 'class="card-title"' in html and 'class="card-author"' in html
+    assert 'class="card-duration"' in html
+    # No author carousel: collections and categories are separate tiles now.
+    assert 'class="authors-row"' not in html
+    # A signed-in listener without signals gets no fake "Pour vous".
+    assert "Pour vous" not in html
+    items[0]["favorite"] = True
+    assert "Pour vous" in public_ui.home_shelves(
+        items, principal={"id": "u1"}, recommend_fn=lambda all_items: all_items,
+    )
 
     # Fewer than 4 books: no row at all.
     assert 'class="carousel-shelf"' not in public_ui.home_shelves(
         [book(i) for i in range(3)], principal=None,
     )
+
+
+def test_home_audiobook_card_exposes_metadata_and_actions():
+    from api import public_ui
+
+    item = {
+        "id": "o1", "slug": "s1", "title": "Les lois de la nature humaine",
+        "author": "Robert Greene", "duration_seconds": 3600,
+        "progress_seconds": 900, "favorite": True, "categories": ["psychologie"],
+    }
+    card = public_ui._home_card(item, {"id": "u1", "csrf": "t"})
+    assert 'class="audiobook-card" data-book-id="o1"' in card
+    assert 'class="card-title" href="/livre/s1">Les lois de la nature humaine</a>' in card
+    assert 'class="card-author">Robert Greene' in card
+    assert 'class="card-duration">1 h 00 min' in card
+    assert 'aria-valuenow="25"' in card
+    assert 'href="/?lecture=o1">Reprendre</a>' in card
+    assert 'data-favorite="o1" aria-pressed="true"' in card
+
+    anonymous = public_ui._home_card(item, None)
+    assert "fav-button" not in anonymous
+    assert 'class="card-listen" href="/livre/s1">Découvrir</a>' in anonymous
+
+
+def test_home_surfaces_categories_and_editorial_collections_as_tiles():
+    from api import public_ui
+
+    items = []
+    for i, (category, series) in enumerate([
+        ("leadership", "Brian Tracy"), ("spiritualite", "Napoleon Hill"),
+        ("psychologie", "Robert Greene"), ("leadership", "Brian Tracy"),
+        ("spiritualite", "Napoleon Hill"), ("psychologie", "Robert Greene"),
+        ("leadership", "Brian Tracy"), ("spiritualite", "Napoleon Hill"),
+        ("psychologie", "Robert Greene"),
+    ]):
+        items.append({
+            "id": f"o{i}", "title": f"Livre {i}", "author": series,
+            "duration_seconds": 1200, "created_at": i, "series": series,
+            "categories": [category], "themes": [], "languages": ["fr"], "format": "mp3",
+        })
+    html = public_ui.home_page(None, [{"slug": "cat", "title": "Cat", "items": items}])
+    assert 'class="category-tile"' in html and "3 titres" in html
+    assert 'class="collection-tile"' in html
+    assert "Brian Tracy" in html and "Napoleon Hill" in html
+    # Collection/category jackets are decorative: no extra book links.
+    assert 'class="mini-cover"' in html
 
 
 def test_cross_device_progress_keeps_the_most_recent_client_timestamp():

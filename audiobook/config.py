@@ -69,6 +69,7 @@ class Settings:
     admin_token: str = ""
     aura_api_base_url: str = ""
     aura_service_token: str = ""
+    aura_subscription_sync_secret: str = ""
     aura_intent_ttl_seconds: int = 900
     metadata_cache_ttl_seconds: int = 300
     metadata_provider_timeout_seconds: int = 5
@@ -212,6 +213,7 @@ class Settings:
             admin_token=_env("AUDIOBOOK_ADMIN_TOKEN"),
             aura_api_base_url=_env("AURA_API_BASE_URL").rstrip("/"),
             aura_service_token=_env("AURA_SERVICE_TOKEN"),
+            aura_subscription_sync_secret=_env("AURA_SUBSCRIPTION_SYNC_SECRET"),
             aura_intent_ttl_seconds=_int("AUDIOBOOK_AURA_INTENT_TTL_SECONDS", 900),
             metadata_cache_ttl_seconds=_int("AUDIOBOOK_METADATA_CACHE_TTL_SECONDS", 300),
             metadata_provider_timeout_seconds=_int(

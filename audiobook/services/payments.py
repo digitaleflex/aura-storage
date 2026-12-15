@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from ..commercial import (
@@ -22,6 +22,7 @@ from ..errors import (
 )
 from ..ids import constant_time_equal, new_id, utcnow
 from ..payments import PaymentProviderError
+from ..subscription_sync import AuraSubscriptionSync
 from .base import BaseService
 
 _IDEMPOTENCY_RE = re.compile(r"^[A-Za-z0-9._:-]{1,200}$")
@@ -315,8 +316,40 @@ class PaymentsService(BaseService):
             target_id=str(order["id"]),
             outcome="success",
         )
+        self._mirror_subscription(result)
         return {
             "status": "processed",
             "order_id": str(result["order"]["id"]),
             "subscription_id": str(result["subscription"]["id"]),
         }
+
+    def _mirror_subscription(self, result: dict) -> None:
+        """Tell the portal about the paid period so it can grant premium.
+
+        Best effort by design: a failure here never rolls back the payment or
+        the audiobook entitlement, and the portal mirror expires by period_end.
+        """
+        secret = self.settings.aura_subscription_sync_secret
+        base_url = self.settings.aura_api_base_url
+        if not secret or not base_url:
+            return
+        subscription = result.get("subscription") or {}
+        listener_id = subscription.get("listener_id")
+        listener = self.repo.get_listener(listener_id) if listener_id else None
+        email = str((listener or {}).get("email") or "").strip()
+        period_end = subscription.get("current_period_end")
+        plan_code = str(subscription.get("plan_code") or "").strip().lower()
+        if not email or period_end is None or not plan_code:
+            return
+        period_end_ts = (
+            int(period_end.timestamp())
+            if isinstance(period_end, datetime)
+            else int(period_end)
+        )
+        AuraSubscriptionSync(base_url, secret).push(
+            email=email,
+            plan_code=plan_code,
+            status="active",
+            period_end=period_end_ts,
+            event_id=f"{subscription.get('id')}:{period_end_ts}",
+        )

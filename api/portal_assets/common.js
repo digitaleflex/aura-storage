@@ -42,8 +42,6 @@
     var form = fold.querySelector('.catalog-filters');
     var summary = fold.querySelector('summary');
     var backdrop = null;
-    var applyTimer = null;
-    var live = null;
 
     function openSheet() {
       if (!backdrop) {
@@ -61,8 +59,6 @@
     }
 
     function closeSheet(focusSummary) {
-      window.clearTimeout(applyTimer);
-      applyTimer = null;
       fold.classList.remove('sheet-open');
       document.body.classList.remove('filters-sheet-open');
       if (backdrop && backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
@@ -114,41 +110,6 @@
 
     if (!form) return;
 
-    function scheduleApply() {
-      if (!mq.matches) return;
-      if (!live) {
-        live = document.createElement('p');
-        live.className = 'filter-live';
-        live.setAttribute('role', 'status');
-        live.setAttribute('aria-live', 'polite');
-        form.appendChild(live);
-      }
-      live.textContent = 'Mise à jour des résultats…';
-      window.clearTimeout(applyTimer);
-      // Un court délai regroupe plusieurs réglages rapides en une seule
-      // navigation, sans imposer un clic sur « Appliquer les filtres ».
-      applyTimer = window.setTimeout(function () {
-        if (typeof form.requestSubmit === 'function') form.requestSubmit();
-        else form.submit();
-      }, 450);
-    }
-
-    form.addEventListener('change', function (e) {
-      var target = e.target;
-      if (!target) return;
-      if (target.tagName === 'SELECT') scheduleApply();
-    });
-    form.addEventListener('keydown', function (e) {
-      var target = e.target;
-      if (e.key !== 'Enter' || !target || target.type !== 'number') return;
-      e.preventDefault();
-      scheduleApply();
-    });
-    form.addEventListener('focusout', function (e) {
-      var target = e.target;
-      if (!target || target.type !== 'number' || !mq.matches) return;
-      scheduleApply();
-    });
     // Les champs vides ne polluent pas l'URL : /?categorie=roman plutôt que
     // /?auteur=&collection=&categorie=roman&theme=…
     if (window.FormData && window.URLSearchParams) {
@@ -166,9 +127,6 @@
         );
       });
     }
-    // Le bouton reste dans le HTML pour l'absence de script ; il n'est masqué
-    // qu'une fois l'application automatique réellement branchée.
-    document.documentElement.classList.add('filters-auto');
   })();
 
   // Recherche instantanée sur mobile : après une courte pause, les titres,

@@ -106,7 +106,7 @@ Les chantiers ci-dessous ciblent donc les **gaps réels**, pas des fonctionnalit
 - **Jam / Blend / listening activity social** : trop lourd pour un stockage privé.
 - **Character Guide / Interactive Story / Visual Explorer** : expérimentations éditoriales coûteuses.
 - **Immersion Reading / Page Sync** : nécessite un partenariat eBook.
-- **Paiement Stripe / abonnements (Lots 3-5 audiobook)** : reste conditionné à la levée du gate D-08 (#295) et à la restauration testée.
+- **Paiement Stripe / abonnements (Lots 3-5 audiobook)** : la page `/abonnement` du service audiobook est déjà en ligne avec KKiaPay ; l'intégration Stripe Tax, la reconnaissance de l'abonnement par le portail et la revue juridique restent conditionnées à la levée du gate D-08 (#295) et à la restauration testée.
 
 ---
 

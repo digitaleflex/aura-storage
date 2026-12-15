@@ -51,3 +51,28 @@ def canonical(value: object) -> str | None:
 def is_canonical(value: object) -> bool:
     """True when ``value`` is already in canonical UUID v4 form."""
     return isinstance(value, str) and CANONICAL_RE.match(value) is not None
+
+
+
+def canonical_id(value, field: str = "id") -> str:
+    """Return ``value`` as a canonical UUID v4, or raise 422 (HTTPException).
+
+    Shared helper replacing the duplicated ``_canonical_id`` definitions across
+    route modules (audit quick win 4).
+    """
+    from fastapi import HTTPException
+
+    c = canonical(value)
+    if c is None:
+        raise HTTPException(status_code=422, detail=f"invalid {field}")
+    return c
+
+
+def object_scope(principal: dict) -> dict:
+    """Catalogue filter for the caller (shared)."""
+    from .authz import ADMIN_READ, ADMIN_WRITE, effective_scopes
+
+    owner_id = principal["id"] if principal["kind"] == "user" else None
+    if principal["kind"] == "user" and effective_scopes(principal) & {ADMIN_READ, ADMIN_WRITE}:
+        owner_id = None
+    return {"space_id": principal["space_id"], "owner_id": owner_id}

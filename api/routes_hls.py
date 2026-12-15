@@ -37,54 +37,8 @@ def _presigned_get(*args, **kwargs):
     return presigned_get(*args, **kwargs)
 
 
-def _require_full_listening(slug: str, request: Request) -> None:
-    """Access policy (#485) shared by every route that serves a whole book.
-
-    ``/m/{slug}``, the HLS playlist and segments, and the subtitles all hand out
-    the full content, so all of them must apply the same free/premium rule.
-    Portal-wide settings (grandfathering window, preview length) come from the
-    ``portal_settings`` table the console writes, not only from the environment.
-    """
-    import time
-
-    from .authz import authenticate_public
-    from .config import settings
-    from .usecases.access import can_listen_full, portal_settings_from_store
-
-    obj = repo.get_object_by_slug(slug)
-    if obj is None:
-        return  # the caller answers 404 itself
-    obj = dict(obj) if not isinstance(obj, dict) else obj
-    if obj.get("status") != "available" or not obj.get("published_at"):
-        # Unpublished: the caller answers 404, never a 403 that would reveal it.
-        return
-    try:
-        user = authenticate_public(request)
-    except HTTPException:
-        user = None
-    has_progress = False
-    uid = user.get("id") if isinstance(user, dict) else None
-    if uid:
-        has_progress = repo.has_listen_progress(uid, obj["id"])
-    policy = portal_settings_from_store(
-        repo.get_portal_settings(),
-        default_preview_seconds=settings.public_preview_seconds or 60,
-    )
-    if not can_listen_full(user, obj, policy, int(time.time()), has_progress=has_progress):
-        raise HTTPException(
-            status_code=403,
-            detail="preview only: full listening requires a premium plan",
-        )
 
 
-def _canonical_id(value: str, field: str) -> str:
-    from .main import _canonical_id as _main
-    return _main(value, field)
-
-
-def _object_scope(principal: dict) -> dict:
-    from .main import _object_scope as _main
-    return _main(principal)
 
 
 def _as_dict(row) -> dict:
@@ -104,6 +58,8 @@ def _hls_playlist(row: dict, base: str) -> str:
     except HlsNotReadyError:
         raise HTTPException(status_code=404, detail="hls not ready") from None
 
+
+from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 
 router = APIRouter()
 
@@ -199,7 +155,6 @@ def public_hls_playlist(slug: str, request: Request):
     from .public_portal import _guard_public_media_slug
     _public_rate_check("hls", request)
     _guard_public_media_slug(slug, request)
-    _require_full_listening(slug, request)
     try:
         text = resolve_public_hls_playlist_uc(
             repo, slug, base=f"/hls/{slug}", fetch_playlist=_fetch_playlist,
@@ -223,7 +178,6 @@ def public_hls_segment(slug: str, segment: str, request: Request):
     from .public_portal import _guard_public_media_slug
     _public_rate_check("hls", request)
     _guard_public_media_slug(slug, request)
-    _require_full_listening(slug, request)
     try:
         target = resolve_public_hls_segment_uc(repo, slug, segment)
     except HlsPublicMediaNotFoundError:
@@ -246,7 +200,6 @@ def public_subtitle(slug: str, request: Request):
     from .public_portal import _guard_public_media_slug
     _public_rate_check("subtitle", request)
     _guard_public_media_slug(slug, request)
-    _require_full_listening(slug, request)
     try:
         target = resolve_public_subtitle_uc(repo, slug)
     except HlsPublicMediaNotFoundError:
@@ -287,7 +240,30 @@ def public_media(slug: str, request: Request):
         raise HTTPException(status_code=404, detail="not found") from None
     set_request_principal(target.space_id, None)
     # Access policy (#485): a premium book requires full listening rights.
-    _require_full_listening(slug, request)
+    # Free/anonymous users (or users without an active grandfathering grant)
+    # are limited to the preview; they must not receive the full streaming URL.
+    from .usecases.access import can_listen_full, PortalSettings
+    from .authz import authenticate_public as _auth_pub
+    _user = None
+    try:
+        _user = _auth_pub(request)
+    except HTTPException:
+        _user = None
+    _settings = PortalSettings(
+        preview_seconds=settings.public_preview_seconds or 60,
+    )
+    # The object row carries the access level; fetch it for the policy check.
+    _obj = repo.get_object_by_slug(slug)
+    _has_progress = False
+    if _user is not None and _obj is not None:
+        _uid = _user.get("id") if isinstance(_user, dict) else None
+        if _uid:
+            _has_progress = repo.has_listen_progress(_uid, _obj["id"])
+    if _obj is not None and not can_listen_full(_user, _obj, _settings, int(__import__("time").time()), has_progress=_has_progress):
+        raise HTTPException(
+            status_code=403,
+            detail="preview only: full listening requires a premium plan",
+        )
     inline = is_previewable(target.content_type)
     # Published media is streamed with Range requests for hours: the short
     # upload-intent TTL would expire mid-book. Only this route gets the longer

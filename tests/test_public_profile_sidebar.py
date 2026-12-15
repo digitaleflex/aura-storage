@@ -334,11 +334,31 @@ def test_subscription_section_is_informative_only():
     assert "Téléchargement hors ligne" not in section
     assert '<form' not in section
     assert 'href="/conditions"' in section
+    # Sans page d'abonnement configurée, aucun lien externe n'est inventé.
+    assert "espace abonnement" not in section
 
     premium = public_ui.profile_page({**PRINCIPAL, "plan": "premium"}, dashboard=_dashboard())
     premium_section = premium[premium.index('id="abonnement"'):premium.index('id="supprimer"')]
     assert "Formule premium" in premium_section
     assert "Téléchargement hors ligne" in premium_section
+
+
+def test_subscription_section_links_to_the_audiobook_page_when_configured():
+    """Le portail ne vend rien : il renvoie vers la page dédiée du service audiobook."""
+    url = "https://audiobook.example.test/abonnement"
+    html = public_ui.profile_page(PRINCIPAL, dashboard=_dashboard(), subscription_url=url)
+    section = html[html.index('id="abonnement"'):html.index('id="supprimer"')]
+
+    assert f'href="{url}"' in section
+    assert "Voir les formules d’abonnement" in section
+    assert '<form' not in section
+    assert "FCFA" not in section and "€" not in section
+
+    premium = public_ui.profile_page(
+        {**PRINCIPAL, "plan": "premium"}, dashboard=_dashboard(), subscription_url=url
+    )
+    premium_section = premium[premium.index('id="abonnement"'):premium.index('id="supprimer"')]
+    assert "Gérer mon abonnement" in premium_section
 
 
 def test_preferences_expose_the_taste_fields_and_grouped_categories():

@@ -80,6 +80,8 @@ tags:
       Support measurements of the real path from the browser to Aura: bare
       round-trips, an incompressible download stream and an upload body that is
       counted and discarded. Nothing is stored and no payload is ever logged.
+  - name: internal
+    description: Server-to-server endpoints (not browser-facing).
 paths:
   /health/live:
     get:
@@ -2931,6 +2933,17 @@ paths:
         "200": { description: "Counts: free, premium, ratio, categories_without_free" }
         "401": { description: Authentication required }
         "403": { description: Not authorised }
+  /api/v1/internal/subscription-entitlements:
+    post:
+      summary: Mirror a paid audiobook subscription period (server-to-server)
+      tags: [internal]
+      security: []
+      responses:
+        "204": { description: "Entitlement mirrored" }
+        "400": { description: "Invalid payload" }
+        "401": { description: "Invalid signature" }
+        "503": { description: "Subscription sync disabled" }
+
 components:
   schemas:
     Uuid4:

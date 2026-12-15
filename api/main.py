@@ -1,3 +1,4 @@
+from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 """AURA Management API (#18; authz #35/#36, M2M #38, streaming commit #37).
 
 Catalogue metadata lives here; object bytes travel directly between the client
@@ -204,16 +205,6 @@ from .normalizers import (
 from . import serializers as _serializers
 
 
-def _canonical_id(value: str, field: str) -> str:
-    """Return ``value`` as a canonical UUID v4, or raise 422.
-
-    Identifiers AURA issues are always canonical UUID v4 (``api/ids.py``), so a
-    request carrying anything else is a client error, not a lookup miss.
-    """
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise HTTPException(status_code=422, detail=f"invalid {field}")
-    return canonical
 
 
 def _canonical_uuid(value: str) -> str:
@@ -240,18 +231,6 @@ SortOrder = Literal["asc", "desc"]
 TransferStatus = Literal["available", "failed", "aborted", "expired"]
 
 
-def _object_scope(principal: dict) -> dict:
-    """Catalogue filter for the caller: space always, owner for plain users.
-
-    Operators and administrators are space-wide on purpose: objects created by
-    a machine identity have ``owner_id = NULL`` and would otherwise be invisible
-    (and unpurgeable) to every human once the machine token is revoked, which is
-    a retention/governance dead end. A plain user still only sees their own.
-    """
-    owner_id = principal["id"] if principal["kind"] == "user" else None
-    if principal["kind"] == "user" and effective_scopes(principal) & {ADMIN_READ, ADMIN_WRITE}:
-        owner_id = None
-    return {"space_id": principal["space_id"], "owner_id": owner_id}
 
 
 def _query_tags(value: str | None) -> list[str]:
@@ -924,6 +903,8 @@ from .routes_public_library import router as public_library_router  # noqa: E402
 app.include_router(public_library_router)
 from .routes_public_pages import router as public_pages_router  # noqa: E402
 app.include_router(public_pages_router)
+from .routes_subscription_sync import router as subscription_sync_router  # noqa: E402
+app.include_router(subscription_sync_router)
 from .routes_bookmarks_playlists import router as bookmarks_playlists_router  # noqa: E402
 app.include_router(bookmarks_playlists_router)
 from .routes_subscriptions import router as subscriptions_router  # noqa: E402

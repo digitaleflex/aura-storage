@@ -159,7 +159,7 @@
 | Import jobs | API de réservation, pas de traitement |
 | Multipart en production | Code présent, flag OFF, gate SeaweedFS non close |
 | Better Auth / Google OAuth | Différé (décision documentée) |
-| Premium payant / facturation | **Différé** — abonnement + Stripe Tax retenus (`DECISION-PREMIUM-BILLING.md`), activation après revue juridique ; allow-list `AURA_PREMIUM_EMAILS` seulement en bootstrap |
+| Premium payant / facturation | **Partiel** — page `/abonnement` en ligne sur le service audiobook avec KKiaPay (`PLANS_V1`), carte informative du portail qui y renvoie, et miroir signé de la période payée vers le portail (premium actif tant que la période court) ; Stripe Tax et la revue juridique restent bloquants (`DECISION-PREMIUM-BILLING.md`) ; allow-list `AURA_PREMIUM_EMAILS` seulement en bootstrap |
 | Sauvegarde indépendante | Scripts présents, restore réel non validé |
 | Fonctionnalités de transfert avancées | Reportées (décision documentée) |
 
