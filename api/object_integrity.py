@@ -1,11 +1,15 @@
 """Object bytes integrity invariant (S10), extracted from api.main (M1)."""
 from __future__ import annotations
 
+import logging
+
 from fastapi import HTTPException
 
 from .config import settings
 from .s3 import SSE_ALGORITHM
 from .store import repo
+
+log = logging.getLogger("uvicorn.error")
 
 
 def _assert_bytes_intact(oid: str, row: dict) -> None:
@@ -27,5 +31,10 @@ def _assert_bytes_intact(oid: str, row: dict) -> None:
             raise HTTPException(status_code=409, detail="object integrity suspect")
     except HTTPException:
         raise
-    except Exception:
-        pass
+    except Exception as exc:
+        # Availability wins over a transient HEAD failure (see docstring),
+        # but the skipped check must stay visible in the logs.
+        log.warning(
+            "bytes integrity check skipped oid=%s error=%s: %s",
+            oid, type(exc).__name__, exc,
+        )
