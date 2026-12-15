@@ -1,0 +1,743 @@
+/* -- Files: dossiers en grille + sélection en bloc ------------------------ */
+/* La carte dossier reprend la géométrie d'une carte fichier : seule la
+   surface média change (icône dossier centrée sur un fond signal doux). */
+.object-card-folder .folder-card-media {
+  display: grid;
+  place-items: center;
+  background: var(--signal-soft);
+  color: var(--signal);
+}
+
+.object-card-folder .folder-card-media svg {
+  width: 44px;
+  height: 44px;
+}
+
+/* Le menu d'actions ne doit jamais recouvrir la case de sélection. */
+.object-card-menu {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  line-height: 0;
+}
+
+.grid-select-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.grid-select-bar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: var(--bw) solid var(--line);
+  border-radius: var(--radius);
+  background: var(--steel-1);
+}
+
+.selection-bar-count {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.selection-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.selection-summary {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--signal);
+  border-radius: var(--radius-small);
+  background: var(--steel-1);
+  font-size: 13.5px;
+}
+
+.selection-summary-list {
+  margin: 6px 0 0 18px;
+  padding: 0;
+}
+
+.selection-warning {
+  margin: 6px 0 0;
+  color: var(--warn);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .selection-bar {
+    align-items: stretch;
+  }
+
+  .selection-bar-actions {
+    width: 100%;
+  }
+
+  .selection-bar-actions .btn {
+    flex: 1 1 auto;
+  }
+}
+
+/* Shared empty state pattern */
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 28px 12px;
+  text-align: center;
+  color: var(--ink-2);
+}
+.empty-state h2 {
+  font-size: var(--fs-lg);
+  color: var(--ink);
+}
+.empty-state p {
+  margin: 0;
+  max-width: 52ch;
+}
+.empty-state-icon {
+  font-size: 28px;
+  line-height: 1;
+}
+.empty-state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* Cover review: typographic jacket whenever artwork is missing or broken. */
+.admin-cover-thumb,
+.admin-cover-fallback {
+  position: relative;
+  overflow: hidden;
+  color: #F4F1EA;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 28px;
+  line-height: 1;
+  background: #213552;
+}
+
+/* Cover review: single click zooms, double click validates. */
+.cover-filters {
+  margin-bottom: 0.75rem;
+}
+.cover-zoom {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  justify-items: center;
+  gap: 16px;
+}
+.cover-zoom-item {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+}
+.cover-zoom img {
+  max-width: min(42vw, 360px);
+  max-height: 62vh;
+  object-fit: contain;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--steel-2);
+}
+/* Typographic jacket, mirroring the public portal's .cover-fallback
+   (charte « Nuit & Aurore » : aplat, auteur en capitales, titre Bricolage). */
+.admin-jacket {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 240px;
+  aspect-ratio: 1;
+  padding: 1.25rem;
+  overflow: hidden;
+  border-radius: 12px;
+  color: #F4F1EA;
+  background: #213552;
+}
+.admin-jacket > [aria-hidden="true"] {
+  display: none;
+}
+.admin-jacket-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+}
+.admin-jacket-kicker {
+  display: none;
+}
+.admin-jacket-title {
+  margin-top: auto;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: 1.5rem;
+  line-height: 1.02;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+}
+.admin-jacket-author {
+  order: -1;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #A9C4EC;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+@media (max-width: 640px) {
+  .cover-zoom {
+    grid-template-columns: 1fr;
+  }
+  .cover-zoom img {
+    max-width: min(90vw, 360px);
+  }
+}
+.cover-zoom p {
+  margin: 0;
+  text-align: center;
+}
+
+/* Marque : « aura vault » en Bricolage, « vault » en Brume (charte). */
+.brand-word {
+  font-weight: 800;
+  font-size: 21px;
+  letter-spacing: -0.03em;
+}
+.brand-sub {
+  color: var(--side-muted);
+  font-weight: 700;
+}
+.brand-name-hidden .brand-sub {
+  font-size: 0;
+}
+
+/* ====================================================================== */
+/* 2. Hiérarchie et surfaces (ex-aura-vault-refresh.css)                  */
+/* ====================================================================== */
+
+/* AURA Vault — Obsidian UI refresh
+ * Presentation-only layer: keeps API calls, routes, upload queue, permissions,
+ * and storage semantics unchanged. Uses the existing design tokens as source
+ * of truth and enhances hierarchy, spacing, surfaces, and dark-mode contrast.
+ */
+
+/* App chrome */
+.shell {
+  background: var(--steel-0);
+}
+
+.sidebar {
+  border-right: 1px solid var(--line);
+  padding: 22px 14px 16px;
+  gap: 20px;
+}
+
+.brand {
+  gap: 11px;
+  padding: 8px 9px;
+  margin-bottom: 2px;
+  letter-spacing: -0.025em;
+}
+
+.brand svg {
+  color: var(--signal-bright);
+}
+
+.nav {
+  gap: 5px;
+}
+
+.nav a,
+.nav-link {
+  min-height: 42px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  transition: background var(--dur-std) var(--ease-std),
+    color var(--dur-std) var(--ease-std),
+    border-color var(--dur-std) var(--ease-std);
+}
+
+.nav a[aria-current="page"],
+.nav a.nav-link-active,
+.nav-link-active {
+  background: var(--side-2);
+  color: var(--side-ink);
+  border: 1px solid var(--side-3);
+  box-shadow: inset 2px 0 var(--signal-bright);
+}
+
+.sidebar-foot {
+  padding: 15px 9px 4px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.main {
+  background: var(--steel-0);
+}
+
+.topbar {
+  background: color-mix(in srgb, var(--side) 94%, transparent);
+  border-bottom-color: var(--line);
+  backdrop-filter: blur(14px);
+  padding-inline: clamp(18px, 2.2vw, 34px);
+}
+
+.content {
+  max-width: 1520px;
+  padding: 28px clamp(18px, 2.2vw, 34px) 72px;
+}
+
+/* Better page rhythm without introducing fake summary metrics */
+.vault-workspace {
+  gap: 19px;
+}
+
+.breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  font-size: 12px;
+  letter-spacing: 0.005em;
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--surface-raised);
+  border-radius: var(--radius-medium);
+  border: 1px solid var(--border);
+  color: var(--ink-2);
+}
+
+.breadcrumb .crumb {
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--ink-2);
+  cursor: pointer;
+  padding: 4px 8px;
+  border-radius: var(--radius-small);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.breadcrumb .crumb:hover {
+  background: var(--steel-2);
+  color: var(--ink);
+}
+
+.breadcrumb .crumb-current {
+  color: var(--ink);
+  font-weight: 600;
+  cursor: default;
+  background: var(--surface-light);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-small);
+}
+
+.breadcrumb .crumb-current:hover {
+  background: var(--surface-light);
+}
+
+.breadcrumb .crumb-sep {
+  color: var(--faint);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.breadcrumb .crumb-icon {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.breadcrumb .crumb-label {
+  font-size: 12px;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.page-head {
+  align-items: center;
+  gap: 18px 24px;
+}
+
+.page-sub {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.head-actions {
+  gap: 9px;
+  align-items: center;
+}
+
+.btn {
+  min-height: 39px;
+  font-weight: 550;
+}
+
+.btn-primary {
+  background: var(--signal);
+  border-color: var(--signal);
+  color: var(--on-signal);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+}
+
+.btn-primary:hover {
+  background: var(--signal-2);
+  border-color: var(--signal-2);
+  color: var(--on-signal);
+}
+
+.btn-primary:disabled {
+  background: var(--steel-2);
+  border-color: var(--line);
+  color: var(--muted);
+  box-shadow: none;
+}
+
+/* The interrupted-upload notice stays visible, but no longer overwhelms the page */
+.alert {
+  border-radius: 10px;
+  padding: 12px 14px;
+  line-height: 1.5;
+}
+
+.alert-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-color: color-mix(in srgb, var(--warn) 20%, var(--warn-bg));
+  border-left-color: var(--warn);
+}
+
+.resume-banner {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px;
+}
+
+.resume-banner p {
+  flex: 1 1 auto;
+  min-width: 180px;
+  line-height: 1.55;
+}
+
+.resume-banner strong {
+  color: var(--ink);
+}
+
+.resume-actions {
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 7px;
+}
+
+.resume-actions .btn {
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
+/* Library surface */
+.vault-workspace > .section[aria-labelledby="objects-title"] {
+  border-radius: 14px;
+  border-color: var(--line);
+  background: var(--steel-1);
+  padding: 19px 20px 8px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+}
+
+.section-head {
+  align-items: center;
+  margin-bottom: 13px;
+}
+
+.section-head h2 {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+
+.filters {
+  align-items: flex-end;
+  gap: 9px;
+  padding-bottom: 16px;
+  margin-bottom: 0;
+  border-bottom-color: var(--line);
+}
+
+.filters .field input,
+.filters .field select {
+  max-width: 220px;
+}
+
+.field input,
+.field select {
+  border-radius: 8px;
+}
+
+.filters-advanced {
+  border-radius: 10px;
+  padding: 14px;
+  background: var(--steel-0);
+}
+
+.folder-icon {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--signal-line);
+  border-radius: 10px;
+  color: var(--signal-bright);
+  background: var(--signal-soft);
+}
+
+.folder-open {
+  gap: 11px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.ledger {
+  margin-top: 1px;
+}
+
+.ledger-head {
+  padding: 11px 10px;
+  border-bottom-color: var(--line);
+  font-size: 10.5px;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.ledger-row {
+  padding: 13px 10px;
+  gap: 12px;
+  border-bottom-color: var(--line);
+  transition: background var(--dur-std) var(--ease-std);
+}
+
+.ledger-row:hover {
+  background: var(--steel-2);
+}
+
+.ledger-name .link-button {
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.45;
+}
+
+.ledger-type,
+.ledger-size,
+.ledger-date {
+  font-size: 12px;
+}
+
+.ledger-menu {
+  opacity: 0.78;
+  transition: opacity var(--dur-std) var(--ease-std);
+}
+
+.ledger-row:hover .ledger-menu,
+.ledger-menu:focus-within {
+  opacity: 1;
+}
+
+.empty {
+  padding: 34px 12px;
+  line-height: 1.6;
+}
+
+/* Details, upload tray, menus, and dialogs use the same calmer radius scale */
+.menu-panel,
+.dialog,
+.drawer,
+.tray,
+.preview-modal {
+  border-radius: 12px;
+}
+
+@media (max-width: 980px) {
+  .content {
+    padding: 23px 20px 56px;
+  }
+
+  .resume-banner {
+    align-items: flex-start;
+  }
+
+  .resume-actions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 760px) {
+  .content {
+    padding: 21px 14px 44px;
+  }
+
+  .page-head {
+    align-items: flex-start;
+  }
+
+  .page-head h1 {
+    font-size: 28px;
+  }
+
+  .vault-workspace > .section[aria-labelledby="objects-title"] {
+    padding: 15px 12px 6px;
+    border-radius: 12px;
+  }
+
+  .resume-banner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .resume-banner p {
+    min-width: 0;
+  }
+
+  .resume-actions {
+    flex: 1 1 auto;
+  }
+
+  .resume-actions .btn {
+    min-height: 40px;
+  }
+
+  .ledger-head {
+    padding-inline: 6px;
+  }
+
+  .ledger-row {
+    padding: 12px 6px;
+    gap: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav a,
+  .nav-link,
+  .ledger-row,
+  .ledger-menu {
+    transition: none;
+  }
+}
+
+/* Keyboard and touch affordances */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--signal-bright);
+  outline-offset: 3px;
+}
+
+.btn,
+.nav a,
+.nav-link,
+.ledger-name .link-button,
+.ledger-menu {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: none) {
+  .ledger-menu {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 520px) {
+  .head-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .head-actions .btn {
+    flex: 1 1 auto;
+  }
+
+  .filters {
+    align-items: stretch;
+  }
+
+  .filters .field {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .filters .field input,
+  .filters .field select {
+    max-width: none;
+    width: 100%;
+  }
+
+  .resume-actions .btn {
+    flex: 1 1 100%;
+  }
+}
+
+/* Barre de sélection : reste visible pendant le défilement de la liste
+ * (sticky dans la section), au lieu d'une ligne qui sort de l'écran. */
+.bulk-bar {
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  max-width: 100%;
+  margin: var(--space-3) auto;
+  padding: var(--space-2) var(--space-3);
+  background: var(--steel-raised);
+  border: var(--bw) solid var(--line-2);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-2);
+}
+
+.bulk-bar-count {
+  margin-right: var(--space-2);
+  font-weight: 600;
+}
+

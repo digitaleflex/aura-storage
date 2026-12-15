@@ -1,0 +1,637 @@
+/* ------------------------------------------------------------------ */
+/* Controls: one grammar — square, hairline, deliberate press.         */
+/* ------------------------------------------------------------------ */
+.btn {
+  appearance: none;
+  border: var(--bw) solid var(--line-2);
+  background: var(--steel-1);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--control-fs);
+  padding: var(--control-pad-y) var(--control-pad-x);
+  cursor: pointer;
+  transition: background var(--dur-std) var(--ease-std),
+    border-color var(--dur-std) var(--ease-std),
+    color var(--dur-std) var(--ease-std),
+    transform var(--dur-fast) var(--ease-std);
+}
+
+.btn:hover {
+  border-color: var(--ink-2);
+  background: var(--steel-2);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  /* Keep a real outline: the halo alone is ~1.6:1 on white (WCAG 2.4.7/1.4.11). */
+  outline: 2px solid var(--signal-bright);
+  outline-offset: 2px;
+  box-shadow: var(--shadow-focus);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* A disabled primary must read as inert, not as the brightest thing on screen. */
+.btn-primary:disabled {
+  opacity: 1;
+}
+
+.btn-ghost {
+  border-color: transparent;
+  color: var(--ink-2);
+  background: none;
+}
+
+.btn-ghost:hover {
+  border-color: transparent;
+  color: var(--ink);
+  background: var(--steel-2);
+}
+
+.btn-small {
+  font-size: var(--control-fs-sm);
+  padding: var(--control-pad-y-sm) var(--control-pad-x-sm);
+}
+
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--on-danger);
+}
+
+.btn-danger:hover {
+  background: var(--danger-strong);
+  border-color: var(--danger-strong);
+  /* --danger-strong stays dark in both themes, so white remains AA. */
+  color: var(--on-danger);
+}
+
+/* A disabled danger button must stay readable: the generic 0.45 opacity
+   composited the pending label ("Suppression…") down to ~1.6:1. */
+.btn-danger:disabled {
+  background: var(--danger-bg);
+  border-color: var(--line-2);
+  color: var(--danger);
+  opacity: 1;
+}
+
+.btn-danger-text {
+  color: var(--danger);
+}
+
+.btn-danger-text:hover {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.field input[type="text"],
+.field input[type="password"],
+.field input[type="file"],
+.field input[type="search"],
+.field input[type="number"],
+.field input[type="date"],
+.field textarea,
+.field select {
+  font-family: var(--font-ui);
+  font-size: var(--field-fs);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  border: var(--bw) solid var(--field-line);
+  border-radius: var(--radius);
+  padding: var(--field-pad-y) var(--field-pad-x);
+  background: var(--steel-1);
+  color: var(--ink);
+  max-width: 420px;
+}
+
+.field input::placeholder {
+  color: var(--ink-2);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  margin-top: 13px;
+}
+
+.form-inline {
+  flex-direction: row;
+  align-items: flex-end;
+  gap: 11px;
+  flex-wrap: wrap;
+}
+
+.file-field {
+  gap: 6px;
+}
+
+.file-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.file-picker-name {
+  color: var(--ink-2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.search {
+  margin: 13px 0 4px;
+  max-width: 420px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Page header and breadcrumb.                                         */
+/* ------------------------------------------------------------------ */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* A heavy plate rule, not a decorative underline. */
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.page-sub {
+  margin: 4px 0 0;
+}
+
+.control-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--signal);
+  border-radius: var(--radius-small);
+  background: var(--steel-2);
+  font-size: 13px;
+}
+
+.control-bar-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.control-bar-stats {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.control-bar-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.phase-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.phase-badge-ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.phase-badge-run {
+  background: var(--run-bg);
+  color: var(--run);
+}
+
+.phase-badge-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+
+.phase-badge-error {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.phase-badge-muted {
+  background: var(--steel-2);
+  color: var(--ink-2);
+  border-color: var(--line-2);
+}
+
+.head-actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.head-actions-primary {
+  font-weight: 600;
+}
+
+.head-actions-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--steel-2);
+}
+
+.head-actions-group .btn {
+  background: transparent;
+  border-color: transparent;
+}
+
+.head-actions-group .btn:hover:not(:disabled) {
+  background: var(--steel-1);
+}
+
+.section {
+  margin-top: 0;
+}
+
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+/* ------------------------------------------------------------------ */
+/* The Fichiers workspace: one column in reading order (breadcrumb,    */
+/* title, messages, import, register). No explicit grid rows: anything */
+/* rendered before the register stays above it.                        */
+/* ------------------------------------------------------------------ */
+.vault-workspace {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The register is the light working surface. */
+.vault-workspace > .section[aria-labelledby="objects-title"] {
+  min-width: 0;
+  border: 1px solid var(--line);
+}
+
+/* Folders listed at the top of the register. */
+.folder-open {
+  display: inline-flex;
+  align-items: center;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  padding: 2px 0;
+  border-radius: var(--radius-small);
+  min-width: 0;
+}
+
+.folder-open:hover .folder-name {
+  color: var(--signal-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.folder-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.folder-name {
+  overflow-wrap: anywhere;
+}
+
+/* Keeps folder names aligned with file names (which follow a checkbox). */
+.check-spacer {
+  display: inline-block;
+  width: 18px;
+  margin-right: 6px;
+}
+
+/* The browser default (13px) is far below any tap-target guidance. */
+.ledger input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0 6px 0 0;
+  vertical-align: middle;
+  accent-color: var(--signal);
+}
+
+/* ------------------------------------------------------------------ */
+/* Filters: the few that matter stay visible; the rest is opt-in.      */
+/* ------------------------------------------------------------------ */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.filters-advanced {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 11px;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+}
+
+.filters-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.filters-toggle[aria-expanded="true"] {
+  border-color: var(--signal-line);
+  color: var(--signal-2);
+  background: var(--signal-soft);
+}
+
+.filters-count {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--on-signal);
+  background: var(--signal);
+  border-radius: var(--radius-small);
+  padding: 0 5px;
+  line-height: 1.7;
+}
+
+/* Répartition des statuts sur les pages déjà chargées (hors filtre d'état :
+   le filtre charge justement les autres statuts). Chaque entrée porte aussi
+   la classe `.status`, qui fournit la pastille et la couleur sémantique. */
+.filters-tally {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  margin-top: var(--space-3);
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+}
+
+.filters-tally-label {
+  font-weight: var(--fw-semibold);
+  color: var(--ink-2);
+}
+
+.filters-tally-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.filters-tally-item {
+  font-weight: var(--fw-medium);
+}
+
+.filters-tally-note {
+  border: var(--bw) solid var(--line-2);
+  border-radius: var(--radius-small);
+  padding: 0 var(--space-1);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
+  color: var(--ink-2);
+  line-height: var(--lh-mono);
+}
+
+/* ------------------------------------------------------------------ */
+/* Object register: dense rows, mono for anything you compare.         */
+/* ------------------------------------------------------------------ */
+
+.ledger-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px 96px 116px 140px 40px;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+/* The size header must share an edge with its right-aligned values. */
+.ledger-head > :nth-child(3) {
+  text-align: right;
+}
+
+.ledger-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px 96px 116px 140px 40px;
+  align-items: center;
+  border-bottom: 1px solid var(--steel-2);
+}
+
+.ledger-meta {
+  display: contents;
+}
+
+.ledger-name {
+  min-width: 0;
+}
+
+.ledger-type,
+.ledger-size,
+.ledger-date {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ledger-type {
+  color: var(--ink-2);
+}
+
+.ledger-size {
+  color: var(--ink-2);
+  text-align: right;
+}
+
+.ledger-date {
+  color: var(--ink-2);
+}
+
+.ledger-menu {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.link-button {
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  padding: 0;
+  text-align: left;
+  border-radius: var(--radius-small);
+}
+
+.link-button:hover {
+  color: var(--signal-2);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.link-button:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+  border-radius: var(--radius-small);
+}
+
+.crumb:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+  border-radius: var(--radius-small);
+}
+
+/* Status: a dot plus a word — never colour alone. */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.status::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--faint);
+  flex: none;
+}
+
+.status-warn::before {
+  background: var(--run);
+}
+
+.status-error::before {
+  background: var(--danger);
+}
+
+.status-muted::before {
+  background: var(--faint);
+}
+
+/* ------------------------------------------------------------------ */
+/* Row menu.                                                          */
+/* ------------------------------------------------------------------ */
+.menu {
+  position: relative;
+}
+
+.menu-trigger {
+  border: 1px solid transparent;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 16px;
+  line-height: 1;
+  padding: 4px 8px;
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+
+.menu-trigger:hover,
+.menu-trigger[aria-expanded="true"] {
+  background: var(--steel-3);
+  color: var(--ink);
+}
+
+.menu-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  min-width: 208px;
+  background: var(--steel-1);
+  border: var(--bw) solid var(--line-2);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-2);
+  padding: 4px;
+  z-index: var(--z-menu);
+  display: flex;
+  flex-direction: column;
+  animation: menu-in 130ms var(--ease-out);
+  transform-origin: top right;
+}
+
+.menu-item {
+  text-align: left;
+  border: none;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink);
+  padding: 8px 10px;
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+
+.menu-item:hover {
+  background: var(--steel-2);
+}
+
+.menu-item:disabled {
+  color: var(--faint);
+  cursor: not-allowed;
+}
+
+.menu-item-danger {
+  color: var(--danger);
+}
+
+/* A hairline before the first destructive entry. */
+.menu-item:not(.menu-item-danger) + .menu-item-danger {
+  margin-top: 5px;
+  box-shadow: 0 -3px 0 -2px var(--line);
+}
+
+.menu-item-danger:hover {
+  background: var(--danger-bg);
+}
+

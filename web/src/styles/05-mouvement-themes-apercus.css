@@ -1,0 +1,605 @@
+/* ------------------------------------------------------------------ */
+/* Motion: three basics — a row settles into its slot, the deposit     */
+/* seals, the rail slot lights up. Nothing decorative.                */
+/* ------------------------------------------------------------------ */
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* A row drops into its slot and settles: 3px of travel, slight overshoot. */
+@keyframes slot-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  70% {
+    transform: translateY(-1px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* The seal lands: a short, firm stamp rather than a soft fade. */
+@keyframes seal-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ledger-row {
+    /* `backwards` (not `both`): once the entrance ends the row keeps no
+       transform, so later rows are not lifted above an open row menu. */
+    animation: slot-in 200ms cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  }
+  .ledger-row:nth-child(1) { animation-delay: 0ms; }
+  .ledger-row:nth-child(2) { animation-delay: 24ms; }
+  .ledger-row:nth-child(3) { animation-delay: 48ms; }
+  .ledger-row:nth-child(4) { animation-delay: 72ms; }
+  .ledger-row:nth-child(5) { animation-delay: 96ms; }
+  .ledger-row:nth-child(6) { animation-delay: 120ms; }
+
+  /* Integrity confirmed: the seal stamps down on the transfer panel. */
+  .transfer .chip-ok {
+    animation: seal-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Thème manuel (override de la préférence système).                  */
+/* ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ */
+/* Dark mode : respecte les preferences systeme.                      */
+/* ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ */
+/* Tablette : sidebar réduite aux icônes (760–1024px).               */
+/* ------------------------------------------------------------------ */
+@media (min-width: 761px) and (max-width: 1024px) {
+  .sidebar {
+    width: 64px;
+  }
+  .brand span,
+  .nav a {
+    font-size: 0;
+  }
+  .nav a {
+    justify-content: center;
+    padding: 10px;
+  }
+  .nav a svg {
+    margin: 0;
+  }
+  .sidebar-foot {
+    display: none;
+  }
+  /* Même masquage propre que le rail replié : le titre de section est mis à
+     taille nulle plutôt que retiré, il reste dans l'arbre d'accessibilité. */
+  .sidebar-section .section-title {
+    font-size: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Narrow screens: the rail becomes a shelf, rows stack.              */
+/* ------------------------------------------------------------------ */
+@media (max-width: 760px) {
+  /* The sidebar becomes a top band: brand and sections in one row. */
+  .shell {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    position: static;
+    height: auto;
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 10px 14px;
+  }
+
+  .nav {
+    flex-direction: row;
+  }
+
+  .nav a {
+    padding: 8px 10px;
+  }
+
+  .sidebar-foot {
+    display: none;
+  }
+
+  .topbar {
+    padding: 0 14px;
+  }
+
+  .drop-overlay {
+    inset: 12px;
+  }
+
+  .register {
+    padding: 12px 12px 4px;
+  }
+
+  .ledger-head {
+    display: none;
+  }
+
+  .ledger-row {
+    grid-template-columns: minmax(0, 1fr) 36px;
+    grid-template-areas:
+      "name menu"
+      "meta menu";
+    row-gap: 5px;
+    align-items: start;
+  }
+
+  .ledger-name {
+    grid-area: name;
+  }
+
+  .ledger-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    grid-area: meta;
+  }
+
+  .ledger-menu {
+    grid-area: menu;
+  }
+
+  .ledger-size {
+    text-align: left;
+  }
+
+  .filters .field,
+  .filters-advanced .field {
+    flex: 1 1 45%;
+  }
+
+  .filters .field input,
+  .filters .field select,
+  .filters-advanced .field input,
+  .filters-advanced .field select {
+    max-width: none;
+    width: 100%;
+  }
+
+  .ledger-date {
+    flex-basis: 100%;
+  }
+
+  .menu-trigger {
+    padding: 9px 11px;
+    font-size: 18px;
+  }
+
+  .intake .form-inline {
+    margin-top: 10px;
+    gap: 8px;
+  }
+
+  .drawer {
+    width: 100vw;
+  }
+
+  .dialog-head,
+  .dialog-body {
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+
+  .row-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .brand-name {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Drop backlog hint.                                                  */
+/* ------------------------------------------------------------------ */
+/* Files dropped while a transfer runs are a real backlog for the next run. */
+.pending-hint {
+  margin: 10px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--signal-2);
+}
+
+/* Drop scan: spinner + text on one line while the folder tree is walked. */
+.import-scan {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.import-scan .spinner {
+  margin-right: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Recursive (cascade) folder deletion.                                */
+/* ------------------------------------------------------------------ */
+.cascade-dialog {
+  width: min(620px, 94vw);
+}
+
+/* The folder-delete confirmation offers "with its content" as a checkbox so
+   the plain "Supprimer" button stays the single, unambiguous default. */
+.cascade-option {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 14px;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink);
+}
+
+.cascade-option input {
+  margin-top: 2px;
+}
+
+.cascade-confirm-field {
+  margin-top: 14px;
+}
+
+.cascade-progress-text {
+  font-weight: 600;
+}
+
+.cascade-log {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 11px;
+}
+
+.cascade-log-title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.cascade-log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 230px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cascade-log-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    "chip name"
+    "path path"
+    "error error"
+    "actions actions";
+  align-items: center;
+  gap: 3px 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--steel-1);
+}
+
+.cascade-log-item .chip {
+  grid-area: chip;
+}
+
+.cascade-log-name {
+  grid-area: name;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.cascade-log-path,
+.cascade-log-error {
+  font-size: 12px;
+  word-break: break-word;
+}
+
+.cascade-log-path {
+  grid-area: path;
+}
+
+.cascade-log-error {
+  grid-area: error;
+  color: var(--danger);
+}
+
+.cascade-log-actions {
+  grid-area: actions;
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+/* --- Inline preview --- */
+.preview-dialog {
+  width: min(900px, 96vw);
+}
+
+.preview-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 80vh;
+  overflow: auto;
+}
+
+.preview-media {
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  align-self: center;
+}
+
+.preview-audio {
+  width: 100%;
+}
+
+.preview-video {
+  width: 100%;
+  max-height: 70vh;
+  border-radius: var(--radius);
+  background: #000;
+}
+
+.preview-frame {
+  width: 100%;
+  height: 70vh;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #fff;
+}
+
+/* -- Share dialog: one-time link, link list, inline revocation --------------- */
+.share-created {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 12px;
+  border: var(--bw) solid var(--line);
+  border-radius: var(--radius-small);
+  background: var(--steel-2);
+}
+
+.share-created-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.share-created-row input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  border: var(--bw) solid var(--field-line);
+  border-radius: var(--radius);
+  padding: var(--field-pad-y) var(--field-pad-x);
+  background: var(--steel-1);
+  color: var(--ink);
+}
+
+.share-created p {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.share-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.share-hint {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.share-links {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.share-links h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.share-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  /* Long histories are common on a frequently shared file: keep the dialog
+     usable instead of pushing the form and actions off screen. */
+  max-height: 240px;
+  overflow: auto;
+}
+
+.share-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: var(--bw) solid var(--line);
+  border-radius: var(--radius-small);
+}
+
+.share-item-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.share-revoke-confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 560px) {
+  .share-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+.preview-fallback {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+/* --- Waiting states ------------------------------------------------------ */
+/* Inline spinner for buttons and status lines; stops for reduced motion. */
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -2px;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+}
+
+/* --- Master mode --------------------------------------------------------- */
+.master-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 10px 0 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-small);
+  background: var(--danger);
+  color: var(--on-danger);
+  font-size: 13.5px;
+}
+
+.master-banner .btn {
+  background: #fff;
+  color: var(--danger-strong);
+  border-color: #fff;
+}
+.plain-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+}
+
+.loading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 10px 2px;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.loading-slow {
+  flex-basis: 100%;
+  padding-left: 20px;
+  font-size: 12.5px;
+  animation: fade-in 0.3s ease-out;
+}
+
+.load-error {
+  flex-wrap: wrap;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
