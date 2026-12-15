@@ -11,9 +11,9 @@ from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
 
-from . import ids
 from .authz import authenticate_public as _authenticate_public
 from .config import settings
+from .http_validation import canonical_id as _canonical_id  # noqa: F401
 from .normalizers import as_dict as _as_dict
 from .store import repo
 from .transfer import AVAILABLE
@@ -32,13 +32,6 @@ def _main_override(name, current):
 def _auth_public(request: Request):
     fn = _main_override("authenticate_public", _authenticate_public)
     return (fn or _authenticate_public)(request)
-
-
-def _canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise HTTPException(status_code=422, detail=f"invalid {field}")
-    return canonical
 
 
 def _public_host_ok(request: Request) -> bool:

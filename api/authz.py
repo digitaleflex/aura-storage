@@ -195,6 +195,20 @@ def has_scope(principal: dict, scope: str) -> bool:
     return scope in effective_scopes(principal)
 
 
+def object_scope(principal: dict) -> dict:
+    """Catalogue filter for the caller: space always, owner for plain users.
+
+    Operators and administrators are space-wide on purpose: objects created by
+    a machine identity have ``owner_id = NULL`` and would otherwise be invisible
+    (and unpurgeable) to every human once the machine token is revoked, which is
+    a retention/governance dead end. A plain user still only sees their own.
+    """
+    owner_id = principal["id"] if principal["kind"] == "user" else None
+    if principal["kind"] == "user" and effective_scopes(principal) & {ADMIN_READ, ADMIN_WRITE}:
+        owner_id = None
+    return {"space_id": principal["space_id"], "owner_id": owner_id}
+
+
 def authorize(scope: str | None = None, human: bool = False):
     """FastAPI dependency factory.
 

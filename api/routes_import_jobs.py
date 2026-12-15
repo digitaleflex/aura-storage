@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from . import ids
 from .audit import audit_event
 from .authz import OBJECTS_READ, OBJECTS_WRITE, authorize
+from .http_validation import canonical_id as _canonical_id
 from .schemas.imports import ImportJobIn, ImportJobOut
 from .store import repo
 from .usecases.import_jobs import (
@@ -15,13 +15,6 @@ from .usecases.import_jobs import (
     create_import_job as create_import_job_uc,
     list_import_jobs as list_import_jobs_uc,
 )
-
-
-def _canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise HTTPException(status_code=422, detail=f"invalid {field}")
-    return canonical
 
 
 router = APIRouter()

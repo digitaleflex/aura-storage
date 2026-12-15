@@ -9,8 +9,9 @@ from fastapi.responses import RedirectResponse
 
 from . import ids
 from .audit import audit_event
-from .authz import OBJECTS_PURGE, OBJECTS_READ, OBJECTS_WRITE, authorize
+from .authz import OBJECTS_PURGE, OBJECTS_READ, OBJECTS_WRITE, authorize, object_scope as _object_scope
 from .config import settings
+from .http_validation import canonical_id as _canonical_id
 from .s3 import presigned_get
 from .schemas.objects import PurgeIn, ReplaceObjectIn
 from .store import repo
@@ -18,23 +19,8 @@ from .thumbnail_service import _THUMBNAIL_POOL, safe_generate_thumbnail as _safe
 from .transfer import AVAILABLE, DELETED
 
 
-def _canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise HTTPException(status_code=422, detail=f"invalid {field}")
-    return canonical
-
-
 def _as_dict(row) -> dict:
     return dict(row) if not isinstance(row, dict) else row
-
-
-def _object_scope(principal: dict) -> dict:
-    from .authz import ADMIN_READ, ADMIN_WRITE, effective_scopes
-    owner_id = principal["id"] if principal["kind"] == "user" else None
-    if principal["kind"] == "user" and effective_scopes(principal) & {ADMIN_READ, ADMIN_WRITE}:
-        owner_id = None
-    return {"space_id": principal["space_id"], "owner_id": owner_id}
 
 
 from .schemas.maintenance import BulkIdsIn

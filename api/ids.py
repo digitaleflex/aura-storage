@@ -48,6 +48,23 @@ def canonical(value: object) -> str | None:
     return str(parsed)
 
 
+class InvalidIdError(ValueError):
+    """A value is not a canonical UUID v4 identifier for ``field``."""
+
+    def __init__(self, field: str):
+        detail = f"invalid {field}"
+        super().__init__(detail)
+        self.detail = detail
+
+
+def require_canonical(value: object, field: str) -> str:
+    """Return ``value`` in canonical form or raise :class:`InvalidIdError`."""
+    result = canonical(value)
+    if result is None:
+        raise InvalidIdError(field)
+    return result
+
+
 def is_canonical(value: object) -> bool:
     """True when ``value`` is already in canonical UUID v4 form."""
     return isinstance(value, str) and CANONICAL_RE.match(value) is not None

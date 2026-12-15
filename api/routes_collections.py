@@ -5,31 +5,15 @@ import time
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from . import ids
 from .audit import audit_event, set_request_principal
-from .authz import ADMIN_READ, ADMIN_WRITE, OBJECTS_READ, OBJECTS_WRITE, authorize, effective_scopes
+from .authz import OBJECTS_READ, OBJECTS_WRITE, authorize, object_scope as _object_scope
+from .http_validation import canonical_id as _canonical_id
 from .normalizers import _PUBLIC_SLUG_RE, as_dict as _as_dict
 from .schemas.collections import CollectionIn, CollectionItemsIn, CollectionPatchIn
 from .schemas.objects import TagsIn
 from .serializers import collection_admin_public as _collection_public
 from .store import repo
 from .transfer import AVAILABLE
-
-
-def _canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise HTTPException(status_code=422, detail=f"invalid {field}")
-    return canonical
-
-
-def _object_scope(principal: dict) -> dict:
-    owner_id = principal["id"] if principal["kind"] == "user" else None
-    if principal["kind"] == "user" and effective_scopes(principal) & {ADMIN_READ, ADMIN_WRITE}:
-        owner_id = None
-    return {"space_id": principal["space_id"], "owner_id": owner_id}
-
-
 
 
 def _owned_collection(cid: str, principal: dict) -> dict:

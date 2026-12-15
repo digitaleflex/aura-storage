@@ -10,10 +10,11 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from . import folder_shares, ids, shares
+from . import folder_shares, shares
 from .audit import audit_event, set_request_principal
 from .authz import OBJECTS_DELETE, OBJECTS_READ, OBJECTS_WRITE, authorize
 from .config import settings
+from .http_validation import canonical_id as _canonical_id
 from .schemas.folders import FolderIn, FolderPatchIn
 from .schemas.shares import FolderShareIn
 from .store import repo
@@ -32,13 +33,6 @@ from .usecases.folders import (
 def _main():
     import api.main as m
     return m
-
-
-def _canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise HTTPException(status_code=422, detail=f"invalid {field}")
-    return canonical
 
 
 def _folder_owner(principal: dict) -> str:

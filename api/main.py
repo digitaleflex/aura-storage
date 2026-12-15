@@ -33,8 +33,10 @@ from .authz import (  # noqa: F401
     authenticate_public,
     effective_scopes,
     master_mode_active,
+    object_scope as _object_scope,
 )
 from .config import settings
+from .http_validation import canonical_id as _canonical_id  # noqa: F401
 from .identity import fingerprint, format_token, new_secret
 from .lifecycle import (  # noqa: F401
     purge_object,
@@ -204,18 +206,6 @@ from .normalizers import (
 from . import serializers as _serializers
 
 
-def _canonical_id(value: str, field: str) -> str:
-    """Return ``value`` as a canonical UUID v4, or raise 422.
-
-    Identifiers AURA issues are always canonical UUID v4 (``api/ids.py``), so a
-    request carrying anything else is a client error, not a lookup miss.
-    """
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise HTTPException(status_code=422, detail=f"invalid {field}")
-    return canonical
-
-
 def _canonical_uuid(value: str) -> str:
     """Pydantic validator helper: canonicalize or fail with 422."""
     canonical = ids.canonical(value)
@@ -238,20 +228,6 @@ ObjectStatus = Literal[
 ObjectSort = Literal["created_at", "display_name", "size_bytes"]
 SortOrder = Literal["asc", "desc"]
 TransferStatus = Literal["available", "failed", "aborted", "expired"]
-
-
-def _object_scope(principal: dict) -> dict:
-    """Catalogue filter for the caller: space always, owner for plain users.
-
-    Operators and administrators are space-wide on purpose: objects created by
-    a machine identity have ``owner_id = NULL`` and would otherwise be invisible
-    (and unpurgeable) to every human once the machine token is revoked, which is
-    a retention/governance dead end. A plain user still only sees their own.
-    """
-    owner_id = principal["id"] if principal["kind"] == "user" else None
-    if principal["kind"] == "user" and effective_scopes(principal) & {ADMIN_READ, ADMIN_WRITE}:
-        owner_id = None
-    return {"space_id": principal["space_id"], "owner_id": owner_id}
 
 
 def _query_tags(value: str | None) -> list[str]:

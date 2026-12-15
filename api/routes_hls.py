@@ -6,7 +6,8 @@ from fastapi.responses import RedirectResponse
 
 from . import ids
 from .audit import audit_event
-from .authz import OBJECTS_READ, OBJECTS_WRITE, authorize
+from .authz import OBJECTS_READ, OBJECTS_WRITE, authorize, object_scope as _object_scope
+from .http_validation import canonical_id as _canonical_id
 from .schemas.hls import SubtitleIn
 from .store import repo
 from .usecases.hls import (
@@ -75,16 +76,6 @@ def _require_full_listening(slug: str, request: Request) -> None:
             status_code=403,
             detail="preview only: full listening requires a premium plan",
         )
-
-
-def _canonical_id(value: str, field: str) -> str:
-    from .main import _canonical_id as _main
-    return _main(value, field)
-
-
-def _object_scope(principal: dict) -> dict:
-    from .main import _object_scope as _main
-    return _main(principal)
 
 
 def _as_dict(row) -> dict:

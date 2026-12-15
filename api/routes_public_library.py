@@ -12,6 +12,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from . import ids, listen_events
 from .audit import audit_event, set_request_principal
 from .authz import require_public
+from .http_validation import canonical_id as _canonical_id
 from .store import repo
 from .transfer import AVAILABLE
 
@@ -41,13 +42,6 @@ class ProgressIn(BaseModel):
     # Cross-device resume (#506): client timestamp + device family.
     client_ts: int | None = Field(default=None, ge=0)
     device: str = Field(default="", max_length=60)
-
-
-def _canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise HTTPException(status_code=422, detail=f"invalid {field}")
-    return canonical
 
 
 def _as_dict(row) -> dict:

@@ -6,7 +6,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 from .schemas.maintenance import OrphanCleanupIn
 
-from . import ids
 from .audit import audit_event
 from .authz import (
     ADMIN_READ,
@@ -15,8 +14,10 @@ from .authz import (
     SERVICE_SCOPES,
     authorize,
     effective_scopes,
+    object_scope as _object_scope,  # noqa: F401
 )
 from .config import settings
+from .http_validation import canonical_id as _canonical_id  # noqa: F401
 from .identity import fingerprint, format_token, new_secret
 from .store import repo
 from .schemas import (
@@ -61,22 +62,8 @@ def _main():
 
 
 
-def _canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise HTTPException(status_code=422, detail=f"invalid {field}")
-    return canonical
-
-
 def _as_dict(row) -> dict:
     return dict(row) if not isinstance(row, dict) else row
-
-
-def _object_scope(principal: dict) -> dict:
-    owner_id = principal["id"] if principal["kind"] == "user" else None
-    if principal["kind"] == "user" and effective_scopes(principal) & {ADMIN_READ, ADMIN_WRITE}:
-        owner_id = None
-    return {"space_id": principal["space_id"], "owner_id": owner_id}
 
 
 def _ops_http_error(exc: Exception) -> HTTPException:

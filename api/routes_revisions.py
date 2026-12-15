@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 
 from .audit import audit_event
-from .authz import ADMIN_READ, ADMIN_WRITE, OBJECTS_READ, OBJECTS_WRITE, authorize, effective_scopes
+from .authz import OBJECTS_READ, OBJECTS_WRITE, authorize, object_scope as _object_scope
 from .config import settings
 from .store import repo
 from .usecases.object_revisions import (
@@ -21,13 +21,6 @@ from .usecases.object_revisions import (
     set_revision_keep_forever as set_revision_keep_forever_uc,
     unset_revision_keep_forever as unset_revision_keep_forever_uc,
 )
-
-
-def _object_scope(principal: dict) -> dict:
-    owner_id = principal["id"] if principal["kind"] == "user" else None
-    if principal["kind"] == "user" and effective_scopes(principal) & {ADMIN_READ, ADMIN_WRITE}:
-        owner_id = None
-    return {"space_id": principal["space_id"], "owner_id": owner_id}
 
 
 def _http_error(exc: Exception) -> HTTPException:
