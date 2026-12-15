@@ -1,8 +1,9 @@
 name: Quality
 
-# Filet de qualité (docs/engineering/QUALITE.md). Deux contrôles BLOQUANTS
-# (`lint-python`, `lint-web`) qui ne portent que sur ce qui passe déjà ; tout le
-# reste est un AVERTISSEMENT compté dans le résumé du run, jamais un échec.
+# Filet de qualité (docs/engineering/QUALITE.md). Trois contrôles BLOQUANTS
+# (`lint-python`, `lint-web`, `audit`) qui ne portent que sur ce qui passe déjà ; le
+# reste (Ruff advisory, mypy, couverture) est un AVERTISSEMENT compté dans le
+# résumé du run, jamais un échec.
 
 on:
   pull_request:
@@ -74,7 +75,7 @@ jobs:
         run: npm run lint
         working-directory: web
 
-  # Informatif : jamais bloquant.
+  # Bloquant : toute vulnérabilité pip-audit, high/critical npm audit.
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -87,24 +88,24 @@ jobs:
         with:
           python-version: "3.12"
       - name: Python dependencies (pip-audit)
-        continue-on-error: true
         run: |
+          set -o pipefail
           python3 -m pip install pip-audit==2.10.1
           {
-            echo "### pip-audit — vulnérabilités connues (non bloquant)"
+            echo "### pip-audit - vulnérabilités connues (bloquant)"
             echo '```'
-            pip-audit -r api/requirements.txt -r audiobook/requirements.txt || true
+            pip-audit -r api/requirements.txt -r audiobook/requirements.txt
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Web dependencies (npm audit)
-        continue-on-error: true
         working-directory: web
         run: |
+          set -o pipefail
           npm ci --no-audit --no-fund
           {
-            echo "### npm audit — vulnérabilités élevées ou critiques (non bloquant)"
+            echo "### npm audit - vulnérabilités élevées ou critiques (bloquant)"
             echo '```'
-            npm audit --omit=dev --audit-level=high || true
+            npm audit --omit=dev --audit-level=high
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 

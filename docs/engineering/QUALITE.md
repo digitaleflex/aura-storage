@@ -26,7 +26,7 @@ job CI PostgreSQL, seuil de couverture initial justifié par baseline.
 | ruff, règles avancées (imports inutilisés, modernisation, simplifications) | `.github/workflows/quality.yml` | avertissement (compte par règle) |
 | mypy sur `api/` | `pyproject.toml` + CI | avertissement, ratchet par domaine (`check_untyped_defs` sur modules propres) |
 | Tests PostgreSQL opt-in | `.github/workflows/quality.yml` job `postgres-tests` | **bloquant** dans ce job |
-| `audit` : `pip-audit` et `npm audit` | `.github/workflows/quality.yml` | informatif |
+| `audit` : `pip-audit` et `npm audit` | `.github/workflows/quality.yml` | **bloquant** |
 | `coverage` : couverture des tests API | `pyproject.toml` `[tool.coverage.report].fail_under` + job CI | seuil ratchet local, rapport CI informatif |
 | Dependabot : mises à jour groupées, une PR par semaine et par domaine | `.github/dependabot.yml` | PR ordinaires, rien n'est fusionné automatiquement |
 | `.editorconfig` | racine | réglages de base des éditeurs |
