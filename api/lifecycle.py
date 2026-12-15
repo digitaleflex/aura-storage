@@ -1,9 +1,12 @@
 """Lifecycle: reconcile stale pending uploads, soft-delete, purge (#19 follow-up)."""
+import logging
 import time
 import contextlib
 
 from .s3 import is_no_such_upload
 from .transfer import PURGING
+
+log = logging.getLogger("uvicorn.error")
 
 
 def _delete_thumbnail(s3ops, row: dict) -> None:
@@ -24,8 +27,11 @@ def _delete_hls(s3ops, row: dict) -> None:
         listing = s3ops.list_objects_v2(Bucket=row["bucket"], Prefix=f"{prefix}/")
         for obj in listing.get("Contents", []) or []:
             s3ops.delete_object(Bucket=row["bucket"], Key=obj["Key"])
-    except Exception:
-        pass
+    except Exception as exc:
+        log.warning(
+            "best-effort HLS cleanup failed bucket=%s prefix=%s: %s: %s",
+            row.get("bucket"), prefix, type(exc).__name__, exc,
+        )
 
 
 class StorageDeleteError(RuntimeError):
