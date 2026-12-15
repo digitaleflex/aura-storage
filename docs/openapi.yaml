@@ -225,6 +225,15 @@ paths:
           schema: { type: integer, minimum: 0, default: 0 }
           description: Negative values are clamped to 0 (never 422)
         - in: query
+          name: cursor
+          schema: { type: string, maxLength: 512 }
+          description: >-
+            Opt-in keyset pagination (C5). Absent = offset mode (historical
+            response shape). Empty string = first cursor page; otherwise pass
+            back the previous response's `next_cursor` verbatim. A cursor
+            minted for another sort/order, or a malformed one, is refused
+            with 422. Ignores `offset`.
+        - in: query
           name: folder_id
           schema: { type: string }
           description: >-
@@ -319,6 +328,16 @@ paths:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/ObjectSummary" }
+                  next_cursor:
+                    type: string
+                    nullable: true
+                    description: >-
+                      Cursor mode only - pass back as `cursor` for the next
+                      page; null when no page remains. Absent in offset mode.
+                  has_more:
+                    type: boolean
+                    description: >-
+                      Cursor mode only - whether another page exists.
               examples:
                 page:
                   summary: One committed object, unfiled (root)
@@ -337,7 +356,7 @@ paths:
                         updated_at: 1761129650
         "401": { description: Authentication required }
         "403": { description: Access denied }
-        "422": { description: "Malformed folder_id, or an unsupported status/sort/order value" }
+        "422": { description: "Malformed folder_id, an unsupported status/sort/order value, or an invalid/mismatched cursor" }
   /api/v1/objects/duplicate-scan:
     post:
       summary: Authoritative destination objects for a duplicate preflight

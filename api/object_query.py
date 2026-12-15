@@ -181,8 +181,25 @@ def build_object_where(
     return " AND ".join(clauses), params
 
 
+def sort_expression(sort: str) -> str:
+    """Whitelisted SQL expression for ``sort`` (fallback: ``created_at``)."""
+    return SORT_COLUMNS.get(sort, SORT_COLUMNS["created_at"])
+
+
 def order_clause(*, sort: str = "created_at", order: str = "desc") -> str:
     """A whitelisted ORDER BY. ``id`` is a stable tiebreaker for OFFSET paging."""
-    column = SORT_COLUMNS.get(sort, SORT_COLUMNS["created_at"])
+    column = sort_expression(sort)
     direction = "ASC" if order == "asc" else "DESC"
     return f"ORDER BY {column} {direction}, id ASC"
+
+
+def cursor_predicate(sort: str, order: str, ph: str, value, oid: str) -> tuple[str, list]:
+    """Keyset predicate for the row after ``(value, oid)`` in sort order.
+
+    The ``id`` tiebreaker is ASC in both directions (see :func:`order_clause`),
+    so the tie clause is always ``id >`` regardless of ``order``.
+    """
+    expr = sort_expression(sort)
+    op = ">" if order == "asc" else "<"
+    fragment = f"({expr} {op} {ph} OR ({expr} = {ph} AND id > {ph}))"
+    return fragment, [value, value, oid]
