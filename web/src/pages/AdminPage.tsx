@@ -701,13 +701,13 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
   const stats = useQuery({
     queryKey: ["admin", "stats"],
     queryFn: () => api.adminStats(),
-    enabled: canAdmin,
+    enabled: canAdmin && tab === "overview",
     retry: false,
   });
   const applications = useQuery({
     queryKey: ["admin", "applications"],
     queryFn: () => api.listApplications(),
-    enabled: canAdmin,
+    enabled: canAdmin && tab === "apps",
     retry: false,
   });
   const spaces = useQuery({
@@ -719,19 +719,19 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
   const identities = useQuery({
     queryKey: ["admin", "identities"],
     queryFn: () => api.listIdentities(),
-    enabled: canAdmin,
+    enabled: canAdmin && (tab === "overview" || tab === "audit" || tab === "identities"),
     retry: false,
   });
   const partnerSites = useQuery({
     queryKey: ["admin", "partner-sites"],
     queryFn: () => api.listPartnerSites(),
-    enabled: canAdmin,
+    enabled: canAdmin && tab === "partners",
     retry: false,
   });
   const buckets = useQuery({
     queryKey: ["admin", "buckets"],
     queryFn: () => api.listBuckets(),
-    enabled: canAdmin,
+    enabled: canAdmin && tab === "buckets",
     retry: false,
   });
   const usage = useQuery({
@@ -743,13 +743,13 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
   const health = useQuery({
     queryKey: ["admin", "health"],
     queryFn: () => api.adminHealth(),
-    enabled: canAdmin,
+    enabled: canAdmin && tab === "overview",
     retry: false,
   });
   const orphans = useQuery({
     queryKey: ["admin", "orphans"],
     queryFn: () => api.adminOrphans(),
-    enabled: canAdmin,
+    enabled: canAdmin && tab === "overview",
     retry: false,
   });
   // Lists whole buckets: only on demand, never on page load.
@@ -762,20 +762,20 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
   const integrity = useQuery({
     queryKey: ["admin", "integrity"],
     queryFn: () => api.adminIntegrity(),
-    enabled: canAdmin,
+    enabled: canAdmin && tab === "overview",
     retry: false,
   });
   const auditSearch = useQuery({
     queryKey: ["admin", "audit", auditApplied, auditOffset],
     queryFn: () =>
       api.searchAudit({ ...auditApplied, limit: AUDIT_PAGE_SIZE, offset: auditOffset }),
-    enabled: canAdmin,
+    enabled: canAdmin && tab === "audit",
     retry: false,
   });
   const coverCandidates = useQuery({
     queryKey: ["admin", "cover-candidates"],
     queryFn: () => api.adminCoverCandidates(),
-    enabled: canAdmin,
+    enabled: canAdmin && (onlyCovers || tab === "covers"),
     retry: false,
   });
 
@@ -2136,7 +2136,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
       </section>
 
       <div hidden={tab !== "overview"}>
-        <PortalStats enabled={canAdmin} />
+        <PortalStats enabled={canAdmin && tab === "overview"} />
       </div>
 
       <section
