@@ -175,3 +175,75 @@ def test_revision_scoped_to_object():
     other = str(uuid.uuid4())
     r = c.get(f"/api/v1/objects/{other}/revisions/{rid}", headers=headers)
     assert r.status_code == 404
+
+
+# --- m2 except-narrowing regressions (routes_revisions) ---
+# Handlers now catch only the domain errors _http_error translates; an
+# unexpected RuntimeError from a use-case must propagate unchanged
+# (previously _http_error re-raised it, so propagation is preserved).
+
+import pytest as _pytest  # noqa: E402
+
+
+def _boom(*args, **kwargs):
+    raise RuntimeError("unexpected uc failure")
+
+
+_REVISION_HANDLER_CASES = [
+    "list_object_revisions",
+    "get_object_revision",
+    "download_revision_intent",
+    "delete_object_revision",
+    "set_revision_keep_forever",
+    "unset_revision_keep_forever",
+    "restore_object_revision",
+]
+
+_REVISION_UC_ATTRS = [
+    "list_object_revisions_uc",
+    "get_object_revision_uc",
+    "build_download_intent",
+    "delete_object_revision_uc",
+    "set_revision_keep_forever_uc",
+    "unset_revision_keep_forever_uc",
+    "restore_object_revision_uc",
+]
+
+
+@_pytest.mark.parametrize("index", range(len(_REVISION_HANDLER_CASES)), ids=_REVISION_HANDLER_CASES)
+def test_revision_handlers_propagate_unexpected_errors(monkeypatch, index):
+    import api.routes_revisions as routes
+
+    monkeypatch.setattr(routes, _REVISION_UC_ATTRS[index], _boom)
+    principal = {
+        "id": "user-1", "kind": "service", "scopes": [], "space_id": "space-1",
+    }
+    calls = [
+        lambda: routes.list_object_revisions("obj-1", principal),
+        lambda: routes.get_object_revision("obj-1", "rev-1", principal),
+        lambda: routes.download_revision_intent("obj-1", "rev-1", principal),
+        lambda: routes.delete_object_revision("obj-1", "rev-1", principal),
+        lambda: routes.set_revision_keep_forever("obj-1", "rev-1", principal),
+        lambda: routes.unset_revision_keep_forever("obj-1", "rev-1", principal),
+        lambda: routes.restore_object_revision("obj-1", "rev-1", principal),
+    ]
+    with _pytest.raises(RuntimeError, match="unexpected uc failure"):
+        calls[index]()
+
+
+def test_revision_handlers_still_map_domain_errors(monkeypatch):
+    from fastapi import HTTPException
+
+    import api.routes_revisions as routes
+    from api.usecases.object_revisions import RevisionNotFoundError
+
+    def not_found(*args, **kwargs):
+        raise RevisionNotFoundError("revision not found")
+
+    monkeypatch.setattr(routes, "list_object_revisions_uc", not_found)
+    principal = {
+        "id": "user-1", "kind": "service", "scopes": [], "space_id": "space-1",
+    }
+    with _pytest.raises(HTTPException) as excinfo:
+        routes.list_object_revisions("obj-1", principal)
+    assert excinfo.value.status_code == 404
