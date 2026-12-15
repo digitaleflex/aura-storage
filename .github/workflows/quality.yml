@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install tools
-        run: python3 -m pip install ruff==0.17.6 mypy==2.4.1 -r api/requirements.txt
+        run: python3 -m pip install -r api/requirements-dev.txt
       # Bloquant : règles de pyproject.toml (vrais défauts, 0 cas aujourd'hui).
       - name: Ruff (blocking rules)
         run: ruff check api audiobook scripts tests
