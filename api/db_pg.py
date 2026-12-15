@@ -11,6 +11,7 @@ from psycopg_pool import ConnectionPool
 
 from . import ids, listen_events
 from .auth import new_token, session_key
+from .db_base import BaseRepository
 from .migrations import (
     DEFAULT_APPLICATION_NAME,
     DEFAULT_ENVIRONMENT,
@@ -29,7 +30,7 @@ from .transfer import (
 SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
 
 
-class Repository:
+class Repository(BaseRepository):
     """PostgreSQL catalogue backed by a bounded, shared connection pool (#325).
 
     The old implementation held one connection per process and serialized every
@@ -41,6 +42,7 @@ class Repository:
     """
 
     dialect = "postgres"
+    ph = "%s"
 
     def __init__(
         self, dsn: str, pool_min: int | None = None,
@@ -515,64 +517,6 @@ class Repository:
         )
         accounts = self._one("SELECT COUNT(*) AS n FROM users WHERE role = 'public'")["n"]
         return {"books": [dict(b) for b in books], "accounts": accounts}
-
-    # -- public portal bookmarks -------------------------------------------
-    def list_bookmarks(self, user_id: str, object_id: str) -> list:
-        return [dict(r) for r in self._all(
-            "SELECT id, position_seconds, note, created_at FROM listen_bookmarks "
-            "WHERE user_id = %s AND object_id = %s ORDER BY position_seconds, created_at",
-            (user_id, object_id),
-        )]
-
-    def list_all_bookmarks(self, user_id: str, limit: int = 500) -> list:
-        """Every bookmark of one visitor, newest first, joined with its book (#446)."""
-        rows = self._all(
-            "SELECT b.id, b.object_id, b.position_seconds, b.note, b.created_at, "
-            "o.display_name, o.duration_seconds, o.public_slug AS slug, o.cover_key "
-            "FROM listen_bookmarks b JOIN objects o ON o.id = b.object_id "
-            "WHERE b.user_id = %s AND o.published_at IS NOT NULL AND o.status = 'available' "
-            "ORDER BY b.created_at DESC, b.position_seconds LIMIT %s",
-            (user_id, int(limit)),
-        )
-        return [dict(row) for row in rows]
-
-    def update_bookmark_note(self, user_id: str, bookmark_id: str, note: str) -> dict | None:
-        self._run(
-            "UPDATE listen_bookmarks SET note = %s WHERE id = %s AND user_id = %s",
-            (note, bookmark_id, user_id),
-        )
-
-        row = self._one(
-            "SELECT id, object_id, position_seconds, note, created_at FROM listen_bookmarks "
-            "WHERE id = %s AND user_id = %s",
-            (bookmark_id, user_id),
-        )
-        return dict(row) if row else None
-
-    def count_bookmarks(self, user_id: str) -> int:
-        row = self._one("SELECT COUNT(*) AS n FROM listen_bookmarks WHERE user_id = %s", (user_id,))
-        return int(row["n"]) if row else 0
-
-    def add_bookmark(self, user_id: str, object_id: str, position: float, note: str,
-                     now: int, limit: int) -> dict | None:
-        """Store a bookmark; None when the visitor already has ``limit`` on this book."""
-        count = self._one(
-            "SELECT COUNT(*) AS n FROM listen_bookmarks WHERE user_id = %s AND object_id = %s",
-            (user_id, object_id),
-        )["n"]
-        if count >= limit:
-            return None
-        bid = self.new_id()
-        self._run(
-            "INSERT INTO listen_bookmarks (id, user_id, object_id, position_seconds, note, created_at) "
-            "VALUES (%s, %s, %s, %s, %s, %s)", (bid, user_id, object_id, position, note, now),
-        )
-        return {"id": bid, "position_seconds": position, "note": note, "created_at": now}
-
-    def delete_bookmark(self, user_id: str, bookmark_id: str) -> bool:
-        return self._run(
-            "DELETE FROM listen_bookmarks WHERE id = %s AND user_id = %s", (bookmark_id, user_id),
-        ) == 1
 
     # -- private playlists (issue #302) ------------------------------------
     def list_listen_playlists(self, user_id: str) -> list:
