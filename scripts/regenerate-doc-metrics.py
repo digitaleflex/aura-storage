@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Regenerate the reconciled documentation figures (#324), read-only on code.
 
-    python3 scripts/regenerate-doc-metrics.py            # write docs/code-metrics.json + .md
+    python3 scripts/regenerate-doc-metrics.py            # write code-metrics.json/.md + API-ROUTES-AUDIT.md
     python3 scripts/regenerate-doc-metrics.py --stdout   # JSON only
 
-Routes come from scripts/audit_backend.py (AST of api/main.py); test counts from
-the AST of tests/test_*.py and a regex over web/src *.test.ts(x); feature states
-from the status column of docs/ETAT-DES-FONCTIONNALITES.md, which stays the
-source of truth. Nothing is imported or executed, so no env or DB is needed.
+Routes come from scripts/audit_backend.py (AST of api/*.py and audiobook/**/*.py);
+test counts from the AST of tests/test_*.py and a regex over web/src *.test.ts(x);
+feature states from the status column of docs/ETAT-DES-FONCTIONNALITES.md, which
+stays the source of truth. Nothing is imported or executed, so no env or DB is needed.
 """
 from __future__ import annotations
 
@@ -29,32 +29,13 @@ STATUS_WORDS = (
 )
 
 
-def count_routes_ast() -> int:
-    """Count HTTP route decorators across api/ and audiobook/ (not just main.py)."""
-    import ast
-    total = 0
-    http = {"get", "post", "put", "patch", "delete", "head", "options"}
-    for base in ("api", "audiobook"):
-        for path in (ROOT / base).rglob("*.py"):
-            if "__pycache__" in path.parts:
-                continue
-            try:
-                tree = ast.parse(path.read_text(encoding="utf-8"))
-            except SyntaxError:
-                continue
-            for node in ast.walk(tree):
-                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                    for dec in node.decorator_list:
-                        if (isinstance(dec, ast.Call) and isinstance(dec.func, ast.Attribute)
-                                and dec.func.attr in http and dec.args
-                                and isinstance(dec.args[0], ast.Constant)
-                                and isinstance(dec.args[0].value, str)):
-                            total += 1
-    return total
-
-
-def routes() -> int:
-    return count_routes_ast()
+def routes() -> dict:
+    """Full audit figures JSON: routes total, routes_api, routes_audiobook, route_details."""
+    out = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "audit_backend.py"), "--json"],
+        cwd=ROOT, capture_output=True, text=True, check=True,
+    ).stdout
+    return json.loads(out)
 
 
 def backend_tests() -> int:
@@ -96,10 +77,14 @@ def feature_states() -> dict[str, int]:
 
 def collect() -> dict:
     fe_files, fe_cases = frontend_tests()
+    audit = routes()
     return {
         "generated_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "source": "ETAT-DES-FONCTIONNALITES.md",
-        "routes_http": routes(),
+        "routes_http": audit["routes"],
+        "routes_api": audit["routes_api"],
+        "routes_audiobook": audit["routes_audiobook"],
+        "route_details": audit["route_details"],
         "tests_backend_functions": backend_tests(),
         "tests_frontend_files": fe_files,
         "tests_frontend_cases": fe_cases,
@@ -116,7 +101,7 @@ def markdown(data: dict) -> str:
 
 | Indicateur | Valeur régénérée | Méthode |
 |---|---:|---|
-| Routes HTTP (`api/` + `audiobook/`) | {data['routes_http']} | AST des décorateurs de route |
+| Routes HTTP (api + audiobook) | {data['routes_http']} | AST via scripts/audit_backend.py --json (routeurs api/routes_*.py, api/main.py, audiobook/**) |
 | Fonctions de test Python | {data['tests_backend_functions']} | AST de `tests/test_*.py` (la suite collecte les paramétrisations, donc davantage de cas) |
 | Fichiers de test frontend | {data['tests_frontend_files']} | `web/src/**/*.test.ts(x)` |
 | Cas de test frontend | {data['tests_frontend_cases']} | occurrences de `it(`/`test(` dans ces fichiers |
@@ -131,11 +116,40 @@ Les statuts ci-dessus décrivent des **lignes de tableau** et non des issues Git
 """
 
 
+def api_routes_markdown(data: dict, route_details: list) -> str:
+    grouped: dict[str, list] = {}
+    for route in route_details:
+        if route.get("service") == "api":
+            grouped.setdefault(route["domain"], []).append(route)
+    lines = [
+        "# Audit des routes API réelles (réconciliation docs/OpenAPI)",
+        "",
+        f"> Généré le {data['generated_at']} par `scripts/regenerate-doc-metrics.py`. "
+        "Ne pas modifier à la main : relancer le script.",
+        "",
+        f"Source : {data['routes_api']} routes du service api détectées par AST dans "
+        "`api/routes_*.py` + `api/main.py` (hors `/docs`, `/redoc`, `/openapi.json` gérés par FastAPI). "
+        "La parité du sous-ensemble documenté `/api/v1` avec `docs/openapi.yaml` est vérifiée par "
+        "`tests/test_openapi_contract.py`. Inventaire complet api + audiobook : section 8 de la sortie "
+        "Markdown de `scripts/audit_backend.py`. Les routes du service `audiobook` sont exclues de ce "
+        "document (service séparé).",
+        "",
+    ]
+    for domain in sorted(grouped):
+        lines.append(f"## {domain}")
+        lines.append("")
+        for route in sorted(grouped[domain], key=lambda r: (r["path"], r["method"])):
+            lines.append(f"- `{route['method']} {route['path']}`")
+        lines.append("")
+    return "\n".join(lines)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--stdout", action="store_true", help="print JSON instead of writing files")
     args = ap.parse_args()
     data = collect()
+    route_details = data.pop("route_details", [])
     if args.stdout:
         print(json.dumps(data, indent=2, ensure_ascii=False))
         return 0
@@ -143,7 +157,12 @@ def main() -> int:
         json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
     (DOCS / "CODE-METRICS.md").write_text(markdown(data), encoding="utf-8")
-    print(f"routes={data['routes_http']} backend_tests={data['tests_backend_functions']} "
+    (DOCS / "API-ROUTES-AUDIT.md").write_text(
+        api_routes_markdown(data, route_details), encoding="utf-8"
+    )
+    print(f"routes={data['routes_http']} routes_api={data['routes_api']} "
+          f"routes_audiobook={data['routes_audiobook']} "
+          f"backend_tests={data['tests_backend_functions']} "
           f"frontend_cases={data['tests_frontend_cases']}")
     return 0
 

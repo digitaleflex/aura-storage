@@ -1,8 +1,10 @@
 {
-  "generated_at": "2026-12-15T11:24:42Z",
+  "generated_at": "2026-12-15T10:05:44Z",
   "source": "ETAT-DES-FONCTIONNALITES.md",
-  "routes_http": 275,
-  "tests_backend_functions": 1039,
+  "routes_http": 282,
+  "routes_api": 195,
+  "routes_audiobook": 87,
+  "tests_backend_functions": 1088,
   "tests_frontend_files": 15,
   "tests_frontend_cases": 109,
   "feature_states_in_source_of_truth": {
