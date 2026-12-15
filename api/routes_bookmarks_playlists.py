@@ -34,6 +34,8 @@ from .usecases.bookmarks_playlists import (
 
 router = APIRouter()
 
+_BOOKMARKS_PER_BOOK = 50
+
 
 def _rate_check(request: Request) -> None:
     from .main import _public_rate_check

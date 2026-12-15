@@ -24,7 +24,7 @@ from .audit import (  # noqa: F401
     audit_event,
     audit_path,
 )
-from .auth import hash_password, new_token, verify_password  # noqa: F401
+from .auth import _DUMMY_PASS_HASH, hash_password, new_token, verify_password  # noqa: F401
 from .authz import (  # noqa: F401
     ADMIN_READ,
     ADMIN_WRITE,
@@ -47,8 +47,6 @@ from .normalizers import _PUBLIC_SLUG_RE  # noqa: F401
 from .s3 import (  # noqa: F401
     SSE_ALGORITHM,
     is_valid_bucket_name,
-    make_clients,
-    make_probe_client,
     presigned_get,
     stream_sha256,
 )
@@ -151,15 +149,11 @@ from .request_limits import (  # noqa: E402,F401
     reset_login_attempts,
 )
 
-s3, s3ops = make_clients(
-    settings.s3_endpoint, settings.s3_internal_endpoint,
-    settings.s3_access_key, settings.s3_secret_key, settings.s3_region,
-)
-# Supervision only: answers within seconds when the storage is down.
-s3probe = make_probe_client(
-    settings.s3_internal_endpoint, settings.s3_access_key,
-    settings.s3_secret_key, settings.s3_region,
-)
+# S3 clients live in api.s3clients (M1); re-exported here for compat reads
+# and monkeypatching (tests patch api.main.s3ops / api.main.s3 / api.main.s3probe).
+from .s3clients import s3 as s3  # noqa: E402,F401
+from .s3clients import s3ops as s3ops  # noqa: E402,F401
+from .s3clients import s3probe as s3probe  # noqa: E402,F401
 
 
 def _ensure_bootstrap_admin() -> None:
@@ -192,8 +186,8 @@ def _ensure_bootstrap_admin() -> None:
 
 _ensure_bootstrap_admin()
 
-# Verified against when the username is unknown (timing equalisation in login).
-_DUMMY_PASS_HASH = hash_password(new_token(32))
+# Verified against when the username is unknown (timing equalisation in login):
+# _DUMMY_PASS_HASH lives in api.auth (M1) and is re-exported at the top.
 
 
 from .normalizers import (
@@ -281,8 +275,7 @@ def _bucket_public(row) -> dict:
     return _serializers.bucket_public(row)
 
 
-def _object_public(row, tags: list | None = None) -> dict:
-    return _serializers.object_public(row, tags=tags)
+from .serializers import object_public as _object_public  # noqa: E402,F401
 
 
 def _transfer_public(row) -> dict:
@@ -429,15 +422,6 @@ from .public_catalog import (  # noqa: E402,F401
 _BOOKMARKS_PER_BOOK = 50
 
 
-def _published_book_or_404(oid: str) -> str:
-    oid = _canonical_id(oid, "object id")
-    row = repo.get_object_unscoped(oid)
-    row = _as_dict(row) if row is not None else None
-    if row is None or not row.get("published_at") or row["status"] != AVAILABLE:
-        raise HTTPException(status_code=404, detail="object not found")
-    return oid
-
-
 
 
 
@@ -511,6 +495,7 @@ from .public_portal import (  # noqa: E402,F401
     _optional_public_principal as _optional_public_principal,
     _public_base_url as _public_base_url,
     _public_plan_for_email as _public_plan_for_email,
+    _published_book_or_404 as _published_book_or_404,
     _require_premium as _require_premium,
 )
 
@@ -549,45 +534,14 @@ def _require_master(principal: dict) -> None:
 
 
 
-# Media types that may be rendered in place. Anything that can carry script or
-# markup (text/html, image/svg+xml, xml, ...) is deliberately absent: a
-# user-uploaded file must never execute from the storage origin. Everything not
-# listed here is offered as a download instead (415 from preview-intent).
-PREVIEWABLE_CONTENT_TYPES = frozenset({
-    "image/png", "image/jpeg", "image/gif", "image/webp", "image/avif",
-    "application/pdf",
-    "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/ogg",
-    "audio/webm", "audio/mp4", "audio/aac", "audio/flac",
-    # Video is served untouched, inline, from the S3 origin: the browser streams
-    # it with HTTP Range requests and there is no transcoding nor thumbnail.
-    "video/mp4", "video/webm", "video/ogg",
-})
+# Previewable media types live in api.normalizers (M1, single home shared with
+# api.usecases.object_intents); re-exported here for compat reads.
+from .normalizers import PREVIEWABLE_CONTENT_TYPES as PREVIEWABLE_CONTENT_TYPES  # noqa: E402,F401
+from .normalizers import is_previewable as is_previewable  # noqa: E402,F401
 
 
-def is_previewable(content_type: str) -> bool:
-    """True when `content_type` (parameters ignored) may be previewed inline."""
-    return (content_type or "").split(";", 1)[0].strip().lower() in PREVIEWABLE_CONTENT_TYPES
-
-
-def _assert_bytes_intact(oid: str, row: dict) -> None:
-    """Invariant S10: published bytes must still match the catalogue.
-
-    A divergence marks the object ``suspect`` and blocks reading until an
-    operator re-verifies it (``POST /api/v1/admin/objects/{oid}/reverify``).
-    An unreachable backend is *not* treated as corruption: availability wins
-    over a transient HEAD failure, as before.
-    """
-    try:
-        head = s3ops.head_object(Bucket=row["bucket"], Key=row["object_key"])
-        if int(head.get("ContentLength", -1)) != int(row["size_bytes"]) or (
-            settings.require_sse and head.get("ServerSideEncryption") != SSE_ALGORITHM
-        ):
-            repo.set_status(oid, "suspect")
-            raise HTTPException(status_code=409, detail="object integrity suspect")
-    except HTTPException:
-        raise
-    except Exception:
-        pass
+# Bytes integrity invariant lives in api.object_integrity (M1); re-exported.
+from .object_integrity import _assert_bytes_intact as _assert_bytes_intact  # noqa: E402,F401
 
 
 

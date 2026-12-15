@@ -43,6 +43,26 @@ def normalize_tags(values: list[str]) -> list[str]:
     return out
 
 
+# Media types that may be rendered in place. Anything that can carry script or
+# markup (text/html, image/svg+xml, xml, ...) is deliberately absent: a
+# user-uploaded file must never execute from the storage origin. Everything not
+# listed here is offered as a download instead (415 from preview-intent).
+PREVIEWABLE_CONTENT_TYPES = frozenset({
+    "image/png", "image/jpeg", "image/gif", "image/webp", "image/avif",
+    "application/pdf",
+    "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/ogg",
+    "audio/webm", "audio/mp4", "audio/aac", "audio/flac",
+    # Video is served untouched, inline, from the S3 origin: the browser streams
+    # it with HTTP Range requests and there is no transcoding nor thumbnail.
+    "video/mp4", "video/webm", "video/ogg",
+})
+
+
+def is_previewable(content_type: str) -> bool:
+    """True when `content_type` (parameters ignored) may be previewed inline."""
+    return (content_type or "").split(";", 1)[0].strip().lower() in PREVIEWABLE_CONTENT_TYPES
+
+
 def query_tags(value: str | None) -> list[str]:
     """Normalize a comma-separated tag filter like stored tags (max 10)."""
     if not value:
