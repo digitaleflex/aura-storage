@@ -334,6 +334,7 @@ def test_upload_intent_requires_a_declared_size():
 
 def test_upload_intent_rejects_size_above_the_cap(monkeypatch):
     monkeypatch.setattr(main.settings, "max_object_bytes", 1024)
+    monkeypatch.setattr(main.settings, "multipart_max_object_bytes", 1024)
     c, headers = authed_client()
     r = c.post(
         "/api/v1/objects/upload-intents",
