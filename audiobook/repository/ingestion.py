@@ -8,6 +8,10 @@ from uuid import UUID
 from ..errors import ConflictError, NotFoundError
 from ..ids import new_id
 from .base import BaseRepository
+from .columns import (
+    ASSETS_COLUMNS,
+    INGEST_ITEMS_COLUMNS,
+)
 
 
 def _public_item(row: dict) -> dict:
@@ -52,7 +56,7 @@ class IngestRepository(BaseRepository):
         item_id = new_id()
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO ingest_items
                       (id, batch_id, source, source_ref, original_filename, staging_path,
                        declared_content_type, detected_content_type, size_bytes, sha256,
@@ -61,7 +65,7 @@ class IngestRepository(BaseRepository):
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'validating',
                             %s, %s, %s, %s, %s, %s)
                     ON CONFLICT (idempotency_key) DO NOTHING
-                    RETURNING *
+                    RETURNING {INGEST_ITEMS_COLUMNS}
                     """,
                 (
                     item_id,
@@ -87,7 +91,7 @@ class IngestRepository(BaseRepository):
             if row is not None:
                 return _public_item(dict(row)), True
             cur.execute(
-                "SELECT * FROM ingest_items WHERE idempotency_key = %s",
+                f"SELECT {INGEST_ITEMS_COLUMNS} FROM ingest_items WHERE idempotency_key = %s",
                 (idempotency_key,),
             )
             existing = cur.fetchone()
@@ -97,7 +101,7 @@ class IngestRepository(BaseRepository):
 
     def get_ingest_item(self, item_id: UUID) -> dict:
         with self.db.connect() as conn, conn.cursor() as cur:
-            cur.execute("SELECT * FROM ingest_items WHERE id = %s", (item_id,))
+            cur.execute(f"SELECT {INGEST_ITEMS_COLUMNS} FROM ingest_items WHERE id = %s", (item_id,))
             row = cur.fetchone()
         if row is None:
             raise NotFoundError("ingest item not found", code="INGEST_NOT_FOUND")
@@ -112,7 +116,7 @@ class IngestRepository(BaseRepository):
         values.append(max(1, min(limit, 200)))
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                f"SELECT * FROM ingest_items {where} ORDER BY created_at DESC LIMIT %s",
+                f"SELECT {INGEST_ITEMS_COLUMNS} FROM ingest_items {where} ORDER BY created_at DESC LIMIT %s",
                 tuple(values),
             )
             return [_public_item(dict(row)) for row in cur.fetchall()]
@@ -155,7 +159,7 @@ class IngestRepository(BaseRepository):
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
                 f"UPDATE ingest_items SET {', '.join(assignments)} "
-                f"WHERE {where} RETURNING *",
+                f"WHERE {where} RETURNING {INGEST_ITEMS_COLUMNS}",
                 tuple(values),
             )
             row = cur.fetchone()
@@ -175,8 +179,8 @@ class IngestRepository(BaseRepository):
     ) -> list[dict]:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
-                    SELECT * FROM ingest_items
+                f"""
+                    SELECT {INGEST_ITEMS_COLUMNS} FROM ingest_items
                     WHERE state = 'retryable_failed'
                       AND attempts < %s
                       AND updated_at <= %s
@@ -192,8 +196,8 @@ class IngestRepository(BaseRepository):
     ) -> list[dict]:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
-                    SELECT * FROM ingest_items
+                f"""
+                    SELECT {INGEST_ITEMS_COLUMNS} FROM ingest_items
                     WHERE state = 'importing' AND updated_at < %s
                     ORDER BY updated_at, id
                     LIMIT %s
@@ -205,7 +209,7 @@ class IngestRepository(BaseRepository):
     def find_asset_by_storage_object_id(self, storage_object_id: str) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT * FROM assets WHERE storage_object_id = %s",
+                f"SELECT {ASSETS_COLUMNS} FROM assets WHERE storage_object_id = %s",
                 (storage_object_id,),
             )
             row = cur.fetchone()

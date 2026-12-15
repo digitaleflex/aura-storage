@@ -7,6 +7,19 @@ from uuid import UUID
 from ..errors import ConflictError, NotFoundError, ValidationError
 from ..ids import new_id
 from .base import BaseRepository
+from .columns import (
+    ASSETS_COLUMNS,
+    CATEGORIES_COLUMNS,
+    CHAPTERS_COLUMNS,
+    CONTRACTS_COLUMNS,
+    CONTRIBUTORS_COLUMNS,
+    EBOOK_ASSETS_COLUMNS,
+    EDITIONS_COLUMNS,
+    EDITORIAL_COLLECTIONS_COLUMNS,
+    RIGHTS_WINDOWS_COLUMNS,
+    TRACKS_COLUMNS,
+    WORKS_COLUMNS,
+)
 
 
 class CatalogRepository(BaseRepository):
@@ -16,10 +29,10 @@ class CatalogRepository(BaseRepository):
     def create_contributor(self, name: str, sort_name: str = "") -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO contributors (id, name, sort_name)
                     VALUES (%s, %s, %s)
-                    RETURNING *
+                    RETURNING {CONTRIBUTORS_COLUMNS}
                     """,
                 (new_id(), name.strip(), sort_name.strip() or name.strip()),
             )
@@ -49,11 +62,11 @@ class CatalogRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO works
                       (id, title, language, description, publication_year)
                     VALUES (%s, %s, %s, %s, %s)
-                    RETURNING *
+                    RETURNING {WORKS_COLUMNS}
                     """,
                 (new_id(), title.strip(), language.strip(), description, publication_year),
             )
@@ -61,15 +74,15 @@ class CatalogRepository(BaseRepository):
 
     def get_work(self, work_id: UUID) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
-            cur.execute("SELECT * FROM works WHERE id = %s", (work_id,))
+            cur.execute(f"SELECT {WORKS_COLUMNS} FROM works WHERE id = %s", (work_id,))
             return cur.fetchone()
 
     def set_work_status(self, work_id: UUID, status: str) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     UPDATE works SET status = %s, updated_at = now()
-                    WHERE id = %s RETURNING *
+                    WHERE id = %s RETURNING {WORKS_COLUMNS}
                     """,
                 (status, work_id),
             )
@@ -106,13 +119,13 @@ class CatalogRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO assets
                       (id, storage_object_id, kind, content_type, size_bytes,
                        checksum_sha256, duration_ms, codec, status, ready_at)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s,
                             CASE WHEN %s = 'ready' THEN now() ELSE NULL END)
-                    RETURNING *
+                    RETURNING {ASSETS_COLUMNS}
                     """,
                 (
                     new_id(),
@@ -131,7 +144,7 @@ class CatalogRepository(BaseRepository):
 
     def get_asset(self, asset_id: UUID) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
-            cur.execute("SELECT * FROM assets WHERE id = %s", (asset_id,))
+            cur.execute(f"SELECT {ASSETS_COLUMNS} FROM assets WHERE id = %s", (asset_id,))
             return cur.fetchone()
 
     def link_ebook_asset(
@@ -150,11 +163,11 @@ class CatalogRepository(BaseRepository):
             if asset["kind"] != "ebook":
                 raise ConflictError("asset is not an ebook", code="ASSET_NOT_EBOOK")
             cur.execute(
-                """
+                f"""
                     INSERT INTO ebook_assets (edition_id, asset_id, format)
                     VALUES (%s, %s, %s)
                     ON CONFLICT (edition_id, asset_id) DO UPDATE SET format = EXCLUDED.format
-                    RETURNING *
+                    RETURNING {EBOOK_ASSETS_COLUMNS}
                     """,
                 (edition_id, asset_id, format),
             )
@@ -163,10 +176,10 @@ class CatalogRepository(BaseRepository):
     def mark_asset_ready(self, asset_id: UUID) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     UPDATE assets SET status = 'ready',
                       ready_at = COALESCE(ready_at, now())
-                    WHERE id = %s RETURNING *
+                    WHERE id = %s RETURNING {ASSETS_COLUMNS}
                     """,
                 (asset_id,),
             )
@@ -192,13 +205,13 @@ class CatalogRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO editions
                       (id, work_id, title, language, publisher, publication_date,
                        description, slug, duration_ms, cover_asset_id, access_model,
                        publication_kind)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    RETURNING *
+                    RETURNING {EDITIONS_COLUMNS}
                     """,
                 (
                     new_id(),
@@ -230,11 +243,11 @@ class CatalogRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO tracks
                       (id, edition_id, position, title, start_ms, end_ms, asset_id, status)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                    RETURNING *
+                    RETURNING {TRACKS_COLUMNS}
                     """,
                 (new_id(), edition_id, position, title, start_ms, end_ms, asset_id, status),
             )
@@ -251,11 +264,11 @@ class CatalogRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO chapters
                       (id, edition_id, position, title, start_ms, end_ms)
                     VALUES (%s, %s, %s, %s, %s, %s)
-                    RETURNING *
+                    RETURNING {CHAPTERS_COLUMNS}
                     """,
                 (new_id(), edition_id, position, title, start_ms, end_ms),
             )
@@ -276,12 +289,12 @@ class CatalogRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO rights_windows
                       (id, edition_id, contract_id, territory_code, channel,
                        starts_at, ends_at, status, max_downloads, allowed_formats)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    RETURNING *
+                    RETURNING {RIGHTS_WINDOWS_COLUMNS}
                     """,
                 (
                     new_id(),
@@ -377,15 +390,15 @@ class CatalogRepository(BaseRepository):
             )
             ebook_assets = list(cur.fetchall())
             cur.execute(
-                """
-                    SELECT * FROM chapters WHERE edition_id = %s ORDER BY position
+                f"""
+                    SELECT {CHAPTERS_COLUMNS} FROM chapters WHERE edition_id = %s ORDER BY position
                     """,
                 (edition_id,),
             )
             chapters = list(cur.fetchall())
             cur.execute(
-                """
-                    SELECT * FROM rights_windows
+                f"""
+                    SELECT {RIGHTS_WINDOWS_COLUMNS} FROM rights_windows
                     WHERE edition_id = %s ORDER BY starts_at
                     """,
                 (edition_id,),
@@ -406,13 +419,13 @@ class CatalogRepository(BaseRepository):
             conn.cursor() as cur,
         ):
             cur.execute(
-                """
+                f"""
                 UPDATE editions
                 SET status = 'published', published_at = now(),
                     updated_at = now(), version = version + 1
                 WHERE id = %s
                   AND status IN ('draft','metadata_complete','assets_pending','validation','approved')
-                RETURNING *
+                RETURNING {EDITIONS_COLUMNS}
                 """,
                 (edition_id,),
             )
@@ -492,8 +505,8 @@ class CatalogRepository(BaseRepository):
     def latest_published_edition(self, work_id: UUID) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
-                    SELECT * FROM editions
+                f"""
+                    SELECT {EDITIONS_COLUMNS} FROM editions
                     WHERE work_id = %s AND status = 'published'
                     ORDER BY published_at DESC NULLS LAST, id
                     LIMIT 1
@@ -509,12 +522,12 @@ class CatalogRepository(BaseRepository):
     def suspend_edition(self, edition_id: UUID) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     UPDATE editions
                     SET status = 'suspended', suspended_at = now(), updated_at = now(),
                         version = version + 1
                     WHERE id = %s AND status = 'published'
-                    RETURNING *
+                    RETURNING {EDITIONS_COLUMNS}
                     """,
                 (edition_id,),
             )
@@ -536,12 +549,12 @@ class CatalogRepository(BaseRepository):
     def unsuspend_edition(self, edition_id: UUID) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     UPDATE editions
                     SET status = 'published', suspended_at = NULL, updated_at = now(),
                         version = version + 1
                     WHERE id = %s AND status = 'suspended'
-                    RETURNING *
+                    RETURNING {EDITIONS_COLUMNS}
                     """,
                 (edition_id,),
             )
@@ -573,11 +586,11 @@ class CatalogRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO contracts
                       (id, name, licensor, territory_scope, starts_at, ends_at, status, notes)
                     VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                    RETURNING *
+                    RETURNING {CONTRACTS_COLUMNS}
                     """,
                 (
                     new_id(),
@@ -595,24 +608,24 @@ class CatalogRepository(BaseRepository):
     def list_contracts(self) -> list[dict]:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT * FROM contracts ORDER BY created_at DESC"
+                f"SELECT {CONTRACTS_COLUMNS} FROM contracts ORDER BY created_at DESC"
             )
             return list(cur.fetchall())
 
     def get_contract(self, contract_id: UUID) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT * FROM contracts WHERE id = %s", (contract_id,)
+                f"SELECT {CONTRACTS_COLUMNS} FROM contracts WHERE id = %s", (contract_id,)
             )
             return cur.fetchone()
 
     def create_category(self, slug: str, name: str, description: str = "") -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO categories (id, slug, name, description)
                     VALUES (%s, %s, %s, %s)
-                    RETURNING *
+                    RETURNING {CATEGORIES_COLUMNS}
                     """,
                 (new_id(), slug, name, description),
             )
@@ -620,7 +633,7 @@ class CatalogRepository(BaseRepository):
 
     def list_categories(self) -> list[dict]:
         with self.db.connect() as conn, conn.cursor() as cur:
-            cur.execute("SELECT * FROM categories ORDER BY name")
+            cur.execute(f"SELECT {CATEGORIES_COLUMNS} FROM categories ORDER BY name")
             return list(cur.fetchall())
 
     def link_work_category(
@@ -642,10 +655,10 @@ class CatalogRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO editorial_collections (id, slug, title, description)
                     VALUES (%s, %s, %s, %s)
-                    RETURNING *
+                    RETURNING {EDITORIAL_COLLECTIONS_COLUMNS}
                     """,
                 (new_id(), slug, title, description),
             )
@@ -669,11 +682,11 @@ class CatalogRepository(BaseRepository):
     def publish_editorial_collection(self, collection_id: UUID) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     UPDATE editorial_collections
                     SET status = 'published', published_at = now(), updated_at = now()
                     WHERE id = %s AND status IN ('draft', 'archived')
-                    RETURNING *
+                    RETURNING {EDITORIAL_COLLECTIONS_COLUMNS}
                     """,
                 (collection_id,),
             )
@@ -689,14 +702,14 @@ class CatalogRepository(BaseRepository):
         with self.db.connect() as conn, conn.cursor() as cur:
             if published_only:
                 cur.execute(
-                    """
-                        SELECT * FROM editorial_collections
+                    f"""
+                        SELECT {EDITORIAL_COLLECTIONS_COLUMNS} FROM editorial_collections
                         WHERE status = 'published'
                         ORDER BY published_at DESC NULLS LAST, title
                         """
                 )
             else:
                 cur.execute(
-                    "SELECT * FROM editorial_collections ORDER BY created_at DESC"
+                    f"SELECT {EDITORIAL_COLLECTIONS_COLUMNS} FROM editorial_collections ORDER BY created_at DESC"
                 )
             return list(cur.fetchall())

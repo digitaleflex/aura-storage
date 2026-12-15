@@ -11,6 +11,7 @@ from ..errors import ConflictError, NotFoundError, ValidationError
 from ..ids import new_id
 from ..metadata.models import MetadataCandidate
 from .base import BaseRepository, _jsonable
+from .columns import METADATA_CANDIDATES_COLUMNS
 
 
 class MetadataRepository(BaseRepository):
@@ -23,7 +24,7 @@ class MetadataRepository(BaseRepository):
                 fetched_at = candidate.fetched_at
                 expires_at = fetched_at + timedelta(seconds=max(0, ttl_seconds))
                 cur.execute(
-                    """
+                    f"""
                         INSERT INTO metadata_candidates
                           (id, provider, provider_id, kind, normalized_json,
                            payload_hash, confidence, fetched_at, expires_at)
@@ -41,7 +42,7 @@ class MetadataRepository(BaseRepository):
                             ELSE 'new'
                           END,
                           updated_at = now()
-                        RETURNING *
+                        RETURNING {METADATA_CANDIDATES_COLUMNS}
                         """,
                     (
                         new_id(),
@@ -61,7 +62,7 @@ class MetadataRepository(BaseRepository):
     def get_metadata_candidate(self, candidate_id: UUID) -> dict:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT * FROM metadata_candidates WHERE id = %s",
+                f"SELECT {METADATA_CANDIDATES_COLUMNS} FROM metadata_candidates WHERE id = %s",
                 (candidate_id,),
             )
             row = cur.fetchone()
@@ -88,7 +89,7 @@ class MetadataRepository(BaseRepository):
         values.append(max(1, min(limit, 200)))
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                f"SELECT * FROM metadata_candidates {where} "
+                f"SELECT {METADATA_CANDIDATES_COLUMNS} FROM metadata_candidates {where} "
                 "ORDER BY fetched_at DESC, id DESC LIMIT %s",
                 tuple(values),
             )
