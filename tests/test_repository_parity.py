@@ -20,7 +20,19 @@ import pytest
 pytest.importorskip("psycopg")
 
 from api.db import Repository as SqliteRepository  # noqa: E402
+from api.db_base import BaseRepository  # noqa: E402
 from api.db_pg import Repository as PostgresRepository  # noqa: E402
+
+# Ratchet C4 phase 1 - methods unified in BaseRepository. Each new tranche
+# adds its names here so a backend cannot silently re-define its own copy.
+UNIFIED_METHODS = (
+    "list_bookmarks",
+    "list_all_bookmarks",
+    "update_bookmark_note",
+    "count_bookmarks",
+    "add_bookmark",
+    "delete_bookmark",
+)
 
 
 def _public_signatures(cls) -> dict[str, str]:
@@ -83,3 +95,10 @@ def test_transfer_engine_repository_methods_exist_on_both_backends():
         present = set(_public_signatures(cls))
         missing = sorted(required - present)
         assert not missing, f"{cls.__module__} is missing {missing}"
+
+
+def test_unified_bookmark_methods_are_defined_once_in_base():
+    for name in UNIFIED_METHODS:
+        assert name in vars(BaseRepository), f"{name} missing from BaseRepository"
+        assert name not in vars(SqliteRepository), f"{name} redefined in api/db.py"
+        assert name not in vars(PostgresRepository), f"{name} redefined in api/db_pg.py"

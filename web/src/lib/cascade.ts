@@ -178,20 +178,20 @@ export async function mapLimit<T, R>(
   return results;
 }
 
-/** Every object filed directly in one folder, across all pages. */
+/** Every object filed directly in one folder, across all cursor pages. */
 export async function fetchFolderObjects(folderId: string): Promise<ObjectItem[]> {
   const out: ObjectItem[] = [];
-  let offset = 0;
-  // Hard guard: a server that ignores `offset` can never spin forever.
+  let cursor = "";
+  // Hard guard: a server that loops on the same cursor can never spin forever.
   for (let guard = 0; guard < 1000; guard += 1) {
     const page = await api.listObjects({
       folderId,
       limit: CASCADE_PAGE_SIZE,
-      offset,
+      cursor,
     });
     out.push(...page.items);
-    if (page.items.length < CASCADE_PAGE_SIZE) break;
-    offset += page.items.length;
+    if (!page.next_cursor || page.items.length === 0) break;
+    cursor = page.next_cursor;
   }
   return out;
 }

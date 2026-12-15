@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../lib/api";
-import type { AudioClassificationJob } from "../lib/api";
+import type { AudioClassificationFeedback, AudioClassificationJob } from "../lib/api";
 import { useTransfers } from "../lib/transferContext";
 import { makeToast, ToastStack } from "../components/Toasts";
 import type { Toast } from "../components/Toasts";
@@ -39,7 +39,7 @@ export function AudioClassificationPage() {
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [enqueuing, setEnqueuing] = useState(false);
   const [edits, setEdits] = useState<Record<string, { category: string; themes: string; folder: string }>>({});
-  const [feedback, setFeedback] = useState<any>(null);
+  const [feedback, setFeedback] = useState<AudioClassificationFeedback | null>(null);
   const [showFeedback, setShowFeedback] = useState(false);
   const transfers = useTransfers();
   const enqueuedObjectIds = useRef<Set<string>>(new Set());
@@ -207,9 +207,9 @@ export function AudioClassificationPage() {
       const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "audio-classification-feedback.json"; a.click();
       return;
     }
-    const keys = ["id","object_id","display_name","status","suggested_category","confidence","provider","reason"];
-    const esc = (v: any) => `"${String(v ?? "").replace(/"/g,'""')}"`;
-    const csv = [keys.join(","), ...rows.map((r:any) => keys.map((k)=>esc(r[k])).join(","))].join("\n");
+    const keys = ["id","object_id","display_name","status","suggested_category","confidence","provider","reason"] as const;
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g,'""')}"`;
+    const csv = [keys.join(","), ...rows.map((r) => keys.map((k)=>esc(r[k])).join(","))].join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "audio-classification-feedback.csv"; a.click();
   }
@@ -291,13 +291,13 @@ export function AudioClassificationPage() {
             <div>
               <strong>Rejetés ({(feedback.rejected || []).length})</strong>
               <div style={{ maxHeight: 180, overflow: "auto", fontSize: 12 }}>
-                {(feedback.rejected || []).slice(0,20).map((r:any) => <div key={r.id}>{r.display_name || r.object_id} — {r.suggested_category} ({Math.round((r.confidence||0)*100)}%)</div>)}
+                {(feedback.rejected || []).slice(0,20).map((r) => <div key={r.id}>{r.display_name || r.object_id} - {r.suggested_category} ({Math.round((r.confidence||0)*100)}%)</div>)}
               </div>
             </div>
             <div>
               <strong>Faible confiance ({(feedback.low_confidence || []).length})</strong>
               <div style={{ maxHeight: 180, overflow: "auto", fontSize: 12 }}>
-                {(feedback.low_confidence || []).slice(0,20).map((r:any) => <div key={r.id}>{r.display_name || r.object_id} — {r.suggested_category} ({Math.round((r.confidence||0)*100)}%)</div>)}
+                {(feedback.low_confidence || []).slice(0,20).map((r) => <div key={r.id}>{r.display_name || r.object_id} - {r.suggested_category} ({Math.round((r.confidence||0)*100)}%)</div>)}
               </div>
             </div>
           </div>

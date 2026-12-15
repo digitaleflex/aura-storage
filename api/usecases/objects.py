@@ -8,6 +8,7 @@ from __future__ import annotations
 from .. import ids, serializers
 from ..authz import object_scope as _authz_object_scope
 from ..normalizers import query_tags as normalize_query_tags
+from ..pagination_cursor import decode_cursor, encode_cursor
 
 
 class ObjectNotFoundError(LookupError):
@@ -60,15 +61,23 @@ def list_objects(
     tag_mode: str = "all",
     sort: str = "created_at",
     order: str = "desc",
+    cursor: str | None = None,
 ) -> dict:
     limit = max(1, min(limit, 100))
     offset = max(0, offset)
+    if cursor is not None and cursor != "":
+        try:
+            _value, _oid, cursor_sort, cursor_order = decode_cursor(cursor)
+        except ValueError:
+            raise ObjectValidationError("invalid cursor") from None
+        if cursor_sort != sort or cursor_order != order:
+            raise ObjectValidationError("cursor does not match sort/order")
     folder_filter: str | None = None
     if folder_id is not None:
         folder_filter = "" if folder_id == "root" else canonical_id(folder_id, "folder id")
     needle = (q or "").strip() or None
     search_needle = (search or "").strip() or None
-    rows = repo.list_objects(
+    common = dict(
         **object_scope(principal),
         folder_id=folder_filter,
         q=needle,
@@ -85,11 +94,29 @@ def list_objects(
         tag_mode=tag_mode,
         sort=sort,
         order=order,
-        limit=limit,
-        offset=offset,
     )
-    tag_map = repo.list_tags_for_objects([r["id"] for r in rows])
-    return {"items": [serializers.object_public(r, tag_map.get(r["id"])) for r in rows]}
+    if cursor is None:
+        # Historical offset mode: response shape stays exactly {"items": ...}
+        # and the repository is called with its historical signature.
+        rows = repo.list_objects(**common, limit=limit, offset=offset)
+        tag_map = repo.list_tags_for_objects([r["id"] for r in rows])
+        return {"items": [serializers.object_public(r, tag_map.get(r["id"])) for r in rows]}
+    # Cursor mode (C5): fetch one extra row to learn has_more, no COUNT.
+    # object_public projects explicit fields only, so the extra
+    # _cursor_sort column on each row never reaches the payload.
+    rows = repo.list_objects(**common, limit=limit + 1, offset=0, cursor=cursor)
+    has_more = len(rows) > limit
+    kept = rows[:limit]
+    tag_map = repo.list_tags_for_objects([r["id"] for r in kept])
+    next_cursor = None
+    if has_more and kept:
+        last = kept[-1]
+        next_cursor = encode_cursor(last["_cursor_sort"], last["id"], sort, order)
+    return {
+        "items": [serializers.object_public(r, tag_map.get(r["id"])) for r in kept],
+        "next_cursor": next_cursor,
+        "has_more": has_more,
+    }
 
 
 def get_object(repo, *, oid: str, principal: dict) -> dict:

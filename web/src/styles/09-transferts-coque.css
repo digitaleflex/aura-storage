@@ -1,0 +1,654 @@
+/* ====================================================================== */
+/* 3. Console des transferts (ex-transfers.css)                           */
+/* ====================================================================== */
+
+/* AURA Storage — Transferts
+ * Couche de présentation de la console de transferts. Elle ne définit plus de
+ * palette propre : les alias --aura-* ci-dessous pointent vers les jetons
+ * globaux (sections 1 et 2), de sorte que Fichiers et
+ * Transferts partagent le même accent (ambre), les mêmes surfaces et le même
+ * thème clair/sombre.
+ */
+
+:root {
+  --aura-bg: var(--steel-0);
+  --aura-sidebar: var(--side);
+  --aura-surface: var(--steel-1);
+  --aura-surface-raised: var(--steel-raised);
+  --aura-border: var(--line);
+  --aura-text: var(--ink);
+  --aura-text-secondary: var(--ink-2);
+  --aura-text-muted: var(--faint);
+  --aura-primary: var(--signal);
+  --aura-primary-hover: var(--signal-2);
+  --aura-success: var(--ok);
+  --aura-info: var(--run);
+  --aura-warning: var(--warn);
+  --aura-danger: var(--danger);
+  --aura-danger-bg: var(--danger-bg);
+}
+
+/* ------------------------------------------------------------------ */
+/* Coque de la route Transferts : seulement la structure (gabarit).    */
+/* ------------------------------------------------------------------ */
+.shell-transfers {
+  --side-w: 238px;
+}
+
+.shell-transfers .main {
+  background: var(--aura-bg);
+}
+
+.shell-transfers .sidebar {
+  padding: 22px 18px 18px;
+}
+
+.shell-transfers .topbar {
+  backdrop-filter: none;
+}
+
+.shell-transfers .content {
+  color: var(--aura-text);
+}
+
+/* Marque et navigation : la barre latérale est sombre dans les deux thèmes
+ * et garde les styles globaux (sections 1 et 2), comme sur les autres pages. */
+
+.nav-badge {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--side-3);
+  border: 1px solid var(--side-3);
+  color: var(--side-ink);
+}
+
+.nav-link-active .nav-badge {
+  background: color-mix(in srgb, var(--signal-bright) 20%, transparent);
+  border-color: transparent;
+  color: var(--signal-bright);
+}
+
+.sidebar-collapsed .nav-badge {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Storage usage widget (sidebar)                                      */
+/* ------------------------------------------------------------------ */
+.storage-usage {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--side-muted);
+}
+
+.storage-usage > svg {
+  color: var(--side-muted);
+}
+
+.storage-usage-body {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.storage-usage-label {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--side-muted);
+}
+
+.storage-usage-values {
+  font-size: 12.5px;
+  color: var(--side-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.storage-usage-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--side-3);
+  overflow: hidden;
+}
+
+.storage-usage-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--signal-bright, var(--signal));
+  transition: width 220ms var(--ease-std);
+}
+
+.storage-usage-percent {
+  font-size: 11px;
+  color: var(--side-muted);
+}
+
+.storage-usage-note {
+  font-style: italic;
+}
+
+.storage-usage-empty {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--side-muted);
+}
+
+.sidebar-collapsed .storage-usage {
+  align-items: center;
+}
+
+.sidebar-collapsed .storage-usage-body,
+.sidebar-collapsed .storage-usage-empty {
+  display: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Page                                                                */
+/* ------------------------------------------------------------------ */
+.transfers-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 1480px;
+  margin-inline: auto;
+}
+
+.transfers-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.transfers-head h1 {
+  font-size: clamp(28px, 2.6vw, 32px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--aura-text);
+}
+
+.transfers-subtitle {
+  margin: 5px 0 0;
+  color: var(--aura-text-secondary);
+  font-size: 13px;
+}
+
+.transfers-session-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--aura-border);
+  background: var(--aura-surface);
+  color: var(--aura-text-secondary);
+  font-size: 12px;
+}
+
+.transfers-session-chip svg {
+  color: var(--aura-primary);
+}
+
+/* ------------------------------------------------------------------ */
+/* Live console band                                                   */
+/* ------------------------------------------------------------------ */
+.transfers-live {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 22px;
+  background: var(--aura-surface);
+  border: 1px solid var(--aura-border);
+  border-radius: 16px;
+}
+
+.transfers-live-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.transfers-live-copy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.transfers-live-kicker {
+  margin: 0;
+  color: var(--aura-text-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.transfers-live-copy h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--aura-text);
+}
+
+.transfers-overview-files {
+  margin: 0;
+  color: var(--aura-text-secondary);
+  font-size: 13px;
+}
+
+.transfers-live-rate {
+  position: relative;
+  flex: none;
+  min-width: 210px;
+  padding: 10px 16px 34px;
+  border-radius: 14px;
+  background: var(--aura-surface-raised);
+  border: 1px solid color-mix(in srgb, var(--aura-primary) 22%, var(--aura-border));
+  overflow: hidden;
+}
+
+.transfers-live-rate-label {
+  display: block;
+  color: var(--aura-text-secondary);
+  font-size: 10.5px;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.transfers-live-rate-value {
+  display: block;
+  margin-top: 4px;
+  color: var(--aura-primary);
+  font-size: clamp(22px, 2.2vw, 30px);
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.transfers-live-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.transfers-volume-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--aura-border);
+  overflow: hidden;
+}
+
+.transfers-volume-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--aura-primary);
+  transition: width 220ms var(--ease-std);
+}
+
+.transfers-live-progress-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+.transfers-overview-volume {
+  margin: 0;
+  color: var(--aura-text);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.transfers-overview-timing {
+  margin: 0;
+  color: var(--aura-text-secondary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.transfers-overview-hint {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--aura-text-secondary);
+  font-size: 11.5px;
+}
+
+.transfers-live-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.transfers-live-stat {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "icon label"
+    "icon value";
+  align-items: center;
+  gap: 1px 8px;
+  min-width: 0;
+  padding: 9px 11px;
+  background: var(--aura-surface-raised);
+  border: 1px solid var(--aura-border);
+  border-radius: 10px;
+}
+
+.transfers-live-stat-icon {
+  grid-area: icon;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: var(--aura-text-secondary);
+}
+
+.transfers-live-stat-label {
+  grid-area: label;
+  overflow: hidden;
+  color: var(--aura-text-secondary);
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfers-live-stat-value {
+  grid-area: value;
+  color: var(--aura-text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.transfers-live-stat--success .transfers-live-stat-value,
+.transfers-live-stat--success .transfers-live-stat-icon {
+  color: var(--aura-success);
+}
+
+.transfers-live-stat--info .transfers-live-stat-value,
+.transfers-live-stat--info .transfers-live-stat-icon {
+  color: var(--aura-info);
+}
+
+.transfers-live-stat--warning .transfers-live-stat-value,
+.transfers-live-stat--warning .transfers-live-stat-icon {
+  color: var(--aura-warning);
+}
+
+.transfers-live-stat--danger .transfers-live-stat-value,
+.transfers-live-stat--danger .transfers-live-stat-icon {
+  color: var(--aura-danger);
+}
+
+.transfers-sparkline {
+  position: absolute;
+  right: 14px;
+  bottom: 6px;
+  left: 14px;
+  width: calc(100% - 28px);
+  height: 22px;
+  color: color-mix(in srgb, var(--aura-primary) 75%, transparent);
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Contextual action bar                                               */
+/* ------------------------------------------------------------------ */
+.transfers-actionbar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.transfers-actionbar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px;
+  background: var(--aura-surface);
+  border: 1px solid var(--aura-border);
+  border-radius: 14px;
+}
+
+.transfers-actionbar .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 14px;
+}
+
+.transfers-actionbar-primary {
+  margin-right: auto;
+  font-weight: 600;
+}
+
+.transfers-actionbar-hint {
+  margin: 0 2px;
+  color: var(--aura-text-muted);
+  font-size: 12px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Filters                                                             */
+/* ------------------------------------------------------------------ */
+.transfers-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  background: var(--aura-surface);
+  border: 1px solid var(--aura-border);
+  border-radius: 14px;
+}
+
+.transfers-filters-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.transfers-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.transfers-tab {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--aura-text-secondary);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast) var(--ease-std),
+    color var(--dur-fast) var(--ease-std),
+    border-color var(--dur-fast) var(--ease-std);
+}
+
+.transfers-tab:hover {
+  background: var(--aura-surface-raised);
+  color: var(--aura-text);
+}
+
+.transfers-tab.is-active {
+  border-color: var(--aura-primary);
+  background: color-mix(in srgb, var(--aura-primary) 9%, transparent);
+  /* --signal-2 : plus foncé en thème clair, plus clair en sombre, pour tenir
+     4,5:1 sur le fond teinté d'ambre (--signal seul donne 4,3:1). */
+  color: var(--signal-2);
+}
+
+.transfers-tab-count {
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 11px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.transfers-filters-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 320px;
+  justify-content: flex-end;
+}
+
+.transfers-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 240px;
+  max-width: 340px;
+}
+
+.transfers-search input {
+  width: 100%;
+  padding: 9px 44px 9px 34px;
+  border-radius: 10px;
+  border: 1px solid var(--aura-border);
+  background: var(--aura-bg);
+  color: var(--aura-text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.transfers-search input::placeholder {
+  color: var(--aura-text-muted);
+}
+
+.transfers-search-icon {
+  position: absolute;
+  left: 10px;
+  display: flex;
+  color: var(--aura-text-muted);
+  pointer-events: none;
+}
+
+.transfers-search-clear {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 44×44 invisible target around a 14px glyph, no layout growth. */
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--aura-text-muted);
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.transfers-search-clear:hover {
+  color: var(--aura-text);
+}
+
+.transfers-advanced-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.transfers-advanced-toggle.is-open {
+  border-color: var(--aura-primary);
+  color: var(--aura-primary);
+}
+
+.transfers-advanced {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) auto;
+  gap: 10px;
+  align-items: end;
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--aura-surface-raised);
+  border: 1px solid var(--aura-border);
+}
+
+.transfers-field {
+  min-width: 0;
+}
+
+.transfers-field > span {
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--aura-text-muted);
+}
+
+.transfers-advanced-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+/* ------------------------------------------------------------------ */
+/* Selection bar                                                       */
+/* ------------------------------------------------------------------ */
+.transfers-bulk {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--aura-primary) 32%, var(--aura-border));
+  background: color-mix(in srgb, var(--aura-primary) 8%, var(--aura-surface));
+}
+
+.transfers-bulk-count {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--aura-primary);
+}
+
+.transfers-bulk-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
