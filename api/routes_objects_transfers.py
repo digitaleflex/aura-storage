@@ -270,8 +270,11 @@ def commit_object(
     if result.thumbnail_row is not None:
         try:
             _THUMBNAIL_POOL.submit(_safe_generate_thumbnail, result.thumbnail_row)
-        except Exception:
-            pass
+        except Exception as exc:
+            log.warning(
+                "thumbnail scheduling failed oid=%s: %s: %s",
+                oid, type(exc).__name__, exc,
+            )
 
     for k, v in result.headers.items():
         response.headers[k] = v
