@@ -6,6 +6,7 @@ rules testable without FastAPI.
 """
 from __future__ import annotations
 
+import logging
 import time
 from dataclasses import dataclass
 
@@ -17,6 +18,8 @@ from ..s3 import (
     presigned_upload_part,
 )
 from ..transfer import ABORTED, AVAILABLE, DELETED, EXPIRED, PENDING
+
+log = logging.getLogger("uvicorn.error")
 
 DUPLICATE_SCAN_PAGE = 1000
 DUPLICATE_SCAN_CAP = 20000
@@ -296,10 +299,13 @@ def abort_upload_intent(
     abort_multipart_session(repo, s3ops, row)
     try:
         s3ops.delete_object(Bucket=row["bucket"], Key=row["object_key"])
-    except Exception:
+    except Exception as exc:
         # Best-effort only: once marked aborted, reconcile_pending no longer
         # selects it, so partial bytes are orphaned and must be cleaned
         # operationally (see GET /admin/orphans).
-        pass
+        log.warning(
+            "best-effort partial bytes delete failed oid=%s bucket=%s key=%s: %s: %s",
+            oid, row.get("bucket"), row.get("object_key"), type(exc).__name__, exc,
+        )
     repo.set_status(oid, ABORTED)
     return {"id": oid, "status": ABORTED, "aborted": True}, True
