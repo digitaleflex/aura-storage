@@ -354,9 +354,10 @@ services:
       # Audit trail on a named volume: it must survive image rebuilds and
       # container recreation (the default path is inside the container).
       AURA_AUDIT_LOG: /var/lib/aura/audit/aura-audit.jsonl
-      # Multipart upload (#72): off until the compatibility gate in
-      # docs/MULTIPART-UPLOAD-PLAN.md passes on the pinned SeaweedFS image.
-      AURA_MULTIPART_ENABLED: ${AURA_MULTIPART_ENABLED:-0}
+      # Multipart upload (#72): on by default since the compatibility gate in
+      # docs/MULTIPART-UPLOAD-PLAN.md closed for items 1-6 on the pinned
+      # SeaweedFS 4.48 image; set AURA_MULTIPART_ENABLED=0 to disable.
+      AURA_MULTIPART_ENABLED: ${AURA_MULTIPART_ENABLED:-1}
       AURA_MULTIPART_THRESHOLD_BYTES: ${AURA_MULTIPART_THRESHOLD_BYTES:-104857600}
       AURA_MULTIPART_PART_BYTES: ${AURA_MULTIPART_PART_BYTES:-16777216}
       AURA_MULTIPART_MAX_OBJECT_BYTES: ${AURA_MULTIPART_MAX_OBJECT_BYTES:-1099511627776}

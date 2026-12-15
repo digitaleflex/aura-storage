@@ -1,7 +1,7 @@
 # S3 multipart upload for large objects (#72)
 
 **Status (2026-10-26): implemented in code behind `AURA_MULTIPART_ENABLED`
-(default off); the compatibility gate below has been RUN against the pinned 4.48 image
+(enabled by default); the compatibility gate below has been RUN against the pinned 4.48 image
 and is CLOSED for items 1–6, with two UNKNOWNs that the S3 API cannot answer (disk
 reclaim after abort, and a real 10,000-part completion) — see the
 [verification log](verification-log-2026-10-25-multipart-compat-4.48.md).** What exists:
@@ -17,7 +17,8 @@ key so a reload resumes the same session). Offline tests:
 `tests/test_multipart.py`, `web/e2e/multipart-engine.spec.ts`,
 `web/e2e/multipart-resume.spec.ts`. Deviation from the draft below: no
 `multipart_parts` table — the backend part list is authoritative and read at
-status/commit time. Enable only after items 1–6 of the gate are recorded.
+status/commit time. The gate is recorded closed for items 1-6, so multipart
+is enabled by default (set `AURA_MULTIPART_ENABLED=0` to disable).
 
 Original proposal follows.
 
