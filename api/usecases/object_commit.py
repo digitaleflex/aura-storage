@@ -132,6 +132,14 @@ def complete_multipart_session(repo, s3ops, row: dict, *, principal_id: str) -> 
             repo.set_multipart(row["id"], None, part_bytes)
             row["multipart_upload_id"] = None
             return row
+        # Deliberately wide: s3ops is an injected duck-typed client (the
+        # s3clients seam), whose failures are not limited to botocore types -
+        # any assembly failure is a storage failure for the caller. The
+        # failure stays visible here before the 502 translation.
+        log.warning(
+            "multipart assembly failed oid=%s: %s: %s",
+            row["id"], type(exc).__name__, exc,
+        )
         raise CommitError(
             502,
             "storage could not assemble the parts",
