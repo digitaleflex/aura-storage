@@ -7,6 +7,11 @@ from uuid import UUID
 from ..errors import ConflictError, NotFoundError
 from ..ids import new_id, normalize_email
 from .base import BaseRepository
+from .columns import (
+    DEVICES_COLUMNS,
+    LISTENERS_COLUMNS,
+    LISTENER_SESSIONS_COLUMNS,
+)
 
 
 class IdentityRepository(BaseRepository):
@@ -24,7 +29,7 @@ class IdentityRepository(BaseRepository):
         normalized = normalize_email(email)
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO listeners
                       (id, email, email_normalized, display_name, locale, timezone)
                     VALUES (%s, %s, %s, %s, %s, %s)
@@ -34,7 +39,7 @@ class IdentityRepository(BaseRepository):
                         ELSE listeners.display_name
                       END,
                       updated_at = now()
-                    RETURNING *
+                    RETURNING {LISTENERS_COLUMNS}
                     """,
                 (new_id(), email.strip(), normalized, display_name, locale, timezone),
             )
@@ -42,13 +47,13 @@ class IdentityRepository(BaseRepository):
 
     def get_listener(self, listener_id: UUID) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
-            cur.execute("SELECT * FROM listeners WHERE id = %s", (listener_id,))
+            cur.execute(f"SELECT {LISTENERS_COLUMNS} FROM listeners WHERE id = %s", (listener_id,))
             return cur.fetchone()
 
     def get_listener_by_email(self, email: str) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT * FROM listeners WHERE email_normalized = %s",
+                f"SELECT {LISTENERS_COLUMNS} FROM listeners WHERE email_normalized = %s",
                 (normalize_email(email),),
             )
             return cur.fetchone()
@@ -83,10 +88,10 @@ class IdentityRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO devices (id, listener_id, name, platform, status, last_seen_at)
                     VALUES (%s, %s, %s, %s, 'active', now())
-                    RETURNING *
+                    RETURNING {DEVICES_COLUMNS}
                     """,
                 (new_id(), listener_id, name, platform),
             )
@@ -94,7 +99,7 @@ class IdentityRepository(BaseRepository):
 
     def get_device(self, device_id: UUID) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
-            cur.execute("SELECT * FROM devices WHERE id = %s", (device_id,))
+            cur.execute(f"SELECT {DEVICES_COLUMNS} FROM devices WHERE id = %s", (device_id,))
             return cur.fetchone()
 
     def touch_device(self, device_id: UUID) -> None:
@@ -114,11 +119,11 @@ class IdentityRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO listener_sessions
                       (id, listener_id, device_id, token_hash, csrf_hash, expires_at)
                     VALUES (%s, %s, %s, %s, %s, %s)
-                    RETURNING *
+                    RETURNING {LISTENER_SESSIONS_COLUMNS}
                     """,
                 (new_id(), listener_id, device_id, token_hash, csrf_hash, expires_at),
             )
@@ -160,8 +165,8 @@ class IdentityRepository(BaseRepository):
     def list_devices(self, listener_id: UUID) -> list[dict]:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
-                    SELECT * FROM devices
+                f"""
+                    SELECT {DEVICES_COLUMNS} FROM devices
                     WHERE listener_id = %s
                     ORDER BY created_at DESC
                     """,
@@ -200,11 +205,11 @@ class IdentityRepository(BaseRepository):
                         details={"limit": max_devices, "active": count},
                     )
             cur.execute(
-                """
+                f"""
                     INSERT INTO devices
                       (id, listener_id, name, platform, status, last_seen_at)
                     VALUES (%s, %s, %s, %s, 'active', now())
-                    RETURNING *
+                    RETURNING {DEVICES_COLUMNS}
                     """,
                 (new_id(), listener_id, name, platform),
             )
@@ -288,7 +293,7 @@ class IdentityRepository(BaseRepository):
         values.extend([listener_id])
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                f"UPDATE listeners SET {', '.join(fields)} WHERE id = %s RETURNING *",
+                f"UPDATE listeners SET {', '.join(fields)} WHERE id = %s RETURNING {LISTENERS_COLUMNS}",
                 tuple(values),
             )
             row = cur.fetchone()
@@ -302,13 +307,13 @@ class IdentityRepository(BaseRepository):
             conn.cursor() as cur,
         ):
             cur.execute(
-                """
+                f"""
                 UPDATE listeners
                 SET status = 'pending_deletion',
                     deletion_requested_at = COALESCE(deletion_requested_at, now()),
                     updated_at = now()
                 WHERE id = %s AND status IN ('active', 'suspended')
-                RETURNING *
+                RETURNING {LISTENERS_COLUMNS}
                 """,
                 (listener_id,),
             )
@@ -343,11 +348,11 @@ class IdentityRepository(BaseRepository):
     def cancel_listener_deletion(self, listener_id: UUID) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     UPDATE listeners
                     SET status = 'active', deletion_requested_at = NULL, updated_at = now()
                     WHERE id = %s AND status = 'pending_deletion'
-                    RETURNING *
+                    RETURNING {LISTENERS_COLUMNS}
                     """,
                 (listener_id,),
             )

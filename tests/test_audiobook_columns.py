@@ -102,6 +102,27 @@ def _constants() -> dict[str, str]:
     return result
 
 
+def test_no_bare_star_sql_in_repositories():
+    """Ratchet (M7 phase 2): repositories must use explicit column lists.
+
+    Scans every audiobook/repository/*.py file except columns.py with
+    whitespace normalized, and bans a bare-star SELECT or RETURNING.
+    There are no allowlisted sites: every site found in phase 2 was a
+    single-table statement and was converted.
+    """
+    repo_dir = ROOT / "audiobook" / "repository"
+    pattern = re.compile(r"\b(?:SELECT|RETURNING)\s+\*", re.IGNORECASE)
+    offenders: list[str] = []
+    for path in sorted(repo_dir.glob("*.py")):
+        if path.name == "columns.py":
+            continue
+        text = path.read_text(encoding="utf-8")
+        for match in pattern.finditer(text):
+            line = text.count("\n", 0, match.start()) + 1
+            offenders.append(f"{path.name}:{line}: {match.group(0)!r}")
+    assert not offenders, "bare-star SQL remains:\n" + "\n".join(offenders)
+
+
 def test_constants_match_migrations():
     parsed = _parse_migrations()
     constants = _constants()

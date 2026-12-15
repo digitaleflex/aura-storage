@@ -16,6 +16,12 @@ from ..domain import (
 from ..errors import ConflictError, NotFoundError
 from ..ids import new_id
 from .base import BaseRepository
+from .columns import (
+    ACCESS_DECISIONS_COLUMNS,
+    LISTENING_EVENTS_COLUMNS,
+    LISTENING_PROGRESS_COLUMNS,
+    PLAYBACK_SESSIONS_COLUMNS,
+)
 
 
 class PlaybackRepository(BaseRepository):
@@ -38,13 +44,13 @@ class PlaybackRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO access_decisions
                       (id, listener_id, resource_type, resource_id, action,
                        decision, reason_code, sources, policy_version,
                        territory_code, decided_at, expires_at)
                     VALUES (%s, %s, 'edition', %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    RETURNING *
+                    RETURNING {ACCESS_DECISIONS_COLUMNS}
                     """,
                 (
                     new_id(),
@@ -67,8 +73,8 @@ class PlaybackRepository(BaseRepository):
     ) -> list[dict]:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
-                    SELECT * FROM access_decisions
+                f"""
+                    SELECT {ACCESS_DECISIONS_COLUMNS} FROM access_decisions
                     WHERE listener_id = %s
                     ORDER BY decided_at DESC LIMIT %s
                     """,
@@ -83,8 +89,8 @@ class PlaybackRepository(BaseRepository):
     def get_progress(self, listener_id: UUID, edition_id: UUID) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
-                    SELECT * FROM listening_progress
+                f"""
+                    SELECT {LISTENING_PROGRESS_COLUMNS} FROM listening_progress
                     WHERE listener_id = %s AND edition_id = %s
                     """,
                 (listener_id, edition_id),
@@ -94,7 +100,7 @@ class PlaybackRepository(BaseRepository):
     def get_session(self, session_id: UUID) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT * FROM playback_sessions WHERE id = %s",
+                f"SELECT {PLAYBACK_SESSIONS_COLUMNS} FROM playback_sessions WHERE id = %s",
                 (session_id,),
             )
             return cur.fetchone()
@@ -102,8 +108,8 @@ class PlaybackRepository(BaseRepository):
     def get_active_session(self, listener_id: UUID, edition_id: UUID) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
-                    SELECT * FROM playback_sessions
+                f"""
+                    SELECT {PLAYBACK_SESSIONS_COLUMNS} FROM playback_sessions
                     WHERE listener_id = %s AND edition_id = %s AND state = 'active'
                     """,
                 (listener_id, edition_id),
@@ -130,8 +136,8 @@ class PlaybackRepository(BaseRepository):
             if cur.fetchone() is None:
                 raise NotFoundError("listener not found", code="LISTENER_NOT_FOUND")
             cur.execute(
-                """
-                    SELECT * FROM playback_sessions
+                f"""
+                    SELECT {PLAYBACK_SESSIONS_COLUMNS} FROM playback_sessions
                     WHERE listener_id = %s AND edition_id = %s AND state = 'active'
                     FOR UPDATE
                     """,
@@ -173,14 +179,14 @@ class PlaybackRepository(BaseRepository):
                         details={"limit": max_simultaneous, "active": count},
                     )
             cur.execute(
-                """
+                f"""
                     INSERT INTO playback_sessions
                       (id, listener_id, edition_id, device_id, state,
                        started_at, last_heartbeat_at, active_lease_until)
                     VALUES (%s, %s, %s, %s, 'active', %s, %s, %s)
                     ON CONFLICT (listener_id, edition_id) WHERE state = 'active'
                     DO NOTHING
-                    RETURNING *
+                    RETURNING {PLAYBACK_SESSIONS_COLUMNS}
                     """,
                 (
                     new_id(),
@@ -233,7 +239,7 @@ class PlaybackRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT * FROM playback_sessions WHERE id = %s FOR UPDATE",
+                f"SELECT {PLAYBACK_SESSIONS_COLUMNS} FROM playback_sessions WHERE id = %s FOR UPDATE",
                 (session_id,),
             )
             session_row = cur.fetchone()
@@ -251,8 +257,8 @@ class PlaybackRepository(BaseRepository):
                     code="EVENT_CONTEXT_MISMATCH",
                 )
             cur.execute(
-                """
-                    SELECT * FROM listening_progress
+                f"""
+                    SELECT {LISTENING_PROGRESS_COLUMNS} FROM listening_progress
                     WHERE listener_id = %s AND edition_id = %s
                     FOR UPDATE
                     """,
@@ -270,8 +276,8 @@ class PlaybackRepository(BaseRepository):
                     (listener_id, session_row["edition_id"], now),
                 )
                 cur.execute(
-                    """
-                        SELECT * FROM listening_progress
+                    f"""
+                        SELECT {LISTENING_PROGRESS_COLUMNS} FROM listening_progress
                         WHERE listener_id = %s AND edition_id = %s FOR UPDATE
                         """,
                     (listener_id, session_row["edition_id"]),
@@ -279,7 +285,7 @@ class PlaybackRepository(BaseRepository):
                 progress_row = cur.fetchone()
 
             cur.execute(
-                "SELECT * FROM listening_events WHERE event_id = %s",
+                f"SELECT {LISTENING_EVENTS_COLUMNS} FROM listening_events WHERE event_id = %s",
                 (event.event_id,),
             )
             existing = cur.fetchone()

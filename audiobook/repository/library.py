@@ -7,6 +7,12 @@ from uuid import UUID
 from ..errors import NotFoundError
 from ..ids import new_id
 from .base import BaseRepository
+from .columns import (
+    ENTITLEMENTS_COLUMNS,
+    LIBRARY_ENTRIES_COLUMNS,
+    PERSONAL_COLLECTIONS_COLUMNS,
+    PERSONAL_COLLECTION_ITEMS_COLUMNS,
+)
 
 
 class LibraryRepository(BaseRepository):
@@ -23,7 +29,7 @@ class LibraryRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO library_entries
                       (id, listener_id, work_id, preferred_edition_id, source)
                     VALUES (%s, %s, %s, %s, %s)
@@ -33,7 +39,7 @@ class LibraryRepository(BaseRepository):
                         EXCLUDED.preferred_edition_id,
                         library_entries.preferred_edition_id
                       )
-                    RETURNING *
+                    RETURNING {LIBRARY_ENTRIES_COLUMNS}
                     """,
                 (new_id(), listener_id, work_id, preferred_edition_id, source),
             )
@@ -105,7 +111,7 @@ class LibraryRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO entitlements
                       (id, listener_id, source_type, source_id, scope_type,
                        scope_id, valid_from, valid_until, status)
@@ -115,7 +121,7 @@ class LibraryRepository(BaseRepository):
                     DO UPDATE SET
                       valid_until = COALESCE(EXCLUDED.valid_until, entitlements.valid_until),
                       status = EXCLUDED.status
-                    RETURNING *
+                    RETURNING {ENTITLEMENTS_COLUMNS}
                     """,
                 (
                     new_id(),
@@ -141,8 +147,8 @@ class LibraryRepository(BaseRepository):
     ) -> list[dict]:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
-                    SELECT * FROM entitlements
+                f"""
+                    SELECT {ENTITLEMENTS_COLUMNS} FROM entitlements
                     WHERE listener_id = %s
                       AND status = 'active'
                       AND valid_from <= %s
@@ -161,7 +167,7 @@ class LibraryRepository(BaseRepository):
     def get_entitlement(self, entitlement_id: UUID) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT * FROM entitlements WHERE id = %s", (entitlement_id,)
+                f"SELECT {ENTITLEMENTS_COLUMNS} FROM entitlements WHERE id = %s", (entitlement_id,)
             )
             return cur.fetchone()
 
@@ -170,11 +176,11 @@ class LibraryRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     UPDATE entitlements
                     SET status = 'revoked', revoked_at = now(), revocation_reason = %s
                     WHERE id = %s AND status IN ('pending','active','suspended')
-                    RETURNING *
+                    RETURNING {ENTITLEMENTS_COLUMNS}
                     """,
                 (reason, entitlement_id),
             )
@@ -206,10 +212,10 @@ class LibraryRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                     INSERT INTO personal_collections (id, listener_id, title, description)
                     VALUES (%s, %s, %s, %s)
-                    RETURNING *
+                    RETURNING {PERSONAL_COLLECTIONS_COLUMNS}
                     """,
                 (new_id(), listener_id, title, description),
             )
@@ -235,8 +241,8 @@ class LibraryRepository(BaseRepository):
     ) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
-                    SELECT * FROM personal_collections
+                f"""
+                    SELECT {PERSONAL_COLLECTIONS_COLUMNS} FROM personal_collections
                     WHERE id = %s AND listener_id = %s
                     """,
                 (collection_id, listener_id),
@@ -268,13 +274,13 @@ class LibraryRepository(BaseRepository):
             if cur.fetchone() is None:
                 return None
             cur.execute(
-                """
+                f"""
                     INSERT INTO personal_collection_items
                       (collection_id, work_id, position)
                     VALUES (%s, %s, %s)
                     ON CONFLICT (collection_id, work_id)
                     DO UPDATE SET position = EXCLUDED.position
-                    RETURNING *
+                    RETURNING {PERSONAL_COLLECTION_ITEMS_COLUMNS}
                     """,
                 (collection_id, work_id, position),
             )

@@ -10,6 +10,12 @@ from ..commercial import CommercialPlan, add_months
 from ..errors import ConflictError, NotFoundError
 from ..ids import new_id, utcnow
 from .base import BaseRepository, _jsonable
+from .columns import (
+    ENTITLEMENTS_COLUMNS,
+    PAYMENT_EVENTS_COLUMNS,
+    PAYMENT_ORDERS_COLUMNS,
+    SUBSCRIPTIONS_COLUMNS,
+)
 
 
 class PaymentsRepository(BaseRepository):
@@ -28,14 +34,14 @@ class PaymentsRepository(BaseRepository):
         order_id = new_id()
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                 INSERT INTO payment_orders
                   (id, listener_id, provider, plan_code, plan_version,
                    period_months, currency, amount_xof, idempotency_key,
                    provider_partner_id, expires_at)
                 VALUES (%s, %s, 'kkiapay', %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (listener_id, idempotency_key) DO NOTHING
-                RETURNING *
+                RETURNING {PAYMENT_ORDERS_COLUMNS}
                 """,
                 (
                     order_id,
@@ -54,8 +60,8 @@ class PaymentsRepository(BaseRepository):
             if row is not None:
                 return row
             cur.execute(
-                """
-                SELECT * FROM payment_orders
+                f"""
+                SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders
                 WHERE listener_id = %s AND idempotency_key = %s
                 """,
                 (listener_id, idempotency_key),
@@ -67,7 +73,7 @@ class PaymentsRepository(BaseRepository):
 
     def get_payment_order(self, order_id: UUID) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
-            cur.execute("SELECT * FROM payment_orders WHERE id = %s", (order_id,))
+            cur.execute(f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders WHERE id = %s", (order_id,))
             return cur.fetchone()
 
     def get_payment_order_for_listener(
@@ -75,7 +81,7 @@ class PaymentsRepository(BaseRepository):
     ) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT * FROM payment_orders WHERE id = %s AND listener_id = %s",
+                f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders WHERE id = %s AND listener_id = %s",
                 (order_id, listener_id),
             )
             return cur.fetchone()
@@ -83,8 +89,8 @@ class PaymentsRepository(BaseRepository):
     def get_payment_order_by_partner_id(self, partner_id: str) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
-                SELECT * FROM payment_orders
+                f"""
+                SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders
                 WHERE provider = 'kkiapay' AND provider_partner_id = %s
                 """,
                 (partner_id,),
@@ -96,8 +102,8 @@ class PaymentsRepository(BaseRepository):
     ) -> list[dict]:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
-                SELECT * FROM payment_orders
+                f"""
+                SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders
                 WHERE listener_id = %s
                 ORDER BY created_at DESC
                 LIMIT %s
@@ -109,7 +115,7 @@ class PaymentsRepository(BaseRepository):
     def list_all_payment_orders(self, *, limit: int = 100) -> list[dict]:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT * FROM payment_orders ORDER BY created_at DESC LIMIT %s",
+                f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders ORDER BY created_at DESC LIMIT %s",
                 (max(1, min(limit, 500)),),
             )
             return list(cur.fetchall())
@@ -130,13 +136,13 @@ class PaymentsRepository(BaseRepository):
         """Insert an event once. Returns ``(row, created)``."""
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                 INSERT INTO payment_events
                   (id, provider, event_type, transaction_id, order_id,
                    signature_valid, payload)
                 VALUES (%s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (provider, transaction_id, event_type) DO NOTHING
-                RETURNING *
+                RETURNING {PAYMENT_EVENTS_COLUMNS}
                 """,
                 (
                     new_id(),
@@ -152,8 +158,8 @@ class PaymentsRepository(BaseRepository):
             if row is not None:
                 return row, True
             cur.execute(
-                """
-                SELECT * FROM payment_events
+                f"""
+                SELECT {PAYMENT_EVENTS_COLUMNS} FROM payment_events
                 WHERE provider = %s AND transaction_id = %s AND event_type = %s
                 """,
                 (provider, transaction_id, event_type),
@@ -172,13 +178,13 @@ class PaymentsRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                 UPDATE payment_events
                 SET outcome = %s,
                     order_id = COALESCE(%s, order_id),
                     processed_at = now()
                 WHERE id = %s
-                RETURNING *
+                RETURNING {PAYMENT_EVENTS_COLUMNS}
                 """,
                 (outcome, order_id, event_id),
             )
@@ -206,7 +212,7 @@ class PaymentsRepository(BaseRepository):
         """
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT * FROM payment_orders WHERE id = %s FOR UPDATE",
+                f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders WHERE id = %s FOR UPDATE",
                 (order_id,),
             )
             order = cur.fetchone()
@@ -226,21 +232,21 @@ class PaymentsRepository(BaseRepository):
 
             now = utcnow()
             cur.execute(
-                """
+                f"""
                 UPDATE payment_orders
                 SET status = 'paid', provider_transaction_id = %s,
                     payment_method = %s, fees_xof = %s, paid_at = %s,
                     updated_at = now()
                 WHERE id = %s
-                RETURNING *
+                RETURNING {PAYMENT_ORDERS_COLUMNS}
                 """,
                 (transaction_id, payment_method, fees_xof, now, order_id),
             )
             order = cur.fetchone()
 
             cur.execute(
-                """
-                SELECT * FROM subscriptions
+                f"""
+                SELECT {SUBSCRIPTIONS_COLUMNS} FROM subscriptions
                 WHERE listener_id = %s AND plan_code = %s
                   AND status IN ('active','past_due')
                 ORDER BY current_period_end DESC
@@ -255,12 +261,12 @@ class PaymentsRepository(BaseRepository):
                 period_end = add_months(now, int(order["period_months"]))
                 subscription_id = new_id()
                 cur.execute(
-                    """
+                    f"""
                     INSERT INTO subscriptions
                       (id, listener_id, plan_code, plan_version, status,
                        current_period_start, current_period_end, provider)
                     VALUES (%s, %s, %s, %s, 'active', %s, %s, %s)
-                    RETURNING *
+                    RETURNING {SUBSCRIPTIONS_COLUMNS}
                     """,
                     (
                         subscription_id,
@@ -278,19 +284,19 @@ class PaymentsRepository(BaseRepository):
                 period_start = max(now, subscription["current_period_end"])
                 period_end = add_months(period_start, int(order["period_months"]))
                 cur.execute(
-                    """
+                    f"""
                     UPDATE subscriptions
                     SET current_period_end = %s, status = 'active',
                         updated_at = now()
                     WHERE id = %s
-                    RETURNING *
+                    RETURNING {SUBSCRIPTIONS_COLUMNS}
                     """,
                     (period_end, subscription_id),
                 )
                 subscription = cur.fetchone()
 
             cur.execute(
-                """
+                f"""
                 INSERT INTO entitlements
                   (id, listener_id, source_type, source_id, scope_type, scope_id,
                    valid_from, valid_until, status)
@@ -300,7 +306,7 @@ class PaymentsRepository(BaseRepository):
                 DO UPDATE SET
                   valid_until = EXCLUDED.valid_until,
                   status = 'active'
-                RETURNING *
+                RETURNING {ENTITLEMENTS_COLUMNS}
                 """,
                 (
                     new_id(),
@@ -314,10 +320,10 @@ class PaymentsRepository(BaseRepository):
             entitlement = cur.fetchone()
 
             cur.execute(
-                """
+                f"""
                 UPDATE payment_orders SET subscription_id = %s, updated_at = now()
                 WHERE id = %s
-                RETURNING *
+                RETURNING {PAYMENT_ORDERS_COLUMNS}
                 """,
                 (subscription_id, order_id),
             )
@@ -345,13 +351,13 @@ class PaymentsRepository(BaseRepository):
 
     def _payment_result(self, cur, order: dict) -> dict:
         cur.execute(
-            "SELECT * FROM subscriptions WHERE id = %s",
+            f"SELECT {SUBSCRIPTIONS_COLUMNS} FROM subscriptions WHERE id = %s",
             (order["subscription_id"],),
         )
         subscription = cur.fetchone()
         cur.execute(
-            """
-            SELECT * FROM entitlements
+            f"""
+            SELECT {ENTITLEMENTS_COLUMNS} FROM entitlements
             WHERE listener_id = %s AND source_type = 'subscription'
               AND source_id = %s
             ORDER BY created_at DESC LIMIT 1
@@ -373,19 +379,19 @@ class PaymentsRepository(BaseRepository):
     ) -> dict:
         with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                 UPDATE payment_orders
                 SET status = 'failed', failure_code = %s, failure_message = %s,
                     updated_at = now()
                 WHERE id = %s AND status = 'pending'
-                RETURNING *
+                RETURNING {PAYMENT_ORDERS_COLUMNS}
                 """,
                 (failure_code[:120], failure_message[:500], order_id),
             )
             row = cur.fetchone()
             if row is not None:
                 return row
-            cur.execute("SELECT * FROM payment_orders WHERE id = %s", (order_id,))
+            cur.execute(f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders WHERE id = %s", (order_id,))
             existing = cur.fetchone()
             if existing is None:
                 raise NotFoundError("payment order not found", code="ORDER_NOT_FOUND")
@@ -397,8 +403,8 @@ class PaymentsRepository(BaseRepository):
     def get_active_subscription(self, listener_id: UUID) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
-                SELECT * FROM subscriptions
+                f"""
+                SELECT {SUBSCRIPTIONS_COLUMNS} FROM subscriptions
                 WHERE listener_id = %s AND status = 'active'
                   AND current_period_end > now()
                 ORDER BY current_period_end DESC
@@ -413,8 +419,8 @@ class PaymentsRepository(BaseRepository):
     ) -> list[dict]:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
-                SELECT * FROM entitlements
+                f"""
+                SELECT {ENTITLEMENTS_COLUMNS} FROM entitlements
                 WHERE listener_id = %s AND source_type = 'subscription'
                   AND status = 'active'
                   AND (valid_until IS NULL OR valid_until > now())
@@ -427,8 +433,8 @@ class PaymentsRepository(BaseRepository):
     def list_subscriptions(self, listener_id: UUID) -> list[dict]:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
-                SELECT * FROM subscriptions
+                f"""
+                SELECT {SUBSCRIPTIONS_COLUMNS} FROM subscriptions
                 WHERE listener_id = %s
                 ORDER BY created_at DESC
                 """,
