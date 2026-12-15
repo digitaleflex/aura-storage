@@ -24,7 +24,7 @@ import { TransfersProvider } from "./lib/transferContext";
 
 const AdminPage = lazy(() => import("./pages/AdminPage").then((m) => ({ default: m.AdminPage })));
 const AdminCoversPage = lazy(() =>
-  import("./pages/AdminPage").then((m) => ({ default: m.AdminCoversPage })),
+  import("./pages/admin/AdminCoversPage").then((m) => ({ default: m.AdminCoversPage })),
 );
 const DiagPage = lazy(() => import("./pages/DiagPage").then((m) => ({ default: m.DiagPage })));
 
