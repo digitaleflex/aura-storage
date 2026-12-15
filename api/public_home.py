@@ -35,7 +35,6 @@ from .public_text import (
     book_href,
     cover_hue,
     fallback_cover_inner,
-    hero_cover_html,
     real_cover_img,
     recommend,
 )
@@ -78,7 +77,7 @@ def carousel_shelf(
         meta_html = f'<span class="carousel-meta">{ESC(meta)}</span>' if meta else ""
         cards.append(
             f'<li><a class="carousel-card" href="{ESC(book_href(item))}" '
-            f'aria-label="{ESC(title)}{f" de {author}" if author else ""}">'
+            f'aria-label="{ESC(title)}{" de " + ESC(author) if author else ""}">'
             f'<span class="carousel-cover" style="--cover-h:{cover_hue(title)}">{inner}</span>'
             f'{title_html}{meta_html}'
             '</a></li>'
@@ -933,41 +932,22 @@ def catalog_page(
     featured = resume[0] if resume else (all_items[0] if all_items else None)
     featured_idx = id_to_index.get(str(featured.get("id"))) if featured else -1
 
-    # Couvertures du catalogue pour le hero éditorial : l'artwork réel quand
-    # il existe, sinon la jaquette typographique du livre.
-    hero_items = all_items[:2]
-    hero_figure = ""
-    if hero_items:
-        hero_figure = (
-            '<div class="hero-figure"><div class="hero-stack">'
-            + "".join(hero_cover_html(i) for i in hero_items)
-            + '</div><div class="hero-note"><p class="eyebrow">À découvrir</p>'
-              '<p>Un catalogue choisi, à écouter à votre rythme.</p></div></div>'
-        )
-
     facet_nav = category_theme_nav(
         facet_options=facet_options, active_facets=active_facets, href=href,
         include_themes=False,
-    )
-    resume_link = (
-        '<a class="secondary-link" href="#resume-card">Reprendre l’écoute</a>'
-        if resume else ""
     )
 
     parts = [
         _head("AURA — Bibliothèque"),
         site_header("Bibliothèque", principal),
         f'<main class="library catalog view-{ESC(view)}{" searching" if query else ""}" id="main">',
-        '<header class="library-header catalog-hero"><div class="hero-grid"><div class="hero-copy">',
-        '<p class="eyebrow">La bibliothèque audio</p>',
-        '<h1>Des histoires<br>qui vous <em>suivent</em>.</h1>',
-        '<p class="lede">Des voix qui donnent vie aux textes. Découvrez un livre, '
-        'écoutez un extrait, et reprenez exactement là où vous vous êtes arrêté.</p>',
-        f'<div class="hero-actions"><a class="primary-button" href="#decouvrir">Explorer la bibliothèque</a>',
-        resume_link,
-        '</div>',
-        f'<p class="hero-caption">{len(all_items)} titres · à écouter où vous voulez.</p>',
-        '</div>', hero_figure, '</div></header>',
+        # En-tête court : sur mobile, la recherche et la liste arrivent tout de
+        # suite (audit du 12/12). Le grand discours éditorial reste sur l'accueil.
+        '<header class="library-header library-header-compact"><div class="hero-grid"><div class="hero-copy">',
+        '<h1>La bibliothèque</h1>',
+        f'<p class="hero-caption">{len(all_items)} titre{"s" if len(all_items) != 1 else ""} '
+        '· un extrait gratuit sur chaque livre.</p>',
+        '</div></div></header>',
         search_section(
             query=query,
             hidden_fields=catalog_hidden_fields({
