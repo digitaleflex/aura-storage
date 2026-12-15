@@ -43,7 +43,7 @@ l'erreur à la ligne 69.
 .venv/bin/python -m ruff check api audiobook scripts tests        # bloquant
 .venv/bin/python scripts/check_architecture_imports.py            # bloquant
 .venv/bin/python scripts/check_quality_ratchet.py                 # ratchet dette
-.venv/bin/python -m mypy                                          # avertissement, ratchet
+.venv/bin/python -m mypy                                          # bloquant, ratchet
 ```
 
 ```bash
