@@ -24,7 +24,7 @@ job CI PostgreSQL, seuil de couverture initial justifié par baseline.
 | Architecture imports : pas d'import top-level depuis `api.main`, pas de cycle top-level `api`, dépendances interdites infra→routes | `scripts/check_architecture_imports.py`, `tests/test_architecture_guard.py` | **bloquant** |
 | Ratchet dette : régression Ruff advisory / mypy interdite vs baseline | `scripts/check_quality_ratchet.py`, `docs/engineering/quality-debt-baseline.json` | **local/CI script** (exécuter avant PR) |
 | ruff, règles avancées (imports inutilisés, modernisation, simplifications) | `.github/workflows/quality.yml` | avertissement (compte par règle) |
-| mypy sur `api/` | `pyproject.toml` + CI | avertissement, ratchet par domaine (`check_untyped_defs` sur modules propres) |
+| mypy sur `api/` | `pyproject.toml` + CI | **bloquant**, ratchet par domaine (`check_untyped_defs` sur modules propres) |
 | Tests PostgreSQL opt-in | `.github/workflows/quality.yml` job `postgres-tests` | **bloquant** dans ce job |
 | `audit` : `pip-audit` et `npm audit` | `.github/workflows/quality.yml` | **bloquant** |
 | `coverage` : couverture des tests API | `pyproject.toml` `[tool.coverage.report].fail_under` + job CI | seuil ratchet local, rapport CI informatif |
