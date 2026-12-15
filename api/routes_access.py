@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from .audit import audit_event
 from .authz import ADMIN_READ, ADMIN_WRITE, authorize
 from .config import settings
-from .normalizers import as_dict as _as_dict
+from .db_columns import OBJECTS_COLUMNS
 from .store import repo
 
 router = APIRouter(prefix="/api/v1/admin/access", tags=["admin-access"])
@@ -31,6 +31,10 @@ class SettingsPatchIn(BaseModel):
     preview_seconds: int | None = None
     book_of_month: str | None = None
     grandfather_until: int | None = None
+
+
+def _as_dict(row: Any) -> dict:
+    return dict(row) if not isinstance(row, dict) else row
 
 
 def _require_admin(principal: dict, scope: str) -> None:
@@ -80,7 +84,7 @@ def patch_access_book(
     if body.access not in ("free", "premium"):
         raise HTTPException(status_code=422, detail="access must be free or premium")
     # Use direct lookup since get_object requires space_id.
-    row = repo.conn.execute(f"SELECT * FROM objects WHERE id = {_ph()}", (oid,)).fetchone()
+    row = repo.conn.execute(f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE id = {_ph()}", (oid,)).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="not found")
     row = _as_dict(row)
