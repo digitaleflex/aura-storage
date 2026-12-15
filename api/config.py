@@ -381,6 +381,10 @@ class Settings:
         for part in os.environ.get("AURA_PREMIUM_EMAILS", "").split(",")
         if part.strip()
     )
+    # Signed subscription mirror (audiobook -> portal): shared secret and
+    # accepted clock skew. Empty secret disables the mirror route (503).
+    subscription_sync_secret: str = os.environ.get("AURA_SUBSCRIPTION_SYNC_SECRET", "")
+    subscription_sync_skew: int = _int("AURA_SUBSCRIPTION_SYNC_SKEW", 300)
     # KKiaPay subscriptions on the portal (ported from the audiobook service).
     # The same variable names as the audiobook service, so one .env serves
     # both. Keys are only read from the environment; checkout stays disabled

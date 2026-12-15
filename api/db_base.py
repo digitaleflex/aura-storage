@@ -10,6 +10,7 @@ written ``%%`` for PostgreSQL. The bookmarks tranche migrated here contains
 no literal ``%`` - only placeholders - so no escaping is needed yet.
 """
 from contextlib import nullcontext
+from typing import Any, cast
 
 
 class BaseRepository:
@@ -18,13 +19,28 @@ class BaseRepository:
     ph = "?"
 
     # -- execution primitives (implemented by each backend) ----------------
-    def _all(self, sql: str, params: tuple = ()) -> list:
+    def _all(self, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
         raise NotImplementedError
 
-    def _one(self, sql: str, params: tuple = ()) -> dict | None:
+    def _one(self, sql: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
         raise NotImplementedError
 
-    def _run(self, sql: str, params: tuple = ()) -> int:
+    def _run(self, sql: str, params: tuple[Any, ...] = ()) -> int:
+        raise NotImplementedError
+
+    def _one_required(self, sql: str, params: tuple[Any, ...] = ()) -> dict[str, Any]:
+        """``_one`` for aggregate queries that always return exactly one row."""
+        row = self._one(sql, params)
+        assert row is not None
+        return cast("dict[str, Any]", row)
+
+    def new_id(self) -> str:
+        raise NotImplementedError
+
+    def upsert_subscription_entitlement(
+        self, email: str, plan_code: str, status: str, period_end: int,
+        event_id: str, now: int,
+    ) -> bool:
         raise NotImplementedError
 
     def _locked(self):
@@ -87,7 +103,7 @@ class BaseRepository:
                      now: int, limit: int) -> dict | None:
         """Store a bookmark; None when the visitor already has ``limit`` on this book."""
         with self._locked():
-            count = self._one(
+            count = self._one_required(
                 f"SELECT COUNT(*) AS n FROM listen_bookmarks "
                 f"WHERE user_id = {self.ph} AND object_id = {self.ph}",
                 (user_id, object_id),
