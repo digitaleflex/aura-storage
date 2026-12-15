@@ -237,7 +237,8 @@ def transcribe_excerpt(path: str, *, max_seconds: int = 480) -> dict[str, Any]:
         audio = np.frombuffer(r.stdout, dtype=np.int16).astype(np.float32) / 32768.0
         try:
             segments, info = model.transcribe(audio, beam_size=1, vad_filter=True)
-        except Exception:
+        except Exception as exc:
+            log.warning("ASR vad_filter=True failed, retrying without VAD: %s", exc)
             segments, info = model.transcribe(audio, beam_size=1, vad_filter=False)
         parts = []
         total = 0.0
@@ -454,8 +455,11 @@ def _gemini_upload_file(path: str, mime_type: str) -> str:
                     info = json.loads(gr.read().decode("utf-8", "replace"))
                 if info.get("state") == "ACTIVE":
                     break
-            except Exception:
-                pass
+            except Exception as exc:
+                log.warning(
+                    "gemini file ACTIVE poll failed for %s: %s: %s",
+                    name, type(exc).__name__, exc,
+                )
             import time as _time
             _time.sleep(1)
     return uri
