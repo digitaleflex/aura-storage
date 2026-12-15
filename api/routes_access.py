@@ -1,6 +1,7 @@
 """Admin access-policy routes (#485)."""
 from __future__ import annotations
 
+import logging
 import time
 from typing import Annotated, Any
 
@@ -12,6 +13,8 @@ from .authz import ADMIN_READ, ADMIN_WRITE, authorize
 from .config import settings
 from .db_columns import OBJECTS_COLUMNS
 from .store import repo
+
+log = logging.getLogger("uvicorn.error")
 
 router = APIRouter(prefix="/api/v1/admin/access", tags=["admin-access"])
 
@@ -96,8 +99,11 @@ def patch_access_book(
     try:
         cur = repo.get_portal_settings().get("catalog_epoch", "0")
         repo.set_portal_setting("catalog_epoch", str(int(cur) + 1), principal.get("id"))
-    except Exception:
-        pass
+    except Exception as exc:
+        log.warning(
+            "catalog epoch bump failed after access change oid=%s: %s: %s",
+            oid, type(exc).__name__, exc,
+        )
     audit_event(
         "access.changed",
         principal.get("id"),
@@ -150,8 +156,11 @@ def bulk_access(
     try:
         cur = repo.get_portal_settings().get("catalog_epoch", "0")
         repo.set_portal_setting("catalog_epoch", str(int(cur) + 1), principal.get("id"))
-    except Exception:
-        pass
+    except Exception as exc:
+        log.warning(
+            "catalog epoch bump failed after bulk access change count=%d access=%s: %s: %s",
+            len(ids_list), access, type(exc).__name__, exc,
+        )
     audit_event(
         "access.bulk",
         principal.get("id"),
@@ -190,8 +199,11 @@ def put_access_settings(
     try:
         cur = repo.get_portal_settings().get("catalog_epoch", "0")
         repo.set_portal_setting("catalog_epoch", str(int(cur) + 1), principal.get("id"))
-    except Exception:
-        pass
+    except Exception as exc:
+        log.warning(
+            "catalog epoch bump failed after access settings change: %s: %s",
+            type(exc).__name__, exc,
+        )
     audit_event("access.settings", principal.get("id"), "success", body.model_dump())
     return get_access_settings(principal)
 
