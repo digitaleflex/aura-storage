@@ -713,7 +713,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
   const spaces = useQuery({
     queryKey: ["admin", "spaces"],
     queryFn: () => api.listSpaces(),
-    enabled: canAdmin,
+    enabled: canAdmin && (tab === "apps" || tab === "overview" || tab === "identities" || tab === "partners" || tab === "buckets"),
     retry: false,
   });
   const identities = useQuery({
@@ -737,7 +737,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
   const usage = useQuery({
     queryKey: ["admin", "usage"],
     queryFn: () => api.adminUsage(),
-    enabled: canAdmin,
+    enabled: canAdmin && (tab === "overview" || tab === "apps"),
     retry: false,
   });
   const health = useQuery({
