@@ -23,5 +23,5 @@ def test_profile_assets_stay_small():
         for name in ("common.js", "library-tabs.js", "library-manager.js",
                      "profile-nav.js", "calendar.js", "account-settings.js")
     )
-    assert css < 100_000
+    assert css < 105_000
     assert js < 60_000

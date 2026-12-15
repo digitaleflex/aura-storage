@@ -2,7 +2,7 @@
 
 > **Généré le 2026-11-26, chiffres régénérés le 2026-11-27** depuis `api/main.py`. La parité avec `docs/openapi.yaml` est vérifiée par `tests/test_openapi_contract.py`. La source de vérité fonctionnelle est [`ETAT-DES-FONCTIONNALITES.md`](ETAT-DES-FONCTIONNALITES.md) ; le comptage reproductible est dans [`CODE-METRICS.md`](CODE-METRICS.md) (`scripts/regenerate-doc-metrics.py`). Issue #324.
 
-Source : `api/main.py` — **156 routes applicatives** détectées (hors `/docs`, `/redoc`, `/openapi.json` gérés par FastAPI).
+Source : `api/` + `audiobook/` — **275 routes applicatives** détectées (hors `/docs`, `/redoc`, `/openapi.json` gérés par FastAPI). Réconciliation via `scripts/regenerate-doc-metrics.py` (issue #335).
 
 
 ## Santé

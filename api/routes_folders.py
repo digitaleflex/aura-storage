@@ -34,11 +34,6 @@ def _main():
     return m
 
 
-def _canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise HTTPException(status_code=422, detail=f"invalid {field}")
-    return canonical
 
 
 def _folder_owner(principal: dict) -> str:
@@ -46,6 +41,8 @@ def _folder_owner(principal: dict) -> str:
     # is a human-user capability, enforced by authorize(..., human=True).
     return principal["id"]
 
+
+from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 
 router = APIRouter()
 

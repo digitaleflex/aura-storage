@@ -5,6 +5,7 @@ api.main re-exports these names for backward-compatible imports and
 monkeypatching.
 """
 from __future__ import annotations
+from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 
 import sys
 from urllib.parse import urlsplit
@@ -34,11 +35,6 @@ def _auth_public(request: Request):
     return (fn or _authenticate_public)(request)
 
 
-def _canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise HTTPException(status_code=422, detail=f"invalid {field}")
-    return canonical
 
 
 def _public_host_ok(request: Request) -> bool:

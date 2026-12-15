@@ -69,6 +69,10 @@ The audiobook service reads these variables from the environment (see `audiobook
 
 The webhook URL to declare at KKiaPay is `https://<AUDIOBOOK_DOMAIN>/api/v1/payments/kkiapay/webhook`. A payment is never trusted from the webhook payload alone: the service verifies the transaction with the KKiaPay server API, then matches partner id, amount and currency to the stored order before granting a subscription.
 
+`AUDIOBOOK_DOMAIN` names that service (Compose defaults it to `audiobook.<APP_DOMAIN>`). The public portal links to `https://<AUDIOBOOK_DOMAIN>/abonnement` from "Mon abonnement"; `AURA_PUBLIC_SUBSCRIPTION_URL` overrides that link explicitly. When neither is set, the profile card stays purely informative and shows no external link.
+
+`AURA_SUBSCRIPTION_SYNC_SECRET` is the shared secret of the signed subscription mirror: after a verified payment the audiobook service posts the paid period to the portal (`POST /api/v1/internal/subscription-entitlements`, HMAC-SHA256 over `timestamp.body`), and the portal grants its premium capability while that period covers the current time. Generate a long random value and set it on both services; empty disables the mirror (the route answers 503). `AURA_SUBSCRIPTION_SYNC_SKEW` (default `300`) bounds the accepted clock skew. No payment data crosses this channel: e-mail, plan code, status, period end and an idempotent event id only.
+
 ## Domain migration
 
 To move from an initial endpoint to a dedicated domain:

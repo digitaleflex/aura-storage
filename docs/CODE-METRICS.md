@@ -1,13 +1,13 @@
 # Chiffres réconciliés du dépôt
 
-> Généré le 2026-11-27T08:53:59Z par `scripts/regenerate-doc-metrics.py`. Source de vérité fonctionnelle : [`ETAT-DES-FONCTIONNALITES.md`](ETAT-DES-FONCTIONNALITES.md). Ce snapshot remplace les chiffres des documents historiques (`output/STRUCTURED_MAP.md`, `docs/API-ROUTES-AUDIT.md`, `docs/ISSUES-AUDIT-2026-11.md`).
+> Généré le 2026-12-15T11:24:42Z par `scripts/regenerate-doc-metrics.py`. Source de vérité fonctionnelle : [`ETAT-DES-FONCTIONNALITES.md`](ETAT-DES-FONCTIONNALITES.md). Ce snapshot remplace les chiffres des documents historiques (`output/STRUCTURED_MAP.md`, `docs/API-ROUTES-AUDIT.md`, `docs/ISSUES-AUDIT-2026-11.md`).
 
 | Indicateur | Valeur régénérée | Méthode |
 |---|---:|---|
-| Routes HTTP dans `api/main.py` | 156 | AST via `scripts/audit_backend.py --json` |
-| Fonctions de test Python | 654 | AST de `tests/test_*.py` (la suite collecte les paramétrisations, donc davantage de cas) |
-| Fichiers de test frontend | 14 | `web/src/**/*.test.ts(x)` |
-| Cas de test frontend | 102 | occurrences de `it(`/`test(` dans ces fichiers |
+| Routes HTTP (`api/` + `audiobook/`) | 275 | AST des décorateurs de route |
+| Fonctions de test Python | 1039 | AST de `tests/test_*.py` (la suite collecte les paramétrisations, donc davantage de cas) |
+| Fichiers de test frontend | 15 | `web/src/**/*.test.ts(x)` |
+| Cas de test frontend | 109 | occurrences de `it(`/`test(` dans ces fichiers |
 
 ## États relevés dans la source de vérité
 

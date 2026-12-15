@@ -37,14 +37,8 @@ def _presigned_get(*args, **kwargs):
     return presigned_get(*args, **kwargs)
 
 
-def _canonical_id(value: str, field: str) -> str:
-    from .main import _canonical_id as _main
-    return _main(value, field)
 
 
-def _object_scope(principal: dict) -> dict:
-    from .main import _object_scope as _main
-    return _main(principal)
 
 
 def _as_dict(row) -> dict:
@@ -64,6 +58,8 @@ def _hls_playlist(row: dict, base: str) -> str:
     except HlsNotReadyError:
         raise HTTPException(status_code=404, detail="hls not ready") from None
 
+
+from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 
 router = APIRouter()
 

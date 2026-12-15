@@ -262,6 +262,12 @@ services:
       # a client Host header): it builds the OAuth redirect URI and guards the
       # HTML root. Google credentials are passed explicitly, never via env_file.
       PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?Set PUBLIC_DOMAIN in .env}
+      # Subscription page of the audiobook service, linked from "Mon abonnement".
+      # Optional: when empty the profile card stays purely informative.
+      AUDIOBOOK_DOMAIN: ${AUDIOBOOK_DOMAIN:-}
+      AURA_PUBLIC_SUBSCRIPTION_URL: ${AURA_PUBLIC_SUBSCRIPTION_URL:-}
+      # Shared secret of the signed subscription mirror (audiobook -> portal).
+      AURA_SUBSCRIPTION_SYNC_SECRET: ${AURA_SUBSCRIPTION_SYNC_SECRET:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       AURA_PUBLIC_SESSION_TTL: ${AURA_PUBLIC_SESSION_TTL:-604800}

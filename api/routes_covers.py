@@ -24,19 +24,11 @@ from .usecases.covers import (
 )
 
 
-def _canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise HTTPException(status_code=422, detail=f"invalid {field}")
-    return canonical
 
 
-def _object_scope(principal: dict) -> dict:
-    owner_id = principal["id"] if principal["kind"] == "user" else None
-    if principal["kind"] == "user" and effective_scopes(principal) & {ADMIN_READ, ADMIN_WRITE}:
-        owner_id = None
-    return {"space_id": principal["space_id"], "owner_id": owner_id}
 
+
+from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 
 router = APIRouter()
 

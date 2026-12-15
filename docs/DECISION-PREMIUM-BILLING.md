@@ -49,3 +49,11 @@ Le portail public reconnaît aujourd'hui un plan `free`/`premium` dans le catalo
 ## Ce qui reste différé
 
 Le DRM/outillage hors-ligne renforcé (Lots 4-5) reste différé après l'abonnement initial : les fichiers téléchargés ne sont pas chiffrés côté client dans cette version, ce qui doit être explicité dans les CGV. La reprise de l'issue #323 nécessitera une nouvelle décision si le modèle à l'unité ou un DRM est retenu.
+
+## Mise en œuvre constatée (2026-12)
+
+Le service audiobook expose déjà une page publique `/abonnement` sur `AUDIOBOOK_DOMAIN`, avec paiement **KKiaPay** et la grille `PLANS_V1` de `audiobook/commercial.py` : Découverte 0 FCFA, Essentiel 1 500 FCFA/mois, Plus 8 000 FCFA/6 mois, Premium 15 000 FCFA/12 mois. Le portail public ne vend rien : sa carte « Mon abonnement » est informative et renvoie vers cette page quand `AURA_PUBLIC_SUBSCRIPTION_URL` (ou `AUDIOBOOK_DOMAIN`) est configuré.
+
+Cette mise en œuvre ne remplace pas la décision ci-dessus : Stripe + Stripe Tax reste la cible documentée pour la facturation et la TVA, et la revue juridique reste bloquante.
+
+Le plan `premium` du portail (téléchargement) est désormais alimenté par un **miroir signé** de la période payée : après un paiement vérifié, le service audiobook pousse `{e-mail, code du plan, statut, fin de période, identifiant d'événement}` vers `POST /api/v1/internal/subscription-entitlements` (HMAC-SHA256, secret partagé `AURA_SUBSCRIPTION_SYNC_SECRET`). Le portail accorde le premium tant que la période couvre l'instant courant, sans stocker aucune donnée de paiement ; à l'expiration, il repasse en gratuit, sauf promotion manuelle ou allow-list. Un abonnement souscrit avant le déploiement du miroir n'est reconnu qu'au prochain paiement. Le pont de droits courts pour la lecture (`/a/<token>`) reste inchangé.

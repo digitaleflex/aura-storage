@@ -43,6 +43,9 @@ services:
       AUDIOBOOK_PAYMENT_ORDER_TTL_SECONDS: ${AUDIOBOOK_PAYMENT_ORDER_TTL_SECONDS:-1800}
       AURA_API_BASE_URL: ${AURA_API_BASE_URL:-http://api:8000}
       AURA_SERVICE_TOKEN: ${AURA_SERVICE_TOKEN:-}
+      # Mirrors the paid period to the public portal (premium capability).
+      # Empty disables the mirror; the portal then stays on its own plan.
+      AURA_SUBSCRIPTION_SYNC_SECRET: ${AURA_SUBSCRIPTION_SYNC_SECRET:-}
       # Optional Google Books key (same as the API service) for cover/metadata
       # lookups; the public endpoint works without it but is rate limited.
       AURA_GOOGLE_BOOKS_API_KEY: ${AURA_GOOGLE_BOOKS_API_KEY:-}
