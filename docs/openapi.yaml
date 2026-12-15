@@ -1475,7 +1475,7 @@ paths:
       responses:
         "200": { description: Object purged }
         "401": { description: Authentication required }
-        "403": { description: Not authorised (missing objects:purge, or a machine identity) }
+        "403": { description: "Not authorised (missing objects:purge, or a machine identity)" }
         "404": { description: Object not found or not visible }
         "409": { description: "Object is not in the trash, or purge is blocked by keep-forever revisions" }
         "422": { description: Identifier is not a canonical UUID v4 }
