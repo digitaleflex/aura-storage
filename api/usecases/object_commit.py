@@ -7,6 +7,7 @@ commit/finalize rules testable without FastAPI.
 from __future__ import annotations
 
 import contextlib
+import logging
 
 import time
 from dataclasses import dataclass, field
@@ -23,6 +24,8 @@ from ..s3 import (
 )
 from ..transfer import AVAILABLE, VERIFYING
 from . import object_transfers as ot_uc
+
+log = logging.getLogger("uvicorn.error")
 
 # Test-only fault injection (C-09). When set, called after replacement archive
 # copy/revision is ensured and before the CAS swap. Signature:
@@ -69,8 +72,11 @@ def _as_dict(row) -> dict:
 def _delete_object_best_effort(s3ops, bucket: str, key: str) -> None:
     try:
         s3ops.delete_object(Bucket=bucket, Key=key)
-    except Exception:
-        pass
+    except Exception as exc:
+        log.warning(
+            "best-effort object delete failed bucket=%s key=%s: %s: %s",
+            bucket, key, type(exc).__name__, exc,
+        )
 
 
 def _delete_intent_row_best_effort(repo, intent_oid: str | None) -> None:
@@ -82,8 +88,11 @@ def _delete_intent_row_best_effort(repo, intent_oid: str | None) -> None:
         else:
             repo.conn.execute("DELETE FROM objects WHERE id = ?", (intent_oid,))
             repo.conn.commit()
-    except Exception:
-        pass
+    except Exception as exc:
+        log.warning(
+            "best-effort intent row delete failed intent_oid=%s: %s: %s",
+            intent_oid, type(exc).__name__, exc,
+        )
 
 
 def complete_multipart_session(repo, s3ops, row: dict, *, principal_id: str) -> dict:
