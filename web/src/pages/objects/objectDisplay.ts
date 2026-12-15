@@ -5,7 +5,7 @@
  */
 import type { ObjectItem, ObjectQuery } from "../../lib/api";
 
-/** Objects fetched per page ("Charger plus" increments the offset). */
+/** Objects fetched per page ("Charger plus" follows the next cursor). */
 export const OBJECTS_PAGE_SIZE = 50;
 
 /**
