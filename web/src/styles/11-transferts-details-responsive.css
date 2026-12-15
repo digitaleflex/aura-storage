@@ -1,0 +1,564 @@
+/* ------------------------------------------------------------------ */
+/* Details dialog                                                      */
+/* ------------------------------------------------------------------ */
+.shell-transfers .dialog {
+  background: var(--aura-surface);
+  border: 1px solid var(--aura-border);
+  color: var(--aura-text);
+  border-radius: 16px;
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+}
+
+.shell-transfers .dialog-body {
+  max-height: calc(100vh - 130px);
+  overflow-y: auto;
+}
+
+.shell-transfers .dialog::backdrop {
+  background: rgb(2 5 8 / 0.72);
+}
+
+.shell-transfers .dialog-head {
+  border-bottom: 1px solid var(--aura-border);
+}
+
+.shell-transfers .dialog-head h2 {
+  font-size: 16px;
+  color: var(--aura-text);
+}
+
+.transfer-details {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: min(560px, 100%);
+}
+
+.transfer-details-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.transfer-details-copy {
+  margin-left: auto;
+}
+
+.transfer-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.transfer-details-grid > div {
+  padding: 9px 11px;
+  border: 1px solid var(--aura-border);
+  border-radius: 10px;
+  background: var(--aura-surface-raised);
+  min-width: 0;
+}
+
+.transfer-details-grid dt {
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--aura-text-muted);
+}
+
+.transfer-details-grid dd {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--aura-text);
+  overflow-wrap: anywhere;
+}
+
+.transfer-details-checksum {
+  font-size: 11.5px;
+}
+
+.transfer-details-error {
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--aura-danger) 38%, transparent);
+  border-radius: 10px;
+  background: var(--aura-danger-bg);
+  font-size: 12.5px;
+  color: var(--aura-text-secondary);
+}
+
+.transfer-details-error p {
+  margin: 0 0 5px;
+}
+
+.transfer-details-error-title {
+  color: var(--aura-danger);
+  font-weight: 600;
+}
+
+.transfer-details-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+
+.transfer-details-timeline h3 {
+  font-size: 13px;
+  color: var(--aura-text);
+  margin: 0 0 8px;
+}
+
+.transfer-details-timeline ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.transfer-details-timeline li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 5px;
+  border-bottom: 1px dashed var(--aura-border);
+  font-size: 12.5px;
+  color: var(--aura-text-secondary);
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared primitives on the transfers route                            */
+/* ------------------------------------------------------------------ */
+.shell-transfers .btn {
+  background: var(--aura-surface-raised);
+  border-color: var(--aura-border);
+  color: var(--aura-text);
+}
+
+.shell-transfers .btn:hover {
+  background: color-mix(in srgb, var(--aura-text) 6%, var(--aura-surface-raised));
+  border-color: color-mix(in srgb, var(--aura-text) 18%, var(--aura-border));
+}
+
+.shell-transfers .btn-primary {
+  background: var(--aura-primary);
+  border-color: var(--aura-primary);
+  color: var(--on-signal);
+}
+
+.shell-transfers .btn-primary:hover {
+  background: var(--aura-primary-hover);
+  border-color: var(--aura-primary-hover);
+}
+
+.shell-transfers .btn-primary:disabled {
+  background: var(--aura-surface-raised);
+  border-color: var(--aura-border);
+  color: var(--aura-text-muted);
+}
+
+.shell-transfers .btn-danger {
+  background: var(--aura-danger);
+  border-color: var(--aura-danger);
+  color: var(--on-danger);
+}
+
+.shell-transfers .btn-danger:hover {
+  background: var(--danger-strong);
+  border-color: var(--danger-strong);
+}
+
+.shell-transfers .btn-danger:disabled {
+  background: var(--aura-surface-raised);
+  border-color: var(--aura-border);
+  color: var(--aura-text-muted);
+}
+
+.shell-transfers .field input,
+.shell-transfers .field select {
+  background: var(--aura-bg);
+  border-color: var(--aura-border);
+  color: var(--aura-text);
+}
+
+.shell-transfers .field input::placeholder {
+  color: var(--aura-text-muted);
+}
+
+.shell-transfers .menu-trigger {
+  color: var(--aura-text-secondary);
+  border-radius: 8px;
+}
+
+.shell-transfers .menu-trigger:hover {
+  background: var(--aura-surface-raised);
+  color: var(--aura-text);
+}
+
+/* Icon-only triggers reach 44×44 without visibly growing dense rows: the
+   row control keeps its glyph size and gets an invisible centred hit area. */
+.shell-transfers .transfers-col-actions .menu-trigger {
+  position: relative;
+}
+
+.shell-transfers .transfers-col-actions .menu-trigger::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
+}
+
+.shell-transfers .transfers-actionbar-actions .menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.shell-transfers .menu-panel {
+  background: var(--aura-surface-raised);
+  border: 1px solid var(--aura-border);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.45);
+  border-radius: 12px;
+}
+
+.shell-transfers .menu-item {
+  color: var(--aura-text);
+}
+
+.shell-transfers .menu-item:hover {
+  background: color-mix(in srgb, var(--aura-text) 7%, transparent);
+}
+
+.shell-transfers .menu-item-danger {
+  color: var(--aura-danger);
+}
+
+.shell-transfers .toast {
+  background: var(--aura-surface-raised);
+  border: 1px solid var(--aura-border);
+  color: var(--aura-text);
+}
+
+.shell-transfers .card {
+  background: var(--aura-surface);
+  border-color: var(--aura-border);
+  color: var(--aura-text);
+}
+
+/* ------------------------------------------------------------------ */
+/* Responsive                                                          */
+/* ------------------------------------------------------------------ */
+@media (max-width: 1100px) {
+  .transfers-live-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .transfers-advanced {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .transfers-advanced-actions {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 1150px) {
+  .transfers-col-speed {
+    display: none;
+  }
+}
+
+@media (max-width: 1000px) {
+  .transfers-col-size {
+    display: none;
+  }
+
+  .transfers-col-session {
+    display: none;
+  }
+
+  .transfers-table th,
+  .transfers-table td {
+    padding: 10px;
+  }
+
+  .transfers-file-copy {
+    max-width: 280px;
+  }
+
+  .transfers-filters-right {
+    justify-content: flex-start;
+  }
+
+  .transfers-search {
+    max-width: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .shell-transfers .whoami-text {
+    max-width: 86px;
+  }
+
+  .transfers-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .transfers-live {
+    padding: 18px;
+    gap: 14px;
+  }
+
+  .transfers-live-top {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .transfers-live-rate {
+    width: 100%;
+  }
+
+  .transfers-live-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .transfers-actionbar-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .transfers-actionbar-actions > * {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .transfers-actionbar-actions .menu {
+    justify-content: center;
+  }
+
+  .transfers-actionbar-actions .menu-trigger {
+    width: 100%;
+  }
+
+  .transfers-filters {
+    padding: 10px;
+  }
+
+  .transfers-tabs {
+    gap: 2px;
+  }
+
+  .transfers-tab {
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+
+  .transfers-filters-right {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .transfers-search {
+    flex: 1 1 auto;
+  }
+
+  .transfers-advanced {
+    grid-template-columns: 1fr;
+  }
+
+  .transfers-advanced-actions {
+    justify-content: stretch;
+  }
+
+  .transfers-advanced-actions .btn {
+    flex: 1;
+  }
+
+  .transfers-bulk-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  /* Table becomes a list of cards: no squeezed columns, no horizontal scroll. */
+  .transfers-table,
+  .transfers-table thead,
+  .transfers-table tbody,
+  .transfers-table tr,
+  .transfers-table td {
+    display: block;
+    width: auto;
+  }
+
+  .transfers-table thead {
+    display: none;
+  }
+
+  .transfers-table tbody {
+    padding: 6px;
+  }
+
+  .transfers-table .transfers-row {
+    margin: 6px 0;
+    padding: 10px;
+    border: 1px solid var(--aura-border);
+    border-radius: 12px;
+    background: var(--aura-surface-raised);
+  }
+
+  .transfers-table .transfers-row td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 6px 2px;
+    border-bottom: 0;
+    text-align: right;
+  }
+
+  .transfers-table .transfers-row td::before {
+    content: attr(data-label);
+    flex: none;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--aura-text-muted);
+  }
+
+  .transfers-table .transfers-col-select {
+    width: auto;
+  }
+
+  /* The size is useful on a phone even though the desktop tablet hides it. */
+  .transfers-table .transfers-row td.transfers-col-size {
+    display: flex;
+  }
+
+  .transfers-table .transfers-col-select::before {
+    display: none;
+  }
+
+  .transfers-table .transfers-row td.transfers-file {
+    display: block;
+    text-align: left;
+    padding-bottom: 9px;
+  }
+
+  .transfers-table .transfers-file::before {
+    display: none;
+  }
+
+  .transfers-file-copy {
+    max-width: calc(100% - 46px);
+  }
+
+  .transfers-table .transfers-progress-cell {
+    display: block;
+    text-align: left;
+  }
+
+  .transfers-table .transfers-progress-cell::before {
+    display: block;
+    margin-bottom: 4px;
+  }
+
+  .transfers-table .transfers-row td.transfers-col-actions {
+    width: auto;
+    justify-content: flex-end;
+  }
+
+  .transfers-table .transfers-col-actions::before {
+    display: none;
+  }
+
+  .transfers-table .transfers-error-row {
+    margin: 0 0 12px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .transfers-table .transfers-error-row td {
+    display: block;
+    padding: 0;
+  }
+
+  .transfers-table .transfers-error-row td::before {
+    display: none;
+  }
+
+  .transfers-offline {
+    flex-wrap: wrap;
+  }
+
+  .transfers-offline .btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .transfers-error-panel {
+    flex-direction: column;
+  }
+
+  .transfers-error-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    margin-left: 0;
+  }
+
+  .transfer-details {
+    min-width: 0;
+  }
+
+  .transfer-details-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transfers-row.is-just-completed,
+  .transfers-row.is-just-failed {
+    animation: none;
+  }
+
+  .transfers-volume-fill,
+  .transfers-bar-fill,
+  .storage-usage-fill {
+    transition: none;
+  }
+
+  .transfers-bar.is-indeterminate .transfers-bar-fill {
+    animation: none;
+    width: 100%;
+    opacity: 0.45;
+  }
+}
+
+/* ====================================================================== */
+/* 4. Gabarit « Vault » v3 (ex-vault-v3.css)                              */
+/* ====================================================================== */
+
+/* AURA Vault — UI v3 (direction « Vault », nov. 2026).
+ *
+ * Couche de présentation chargée en dernier : elle ne change ni les routes, ni
+ * les données, ni le comportement. Elle ne consomme que les jetons existants
+ * (sections 1 et 2) et reste valable en thème clair comme
+ * en thème sombre.
+ *
+ * Principes :
+ *  - barre latérale = panneau sombre arrondi, détaché des bords ;
+ *  - page = grande feuille arrondie posée sur un fond doux ;
+ *  - barre du haut transparente, recherche globale au centre ;
+ *  - un seul bouton plein par écran (l'ambre est réservé à l'action).
+ */
+
