@@ -40,8 +40,8 @@ export default tseslint.config(
     rules: {
       // Bloquantes : une erreur ici est un vrai bug (ordre des hooks).
       "react-hooks/rules-of-hooks": "error",
-      // Avertissement : dépendances d'effets oubliées.
-      "react-hooks/exhaustive-deps": "warn",
+      // Bloquante aussi : dépendances d'effets oubliées (zéro cas restant, M3).
+      "react-hooks/exhaustive-deps": "error",
 
       // Les règles « recommandées » de typescript-eslint qui trouvent encore des
       // cas passent en avertissement (voir le compte dans la sortie de la CI).

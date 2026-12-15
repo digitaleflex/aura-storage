@@ -496,6 +496,13 @@ export function ObjectsPage() {
   function setNotice(text: string | null) {
     if (text) notify("ok", text);
   }
+  // Dernière version committée de setNotice : l'effet backlog l'appelle depuis
+  // un timer, sans la mettre dans ses dépendances (fonction plain, recréée à
+  // chaque render : elle réarmerait le timer à chaque render).
+  const setNoticeRef = useRef(setNotice);
+  useEffect(() => {
+    setNoticeRef.current = setNotice;
+  });
   function setActionError(text: string | null) {
     if (!text) return;
     setToasts((current) =>
@@ -812,13 +819,14 @@ export function ObjectsPage() {
         ...pendingFolderEntries.map((entry) => entry.rel),
         ...pendingFiles.map((file) => file.name),
       ];
-      void startUploadWithDuplicateCheck(files, relPaths, folderMode, { forceFresh: true });
-      setNotice(null);
+      void startUploadRef.current(files, relPaths, folderMode, { forceFresh: true });
+      setNoticeRef.current(null);
     }, 500);
     return () => clearTimeout(timer);
-    // startUploadWithDuplicateCheck est une fonction stable du render courant ;
-    // les fichiers/dossiers sont capturés ici pour former un seul lot.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // startUploadWithDuplicateCheck est une fonction plain (recréée à chaque
+    // render) : le timer passe par startUploadRef, qui pointe toujours sur la
+    // dernière version committée. Les fichiers/dossiers sont capturés ici pour
+    // former un seul lot ; currentFolderId reste en dépendance pour réarmer.
   }, [transferActive, pendingFiles, pendingFolderEntries, csrf, currentFolderId]);
 
   // -- Upload journal: resume a long import after a reload --------------------
@@ -830,14 +838,8 @@ export function ObjectsPage() {
   /** Journal keys already forgotten, so each settled file is removed once. */
   const forgottenRef = useRef<Set<string>>(new Set());
 
-  function refreshResumable() {
-    if (!owner) return;
-    void pendingEntries(owner).then(setResumable);
-  }
-
   useEffect(() => {
-    if (!transferActive) refreshResumable();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (!transferActive && owner) void pendingEntries(owner).then(setResumable);
   }, [owner, transferActive]);
 
   // Leaving the page mid-import loses the files in flight: ask first.
@@ -1592,6 +1594,15 @@ export function ObjectsPage() {
     }
     await launchPreparedUpload(files, relPaths, folderMode);
   }
+  // Dernière version committée de startUploadWithDuplicateCheck : l'effet
+  // backlog la déclenche depuis un timer de 500 ms via cette référence, sans
+  // la mettre dans ses dépendances (fonction plain, recréée à chaque render :
+  // elle réarmerait le timer à chaque render). Mise à jour après chaque
+  // commit, donc toujours avant le déclenchement du timer.
+  const startUploadRef = useRef(startUploadWithDuplicateCheck);
+  useEffect(() => {
+    startUploadRef.current = startUploadWithDuplicateCheck;
+  });
 
   function cancelDuplicateUpload() {
     submitGenerationRef.current += 1;
@@ -1770,6 +1781,14 @@ export function ObjectsPage() {
     }
     return report.matches;
   }
+  // Dernière version committée de checkUploadDuplicates : l'effet preflight
+  // la lance depuis un timer de 220 ms via cette référence, sans la mettre
+  // dans ses dépendances (fonction plain, recréée à chaque render : elle
+  // relancerait le scan à chaque render). Mise à jour après chaque commit.
+  const checkUploadDuplicatesRef = useRef(checkUploadDuplicates);
+  useEffect(() => {
+    checkUploadDuplicatesRef.current = checkUploadDuplicates;
+  });
 
   // Progressive preflight: every picker/drop/paste updates the panel while the
   // batch is scanned. A generation token prevents an older scan from writing
@@ -1796,7 +1815,7 @@ export function ObjectsPage() {
     setPreflightComplete(false);
 
     const timer = setTimeout(() => {
-      void checkUploadDuplicates(
+      void checkUploadDuplicatesRef.current(
         importCandidates.map((entry) => entry.file),
         importCandidates.map((entry) => entry.rel),
         importCandidates.some((entry) => entry.rel.includes("/")),
@@ -1830,8 +1849,7 @@ export function ObjectsPage() {
       clearTimeout(timer);
       controller.abort();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [importCandidates, currentFolderId, csrf, tree, treeQuery.isSuccess]);
+  }, [importCandidates, currentFolderId, csrf, tree, treeQuery.isSuccess, importSignature, invalidateSubmitScan]);
 
   /** Shared core: plan folders, create them, queue files with folder ids. */
   async function uploadRelPaths(list: File[], relPaths: string[]): Promise<boolean> {
