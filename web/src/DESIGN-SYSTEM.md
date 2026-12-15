@@ -1,4 +1,4 @@
-# Design system AURA Vault — v3 (charte « Nuit & Aurore »)
+# Design system AURA Vault - v3 (charte « Nuit & Aurore »)
 
 Système réutilisable de la console (`ObjectsPage`, `AdminPage`,
 `LoginPage`…). **Source unique : `styles.css`, entrée agrégatrice qui importe les feuilles par domaine de `web/src/styles/` dans leur ordre d'origine (racine `:root` dans `01-fondations-coque.css`)**, avec un
@@ -79,7 +79,7 @@ thème par défaut.
 
 | Rôle | Token | Poids |
 |---|---|---|
-| Titre de page | `--fs-xl`, Bricolage (`--font-display`) | 700–800 |
+| Titre de page | `--fs-xl`, Bricolage (`--font-display`) | 700-800 |
 | Titre section h2 | 16px (`--fs-lg`) | 600 |
 | Titre fiche/drawer h2 | 17px (chiffre dur, local) | 600 |
 | Corps | `--fs-md` | 400 |
@@ -95,7 +95,7 @@ thème par défaut.
   `--danger-outline`, `--danger-text`, `--block`. États : hover (bord
   `--ink-2` + `--steel-2`), press (translateY 1px), disabled (45 %
   opacité/primary : steel + muted), focus-visible (outline 2px `--signal`,
-  offset 2px — global), loading = `.spinner` courantColor.
+  offset 2px - global), loading = `.spinner` courantColor.
 
 - **Champs** : `.field` (label 13px medium, `--field-*`),
   `input/select` bord `--field-line`, focus global, invalid =
@@ -103,7 +103,7 @@ thème par défaut.
 
 - **Menus contextuels** : `.menu-panel` (`--shadow-2`, `--z-menu`),
   items 13px hover `--steel-2`, disabled `--faint`, danger séparé par un
-  liseré (`--line`) — hairline avant première entrée destructive.
+  liseré (`--line`) - hairline avant première entrée destructive.
 
 - **Modales** : `<dialog class="dialog">` natif, `::backdrop` sombre 45 %,
   `--shadow-3`, en-tête `--steel-2`. Drawer : `--z-drawer`, scrim dédié.
@@ -113,7 +113,7 @@ thème par défaut.
   couleur seule. Motion-safe (`prefers-reduced-motion`).
 
 - **Badges/états** : `.chip-*` (fond doux + texte), `.status` (pastille +
-  MOT — le mot obligatoire pour la barrière « not colour alone »).
+  MOT - le mot obligatoire pour la barrière « not colour alone »).
 
 - **Tables** : `.table` (admin), `.ledger` (grille fichiers), en-têtes
   `--fs-xs` accent `--muted` ; tri `.sort-head` + `.sort-head-active`.
