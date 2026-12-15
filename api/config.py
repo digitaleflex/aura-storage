@@ -128,11 +128,14 @@ class Settings:
     # multipart workflow is implemented and compatibility-tested; see
     # docs/TRANSFER-ENGINE.md. The default equals that limit on purpose.
     max_object_bytes: int = _int("AURA_MAX_OBJECT_BYTES", 5 * 1024 * 1024 * 1024)
-    # Multipart upload (#72). Off by default until the compatibility gate in
-    # docs/MULTIPART-UPLOAD-PLAN.md is recorded on the pinned SeaweedFS image.
-    # When on, files at or above the threshold are sent as independently
-    # retried parts and may exceed ``max_object_bytes`` up to the multipart cap.
-    multipart_enabled: bool = os.environ.get("AURA_MULTIPART_ENABLED", "0") == "1"
+    # Multipart upload (#72). On by default since the compatibility gate in
+    # docs/MULTIPART-UPLOAD-PLAN.md was recorded closed for items 1-6 on the
+    # pinned SeaweedFS 4.48 image (2026-10-25/26); two UNKNOWNs remain (disk
+    # reclaim after abort, real 10,000-part completion). Set
+    # AURA_MULTIPART_ENABLED=0 to disable. When on, files at or above the
+    # threshold are sent as independently retried parts and may exceed
+    # ``max_object_bytes`` up to the multipart cap.
+    multipart_enabled: bool = os.environ.get("AURA_MULTIPART_ENABLED", "1") == "1"
     # In-process HLS worker (one job at a time, ffmpeg nice + 1 thread). Disable
     # when running several API replicas until the lease/queue is externalised.
     media_worker_enabled: bool = os.environ.get("AURA_MEDIA_WORKER", "1") == "1"
