@@ -10,10 +10,11 @@ import time
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from . import folder_shares, ids, shares
+from . import folder_shares, shares
 from .audit import audit_event, set_request_principal
 from .authz import OBJECTS_DELETE, OBJECTS_READ, OBJECTS_WRITE, authorize
 from .config import settings
+from .http_validation import canonical_id as _canonical_id
 from .schemas.folders import FolderIn, FolderPatchIn
 from .schemas.shares import FolderShareIn
 from .store import repo
@@ -34,15 +35,11 @@ def _main():
     return m
 
 
-
-
 def _folder_owner(principal: dict) -> str:
     # ``folders.owner_id`` references ``users.id`` (NOT NULL): folder management
     # is a human-user capability, enforced by authorize(..., human=True).
     return principal["id"]
 
-
-from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 
 router = APIRouter()
 

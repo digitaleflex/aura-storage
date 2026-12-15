@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .. import ids, listen_events
+from ..normalizers import as_dict as _as_dict
 from ..transfer import AVAILABLE
 
 
@@ -35,15 +36,11 @@ class PublicCoverTarget:
     space_id: str
 
 
-def _as_dict(row) -> dict:
-    return dict(row) if not isinstance(row, dict) else row
-
-
 def canonical_public_id(value: str, field: str = "object id") -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise ValueError(f"invalid {field}")
-    return canonical
+    try:
+        return ids.require_canonical(value, field)
+    except ids.InvalidIdError as exc:
+        raise ValueError(exc.detail) from None
 
 
 def published_available_object(repo, oid: str) -> dict:

@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from . import ids
 from .audit import audit_event
-from .authz import ADMIN_READ, ADMIN_WRITE, authorize, effective_scopes
+from .authz import ADMIN_READ, ADMIN_WRITE, authorize, object_scope as _object_scope
+from .http_validation import canonical_id as _canonical_id
 from .schemas.maintenance import CoverApplyIn, CoverSearchIn, CoverSelectionIn, EmblematicCoverIn
 from .store import repo
 from .usecases.covers import (
@@ -23,12 +23,6 @@ from .usecases.covers import (
     set_emblematic_cover,
 )
 
-
-
-
-
-
-from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 
 router = APIRouter()
 

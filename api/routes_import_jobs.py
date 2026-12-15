@@ -3,9 +3,9 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
-from . import ids
 from .audit import audit_event
 from .authz import OBJECTS_READ, OBJECTS_WRITE, authorize
+from .http_validation import canonical_id as _canonical_id
 from .schemas.imports import ImportJobIn, ImportJobOut
 from .store import repo
 from .usecases.import_jobs import (
@@ -16,10 +16,6 @@ from .usecases.import_jobs import (
     list_import_jobs as list_import_jobs_uc,
 )
 
-
-
-
-from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 
 router = APIRouter()
 

@@ -8,10 +8,11 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 
-from . import ids
 from .audit import audit_event, set_request_principal
-from .authz import ADMIN_READ, ADMIN_WRITE, OBJECTS_READ, authorize, effective_scopes
+from .authz import OBJECTS_READ, authorize, object_scope as _object_scope
 from .config import settings
+from .http_validation import canonical_id as _canonical_id
+from .normalizers import as_dict as _as_dict  # noqa: F401
 from .schemas.shares import ShareIn
 from .store import repo
 from .usecases.object_intents import (
@@ -40,19 +41,9 @@ from .usecases.transfers import (
 )
 
 
-
-
-def _as_dict(row) -> dict:
-    return dict(row) if not isinstance(row, dict) else row
-
-
-
-
 def _share_not_found() -> HTTPException:
     return HTTPException(status_code=404, detail="not found")
 
-
-from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 
 router = APIRouter()
 

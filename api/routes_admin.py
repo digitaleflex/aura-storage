@@ -6,7 +6,6 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 from .schemas.maintenance import OrphanCleanupIn
 
-from . import ids
 from .audit import audit_event
 from .authz import (
     ADMIN_READ,
@@ -15,9 +14,12 @@ from .authz import (
     SERVICE_SCOPES,
     authorize,
     effective_scopes,
+    object_scope as _object_scope,  # noqa: F401
 )
 from .config import settings
+from .http_validation import canonical_id as _canonical_id  # noqa: F401
 from .identity import fingerprint, format_token, new_secret
+from .normalizers import as_dict as _as_dict  # noqa: F401
 from .store import repo
 from .schemas import (
     ApplicationIn,
@@ -61,14 +63,6 @@ def _main():
 
 
 
-
-
-def _as_dict(row) -> dict:
-    return dict(row) if not isinstance(row, dict) else row
-
-
-
-
 def _ops_http_error(exc: Exception) -> HTTPException:
     if isinstance(exc, admin_ops_uc.AdminOpsValidationError):
         return HTTPException(status_code=422, detail=exc.detail)
@@ -82,8 +76,6 @@ def _ops_http_error(exc: Exception) -> HTTPException:
         return HTTPException(status_code=503, detail=str(exc))
     raise exc
 
-
-from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 
 router = APIRouter()
 

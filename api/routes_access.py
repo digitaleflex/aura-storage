@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from .audit import audit_event
 from .authz import ADMIN_READ, ADMIN_WRITE, authorize
 from .config import settings
+from .normalizers import as_dict as _as_dict
 from .store import repo
 
 router = APIRouter(prefix="/api/v1/admin/access", tags=["admin-access"])
@@ -30,10 +31,6 @@ class SettingsPatchIn(BaseModel):
     preview_seconds: int | None = None
     book_of_month: str | None = None
     grandfather_until: int | None = None
-
-
-def _as_dict(row: Any) -> dict:
-    return dict(row) if not isinstance(row, dict) else row
 
 
 def _require_admin(principal: dict, scope: str) -> None:

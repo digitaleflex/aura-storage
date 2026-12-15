@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 
 from .audit import audit_event
-from .authz import ADMIN_READ, ADMIN_WRITE, OBJECTS_READ, OBJECTS_WRITE, authorize, effective_scopes
+from .authz import OBJECTS_READ, OBJECTS_WRITE, authorize, object_scope as _object_scope
 from .config import settings
 from .store import repo
 from .usecases.object_revisions import (
@@ -23,8 +23,6 @@ from .usecases.object_revisions import (
 )
 
 
-
-
 def _http_error(exc: Exception) -> HTTPException:
     if isinstance(exc, RevisionInvalidIdError):
         return HTTPException(status_code=422, detail=exc.detail)
@@ -36,8 +34,6 @@ def _http_error(exc: Exception) -> HTTPException:
         return HTTPException(status_code=500, detail=exc.detail)
     raise exc
 
-
-from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 
 router = APIRouter()
 
