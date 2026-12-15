@@ -528,7 +528,7 @@ function TransferRow({
               />
             </div>
             <span className="transfers-progress-percent">
-              {verifying ? "Vérification" : status === "queued" ? "—" : `${percent} %`}
+              {verifying ? "Vérification" : status === "queued" ? "-" : `${percent} %`}
             </span>
           </div>
           <span
@@ -562,7 +562,7 @@ function TransferRow({
           </span>
         </td>
         <td className="transfers-speed transfers-col-speed" data-label="Vitesse">
-          {status === "uploading" && rate > 0 ? formatRate(rate) : "—"}
+          {status === "uploading" && rate > 0 ? formatRate(rate) : "-"}
         </td>
         <td className="transfers-col-actions" data-label="Actions">
           <span

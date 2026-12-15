@@ -183,7 +183,7 @@ function formatBytes(size: number): string {
 
 /** Seconds -> "m:ss" / "h:mm:ss" for media duration badges. */
 function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds <= 0) return "—";
+  if (!Number.isFinite(seconds) || seconds <= 0) return "-";
   const total = Math.round(seconds);
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
@@ -201,7 +201,7 @@ const DATE_FORMAT = new Intl.DateTimeFormat("fr-FR", {
 /** Epoch seconds -> localized label. Invalid/zero values render an em dash. */
 function formatDateTime(epoch: number | undefined): string {
   if (epoch === undefined || !Number.isFinite(epoch) || epoch <= 0) {
-    return "—";
+    return "-";
   }
   return DATE_FORMAT.format(new Date(epoch * 1000));
 }
@@ -1632,7 +1632,7 @@ export function ObjectsPage() {
       keptRels.push(rel);
     });
     if (keptFiles.length === 0) {
-      notify("info", "Tous les fichiers sélectionnés sont des doublons — import annulé.");
+      notify("info", "Tous les fichiers sélectionnés sont des doublons - import annulé.");
       return;
     }
     notify("info", `${matches.length} doublon(s) ignoré(s).`);
@@ -1651,11 +1651,11 @@ export function ObjectsPage() {
       autoQueueArmedRef.current = true;
       if (pendingFiles.length > 0) {
         setNotice(
-          `${pendingFiles.length} fichier(s) mis en file d'attente — ils seront uploadés automatiquement à la fin du transfert en cours.`,
+          `${pendingFiles.length} fichier(s) mis en file d'attente - ils seront uploadés automatiquement à la fin du transfert en cours.`,
         );
       }
       if (pendingFolderEntries.length > 0) {
-        setNotice("Dossiers en attente — ils seront importés à la fin du transfert en cours.");
+        setNotice("Dossiers en attente - ils seront importés à la fin du transfert en cours.");
       }
       return;
     }
@@ -2073,7 +2073,7 @@ export function ObjectsPage() {
     setDropScan({ files: 0 });
     notify(
       "info",
-      "Lecture du dépôt en cours — patientez pendant que les fichiers sont analysés.",
+      "Lecture du dépôt en cours - patientez pendant que les fichiers sont analysés.",
     );
     try {
       // Throttle: a large folder would otherwise re-render on every file.
@@ -2094,8 +2094,8 @@ export function ObjectsPage() {
         // policy (empty objects are refused unless explicitly allowed).
         const emptyFileNote =
           emptyFiles === 1
-            ? "1 fichier vide (0 o) ignoré — le backend refuse les objets vides tant que la politique ne les autorise pas"
-            : `${emptyFiles} fichiers vides (0 o) ignorés — le backend refuse les objets vides tant que la politique ne les autorise pas`;
+            ? "1 fichier vide (0 o) ignoré - le backend refuse les objets vides tant que la politique ne les autorise pas"
+            : `${emptyFiles} fichiers vides (0 o) ignorés - le backend refuse les objets vides tant que la politique ne les autorise pas`;
         const emptyFolderNote =
           emptyFolders === 1
             ? "1 dossier vide ignoré (aucun fichier à l'intérieur)"
@@ -2125,7 +2125,7 @@ export function ObjectsPage() {
           ]);
           notify(
             "info",
-            `Transfert en cours — ${
+            `Transfert en cours - ${
               loose.length === 1
                 ? "1 fichier ajouté à la file d'attente."
                 : `${loose.length} fichiers ajoutés à la sélection en attente.`
@@ -2135,7 +2135,7 @@ export function ObjectsPage() {
         if (hasFolders) {
           const folderEntries = entries.filter((entry) => entry.rel.includes("/"));
           setPendingFolderEntries((current) => [...current, ...folderEntries]);
-          notify("info", "Transfert en cours — dossiers ajoutés à la sélection en attente.");
+          notify("info", "Transfert en cours - dossiers ajoutés à la sélection en attente.");
         }
         if (loose.length === 0 && !hasFolders) {
           // Folder creation needs a free queue: say so instead of swallowing.
@@ -2157,8 +2157,8 @@ export function ObjectsPage() {
       notify(
         "info",
         entries.length === 1
-          ? "1 fichier prêt — vérification des doublons…"
-          : `${entries.length} fichiers prêts — vérification des doublons…`,
+          ? "1 fichier prêt - vérification des doublons…"
+          : `${entries.length} fichiers prêts - vérification des doublons…`,
       );
     } catch (error) {
       setUploadError(describeError(error, "Lecture du dépôt impossible."));
@@ -3245,7 +3245,7 @@ export function ObjectsPage() {
       ) : null}
 
       {/* Admin-only query: surface a real failure instead of leaving the
-          readout blank (non-admins are silently skipped — no error). */}
+          readout blank (non-admins are silently skipped - no error). */}
       {hasAdminAccess(session.data?.role) && usageQuery.isError ? (
         <p role="alert" className="alert alert-error">
           Espace utilisé indisponible.
@@ -3262,7 +3262,7 @@ export function ObjectsPage() {
       {dragDepth > 0 ? (
         <div className="drop-overlay" role="status">
           <p className="drop-hint">
-            Relâchez pour importer{currentName ? ` dans « ${currentName} »` : ""} —
+            Relâchez pour importer{currentName ? ` dans « ${currentName} »` : ""} -
             dossiers acceptés.
           </p>
         </div>
@@ -3309,7 +3309,7 @@ export function ObjectsPage() {
                 : dropScan.files > 1
                   ? `${dropScan.files} fichiers trouvés. `
                   : null}
-              Patientez pendant que les fichiers sont analysés — rien n'est encore
+              Patientez pendant que les fichiers sont analysés - rien n'est encore
               envoyé.
             </span>
           </p>
@@ -3317,7 +3317,7 @@ export function ObjectsPage() {
         {folderProgress ? (
           <p className="pending-hint" role="status">
             Arborescence : dossier {folderProgress.done + 1}/
-            {folderProgress.total} — «&nbsp;{folderProgress.name}&nbsp;»
+            {folderProgress.total} - «&nbsp;{folderProgress.name}&nbsp;»
           </p>
         ) : null}
         <ImportPreflight
@@ -3444,7 +3444,7 @@ export function ObjectsPage() {
         ) : null}
         {transferActive && importCandidates.length > 0 ? (
           <p className="pending-hint" role="status">
-            En attente du prochain import — le transfert en cours se termine
+            En attente du prochain import - le transfert en cours se termine
             d'abord. La vérification des doublons sera relancée automatiquement.
           </p>
         ) : null}
@@ -3473,7 +3473,7 @@ export function ObjectsPage() {
       <section className="section" aria-labelledby="objects-title">
         <div className="section-head">
           <h2 id="objects-title" className="visually-hidden">
-            Contenu — {currentName ?? "racine"}
+            Contenu - {currentName ?? "racine"}
           </h2>
           <span className="visually-hidden" aria-live="polite">
             {items.length} fichier{items.length > 1 ? "s" : ""} affiché
@@ -3684,7 +3684,7 @@ export function ObjectsPage() {
                 >
                   Partielle
                   <span className="visually-hidden">
-                    {" — toutes les pages ne sont pas encore chargées"}
+                    {" - toutes les pages ne sont pas encore chargées"}
                   </span>
                 </span>
               ) : null}
@@ -5240,16 +5240,16 @@ export function ObjectsPage() {
                   }
                 >
                   {cascade.phase === "deleting"
-                    ? `Suppression en cours — ${cascade.done}/${cascade.ops.length}`
+                    ? `Suppression en cours - ${cascade.done}/${cascade.ops.length}`
                     : cascade.cancelled
-                      ? `Suppression interrompue — ${cascade.done}/${cascade.ops.length}`
+                      ? `Suppression interrompue - ${cascade.done}/${cascade.ops.length}`
                       : cascade.failures.length === 0
                         ? `${
                             cascadeMany || cascadeExtraFiles > 0
                               ? "Sélection supprimée"
                               : "Contenu supprimé et dossier supprimé"
-                          } — ${cascade.done}/${cascade.ops.length}`
-                        : `Suppression terminée avec échecs — ${cascade.done}/${cascade.ops.length}`}
+                          } - ${cascade.done}/${cascade.ops.length}`
+                        : `Suppression terminée avec échecs - ${cascade.done}/${cascade.ops.length}`}
                 </p>
                 <div
                   className="progress"

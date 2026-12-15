@@ -30,7 +30,7 @@ export function RouteError({ error, reset }: { error: unknown; reset?: () => voi
         </h1>
         <p className="muted">
           Vos fichiers ne sont pas touchés : seul l'affichage a rencontré un problème.
-          Réessayez, revenez en arrière, ou rejoignez vos fichiers — le reste de
+          Réessayez, revenez en arrière, ou rejoignez vos fichiers - le reste de
           l'application reste utilisable.
         </p>
         <div className="route-error-actions">

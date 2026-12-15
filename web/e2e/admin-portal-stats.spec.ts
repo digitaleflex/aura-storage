@@ -42,7 +42,7 @@ test("books are ranked with their completion rate and favourites", async ({ page
   await expect(first).toContainText("Zola");
   await expect(first).toContainText("38 %");
   const second = card.getByRole("row").filter({ hasText: "Nana" });
-  await expect(second).toContainText("—"); // no listener -> no completion rate
+  await expect(second).toContainText("-"); // no listener -> no completion rate
 });
 
 test("an unavailable portal endpoint never disturbs the rest of the overview", async ({ page }) => {

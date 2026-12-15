@@ -20,7 +20,7 @@ function statusLabel(status: string): string {
 }
 
 function fmtBytes(n?: number | null): string {
-  if (n == null) return "—";
+  if (n == null) return "-";
   const u = ["B", "KB", "MB", "GB"];
   let v = n, i = 0;
   while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
@@ -320,7 +320,7 @@ export function AudioClassificationPage() {
                   <div style={{ flex: 1, minWidth: 260 }}>
                     <div style={{ fontWeight: 600 }}>{job.object?.display_name ?? job.object_id}</div>
                     <div style={{ fontSize: 13, opacity: 0.75 }}>
-                      {statusLabel(job.status)} · {job.provider ?? "—"} {job.model ?? ""} · confiance {job.confidence != null ? `${Math.round(job.confidence * 100)}%` : "—"}
+                      {statusLabel(job.status)} · {job.provider ?? "-"} {job.model ?? ""} · confiance {job.confidence != null ? `${Math.round(job.confidence * 100)}%` : "-"}
                       {lowConf && job.status === "needs_review" ? <span style={{ color: "var(--warning, #f90)", marginLeft: 8 }}>⚠ &lt; 80%: tags non appliqués à l’acceptation</span> : null}
                       {(() => { const e = edits[job.id]; const changed = e && (e.category !== (job.suggested_category ?? "") || e.themes !== (job.suggested_themes ?? []).join(", ") || e.folder !== (job.suggested_folder ?? "")); return changed ? <span style={{ marginLeft: 8, color: "var(--accent, #4af)" }}>✎ corrigé</span> : null; })()}
                     </div>
@@ -338,7 +338,7 @@ export function AudioClassificationPage() {
                   <label><strong>Thèmes (virgules)</strong>
                     <input value={edits[job.id]?.themes ?? (job.suggested_themes ?? []).join(", ")} onChange={(ev) => setEdits((s) => ({ ...s, [job.id]: { ...(s[job.id] ?? { category: job.suggested_category ?? "", themes: (job.suggested_themes ?? []).join(", "), folder: job.suggested_folder ?? "" }), themes: ev.target.value } }))} style={{ width: "100%" }} />
                   </label>
-                  <div><strong>Langue</strong><div>{job.suggested_language ?? "—"}</div></div>
+                  <div><strong>Langue</strong><div>{job.suggested_language ?? "-"}</div></div>
                   <label><strong>Dossier suggéré</strong>
                     <input value={edits[job.id]?.folder ?? job.suggested_folder ?? ""} onChange={(ev) => setEdits((s) => ({ ...s, [job.id]: { ...(s[job.id] ?? { category: job.suggested_category ?? "", themes: (job.suggested_themes ?? []).join(", "), folder: job.suggested_folder ?? "" }), folder: ev.target.value } }))} style={{ width: "100%" }} />
                   </label>
@@ -346,12 +346,12 @@ export function AudioClassificationPage() {
                 <details style={{ marginTop: 10, fontSize: 13 }}>
                   <summary style={{ cursor: "pointer" }}>Détails qualité / technique</summary>
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 6, marginTop: 8, opacity: 0.9 }}>
-                    <div><strong>Durée</strong><div>{q?.duration_s ? `${String(q.duration_s)}s` : "—"}</div></div>
-                    <div><strong>Bitrate</strong><div>{q?.bit_rate ? `${Math.round(Number(q.bit_rate)/1000)} kbps` : "—"}</div></div>
-                    <div><strong>Sample rate</strong><div>{q?.sample_rate_hz ? `${q.sample_rate_hz} Hz` : "—"}</div></div>
-                    <div><strong>Canaux</strong><div>{q?.channels != null ? String(q.channels) : "—"}</div></div>
-                    <div><strong>Codec</strong><div>{String(q?.codec ?? "—")}</div></div>
-                    <div><strong>Score technique</strong><div>{q?.technical_score != null ? String(q.technical_score) : "—"}/100</div></div>
+                    <div><strong>Durée</strong><div>{q?.duration_s ? `${String(q.duration_s)}s` : "-"}</div></div>
+                    <div><strong>Bitrate</strong><div>{q?.bit_rate ? `${Math.round(Number(q.bit_rate)/1000)} kbps` : "-"}</div></div>
+                    <div><strong>Sample rate</strong><div>{q?.sample_rate_hz ? `${q.sample_rate_hz} Hz` : "-"}</div></div>
+                    <div><strong>Canaux</strong><div>{q?.channels != null ? String(q.channels) : "-"}</div></div>
+                    <div><strong>Codec</strong><div>{String(q?.codec ?? "-")}</div></div>
+                    <div><strong>Score technique</strong><div>{q?.technical_score != null ? String(q.technical_score) : "-"}/100</div></div>
                     <div><strong>Taille</strong><div>{fmtBytes(job.object?.size_bytes)}</div></div>
                   </div>
                   {job.reason ? <div style={{ marginTop: 8 }}><strong>Raison :</strong> {job.reason}</div> : null}

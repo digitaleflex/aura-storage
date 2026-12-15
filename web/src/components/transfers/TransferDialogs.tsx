@@ -56,7 +56,7 @@ export function TransferDetailsDialog({
   return (
     <Dialog
       open={item !== null}
-      title={item ? `Détails — ${item.fileName}` : "Détails du transfert"}
+      title={item ? `Détails - ${item.fileName}` : "Détails du transfert"}
       onClose={onClose}
     >
       {item ? (
@@ -101,14 +101,14 @@ export function TransferDetailsDialog({
             </div>
             <div>
               <dt>Ajouté</dt>
-              <dd>{added !== null ? formatClock(added) : "—"}</dd>
+              <dd>{added !== null ? formatClock(added) : "-"}</dd>
             </div>
             <div>
               <dt>Dernier changement d'étape</dt>
               <dd>
                 {item.state.phaseSince !== undefined
                   ? formatClock(item.state.phaseSince)
-                  : "—"}
+                  : "-"}
               </dd>
             </div>
             <div>
@@ -128,7 +128,7 @@ export function TransferDetailsDialog({
             <div>
               <dt>Empreinte SHA-256</dt>
               <dd className="mono transfer-details-checksum">
-                {item.state.checksum || "—"}
+                {item.state.checksum || "-"}
               </dd>
             </div>
             <div>
@@ -138,7 +138,7 @@ export function TransferDetailsDialog({
                   ? `${formatMilliseconds(item.state.commitTiming.total_ms)} (métadonnées ${formatMilliseconds(
                       item.state.commitTiming.head_ms,
                     )} · SHA-256 ${formatMilliseconds(item.state.commitTiming.hash_ms)})`
-                  : "—"}
+                  : "-"}
               </dd>
             </div>
           </dl>

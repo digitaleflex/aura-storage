@@ -1,6 +1,6 @@
 /* ------------------------------------------------------------------ */
 /* Deposit (import): a fixed control, always within reach.            */
-/* This is the structural fix — the main task used to sit below the   */
+/* This is the structural fix - the main task used to sit below the   */
 /* fold, after a list that can be hundreds of rows long.              */
 /* ------------------------------------------------------------------ */
 /* Import panel: opened on demand from the header, above the register. */

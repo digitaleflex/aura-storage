@@ -140,7 +140,7 @@ export function MasterModeBanner({
   return (
     <div role="status" className="master-banner" data-testid="master-banner">
       <span>
-        <strong>Mode maître actif</strong> — purges sans confirmation. Fin dans{" "}
+        <strong>Mode maître actif</strong> - purges sans confirmation. Fin dans{" "}
         <span className="num">{clock(secondsLeft)}</span>.
       </span>
       <button

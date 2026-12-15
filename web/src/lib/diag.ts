@@ -74,7 +74,7 @@ export function rateOf(bytes: number, durationMs: number): number {
   return (bytes * 1000) / durationMs;
 }
 
-/** "12,4 Mbit/s (1,55 Mo/s)" — virgule décimale française. */
+/** "12,4 Mbit/s (1,55 Mo/s)" - virgule décimale française. */
 export function formatRatePair(bytesPerSecond: number): string {
   const mbps = (bytesPerSecond * 8) / 1_000_000;
   const mo = bytesPerSecond / 1_000_000;

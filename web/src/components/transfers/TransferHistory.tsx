@@ -41,20 +41,20 @@ const HISTORY_DATE_FORMAT = new Intl.DateTimeFormat("fr-FR", {
 });
 
 function formatHistoryDate(value: number | null | undefined): string {
-  if (value === null || value === undefined || value <= 0) return "—";
+  if (value === null || value === undefined || value <= 0) return "-";
   // Backend timestamps are epoch seconds, like the rest of the catalogue.
   const date = new Date(value > 1e12 ? value : value * 1000);
-  if (Number.isNaN(date.getTime())) return "—";
+  if (Number.isNaN(date.getTime())) return "-";
   return HISTORY_DATE_FORMAT.format(date);
 }
 
 function formatHistorySize(record: TransferHistoryRecord): string {
   const size = record.final_size_bytes ?? record.expected_size_bytes;
-  return size === null || size === undefined ? "—" : formatBytes(size);
+  return size === null || size === undefined ? "-" : formatBytes(size);
 }
 
 function shortSessionId(value: string | null | undefined): string {
-  if (!value) return "—";
+  if (!value) return "-";
   return value.length > 12 ? `${value.slice(0, 8)}…` : value;
 }
 

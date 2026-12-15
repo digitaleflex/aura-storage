@@ -110,7 +110,7 @@ export function formatBytes(size: number): string {
 
 /** Seconds -> "m:ss" / "h:mm:ss" for media duration badges. */
 export function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds <= 0) return "—";
+  if (!Number.isFinite(seconds) || seconds <= 0) return "-";
   const total = Math.round(seconds);
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
@@ -128,7 +128,7 @@ const DATE_FORMAT = new Intl.DateTimeFormat("fr-FR", {
 /** Epoch seconds -> localized label. Invalid/zero values render an em dash. */
 export function formatDateTime(epoch: number | undefined): string {
   if (epoch === undefined || !Number.isFinite(epoch) || epoch <= 0) {
-    return "—";
+    return "-";
   }
   return DATE_FORMAT.format(new Date(epoch * 1000));
 }
