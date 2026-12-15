@@ -1,4 +1,5 @@
 """PostgreSQL catalogue implementing the same Repository interface as db.py (#19)."""
+import logging
 import os
 import threading
 import time
@@ -26,6 +27,8 @@ from .transfer import (
     build_transfer_where,
     sanitize_transfer_error,
 )
+
+log = logging.getLogger("uvicorn.error")
 
 SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
 
@@ -106,8 +109,11 @@ class Repository(BaseRepository):
         except BaseException:
             try:
                 conn.close()
-            except Exception:
-                pass
+            except Exception as exc:
+                log.warning(
+                    "failed to close pool connection after error: %s: %s",
+                    type(exc).__name__, exc,
+                )
             self.pool.putconn(conn)
             raise
         else:
