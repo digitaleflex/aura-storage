@@ -12,15 +12,12 @@ from .audit import audit_event
 from .authz import OBJECTS_PURGE, OBJECTS_READ, OBJECTS_WRITE, authorize, object_scope as _object_scope
 from .config import settings
 from .http_validation import canonical_id as _canonical_id
+from .normalizers import as_dict as _as_dict
 from .s3 import presigned_get
 from .schemas.objects import PurgeIn, ReplaceObjectIn
 from .store import repo
 from .thumbnail_service import _THUMBNAIL_POOL, safe_generate_thumbnail as _safe_generate_thumbnail, thumbnail_supported
 from .transfer import AVAILABLE, DELETED
-
-
-def _as_dict(row) -> dict:
-    return dict(row) if not isinstance(row, dict) else row
 
 
 from .schemas.maintenance import BulkIdsIn

@@ -13,6 +13,7 @@ from . import ids, listen_events
 from .audit import audit_event, set_request_principal
 from .authz import require_public
 from .http_validation import canonical_id as _canonical_id
+from .normalizers import as_dict as _as_dict
 from .store import repo
 from .transfer import AVAILABLE
 
@@ -42,10 +43,6 @@ class ProgressIn(BaseModel):
     # Cross-device resume (#506): client timestamp + device family.
     client_ts: int | None = Field(default=None, ge=0)
     device: str = Field(default="", max_length=60)
-
-
-def _as_dict(row) -> dict:
-    return dict(row) if not isinstance(row, dict) else row
 
 
 def _not_found() -> HTTPException:

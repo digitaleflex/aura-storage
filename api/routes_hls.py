@@ -8,6 +8,7 @@ from . import ids
 from .audit import audit_event
 from .authz import OBJECTS_READ, OBJECTS_WRITE, authorize, object_scope as _object_scope
 from .http_validation import canonical_id as _canonical_id
+from .normalizers import as_dict as _as_dict  # noqa: F401
 from .schemas.hls import SubtitleIn
 from .store import repo
 from .usecases.hls import (
@@ -76,10 +77,6 @@ def _require_full_listening(slug: str, request: Request) -> None:
             status_code=403,
             detail="preview only: full listening requires a premium plan",
         )
-
-
-def _as_dict(row) -> dict:
-    return dict(row) if not isinstance(row, dict) else row
 
 
 def _fetch_playlist(bucket: str, key: str) -> str:

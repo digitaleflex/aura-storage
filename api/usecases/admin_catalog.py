@@ -36,10 +36,10 @@ class AdminCatalogConflictError(RuntimeError):
 
 
 def canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise AdminCatalogValidationError(f"invalid {field}")
-    return canonical
+    try:
+        return ids.require_canonical(value, field)
+    except ids.InvalidIdError as exc:
+        raise AdminCatalogValidationError(exc.detail) from None
 
 
 def space_quota(repo, space_id: str) -> dict:

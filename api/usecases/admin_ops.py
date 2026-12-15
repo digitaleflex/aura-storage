@@ -21,6 +21,7 @@ from ..lifecycle import (
     reconcile_terminal as _reconcile_terminal,
     resume_purges as _resume_purges,
 )
+from ..normalizers import as_dict
 
 
 def _main_attr(name, default):
@@ -86,14 +87,10 @@ class AdminOpsReverifyMismatchError(RuntimeError):
 
 
 def canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise AdminOpsValidationError(f"invalid {field}")
-    return canonical
-
-
-def as_dict(row: Any) -> dict:
-    return dict(row) if not isinstance(row, dict) else row
+    try:
+        return ids.require_canonical(value, field)
+    except ids.InvalidIdError as exc:
+        raise AdminOpsValidationError(exc.detail) from None
 
 
 def object_scope(principal: dict, *, admin_read: str, admin_write: str, effective_scopes: Callable[[dict], set[str]]) -> dict:

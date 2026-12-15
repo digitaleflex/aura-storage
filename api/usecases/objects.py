@@ -6,7 +6,7 @@ FastAPI. Routes handle transport, auth dependencies, and HTTP error mapping.
 from __future__ import annotations
 
 from .. import ids, serializers
-from ..authz import ADMIN_READ, ADMIN_WRITE, effective_scopes
+from ..authz import object_scope as _authz_object_scope
 from ..normalizers import query_tags as normalize_query_tags
 
 
@@ -23,10 +23,10 @@ class ObjectValidationError(ValueError):
 
 
 def canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise ObjectValidationError(f"invalid {field}")
-    return canonical
+    try:
+        return ids.require_canonical(value, field)
+    except ids.InvalidIdError as exc:
+        raise ObjectValidationError(exc.detail) from None
 
 
 def object_scope(principal: dict) -> dict:
@@ -37,10 +37,7 @@ def object_scope(principal: dict) -> dict:
     to every human once the machine token is revoked. A plain user still only
     sees their own.
     """
-    owner_id = principal["id"] if principal["kind"] == "user" else None
-    if principal["kind"] == "user" and effective_scopes(principal) & {ADMIN_READ, ADMIN_WRITE}:
-        owner_id = None
-    return {"space_id": principal["space_id"], "owner_id": owner_id}
+    return _authz_object_scope(principal)
 
 
 def list_objects(

@@ -19,6 +19,7 @@ from .authz import (
 from .config import settings
 from .http_validation import canonical_id as _canonical_id  # noqa: F401
 from .identity import fingerprint, format_token, new_secret
+from .normalizers import as_dict as _as_dict  # noqa: F401
 from .store import repo
 from .schemas import (
     ApplicationIn,
@@ -60,10 +61,6 @@ def _main():
     return m
 
 
-
-
-def _as_dict(row) -> dict:
-    return dict(row) if not isinstance(row, dict) else row
 
 
 def _ops_http_error(exc: Exception) -> HTTPException:

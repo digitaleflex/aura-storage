@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass
 
 from .. import ids, shares
+from ..normalizers import as_dict as _as_dict
 from ..s3 import copy_object, presigned_get
 from ..transfer import AVAILABLE
 
@@ -61,15 +62,11 @@ class RestoreResult:
     audit_meta: dict
 
 
-def _as_dict(row) -> dict:
-    return dict(row) if not isinstance(row, dict) else row
-
-
 def canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise RevisionInvalidIdError(field)
-    return canonical
+    try:
+        return ids.require_canonical(value, field)
+    except ids.InvalidIdError:
+        raise RevisionInvalidIdError(field) from None
 
 
 def revision_public(row: dict) -> dict:

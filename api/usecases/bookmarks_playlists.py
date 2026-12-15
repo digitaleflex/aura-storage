@@ -8,6 +8,7 @@ from __future__ import annotations
 import time
 
 from .. import ids
+from ..normalizers import as_dict as _as_dict
 from ..transfer import AVAILABLE
 
 
@@ -69,15 +70,11 @@ class PlaylistItemNotFoundError(LookupError):
         self.detail = detail
 
 
-def _as_dict(row) -> dict:
-    return dict(row) if not isinstance(row, dict) else row
-
-
 def canonical_id(value: str, field: str) -> str:
-    canonical = ids.canonical(value)
-    if canonical is None:
-        raise InvalidIdError(field)
-    return canonical
+    try:
+        return ids.require_canonical(value, field)
+    except ids.InvalidIdError:
+        raise InvalidIdError(field) from None
 
 
 def published_book_id(repo, object_id: str) -> str:

@@ -12,6 +12,7 @@ from .audit import audit_event, set_request_principal
 from .authz import OBJECTS_READ, authorize, object_scope as _object_scope
 from .config import settings
 from .http_validation import canonical_id as _canonical_id
+from .normalizers import as_dict as _as_dict  # noqa: F401
 from .schemas.shares import ShareIn
 from .store import repo
 from .usecases.object_intents import (
@@ -38,10 +39,6 @@ from .usecases.transfers import (
     get_transfer as get_transfer_uc,
     list_transfers as list_transfers_uc,
 )
-
-
-def _as_dict(row) -> dict:
-    return dict(row) if not isinstance(row, dict) else row
 
 
 def _share_not_found() -> HTTPException:
