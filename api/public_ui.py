@@ -229,6 +229,7 @@ def profile_page(
     principal: dict, message: str = "", error: str = "",
     stats: dict | None = None, dashboard: dict | None = None,
     tracks: list | None = None, premium: bool = False,
+    subscription_url: str = "",
 ) -> str:
     display_name = str(principal.get("display_name") or "")
     email = str(principal.get("email") or "")
@@ -376,7 +377,7 @@ def profile_page(
         '<h2 id="library-title">Ma bibliothèque</h2>',
         _library_tabs(dashboard or {}, csrf),
         '</section>',
-        _subscription_html(principal),
+        _subscription_html(principal, subscription_url),
         '<section class="profile-card danger-card sensitive-zone" id="supprimer" aria-labelledby="profile-delete-title">',
         '<p class="section-tag danger-tag">Zone sensible · Paramètres du compte</p>',
         '<h2 id="profile-delete-title">Supprimer mon compte</h2>',
