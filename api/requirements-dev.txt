@@ -17,3 +17,6 @@ openapi-spec-validator==0.9.0
 # Test-only: coverage measurement. Advisory job `coverage` in
 # .github/workflows/quality.yml (no threshold yet; docs/engineering/QUALITE.md).
 pytest-cov==7.1.0
+# Quality tools for the lint-python job, pinned here so local env = CI env.
+ruff==0.17.6
+mypy==2.4.1

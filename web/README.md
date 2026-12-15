@@ -51,11 +51,50 @@ minimal house CSS (no Tailwind), Playwright for e2e.
 
 ## Dev
 
+Reproducible environment: Node 22 (see `.nvmrc` at the repo root) and
+Python 3.12 (see `.python-version`), matching CI
+(`.github/workflows/quality.yml`). Tool versions are pinned in
+`web/package.json` / `web/package-lock.json` and
+`api/requirements-dev.txt`, so local env = CI env. Use `npm ci`
+(not `npm install`) to honour the lockfile exactly.
+
 ```bash
 cd web
-npm install
+npm ci
 npm run dev      # http://127.0.0.1:5173 only (strictPort)
 ```
+
+Python tests (from the repo root; dummy values copied from the CI
+`coverage` job):
+
+On Debian/Ubuntu hosts, install the `python3-venv` package first
+(`sudo apt install python3-venv` - it provides `ensurepip`); without
+it, `python3 -m venv` fails with `ensurepip is not available`.
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r api/requirements-dev.txt
+AURA_API_ADMIN_PASSWORD=ci-dummy-password \
+AURA_S3_ACCESS_KEY=ci-dummy-access-key-1234 \
+AURA_S3_SECRET_KEY=ci-dummy-secret-12345678901234567890 \
+AURA_S3_ENDPOINT=https://127.0.0.1:9 \
+AURA_API_DB=:memory: AURA_COOKIE_SECURE=0 \
+python3 -m pytest tests/ -q --timeout=45
+```
+
+Other checks:
+
+```bash
+cd web
+npm run knip
+npm run test:unit
+npm run build
+npx playwright install chromium
+```
+
+Playwright e2e servers are started manually (see `playwright.config.ts`
+and the E2E smoke section below); there is no `webServer` block.
 
 The dev server proxies to `http://127.0.0.1:8081` (override with
 `AURA_API_PROXY` only for local use).

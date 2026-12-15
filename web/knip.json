@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main.tsx",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "playwright.config.ts",
+    "e2e/**/*.{ts,tsx}",
+    ".storybook/**/*.{ts,tsx}"
+  ],
+  "project": ["src/**/*.{ts,tsx}"]
+}
