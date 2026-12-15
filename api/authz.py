@@ -15,6 +15,7 @@ reveals whether an object exists.
 """
 import secrets
 import time
+from typing import cast
 
 from fastapi import Header, HTTPException, Request
 
@@ -146,7 +147,7 @@ def authenticate(request: Request) -> dict:
         # Defence in depth: a public portal principal must never authenticate
         # on the private API, even if a cookie were presented on that host.
         raise HTTPException(status_code=401, detail="authentication required")
-    space = repo.get_space(user["space_id"]) if user["space_id"] else None
+    user_space = repo.get_space(user["space_id"]) if user["space_id"] else None
     return {
         "kind": "user",
         "id": user["id"],
@@ -155,8 +156,8 @@ def authenticate(request: Request) -> dict:
         "scopes": set(),
         "space_id": user["space_id"],
         "application_id": user["application_id"],
-        "environment": space.get("environment") if space else None,
-        "space_status": space.get("status") if space else None,
+        "environment": user_space.get("environment") if user_space else None,
+        "space_status": user_space.get("status") if user_space else None,
         "session_id": session["id"],
         "csrf": session["csrf"],
         "master_until": _row_get(session, "master_until"),
@@ -174,7 +175,7 @@ def _row_get(row, key: str):
 def master_mode_active(principal: dict, now: float | None = None) -> bool:
     """True while the caller's session holds a password-confirmed elevation."""
     until = principal.get("master_until")
-    return bool(until) and int(until) > int(now if now is not None else time.time())
+    return bool(until) and int(cast("int | float | str", until)) > int(now if now is not None else time.time())
 
 
 def require_master(principal: dict) -> None:
@@ -183,12 +184,12 @@ def require_master(principal: dict) -> None:
         raise HTTPException(status_code=403, detail="master mode required")
 
 
-def effective_scopes(principal: dict) -> frozenset:
+def effective_scopes(principal: dict) -> frozenset[str]:
     if principal["kind"] == "user":
         return ROLE_SCOPES.get(principal["role"], frozenset())
     # Service identities can never exercise an admin capability, even if one is
     # stored on the row (defence in depth; creation already refuses them).
-    return frozenset(principal["scopes"]) & SERVICE_SCOPES
+    return cast("frozenset[str]", frozenset(principal["scopes"]) & SERVICE_SCOPES)
 
 
 def has_scope(principal: dict, scope: str) -> bool:
@@ -312,7 +313,7 @@ async def require_public(
     """
     principal = authenticate_public(request)
     if request.method not in SAFE_METHODS:
-        supplied = x_csrf_token
+        supplied: object = x_csrf_token
         if not supplied and request.headers.get("content-type", "").startswith(
             "application/x-www-form-urlencoded"
         ):

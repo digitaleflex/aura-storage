@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+from typing import cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -157,7 +158,7 @@ def review_audio_classification(
             repo,
             jid,
             space_id=principal["space_id"],
-            reviewed_by=principal.get("sub") or principal.get("id"),
+            reviewed_by=cast(str, principal.get("sub") or principal.get("id")), 
             action=body.action,
             corrected_category=body.corrected_category,
             corrected_themes=body.corrected_themes,

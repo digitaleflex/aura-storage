@@ -121,7 +121,7 @@ def write_review(review: dict, path: Path | None = None) -> Path:
 
 def public_review(review: dict) -> dict:
     """Filter unsafe URLs and add the match badge expected by the admin UI."""
-    books = []
+    books: list[dict] = []
     for book in review.get("books", []):
         candidates = [
             {

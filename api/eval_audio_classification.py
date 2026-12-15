@@ -33,8 +33,9 @@ def load_gold(path: Path) -> list[dict]:
 
 
 def evaluate(cases: list[dict]) -> dict:
-    labels = sorted({str(c.get("expected_category", "autre")) for c in cases} | {str(c.get("predicted_category", "")) for c in []})
-    conf = defaultdict(lambda: defaultdict(int))
+    empty_cases: list[dict] = []
+    labels = sorted({str(c.get("expected_category", "autre")) for c in cases} | {str(c.get("predicted_category", "")) for c in empty_cases})
+    conf: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     results = []
     for c in cases:
         expected = str(c.get("expected_category", "autre"))

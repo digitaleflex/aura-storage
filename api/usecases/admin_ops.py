@@ -93,7 +93,7 @@ def canonical_id(value: str, field: str) -> str:
         raise AdminOpsValidationError(exc.detail) from None
 
 
-def object_scope(principal: dict, *, admin_read: str, admin_write: str, effective_scopes: Callable[[dict], set[str]]) -> dict:
+def object_scope(principal: dict, *, admin_read: str, admin_write: str, effective_scopes: Callable[[dict], frozenset[str]]) -> dict:
     owner_id = principal["id"] if principal["kind"] == "user" else None
     if principal["kind"] == "user" and effective_scopes(principal) & {admin_read, admin_write}:
         owner_id = None

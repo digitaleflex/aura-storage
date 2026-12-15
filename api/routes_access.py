@@ -1,8 +1,9 @@
 """Admin access-policy routes (#485)."""
 from __future__ import annotations
 
+import sqlite3
 import time
-from typing import Annotated, Any
+from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -132,11 +133,11 @@ def bulk_access(
                 spaces.add(row["space_id"])
         marks = _ph(len(ids_list))
         for sp in spaces:
-            remaining = repo.conn.execute(
+            remaining = cast("sqlite3.Row", repo.conn.execute(
                 "SELECT COUNT(*) FROM objects WHERE space_id = " + _ph() + " AND access = 'free' "
                 f"AND id NOT IN ({marks})",
                 [sp] + ids_list,
-            ).fetchone()[0]
+            ).fetchone())[0]
             if remaining == 0:
                 raise HTTPException(
                     status_code=422,

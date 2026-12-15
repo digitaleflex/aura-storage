@@ -7,6 +7,7 @@ rate limits, etc.).
 from __future__ import annotations
 
 from html import escape as html_escape
+from typing import Any, cast
 
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
@@ -333,6 +334,7 @@ def public_book_page(oid: str, request: Request):
             main.public_book.message_page("Livre introuvable", "Ce livre n'existe pas ou n'est plus publié."),
             status_code=404, headers=main._public_profile_headers(),
         )
+    col = cast("dict[str, Any]", col)
     # One canonical book URL: the readable public slug. Old/shared UUID links
     # keep working but move permanently to it, preserving ?t= resume params.
     canonical_path = main.public_book.book_path(item)
