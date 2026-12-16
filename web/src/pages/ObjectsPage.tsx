@@ -77,6 +77,7 @@ import {
   useMasterMode,
 } from "../components/MasterMode";
 import { isPreviewable } from "../lib/preview";
+import { ObjectsFolderDialogs } from "./objects/ObjectsFolderDialogs";
 
 /** Objects fetched per page ("Charger plus" follows the next cursor). */
 const OBJECTS_PAGE_SIZE = 50;
@@ -4652,190 +4653,26 @@ export function ObjectsPage() {
                     }}
                   />
 
-      {/* New folder */}
-      <Dialog
-        open={newFolderOpen}
-        title="Nouveau dossier"
-        onClose={() => setNewFolderOpen(false)}
-      >
-        <form
-          className="form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            createFolderMutation.mutate(newFolderName);
-          }}
-        >
-          <label className="field">
-            <span>Nom</span>
-            <input
-              type="text"
-              value={newFolderName}
-              onChange={(e) => setNewFolderName(e.target.value)}
-              required
-              autoFocus
-            />
-          </label>
-          <div className="dialog-actions">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setNewFolderOpen(false)}
-            >
-              Annuler
-            </button>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={createFolderMutation.isPending}
-            >
-              Créer
-            </button>
-          </div>
-        </form>
-      </Dialog>
-
-      {/* Rename folder */}
-      <Dialog
-        open={renameTarget !== null}
-        title="Renommer le dossier"
-        onClose={() => setRenameTarget(null)}
-      >
-        <form
-          className="form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (renameTarget) {
-              renameMutation.mutate({ id: renameTarget.id, name: renameName });
-            }
-          }}
-        >
-          <label className="field">
-            <span>Nom</span>
-            <input
-              type="text"
-              value={renameName}
-              onChange={(e) => setRenameName(e.target.value)}
-              required
-              autoFocus
-            />
-          </label>
-          <div className="dialog-actions">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setRenameTarget(null)}
-            >
-              Annuler
-            </button>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={renameMutation.isPending}
-            >
-              Renommer
-            </button>
-          </div>
-        </form>
-      </Dialog>
-
-      {/* Move folder */}
-      <Dialog
-        open={moveTarget !== null}
-        title="Déplacer le dossier"
-        onClose={() => setMoveTarget(null)}
-      >
-        <p className="muted">
-          Choisissez le nouveau dossier parent de « {moveTarget?.name} ».
-        </p>
-        <ul className="move-list">
-          <li>
-            <button
-              type="button"
-              className="btn btn-small"
-              disabled={moveMutation.isPending}
-              onClick={() =>
-                moveTarget && moveMutation.mutate({ id: moveTarget.id, parentId: null })
-              }
-            >
-              Racine
-            </button>
-          </li>
-          {tree
-            .filter((f) => !moveBlocked.has(f.id))
-            .map((f) => (
-              <li key={f.id}>
-                <button
-                  type="button"
-                  className="btn btn-small"
-                  disabled={moveMutation.isPending}
-                  onClick={() =>
-                    moveTarget &&
-                    moveMutation.mutate({ id: moveTarget.id, parentId: f.id })
-                  }
-                >
-                  {f.name}
-                </button>
-              </li>
-            ))}
-        </ul>
-      </Dialog>
-
-      {/* Move an object into a folder */}
-      <Dialog
-        open={moveObjectTarget !== null}
-        title="Déplacer l'objet"
-        onClose={() => setMoveObjectTarget(null)}
-      >
-        <p className="muted">
-          Choisissez le dossier de destination de «{" "}
-          {moveObjectTarget?.display_name} ».
-        </p>
-        {tree.length === 0 ? (
-          <p className="empty">
-            Aucun dossier pour l'instant. Créez-en un depuis la barre d'actions.
-          </p>
-        ) : (
-          <ul className="move-list">
-            <li>
-              <button
-                type="button"
-                className="btn btn-small"
-                disabled={moveObjectMutation.isPending}
-                onClick={() =>
-                  moveObjectTarget &&
-                  moveObjectMutation.mutate({
-                    id: moveObjectTarget.id,
-                    folderId: null,
-                  })
-                }
-              >
-                Racine (sans dossier)
-              </button>
-            </li>
-            {tree.map((folder) => (
-              <li key={folder.id}>
-                <button
-                  type="button"
-                  className="btn btn-small"
-                  disabled={
-                    moveObjectMutation.isPending ||
-                    moveObjectTarget?.folder_id === folder.id
-                  }
-                  onClick={() =>
-                    moveObjectTarget &&
-                    moveObjectMutation.mutate({
-                      id: moveObjectTarget.id,
-                      folderId: folder.id,
-                    })
-                  }
-                >
-                  {folder.name}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Dialog>
+      <ObjectsFolderDialogs
+        newFolderOpen={newFolderOpen}
+        setNewFolderOpen={setNewFolderOpen}
+        newFolderName={newFolderName}
+        setNewFolderName={setNewFolderName}
+        createFolderMutation={createFolderMutation}
+        renameTarget={renameTarget}
+        setRenameTarget={setRenameTarget}
+        renameName={renameName}
+        setRenameName={setRenameName}
+        renameMutation={renameMutation}
+        moveTarget={moveTarget}
+        setMoveTarget={setMoveTarget}
+        moveMutation={moveMutation}
+        moveBlocked={moveBlocked}
+        tree={tree}
+        moveObjectTarget={moveObjectTarget}
+        setMoveObjectTarget={setMoveObjectTarget}
+        moveObjectMutation={moveObjectMutation}
+      />
 
       {/* Destructive confirmation opened from a row menu (owned by the page so
           the menu panel can unmount safely). */}
