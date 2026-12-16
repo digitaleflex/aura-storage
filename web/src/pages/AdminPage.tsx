@@ -39,7 +39,6 @@ import {
   formatBytes,
   formatTs,
   formatTtl,
-  identityState,
   isObjectReverifyResult,
   lifecycleState,
   orphanSkipReason,
@@ -51,6 +50,8 @@ import {
   type AdminTab,
 } from "./admin/adminDisplay";
 import { AdminAuditSection } from "./admin/AdminAuditSection";
+import { AdminBucketsSection } from "./admin/AdminBucketsSection";
+import { AdminIdentitiesSection } from "./admin/AdminIdentitiesSection";
 import { EditApplicationDialog } from "./admin/EditApplicationDialog";
 import { EditPartnerDialog } from "./admin/EditPartnerDialog";
 import { EditSpaceDialog } from "./admin/EditSpaceDialog";
@@ -2108,317 +2109,38 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
         )}
       </section>
 
-      <section
-        className="section"
-        aria-labelledby="admin-buckets-title"
+      <AdminBucketsSection
         hidden={tab !== "buckets"}
-      >
-        <h2 id="admin-buckets-title">Buckets</h2>
-        <p className="muted">
-          Un bucket est rattaché à un espace. AURA ne conserve et n'affiche
-          aucun identifiant ni secret d'accès S3 ; ceux-ci restent hors de la
-          base. Les buckets ne sont jamais supprimés par l'interface.
-        </p>
-        {canWrite ? (
-          <form
-            className="form form-inline"
-            onSubmit={(e) => {
-              e.preventDefault();
-              createBucket.mutate();
-            }}
-          >
-            <label className="field">
-              <span>Espace</span>
-              <select
-                value={bucketSpace}
-                onChange={(e) => setBucketSpace(e.target.value)}
-                required
-              >
-                <option value="">- choisir -</option>
-                {spaceItems.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.environment})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Nom du bucket</span>
-              <input
-                type="text"
-                value={bucketName}
-                maxLength={63}
-                onChange={(e) => setBucketName(e.target.value.toLowerCase().replace(/\s+/g, "-"))}
-                placeholder="minuscules, chiffres, . et -"
-                pattern="[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]"
-                title="3 à 63 caractères : lettres minuscules, chiffres, points et tirets"
-                required
-              />
-              <small>
-                Lettres minuscules uniquement (règle S3) : « AURA » devient « aura ».
-              </small>
-            </label>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={
-                createBucket.isPending ||
-                spaceItems.length === 0 ||
-                bucketSpace === "" ||
-                bucketName.trim().length === 0
-              }
-            >
-              Enregistrer le bucket
-            </button>
-          </form>
-        ) : null}
-        {buckets.isError ? (
-          <LoadError
-            message="Buckets indisponibles."
-            error={buckets.error}
-            retrying={buckets.isFetching}
-            onRetry={() => void buckets.refetch()}
-          />
-        ) : buckets.isPending ? (
-          <Loading label="Chargement des buckets" />
-        ) : bucketItems.length === 0 ? (
-          <p className="empty">Aucun bucket.</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Bucket</th>
-                  <th scope="col">Espace</th>
-                  <th scope="col">Application</th>
-                  <th scope="col">Environnement</th>
-                  <th scope="col">Par défaut</th>
-                  {canWrite ? (
-                    <th scope="col">
-                      <span className="visually-hidden">Actions</span>
-                    </th>
-                  ) : null}
-                </tr>
-              </thead>
-              <tbody>
-                {bucketItems.map((b) => (
-                  <tr key={b.id}>
-                    <td className="name">{b.name}</td>
-                    <td className="muted">{b.space_name ?? b.space_id}</td>
-                    <td className="muted">
-                      {b.application_name ?? b.application_id ?? "-"}
-                    </td>
-                    <td className="muted">{b.environment ?? "-"}</td>
-                    <td>
-                      <span
-                        className={
-                          b.is_default ? "chip chip-ok" : "chip chip-muted"
-                        }
-                      >
-                        {b.is_default ? "Oui" : "Non"}
-                      </span>
-                    </td>
-                    {canWrite ? (
-                      <td className="row-actions">
-                        <ConfirmAction
-                          label="Définir par défaut"
-                          title="Définir le bucket par défaut"
-                          message={
-                            <>
-                              Faire de <strong>{b.name}</strong> le bucket par
-                              défaut de l'espace{" "}
-                              <strong>{b.space_name ?? b.space_id}</strong> ? Les
-                              nouveaux envois sans bucket explicite y seront
-                              déposés. Les objets existants ne changent pas.
-                            </>
-                          }
-                          confirmLabel="Définir par défaut"
-                          className="btn btn-small"
-                          pending={setBucketDefault.isPending}
-                          disabled={b.is_default}
-                          onConfirm={() =>
-                            setBucketDefault.mutate({ id: b.id, isDefault: true })
-                          }
-                        />
-                      </td>
-                    ) : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+        canWrite={canWrite}
+        createBucket={createBucket}
+        bucketSpace={bucketSpace}
+        setBucketSpace={setBucketSpace}
+        spaceItems={spaceItems}
+        bucketName={bucketName}
+        setBucketName={setBucketName}
+        buckets={buckets}
+        bucketItems={bucketItems}
+        setBucketDefault={setBucketDefault}
+      />
 
-      <section
-        className="section"
-        aria-labelledby="admin-identities-title"
+      <AdminIdentitiesSection
         hidden={tab !== "identities"}
-      >
-        <h2 id="admin-identities-title">Identités machine-à-machine</h2>
-        <p className="muted">
-          Les jetons ne sont jamais réaffichés : AURA n'en conserve que
-          l'empreinte SHA-256. Un jeton n'est visible qu'une seule fois, à sa
-          création ou à sa rotation.
-        </p>
-        {canWrite ? (
-          <form
-            className="form form-inline"
-            onSubmit={(e) => {
-              e.preventDefault();
-              createIdentity.mutate();
-            }}
-          >
-            <label className="field">
-              <span>Nom</span>
-              <input
-                type="text"
-                value={idName}
-                onChange={(e) => setIdName(e.target.value)}
-                required
-              />
-            </label>
-            <label className="field">
-              <span>Espace</span>
-              <select
-                value={idSpace}
-                onChange={(e) => setIdSpace(e.target.value)}
-                required
-              >
-                <option value="">- choisir -</option>
-                {activeSpaceItems.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.environment})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <fieldset className="field scopes-field">
-              <legend>Portées</legend>
-              {SERVICE_SCOPES.map((scope) => (
-                <label key={scope} className="checkbox">
-                  <input
-                    type="checkbox"
-                    checked={idScopes.includes(scope)}
-                    onChange={(e) =>
-                      setIdScopes((current) =>
-                        e.target.checked
-                          ? [...current, scope]
-                          : current.filter((s) => s !== scope),
-                      )
-                    }
-                  />
-                  {scope}
-                </label>
-              ))}
-            </fieldset>
-            <label className="field">
-              <span>Expiration (jours, optionnel)</span>
-              <input
-                type="number"
-                min="1"
-                value={idTtlDays}
-                onChange={(e) => setIdTtlDays(e.target.value)}
-              />
-            </label>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={
-                createIdentity.isPending || activeSpaceItems.length === 0 || idScopes.length === 0
-              }
-            >
-              Créer l'identité
-            </button>
-          </form>
-        ) : null}
-        {identities.isError ? (
-          <LoadError
-            message="Identités indisponibles."
-            error={identities.error}
-            retrying={identities.isFetching}
-            onRetry={() => void identities.refetch()}
-          />
-        ) : identities.isPending ? (
-          <Loading label="Chargement des identités" />
-        ) : (identities.data?.items.length ?? 0) === 0 ? (
-          <p className="empty">Aucune identité de service.</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Nom</th>
-                  <th scope="col">Espace</th>
-                  <th scope="col">Portées</th>
-                  <th scope="col">État</th>
-                  <th scope="col">Expire</th>
-                  {canWrite ? (
-                    <th scope="col">
-                      <span className="visually-hidden">Actions</span>
-                    </th>
-                  ) : null}
-                </tr>
-              </thead>
-              <tbody>
-                {identities.data?.items.map((i) => {
-                  const state = identityState(i);
-                  const revoked = Boolean(i.revoked_at);
-                  return (
-                    <tr key={i.id}>
-                      <td className="name">{i.name}</td>
-                      <td className="muted">
-                        {spaceNames.get(i.space_id) ?? i.space_id}
-                      </td>
-                      <td className="muted">{i.scopes.join(", ") || "-"}</td>
-                      <td>
-                        <span className={state.className}>{state.label}</span>
-                      </td>
-                      <td className="num muted">{formatTs(i.expires_at)}</td>
-                      {canWrite ? (
-                        <td className="row-actions">
-                          <ConfirmAction
-                            label="Rotation"
-                            title="Faire tourner le jeton"
-                            message={
-                              <>
-                                Générer un nouveau jeton pour{" "}
-                                <strong>{i.name}</strong> ? L'ancien cesse
-                                immédiatement de fonctionner.
-                              </>
-                            }
-                            confirmLabel="Rotation"
-                            className="btn btn-small"
-                            pending={rotate.isPending}
-                            disabled={revoked}
-                            onConfirm={() => rotate.mutate(i.id)}
-                          />
-                          <ConfirmAction
-                            label="Révoquer"
-                            title="Révoquer l'identité"
-                            message={
-                              <>
-                                Révoquer <strong>{i.name}</strong> ? Toute
-                                authentification avec ce jeton échouera.
-                              </>
-                            }
-                            confirmLabel="Révoquer"
-                            danger
-                            className="btn btn-small"
-                            pending={revoke.isPending}
-                            disabled={revoked}
-                            onConfirm={() => revoke.mutate(i.id)}
-                          />
-                        </td>
-                      ) : null}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+        canWrite={canWrite}
+        createIdentity={createIdentity}
+        idName={idName}
+        setIdName={setIdName}
+        idSpace={idSpace}
+        setIdSpace={setIdSpace}
+        activeSpaceItems={activeSpaceItems}
+        idScopes={idScopes}
+        setIdScopes={setIdScopes}
+        idTtlDays={idTtlDays}
+        setIdTtlDays={setIdTtlDays}
+        identities={identities}
+        spaceNames={spaceNames}
+        rotate={rotate}
+        revoke={revoke}
+      />
 
       <section
         className="panel"
