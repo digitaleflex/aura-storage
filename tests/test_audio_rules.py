@@ -17,7 +17,7 @@ def test_meditation_keyword():
     )
     assert r["suggested_category"] == "meditation"
     assert r["confidence"] >= 0.60
-    assert "rules" == r["provider"]
+    assert r["provider"] == "rules"
 
 
 def test_podcast_keyword():

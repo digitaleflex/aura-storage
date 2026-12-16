@@ -300,7 +300,6 @@ def classify_with_rules(*, metadata: dict[str, Any], quality: dict[str, Any]) ->
     ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
     best_cat, best_score = ranked[0] if ranked else ("autre", 0.0)
     second_score = ranked[1][1] if len(ranked) > 1 else 0.0
-    third = ranked[2] if len(ranked) > 2 else None
 
     reasons = []
     confidence = 0.20

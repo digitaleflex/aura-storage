@@ -22,7 +22,6 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from .config import settings
 from .store import repo
 
-from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 
 router = APIRouter()
 
