@@ -454,7 +454,7 @@ def _gemini_upload_file(path: str, mime_type: str) -> str:
                 if info.get("state") == "ACTIVE":
                     break
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
             import time as _time
             _time.sleep(1)
     return uri

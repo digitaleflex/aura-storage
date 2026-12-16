@@ -1,3 +1,4 @@
+import logging
 """Deterministic AURA jacket artwork for audiobooks that have no cover file.
 
 The public portal already draws a typographic jacket in HTML/CSS (see
@@ -64,7 +65,7 @@ def _font(size: int, *, weight: str = "ExtraBold") -> ImageFont.FreeTypeFont:
                 font.set_variation_by_name(weight)
             return font
         except OSError:
-            pass
+            logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
     for directory in _FONT_DIRS:
         path = Path(directory) / "DejaVuSans-Bold.ttf"
         if path.is_file():

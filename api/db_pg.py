@@ -1,3 +1,4 @@
+import logging
 """PostgreSQL catalogue implementing the same Repository interface as db.py (#19)."""
 import os
 import threading
@@ -107,7 +108,7 @@ class Repository(BaseRepository):
             try:
                 conn.close()
             except Exception:
-                pass
+                logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
             self.pool.putconn(conn)
             raise
         else:

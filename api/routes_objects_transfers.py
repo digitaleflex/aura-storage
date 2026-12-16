@@ -271,7 +271,7 @@ def commit_object(
         try:
             _THUMBNAIL_POOL.submit(_safe_generate_thumbnail, result.thumbnail_row)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
 
     for k, v in result.headers.items():
         response.headers[k] = v

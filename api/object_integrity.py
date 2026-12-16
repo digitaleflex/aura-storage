@@ -1,3 +1,4 @@
+import logging
 """Object bytes integrity invariant (S10), extracted from api.main (M1)."""
 from __future__ import annotations
 
@@ -28,4 +29,4 @@ def _assert_bytes_intact(oid: str, row: dict) -> None:
     except HTTPException:
         raise
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("swallowed exception", exc_info=True)

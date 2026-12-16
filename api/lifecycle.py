@@ -1,3 +1,4 @@
+import logging
 """Lifecycle: reconcile stale pending uploads, soft-delete, purge (#19 follow-up)."""
 import time
 import contextlib
@@ -25,7 +26,7 @@ def _delete_hls(s3ops, row: dict) -> None:
         for obj in listing.get("Contents", []) or []:
             s3ops.delete_object(Bucket=row["bucket"], Key=obj["Key"])
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
 
 
 class StorageDeleteError(RuntimeError):

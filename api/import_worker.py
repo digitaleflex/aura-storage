@@ -1,3 +1,4 @@
+import logging
 """Background worker for bulk import jobs (Lot 3).
 
 The API books import jobs in ``queued`` state with a ``total_items`` count but
@@ -131,7 +132,7 @@ def run_once(
                         {"import_job_id": jid, "space_id": job.get("space_id")},
                     )
         except Exception:
-            pass
+            logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
         return "failed"
     return outcome
 

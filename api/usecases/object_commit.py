@@ -1,3 +1,4 @@
+import logging
 """Object commit use-case (#349).
 
 Routes own HTTP transport, auth, request parsing, idempotency cache storage,
@@ -70,7 +71,7 @@ def _delete_object_best_effort(s3ops, bucket: str, key: str) -> None:
     try:
         s3ops.delete_object(Bucket=bucket, Key=key)
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
 
 
 def _delete_intent_row_best_effort(repo, intent_oid: str | None) -> None:
@@ -83,7 +84,7 @@ def _delete_intent_row_best_effort(repo, intent_oid: str | None) -> None:
             repo.conn.execute("DELETE FROM objects WHERE id = ?", (intent_oid,))
             repo.conn.commit()
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
 
 
 def complete_multipart_session(repo, s3ops, row: dict, *, principal_id: str) -> dict:

@@ -1,3 +1,4 @@
+import logging
 """Admin access-policy routes (#485)."""
 from __future__ import annotations
 
@@ -97,7 +98,7 @@ def patch_access_book(
         cur = repo.get_portal_settings().get("catalog_epoch", "0")
         repo.set_portal_setting("catalog_epoch", str(int(cur) + 1), principal.get("id"))
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
     audit_event(
         "access.changed",
         principal.get("id"),
@@ -151,7 +152,7 @@ def bulk_access(
         cur = repo.get_portal_settings().get("catalog_epoch", "0")
         repo.set_portal_setting("catalog_epoch", str(int(cur) + 1), principal.get("id"))
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
     audit_event(
         "access.bulk",
         principal.get("id"),
@@ -191,7 +192,7 @@ def put_access_settings(
         cur = repo.get_portal_settings().get("catalog_epoch", "0")
         repo.set_portal_setting("catalog_epoch", str(int(cur) + 1), principal.get("id"))
     except Exception:
-        pass
+        logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
     audit_event("access.settings", principal.get("id"), "success", body.model_dump())
     return get_access_settings(principal)
 
