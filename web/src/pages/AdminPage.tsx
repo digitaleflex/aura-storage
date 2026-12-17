@@ -1,7 +1,7 @@
-import { activeSpaces, frenchNote, healthDetail } from "../lib/adminText";
+import { activeSpaces } from "../lib/adminText";
+import { ApiError, api, hasAdminAccess, hasScope } from "../lib/api";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ApiError, api, hasAdminAccess, hasScope, SERVICE_SCOPES } from "../lib/api";
 import type {
   ApplicationItem,
   AuditQuery,
@@ -18,15 +18,13 @@ import type {
 } from "../lib/api";
 import {
   applyOrphanCleanupResult,
-  buildOrphanCleanupBatch,
   mergeStorageOrphanPage,
   type OrphanCleanupExclusions,
 } from "../lib/adminMaintenance";
 import { useAuth, useSession } from "../lib/auth";
-import { ConfirmAction, Dialog } from "../components/Dialog";
+import { Dialog } from "../components/Dialog";
 import { OneTimeToken } from "../components/OneTimeToken";
 import { PortalStats } from "../components/PortalStats";
-import { Loading, LoadError } from "../components/Loading";
 import { describeError } from "../lib/errors";
 import {
   ADMIN_TABS,
@@ -36,22 +34,23 @@ import {
   STORAGE_ORPHANS_QUERY_KEY,
   TERMINAL_RECONCILE_LIMIT,
   UUID_PATTERN,
-  formatBytes,
   formatTs,
-  formatTtl,
   isObjectReverifyResult,
-  lifecycleState,
-  orphanSkipReason,
-  partnerState,
-  quotaChip,
-  quotaPct,
-  resultLabel,
   tabFromHash,
   type AdminTab,
 } from "./admin/adminDisplay";
+import { AdminAppsSection } from "./admin/AdminAppsSection";
 import { AdminAuditSection } from "./admin/AdminAuditSection";
 import { AdminBucketsSection } from "./admin/AdminBucketsSection";
 import { AdminIdentitiesSection } from "./admin/AdminIdentitiesSection";
+import { AdminSpacesSection } from "./admin/AdminSpacesSection";
+import { AdminPartnersSection } from "./admin/AdminPartnersSection";
+import { AdminOverviewStatsSection } from "./admin/AdminOverviewStatsSection";
+import { AdminOverviewUsageSection } from "./admin/AdminOverviewUsageSection";
+import { AdminOverviewHealthSection } from "./admin/AdminOverviewHealthSection";
+import { AdminOverviewStorageOrphansSection } from "./admin/AdminOverviewStorageOrphansSection";
+import { AdminOverviewIntegritySection } from "./admin/AdminOverviewIntegritySection";
+import { AdminOverviewMaintenanceSection } from "./admin/AdminOverviewMaintenanceSection";
 import { EditApplicationDialog } from "./admin/EditApplicationDialog";
 import { EditPartnerDialog } from "./admin/EditPartnerDialog";
 import { EditSpaceDialog } from "./admin/EditSpaceDialog";
@@ -933,870 +932,61 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
         <OneTimeToken token={oneTimeToken} onDismiss={() => setOneTimeToken(null)} />
       ) : null}
 
-      <section
-        className="section"
-        aria-labelledby="admin-stats-title"
+      <AdminOverviewStatsSection
         hidden={tab !== "overview"}
-      >
-        <div className="section-head">
-          <h2 id="admin-stats-title">Tableau de bord</h2>
-          {canWrite ? (
-            <ConfirmAction
-              label="Réconcilier les envois expirés"
-              title="Réconcilier"
-              message="Les intentions d'envoi en attente trop anciennes seront expirées et leurs octets partiels supprimés."
-              confirmLabel="Réconcilier"
-              pending={reconcile.isPending}
-              onConfirm={() => reconcile.mutate()}
-            />
-          ) : null}
-        </div>
-        {reconcile.isSuccess ? (
-          <p role="status" className="alert alert-ok">
-            Réconciliation : {reconcile.data.expired} expiré(s),{" "}
-            {reconcile.data.storage_deletes_attempted} suppression(s) stockage
-            tentée(s)
-            {reconcile.data.storage_failures
-              ? `, ${reconcile.data.storage_failures} échec(s) stockage (réessayer plus tard)`
-              : ""}
-            .
-          </p>
-        ) : null}
-        {stats.isError ? (
-          <LoadError
-            message="Statistiques indisponibles."
-            error={stats.error}
-            retrying={stats.isFetching}
-            onRetry={() => void stats.refetch()}
-          />
-        ) : stats.isPending ? (
-          <div className="stat-grid skeleton" role="status" aria-label="Chargement des statistiques">
-            <span className="visually-hidden">Chargement…</span>
-            {Array.from({ length: 5 }).map((_, index) => (
-              <div className="stat" key={index} aria-hidden="true">
-                <div className="skeleton-bar" style={{ height: 28 }} />
-                <div className="skeleton-bar" style={{ marginTop: 8 }} />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <>
-            <div className="stat-grid">
-              <div className="stat">
-                <div className="value">{objectsTotal}</div>
-                <div className="label">Objets</div>
-              </div>
-              <div className="stat">
-                <div className="value">{stats.data?.applications ?? 0}</div>
-                <div className="label">Applications</div>
-              </div>
-              <div className="stat">
-                <div className="value">{stats.data?.spaces ?? 0}</div>
-                <div className="label">Espaces</div>
-              </div>
-              <div className="stat">
-                <div className="value">{stats.data?.buckets ?? 0}</div>
-                <div className="label">Buckets</div>
-              </div>
-              <div className="stat">
-                <div className="value">
-                  {stats.data?.active_service_identities ?? 0}
-                  <span className="muted">
-                    {" "}
-                    / {stats.data?.service_identities ?? 0}
-                  </span>
-                </div>
-                <div className="label">Identités actives</div>
-              </div>
-            </div>
-            {Object.keys(objectsByStatus).length > 0 ? (
-              <p className="muted">
-                Objets par état :{" "}
-                {Object.entries(objectsByStatus).map(([status, count]) => (
-                  <span key={status} className="chip chip-muted">
-                    {OBJECT_STATUS_LABELS[status] ?? status} : {count}
-                  </span>
-                ))}
-              </p>
-            ) : null}
-          </>
-        )}
-      </section>
+        canWrite={canWrite}
+        reconcile={reconcile}
+        stats={stats}
+        objectsTotal={objectsTotal}
+        objectsByStatus={objectsByStatus}
+      />
 
-      <section
-        className="section"
-        aria-labelledby="admin-usage-title"
+      <AdminOverviewUsageSection
         hidden={tab !== "overview"}
-      >
-        <div className="section-head">
-          <h2 id="admin-usage-title">Consommation</h2>
-        </div>
-        <p className="muted">
-          Stockage réel du catalogue (objets vérifiés). Le trafic est une
-          <strong> estimation</strong> : AURA ne proxifie pas les octets, donc
-          chaque intention de téléchargement/aperçu et chaque ouverture de
-          partage compte la taille de l'objet une fois. Les quotas sont
-          mensuels (UTC) ; vide = aucun quota.
-        </p>
-        {usage.isError ? (
-          <LoadError
-            message="Consommation indisponible."
-            error={usage.error}
-            retrying={usage.isFetching}
-            onRetry={() => void usage.refetch()}
-          />
-        ) : usage.isPending ? (
-          <Loading label="Calcul de la consommation" />
-        ) : (
-          <>
-            <div className="stat-grid">
-              <div className="stat">
-                <div className="value">{formatBytes(usage.data.totals.stored_bytes)}</div>
-                <div className="label">Octets vérifiés</div>
-              </div>
-              <div className="stat">
-                <div className="value">{usage.data.totals.available_count}</div>
-                <div className="label">Objets disponibles</div>
-              </div>
-              <div className="stat">
-                <div className="value">{formatBytes(usage.data.limits.max_object_bytes)}</div>
-                <div className="label">Plafond par objet</div>
-              </div>
-              <div className="stat">
-                <div className="value">{formatBytes(usage.data.totals.egress_bytes_month)}</div>
-                <div className="label">Trafic estimé ({usage.data.period})</div>
-              </div>
-              <div className="stat">
-                <div className="value">{usage.data.limits.max_pending_intents}</div>
-                <div className="label">Envois en attente max</div>
-              </div>
-            </div>
-            <p className="muted">
-              Mesuré à {formatTs(usage.data.measured_at)} - les intentions en
-              attente ne portent aucun octet engagé.
-            </p>
-            {usage.data.capacity ? (
-              <p
-                className={
-                  usage.data.capacity.free_for_uploads_bytes <
-                  usage.data.capacity.capacity_bytes / 20
-                    ? "alert alert-error"
-                    : "muted"
-                }
-                data-testid="capacity"
-              >
-                Capacité : {formatBytes(usage.data.capacity.stored_bytes)} stockés et{" "}
-                {formatBytes(usage.data.capacity.reserved_bytes)} réservés par des envois en
-                cours, sur {formatBytes(usage.data.capacity.capacity_bytes)}. Les nouveaux
-                envois sont refusés au-delà de {usage.data.capacity.high_watermark_pct} % :
-                encore {formatBytes(usage.data.capacity.free_for_uploads_bytes)} disponibles.
-              </p>
-            ) : (
-              <p className="muted" data-testid="capacity">
-                Aucune capacité configurée (AURA_STORAGE_CAPACITY_BYTES) : le remplissage du
-                disque n'est pas surveillé.
-              </p>
-            )}
-            {usage.data.spaces.length > 0 ? (
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Espace</th>
-                    <th>Application</th>
-                    <th>Stockage / quota</th>
-                    <th>Trafic du mois / quota</th>
-                    <th>Objets dispo.</th>
-                    <th>En attente</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {usage.data.spaces.map((entry) => {
-                    const storageChip = quotaChip(
-                      quotaPct(entry.stored_bytes, entry.quota.storage_bytes),
-                    );
-                    const egressChip = quotaChip(
-                      quotaPct(
-                        entry.month.egress_bytes,
-                        entry.quota.egress_bytes_monthly,
-                      ),
-                    );
-                    return (
-                      <tr key={entry.space_id}>
-                        <td>
-                          {entry.space_name}{" "}
-                          <span className="muted">({entry.environment})</span>
-                        </td>
-                        <td>{entry.application_name ?? "-"}</td>
-                        <td className="num">
-                          {formatBytes(entry.stored_bytes)}
-                          {entry.quota.storage_bytes !== null ? (
-                            <span className="table-sub muted">
-                              quota {formatBytes(entry.quota.storage_bytes)}{" "}
-                              {storageChip ? (
-                                <span className={storageChip.className}>
-                                  {storageChip.label}
-                                </span>
-                              ) : null}
-                            </span>
-                          ) : (
-                            <span className="table-sub muted">sans quota</span>
-                          )}
-                        </td>
-                        <td className="num">
-                          {formatBytes(entry.month.egress_bytes)}
-                          <span className="table-sub muted">
-                            {entry.quota.egress_bytes_monthly !== null
-                              ? `quota ${formatBytes(entry.quota.egress_bytes_monthly)} `
-                              : "sans quota · "}
-                            {egressChip ? (
-                              <span className={egressChip.className}>
-                                {egressChip.label}
-                              </span>
-                            ) : null}
-                          </span>
-                        </td>
-                        <td className="num">{entry.available_count}</td>
-                        <td className="num">{entry.pending_count}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            ) : (
-              <p className="muted">Aucun espace enregistré.</p>
-            )}
-          </>
-        )}
-      </section>
+        usage={usage}
+      />
 
       <div hidden={tab !== "overview"}>
         <PortalStats enabled={canAdmin && tab === "overview"} />
       </div>
 
-      <section
-        className="section"
-        aria-labelledby="admin-health-title"
+      <AdminOverviewHealthSection
         hidden={tab !== "overview"}
-      >
-        <div className="section-head">
-          <h2 id="admin-health-title">Supervision</h2>
-        </div>
-        {health.isError ? (
-          <LoadError
-            message="Supervision indisponible."
-            error={health.error}
-            retrying={health.isFetching}
-            onRetry={() => void health.refetch()}
-          />
-        ) : health.isPending ? (
-          <Loading label="Vérification des services (base, stockage, disque)"
-            slowHint="Le stockage met du temps à répondre ; le résultat s'affichera dès qu'il aura répondu ou abandonné." />
-        ) : (
-          <>
-            <p role="status">
-              État global :{" "}
-              <span
-                className={
-                  health.data.status === "ok" ? "chip chip-ok" : "chip chip-warn"
-                }
-              >
-                {health.data.status === "ok" ? "Nominal" : "Dégradé"}
-              </span>
-            </p>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Composant</th>
-                  <th>État</th>
-                  <th>Détail</th>
-                </tr>
-              </thead>
-              <tbody>
-                {Object.entries(health.data.components).map(([name, component]) => (
-                  <tr key={name}>
-                    <td>
-                      {name === "api"
-                        ? "API"
-                        : name === "database"
-                          ? "Base catalogue"
-                          : name === "storage"
-                            ? "Stockage S3"
-                            : name === "disk"
-                              ? "Disque local"
-                              : name}
-                    </td>
-                    <td>
-                      <span
-                        className={
-                          component.status === "ok" ? "chip chip-ok" : "chip chip-warn"
-                        }
-                      >
-                        {component.status === "ok" ? "OK" : "En panne"}
-                      </span>
-                    </td>
-                    <td className="muted">
-                      {healthDetail(component, formatBytes)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <p className="callout">{frenchNote(health.data.note)}</p>
-            <div className="section-head">
-              <h3>Candidats orphelins</h3>
-              <button
-                type="button"
-                className="btn btn-ghost btn-small"
-                disabled={orphans.isFetching}
-                onClick={() => void orphans.refetch()}
-              >
-                {orphans.isFetching ? "Analyse…" : "Analyser"}
-              </button>
-            </div>
-            <p className="muted">
-              Objets « disponibles » introuvables au stockage (lecture seule -
-              rien n'est jamais supprimé sur ce signal : une panne transitoire
-              produit les mêmes candidats).
-            </p>
-            {orphans.isError ? (
-              <LoadError
-                message="Analyse des orphelins indisponible."
-                error={orphans.error}
-                retrying={orphans.isFetching}
-                onRetry={() => void orphans.refetch()}
-              />
-            ) : orphans.isPending ? (
-              <Loading label="Recherche des fichiers introuvables au stockage"
-                slowHint="L'analyse interroge chaque fichier ; cela peut prendre un moment." />
-            ) : orphans.data.candidates.length === 0 ? (
-              <p className="muted">
-                Aucun candidat sur {orphans.data.checked} objet(s) vérifié(s).
-              </p>
-            ) : (
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th>Objet</th>
-                    <th>Espace</th>
-                    <th>Vérifié à</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {orphans.data.candidates.map((candidate) => (
-                    <tr key={candidate.id}>
-                      <td>
-                        {candidate.display_name}{" "}
-                        <span className="muted">({candidate.id.slice(0, 8)}…)</span>
-                      </td>
-                      <td className="muted">
-                        {spaceNames.get(candidate.space_id) ?? candidate.space_id.slice(0, 8)}
-                      </td>
-                      <td className="muted">{formatTs(orphans.data.checked_at)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-            {health.data.recent_errors.events.length > 0 ? (
-              <>
-                <h3>Erreurs récentes</h3>
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Action</th>
-                      <th>Acteur</th>
-                      <th>Résultat</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {health.data.recent_errors.events.map((event, index) => (
-                      <tr key={`${event.ts}-${index}`}>
-                        <td className="muted">{formatTs(event.ts)}</td>
-                        <td>
-                          <code>{event.action}</code>
-                        </td>
-                        <td>
-                          <span title={actorLabel(event.actor).title}>
-                            {actorLabel(event.actor).text}
-                          </span>
-                        </td>
-                        <td>
-                          <span className="chip chip-warn">{resultLabel(event.result)}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
-            ) : (
-              <p className="muted">
-                Aucune erreur sur les dernières{" "}
-                {Math.round(health.data.recent_errors.window_s / 60)} minutes.
-              </p>
-            )}
-          </>
-        )}
-      </section>
+        health={health}
+        orphans={orphans}
+        spaceNames={spaceNames}
+        actorLabel={actorLabel}
+      />
 
-      <section
-        className="section"
-        aria-labelledby="admin-storage-orphans-title"
+      <AdminOverviewStorageOrphansSection
         hidden={tab !== "overview"}
-      >
-        <div className="section-head">
-          <h2 id="admin-storage-orphans-title">Octets non référencés</h2>
-          <button
-            type="button"
-            className="btn btn-ghost btn-small"
-            disabled={storageOrphans.isFetching}
-            onClick={() => {
-              setOrphanCleanupResults({});
-              queryClient.setQueryData(STORAGE_ORPHANS_QUERY_KEY, undefined);
-              void storageOrphans.refetch();
-            }}
-          >
-            {storageOrphans.isFetching ? "Analyse…" : "Analyser le stockage"}
-          </button>
-        </div>
-        <p className="muted">
-          Fichiers présents au stockage sans fiche au catalogue, octets laissés par des
-          envois abandonnés et envois en plusieurs parties orphelins. La corbeille n'en
-          fait pas partie. L'analyse est paginée par curseur ; les pages sont accumulées.
-          Le nettoyage est une action distincte, confirmée et limitée à 100 fichiers et
-          100 envois par appel et par bucket. Les éléments déjà tentés sont exclus du lot
-          suivant jusqu'à réinitialisation explicite.
-        </p>
-        {storageOrphans.isError ? (
-          <p role="alert" className="alert alert-error">
-            Analyse du stockage indisponible.
-          </p>
-        ) : storageOrphans.data ? (
-          <ul className="plain-list" data-testid="storage-orphans">
-            {storageOrphans.data.buckets.map((entry) => {
-              const batch = buildOrphanCleanupBatch(entry, orphanCleanupExclusions[entry.bucket]);
-              const keyCount = batch.input.keys?.length ?? 0;
-              const uploadCount = batch.input.uploads?.length ?? 0;
-              const candidateCount = keyCount + uploadCount;
-              const cleanupResult = orphanCleanupResults[entry.bucket];
-              return (
-                <li key={entry.bucket}>
-                  <strong>{entry.bucket}</strong> :{" "}
-                  {entry.error
-                    ? "stockage indisponible"
-                    : `${entry.orphans?.length ?? 0} fichier(s) non référencé(s) (${formatBytes(
-                        entry.orphan_bytes ?? 0,
-                      )}), ${entry.stale_uploads?.length ?? 0} envoi(s) en parties abandonné(s) sur ${
-                        entry.scanned ?? 0
-                      } objet(s) analysé(s)${entry.next_start_after ? " - analyse partielle" : ""}`}
-                  {!entry.error && entry.next_start_after ? (
-                    <div className="form form-inline">
-                      <span className="muted">
-                        Reprise après <code>{entry.next_start_after}</code>
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-small"
-                        aria-label={`Charger la suite du scan de ${entry.bucket}`}
-                        disabled={storageOrphans.isFetching || loadMoreStorageOrphans.isPending}
-                        onClick={() =>
-                          loadMoreStorageOrphans.mutate({
-                            bucket: entry.bucket,
-                            startAfter: entry.next_start_after!,
-                          })
-                        }
-                      >
-                        {loadMoreStorageOrphans.isPending &&
-                        loadMoreStorageOrphans.variables?.bucket === entry.bucket
-                          ? "Chargement…"
-                          : "Charger la suite du scan"}
-                      </button>
-                    </div>
-                  ) : null}
-                  {canWrite && (batch.excludedKeys > 0 || batch.excludedUploads > 0) ? (
-                    <div className="form form-inline">
-                      <span className="muted">
-                        {batch.excludedKeys} fichier(s) et {batch.excludedUploads} envoi(s)
-                        déjà tentés sont exclus pour ne pas bloquer la suite du traitement.
-                      </span>
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-small"
-                        onClick={() =>
-                          setOrphanCleanupExclusions((current) => {
-                            const next = { ...current };
-                            delete next[entry.bucket];
-                            return next;
-                          })
-                        }
-                      >
-                        Réinitialiser les exclusions de {entry.bucket}
-                      </button>
-                    </div>
-                  ) : null}
-                  {canWrite && !entry.error && candidateCount > 0 ? (
-                    <div className="form form-inline">
-                      <ConfirmAction
-                        label="Nettoyer les orphelins"
-                        ariaLabel={`Nettoyer les orphelins de ${entry.bucket}`}
-                        title={`Nettoyer les orphelins de ${entry.bucket}`}
-                        message={
-                          <>
-                            Supprimer définitivement {keyCount} fichier(s) non référencé(s) et
-                            abandonner {uploadCount} envoi(s) multipart du bucket {entry.bucket} ?
-                            Chaque élément sera revérifié juste avant l'action ; les éléments
-                            devenus légitimes ou trop récents seront ignorés.
-                            <details>
-                              <summary>Éléments concernés par ce lot</summary>
-                              <ul>
-                                {batch.input.keys?.map((key) => (
-                                  <li key={key}><code>{key}</code></li>
-                                ))}
-                                {batch.input.uploads?.map((upload) => (
-                                  <li key={upload.upload_id}>
-                                    <code>{upload.key}</code> - envoi <code>{upload.upload_id}</code>
-                                  </li>
-                                ))}
-                              </ul>
-                            </details>
-                          </>
-                        }
-                        confirmLabel="Nettoyer"
-                        danger
-                        pending={
-                          cleanupStorageOrphans.isPending &&
-                          cleanupStorageOrphans.variables?.bucket === entry.bucket
-                        }
-                        disabled={storageOrphans.isFetching || cleanupStorageOrphans.isPending}
-                        onConfirm={() => cleanupStorageOrphans.mutate(batch.input)}
-                      />
-                      {batch.remainingKeys > 0 || batch.remainingUploads > 0 ? (
-                        <span className="muted">
-                          Lot limité : {batch.remainingKeys} fichier(s) et{" "}
-                          {batch.remainingUploads} envoi(s) restant(s). Relancez le nettoyage
-                          pour traiter la suite.
-                        </span>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  {!canWrite && !entry.error && candidateCount > 0 ? (
-                    <p className="muted">Le nettoyage exige le droit admin:write.</p>
-                  ) : null}
-                  {cleanupResult ? (
-                    <div
-                      role="status"
-                      data-testid={`orphan-cleanup-result-${entry.bucket}`}
-                      className={`alert ${cleanupResult.skipped.length > 0 ? "alert-warn" : "alert-ok"}`}
-                    >
-                      Nettoyage de {entry.bucket} : {cleanupResult.removed.length}{" "}
-                      fichier(s) supprimé(s), {cleanupResult.aborted_uploads.length}{" "}
-                      envoi(s) abandonné(s), {cleanupResult.skipped.length} ignoré(s).
-                      {cleanupResult.removed.length > 0 ? (
-                        <details>
-                          <summary>Fichiers supprimés</summary>
-                          <ul>
-                            {cleanupResult.removed.map((key) => (
-                              <li key={key}><code>{key}</code></li>
-                            ))}
-                          </ul>
-                        </details>
-                      ) : null}
-                      {cleanupResult.aborted_uploads.length > 0 ? (
-                        <details>
-                          <summary>Envois multipart abandonnés</summary>
-                          <ul>
-                            {cleanupResult.aborted_uploads.map((uploadId) => (
-                              <li key={uploadId}><code>{uploadId}</code></li>
-                            ))}
-                          </ul>
-                        </details>
-                      ) : null}
-                      {cleanupResult.skipped.length > 0 ? (
-                        <details>
-                          <summary>Éléments ignorés et motifs</summary>
-                          <ul>
-                            {cleanupResult.skipped.map((item, index) => (
-                              <li key={`${item.key}-${index}`}>
-                                <code>{item.key}</code> : {orphanSkipReason(item.reason)}
-                              </li>
-                            ))}
-                          </ul>
-                        </details>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-      </section>
+        canWrite={canWrite}
+        storageOrphans={storageOrphans}
+        queryClient={queryClient}
+        setOrphanCleanupResults={setOrphanCleanupResults}
+        orphanCleanupResults={orphanCleanupResults}
+        orphanCleanupExclusions={orphanCleanupExclusions}
+        setOrphanCleanupExclusions={setOrphanCleanupExclusions}
+        loadMoreStorageOrphans={loadMoreStorageOrphans}
+        cleanupStorageOrphans={cleanupStorageOrphans}
+      />
 
-      <section
-        className="section"
-        aria-labelledby="admin-integrity-title"
+      <AdminOverviewIntegritySection
         hidden={tab !== "overview"}
-      >
-        <div className="section-head">
-          <h2 id="admin-integrity-title">Intégrité des fichiers</h2>
-          {canWrite ? (
-            <ConfirmAction
-              label="Lancer une vérification d'intégrité"
-              title="Vérifier l'intégrité maintenant"
-              message="Lancer une passe de vérification bornée ? Les fichiers dus seront relus et leur SHA-256 comparé au catalogue. Un défaut peut bloquer le fichier ; aucun octet ne sera supprimé ni réécrit."
-              confirmLabel="Vérifier"
-              pending={scrubIntegrity.isPending}
-              onConfirm={() => scrubIntegrity.mutate()}
-            />
-          ) : null}
-        </div>
-        {scrubIntegrity.isSuccess ? (
-          <p
-            role="status"
-            data-testid="scrub-result"
-            className={`alert ${
-              scrubIntegrity.data.mismatch > 0 ||
-              scrubIntegrity.data.missing > 0 ||
-              scrubIntegrity.data.error > 0
-                ? "alert-warn"
-                : "alert-ok"
-            }`}
-          >
-            Vérification terminée : {scrubIntegrity.data.ok} intact(s),{" "}
-            {scrubIntegrity.data.mismatch} altéré(s), {scrubIntegrity.data.missing} absent(s),{" "}
-            {scrubIntegrity.data.error} erreur(s), {formatBytes(scrubIntegrity.data.bytes)} relu(s).
-            {scrubIntegrity.data.mismatch > 0 || scrubIntegrity.data.missing > 0
-              ? " Restaurez les fichiers en défaut depuis la sauvegarde, puis re-vérifiez-les."
-              : ""}
-            {scrubIntegrity.data.error > 0
-              ? " Une erreur de stockage interrompt la passe : réessayez quand le stockage répond."
-              : ""}
-          </p>
-        ) : null}
-        {integrity.isError ? (
-          <p role="alert" className="alert alert-error">
-            Rapport d'intégrité indisponible.
-          </p>
-        ) : integrity.isPending ? (
-          <p className="muted">Chargement…</p>
-        ) : (
-          <>
-            {(() => {
-              const ok = integrity.data.results.ok?.count ?? 0;
-              const unchecked = integrity.data.results.unchecked?.count ?? 0;
-              const bad =
-                (integrity.data.results.mismatch?.count ?? 0) +
-                (integrity.data.results.missing?.count ?? 0);
-              return (
-                <div className="stat-grid stat-grid-integrity" aria-hidden="true">
-                  <div className={ok > 0 ? "stat stat-ok" : "stat"}>
-                    <span className="value">{ok}</span>
-                    <span className="label">Intacts</span>
-                  </div>
-                  <div className="stat">
-                    <span className="value">{unchecked}</span>
-                    <span className="label">Pas encore relus</span>
-                  </div>
-                  <div className={bad > 0 ? "stat stat-danger" : "stat"}>
-                    <span className="value">{bad}</span>
-                    <span className="label">En défaut</span>
-                  </div>
-                </div>
-              );
-            })()}
-            <p className="muted" data-testid="integrity-summary">
-              Chaque fichier est relu et son SHA-256 recalculé au moins tous les{" "}
-              {integrity.data.interval_days} jours :{" "}
-              {integrity.data.results.ok?.count ?? 0} intact(s),{" "}
-              {integrity.data.results.unchecked?.count ?? 0} pas encore relu(s),{" "}
-              {(integrity.data.results.mismatch?.count ?? 0) +
-                (integrity.data.results.missing?.count ?? 0)}{" "}
-              en défaut.
-            </p>
-            {Object.values(reverifyResults).map((result) => (
-              <p
-                key={result.id}
-                role="status"
-                data-testid={`reverify-result-${result.id}`}
-                className={`alert ${result.status === "available" ? "alert-ok" : "alert-warn"}`}
-              >
-                Re-vérification de <code>{result.id}</code> :{" "}
-                {result.status === "available"
-                  ? "contenu conforme, objet de nouveau disponible."
-                  : "contenu toujours divergent, objet conservé en état suspect."}{" "}
-                Taille relue : {formatBytes(result.size_bytes)}. SHA-256 calculé :{" "}
-                <code>{result.checksum_sha256}</code>.
-                {result.status === "suspect"
-                  ? " Restaurez les octets attendus depuis la sauvegarde avant de réessayer."
-                  : ""}
-              </p>
-            ))}
-            {integrity.data.problems.length > 0 ? (
-              <>
-                <p role="alert" className="alert alert-error">
-                  Des fichiers ne correspondent plus à leur empreinte vérifiée ou ont
-                  disparu du stockage : restaurez-les depuis la sauvegarde.
-                </p>
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Objet</th>
-                      <th scope="col">Espace</th>
-                      <th scope="col">Constat</th>
-                      <th scope="col">Relu le</th>
-                      {canWrite ? <th scope="col">Action</th> : null}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {integrity.data.problems.map((problem) => (
-                      <tr key={problem.id}>
-                        <td>
-                          {problem.display_name}{" "}
-                          <span className="muted">({problem.id.slice(0, 8)}…)</span>
-                        </td>
-                        <td className="muted">
-                          {spaceNames.get(problem.space_id) ?? problem.space_id.slice(0, 8)}
-                        </td>
-                        <td>
-                          {problem.scrub_result === "missing"
-                            ? "Absent du stockage"
-                            : "Contenu altéré"}
-                        </td>
-                        <td className="muted">{formatTs(problem.scrubbed_at)}</td>
-                        {canWrite ? (
-                          <td>
-                            <ConfirmAction
-                              label="Re-vérifier"
-                              ariaLabel={`Re-vérifier ${problem.display_name}`}
-                              title={`Re-vérifier ${problem.display_name}`}
-                              message={`Relire les octets de ${problem.display_name} (${problem.id}) et recalculer leur SHA-256 ? Si le contenu correspond au catalogue, l'objet redeviendra disponible ; sinon il restera suspect. Aucun octet ne sera supprimé.`}
-                              confirmLabel="Re-vérifier"
-                              pending={
-                                reverifyObject.isPending && reverifyObject.variables === problem.id
-                              }
-                              disabled={reverifyObject.isPending}
-                              onConfirm={() => reverifyObject.mutate(problem.id)}
-                            />
-                          </td>
-                        ) : null}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </>
-            ) : null}
-          </>
-        )}
-      </section>
+        canWrite={canWrite}
+        scrubIntegrity={scrubIntegrity}
+        integrity={integrity}
+        spaceNames={spaceNames}
+        reverifyResults={reverifyResults}
+        reverifyObject={reverifyObject}
+      />
 
-      <section
-        className="section"
-        aria-labelledby="admin-maintenance-title"
+      <AdminOverviewMaintenanceSection
         hidden={tab !== "overview"}
-      >
-        <div className="section-head">
-          <h2 id="admin-maintenance-title">Maintenance et récupération</h2>
-        </div>
-        <p className="muted">
-          Actions de maintenance du stockage, toutes réservées au droit{" "}
-          <code>admin:write</code>. Chaque commande demande une confirmation explicite
-          et affiche les compteurs retournés par l'API.
-        </p>
-        {!canWrite ? (
-          <p className="muted">Ces commandes sont en lecture seule pour votre compte.</p>
-        ) : (
-          <>
-            <article className="card">
-              <h3>Nettoyage des objets terminés</h3>
-              <p className="muted">
-                Reprend le nettoyage des octets des objets failed, aborted, deleted ou
-                expired vieux de plus de sept jours. Une fiche n'est supprimée qu'après
-                suppression effective de ses octets.
-              </p>
-              <ConfirmAction
-                label="Nettoyer les objets terminés"
-                title="Nettoyer les objets terminés"
-                message={`Supprimer définitivement les octets puis les fiches des objets terminés de plus de sept jours, dans tous les espaces (jusqu'à ${TERMINAL_RECONCILE_LIMIT} lignes inspectées par état) ? Les échecs de stockage conservent les fiches pour une nouvelle tentative.`}
-                confirmLabel="Nettoyer"
-                danger
-                pending={reconcileTerminal.isPending}
-                onConfirm={() => reconcileTerminal.mutate()}
-              />
-              {reconcileTerminal.isSuccess ? (
-                <p
-                  role="status"
-                  data-testid="terminal-reconcile-result"
-                  className={`alert ${reconcileTerminal.data.storage_failures > 0 ? "alert-warn" : "alert-ok"}`}
-                >
-                  Objets terminés : {reconcileTerminal.data.cleaned} fiche(s) nettoyée(s),{" "}
-                  {reconcileTerminal.data.storage_deletes_attempted} suppression(s) stockage
-                  tentée(s), {reconcileTerminal.data.storage_failures} échec(s) stockage.
-                  {reconcileTerminal.data.storage_failures > 0
-                    ? " Les fiches en échec sont conservées : réessayez plus tard."
-                    : ""}
-                </p>
-              ) : null}
-            </article>
-            <article className="card">
-              <h3>Réconciliation inverse</h3>
-              <p className="muted">
-                Compare le stockage au catalogue, dans chaque bucket enregistré (au plus
-                500 clés inspectées par bucket). Les révisions sont exclues. Commencez par
-                la simulation : seule la suppression explicite efface des octets.
-              </p>
-              <div className="form form-inline">
-                <ConfirmAction
-                  label="Analyser la réconciliation inverse"
-                  title="Simuler la réconciliation inverse"
-                  message="Lister les clés du stockage qu'aucune fiche du catalogue ne référence ? Cette simulation ne supprime aucun octet."
-                  confirmLabel="Simuler"
-                  pending={reconcileReverse.isPending && reconcileReverse.variables === true}
-                  disabled={reconcileReverse.isPending}
-                  onConfirm={() => reconcileReverse.mutate(true)}
-                />
-                <ConfirmAction
-                  label="Supprimer les orphelins détectés"
-                  title="Supprimer les orphelins du stockage"
-                  message="Supprimer définitivement les clés non référencées trouvées dans tous les buckets enregistrés ? Jusqu'à 500 clés sont inspectées par bucket. Cette action est irréversible et ne demande pas une nouvelle simulation préalable."
-                  confirmLabel="Supprimer"
-                  danger
-                  pending={reconcileReverse.isPending && reconcileReverse.variables === false}
-                  disabled={reconcileReverse.isPending}
-                  onConfirm={() => reconcileReverse.mutate(false)}
-                />
-              </div>
-              {reconcileReverse.isSuccess ? (
-                <div
-                  role="status"
-                  data-testid="reverse-reconcile-result"
-                  className={`alert ${reconcileReverse.data.failures > 0 ? "alert-warn" : "alert-ok"}`}
-                >
-                  {reconcileReverse.data.dry_run ? "Simulation terminée" : "Suppression terminée"} :{" "}
-                  {reconcileReverse.data.scanned} clé(s) analysée(s), {reconcileReverse.data.orphans}{" "}
-                  orpheline(s), {reconcileReverse.data.deleted} supprimée(s),{" "}
-                  {reconcileReverse.data.failures} échec(s).
-                  {reconcileReverse.data.dry_run && reconcileReverse.data.orphans > 0
-                    ? " Vérifiez les clés listées avant de lancer la suppression."
-                    : ""}
-                  {reconcileReverse.data.orphan_keys.length > 0 ? (
-                    <details>
-                      <summary>Clés orphelines retournées (50 maximum)</summary>
-                      <ul>
-                        {reconcileReverse.data.orphan_keys.map((orphan) => (
-                          <li key={`${orphan.bucket}:${orphan.key}`}>
-                            <code>{orphan.bucket}/{orphan.key}</code> -{" "}
-                            {orphan.size === null ? "taille inconnue" : formatBytes(orphan.size)}
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  ) : null}
-                </div>
-              ) : null}
-            </article>
-          </>
-        )}
-      </section>
+        canWrite={canWrite}
+        reconcileTerminal={reconcileTerminal}
+        reconcileReverse={reconcileReverse}
+      />
 
       <AdminAuditSection
         hidden={tab !== "audit"}
@@ -1819,295 +1009,36 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
         actorLabel={actorLabel}
       />
 
-      <section
-        className="section"
-        aria-labelledby="admin-apps-title"
+      <AdminAppsSection
         hidden={tab !== "apps"}
-      >
-        <h2 id="admin-apps-title">Applications</h2>
-        {canWrite ? (
-          <form
-            className="form form-inline"
-            onSubmit={(e) => {
-              e.preventDefault();
-              createApp.mutate(appName.trim());
-            }}
-          >
-            <label className="field">
-              <span>Nouvelle application</span>
-              <input
-                type="text"
-                value={appName}
-                maxLength={63}
-                onChange={(e) => setAppName(e.target.value)}
-                required
-              />
-            </label>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={createApp.isPending || appName.trim().length === 0}
-            >
-              Créer
-            </button>
-          </form>
-        ) : null}
-        {applications.isError ? (
-          <LoadError
-            message="Applications indisponibles."
-            error={applications.error}
-            retrying={applications.isFetching}
-            onRetry={() => void applications.refetch()}
-          />
-        ) : applications.isPending ? (
-          <Loading label="Chargement des applications" />
-        ) : (applications.data?.items.length ?? 0) === 0 ? (
-          <p className="empty">Aucune application.</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Nom</th>
-                  <th scope="col">Statut</th>
-                  <th scope="col">Identifiant stable</th>
-                  {canWrite ? (
-                    <th scope="col">
-                      <span className="visually-hidden">Actions</span>
-                    </th>
-                  ) : null}
-                </tr>
-              </thead>
-              <tbody>
-                {applications.data?.items.map((a) => {
-                  const state = lifecycleState(a.status);
-                  const disabled = a.status !== "active";
-                  return (
-                    <tr key={a.id}>
-                      <td className="name">{a.name}</td>
-                      <td>
-                        <span className={state.className}>{state.label}</span>
-                      </td>
-                      <td className="num muted">{a.id}</td>
-                      {canWrite ? (
-                        <td className="row-actions">
-                          <button
-                            type="button"
-                            className="btn btn-small"
-                            onClick={() => setEditingApp(a)}
-                          >
-                            Modifier
-                          </button>
-                          <ConfirmAction
-                            label={disabled ? "Activer" : "Désactiver"}
-                            title={disabled ? "Activer" : "Désactiver"}
-                            message={
-                              disabled ? (
-                                <>
-                                  Réactiver <strong>{a.name}</strong> ? De
-                                  nouveaux espaces pourront lui être rattachés.
-                                </>
-                              ) : (
-                                <>
-                                  Désactiver <strong>{a.name}</strong> ? Aucun
-                                  nouvel espace ne pourra lui être rattaché. Les
-                                  espaces et données existants restent lisibles.
-                                </>
-                              )
-                            }
-                            confirmLabel={disabled ? "Activer" : "Désactiver"}
-                            className="btn btn-small"
-                            pending={setAppStatus.isPending}
-                            onConfirm={() =>
-                              setAppStatus.mutate({
-                                id: a.id,
-                                status: disabled ? "active" : "disabled",
-                              })
-                            }
-                          />
-                        </td>
-                      ) : null}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+        canWrite={canWrite}
+        createApp={createApp}
+        appName={appName}
+        setAppName={setAppName}
+        applications={applications}
+        setEditingApp={setEditingApp}
+        setAppStatus={setAppStatus}
+      />
 
-      <section
-        className="section"
-        aria-labelledby="admin-spaces-title"
+      <AdminSpacesSection
         hidden={tab !== "apps"}
-      >
-        <h2 id="admin-spaces-title">Espaces</h2>
-        {canWrite ? (
-          <form
-            className="form form-inline"
-            onSubmit={(e) => {
-              e.preventDefault();
-              createSpace.mutate();
-            }}
-          >
-            <label className="field">
-              <span>Application</span>
-              <select
-                value={spaceApp}
-                onChange={(e) => setSpaceApp(e.target.value)}
-                required
-              >
-                <option value="">- choisir -</option>
-                {appItems
-                  .filter((a) => a.status === "active")
-                  .map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Nom</span>
-              <input
-                type="text"
-                value={spaceName}
-                maxLength={63}
-                onChange={(e) => setSpaceName(e.target.value)}
-                required
-              />
-            </label>
-            <label className="field">
-              <span>Environnement</span>
-              <input
-                type="text"
-                value={spaceEnv}
-                maxLength={32}
-                onChange={(e) => setSpaceEnv(e.target.value)}
-                required
-              />
-            </label>
-            <label className="field">
-              <span>Bucket (optionnel)</span>
-              <input
-                type="text"
-                value={spaceBucket}
-                maxLength={63}
-                onChange={(e) => setSpaceBucket(e.target.value)}
-              />
-            </label>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={
-                createSpace.isPending ||
-                appItems.filter((a) => a.status === "active").length === 0 ||
-                spaceName.trim().length === 0 ||
-                spaceEnv.trim().length === 0
-              }
-            >
-              Créer l'espace
-            </button>
-          </form>
-        ) : null}
-        {spaces.isError ? (
-          <LoadError
-            message="Espaces indisponibles."
-            error={spaces.error}
-            retrying={spaces.isFetching}
-            onRetry={() => void spaces.refetch()}
-          />
-        ) : spaces.isPending ? (
-          <Loading label="Chargement des espaces" />
-        ) : (spaces.data?.items.length ?? 0) === 0 ? (
-          <p className="empty">Aucun espace.</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Nom</th>
-                  <th scope="col">Environnement</th>
-                  <th scope="col">Application</th>
-                  <th scope="col">Statut</th>
-                  <th scope="col">Identifiant stable</th>
-                  {canWrite ? (
-                    <th scope="col">
-                      <span className="visually-hidden">Actions</span>
-                    </th>
-                  ) : null}
-                </tr>
-              </thead>
-              <tbody>
-                {spaces.data?.items.map((s) => {
-                  const state = lifecycleState(s.status);
-                  const disabled = s.status !== "active";
-                  return (
-                    <tr key={s.id}>
-                      <td className="name">{s.name}</td>
-                      <td className="muted">{s.environment}</td>
-                      <td className="muted">
-                        {appNames.get(s.application_id) ?? s.application_id}
-                      </td>
-                      <td>
-                        <span className={state.className}>{state.label}</span>
-                      </td>
-                      <td className="num muted">{s.id}</td>
-                      {canWrite ? (
-                        <td className="row-actions">
-                          <button
-                            type="button"
-                            className="btn btn-small"
-                            onClick={() => setEditingSpace(s)}
-                          >
-                            Modifier
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-small"
-                            onClick={() => setEditingQuotas(s)}
-                          >
-                            Quotas
-                          </button>
-                          <ConfirmAction
-                            label={disabled ? "Activer" : "Désactiver"}
-                            title={disabled ? "Activer" : "Désactiver"}
-                            message={
-                              disabled ? (
-                                <>
-                                  Réactiver l'espace <strong>{s.name}</strong> ?
-                                  Les envois et la création d'identités seront de
-                                  nouveau autorisés.
-                                </>
-                              ) : (
-                                <>
-                                  Désactiver l'espace <strong>{s.name}</strong> ?
-                                  Les nouveaux envois et la création d'identités
-                                  seront refusés. Les objets existants restent
-                                  lisibles et téléchargeables.
-                                </>
-                              )
-                            }
-                            confirmLabel={disabled ? "Activer" : "Désactiver"}
-                            className="btn btn-small"
-                            pending={setSpaceStatus.isPending}
-                            onConfirm={() =>
-                              setSpaceStatus.mutate({
-                                id: s.id,
-                                status: disabled ? "active" : "disabled",
-                              })
-                            }
-                          />
-                        </td>
-                      ) : null}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+        canWrite={canWrite}
+        createSpace={createSpace}
+        appItems={appItems}
+        spaceApp={spaceApp}
+        setSpaceApp={setSpaceApp}
+        spaceName={spaceName}
+        setSpaceName={setSpaceName}
+        spaceEnv={spaceEnv}
+        setSpaceEnv={setSpaceEnv}
+        spaceBucket={spaceBucket}
+        setSpaceBucket={setSpaceBucket}
+        spaces={spaces}
+        appNames={appNames}
+        setEditingSpace={setEditingSpace}
+        setEditingQuotas={setEditingQuotas}
+        setSpaceStatus={setSpaceStatus}
+      />
 
       <AdminBucketsSection
         hidden={tab !== "buckets"}
@@ -2142,277 +1073,35 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
         revoke={revoke}
       />
 
-      <section
-        className="panel"
-        aria-labelledby="admin-partners-title"
+      <AdminPartnersSection
         hidden={tab !== "partners"}
-      >
-        <h2 id="admin-partners-title">Intégrations partenaires</h2>
-        <p className="muted">
-          Un site partenaire consomme un espace avec sa propre clé de service.
-          L'URL permanente reste chez le partenaire
-          (<span className="mono">https://son-site/media/&lt;oid&gt;</span>) ; AURA
-          ne fournit que la clé et la durée de signature conseillée. La clé n'est
-          affichée qu'une fois, à la création ou à la rotation.
-        </p>
-        {canWrite ? (
-          <form
-            className="form form-inline"
-            onSubmit={(e) => {
-              e.preventDefault();
-              createPartner.mutate();
-            }}
-          >
-            <label className="field">
-              <span>Nom du site</span>
-              <input
-                type="text"
-                value={partnerName}
-                onChange={(e) => setPartnerName(e.target.value)}
-                placeholder="Cours Next.js"
-                required
-              />
-            </label>
-            <label className="field">
-              <span>Origine (https)</span>
-              <input
-                type="url"
-                value={partnerUrl}
-                onChange={(e) => setPartnerUrl(e.target.value)}
-                placeholder="https://cours.example.com"
-                required
-              />
-            </label>
-            <label className="field">
-              <span>Espace</span>
-              <select
-                value={partnerSpace}
-                onChange={(e) => setPartnerSpace(e.target.value)}
-                required
-              >
-                <option value="">- choisir -</option>
-                {activeSpaceItems.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.environment})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <fieldset className="field scopes-field">
-              <legend>Portées</legend>
-              {SERVICE_SCOPES.map((scope) => (
-                <label key={scope} className="checkbox">
-                  <input
-                    type="checkbox"
-                    checked={partnerScopes.includes(scope)}
-                    onChange={(e) =>
-                      setPartnerScopes((current) =>
-                        e.target.checked
-                          ? [...current, scope]
-                          : current.filter((s) => s !== scope),
-                      )
-                    }
-                  />
-                  {scope}
-                </label>
-              ))}
-            </fieldset>
-            <label className="field">
-              <span>Expiration de la clé (jours, optionnel)</span>
-              <input
-                type="number"
-                min="1"
-                value={partnerTtlDays}
-                onChange={(e) => setPartnerTtlDays(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>TTL média conseillé (secondes)</span>
-              <input
-                type="number"
-                min="60"
-                max="604800"
-                value={partnerMediaTtl}
-                onChange={(e) => setPartnerMediaTtl(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>Notes (optionnel)</span>
-              <input
-                type="text"
-                value={partnerNotes}
-                onChange={(e) => setPartnerNotes(e.target.value)}
-                placeholder="Contrat, contact, périmètre…"
-              />
-            </label>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={
-                createPartner.isPending ||
-                activeSpaceItems.length === 0 ||
-                partnerScopes.length === 0
-              }
-            >
-              Créer le site partenaire
-            </button>
-          </form>
-        ) : null}
-        {partnerSites.isError ? (
-          <LoadError
-            message="Intégrations indisponibles."
-            error={partnerSites.error}
-            retrying={partnerSites.isFetching}
-            onRetry={() => void partnerSites.refetch()}
-          />
-        ) : partnerSites.isPending ? (
-          <Loading label="Chargement des intégrations" />
-        ) : (partnerSites.data?.items.length ?? 0) === 0 ? (
-          <p className="empty">
-            Aucun site partenaire. Créez-en un pour obtenir une clé dédiée et sa
-            durée de signature conseillée.
-          </p>
-        ) : (
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th scope="col">Site</th>
-                  <th scope="col">Espace</th>
-                  <th scope="col">Clé</th>
-                  <th scope="col">TTL média</th>
-                  <th scope="col">Dernier appel</th>
-                  {canWrite ? (
-                    <th scope="col">
-                      <span className="visually-hidden">Actions</span>
-                    </th>
-                  ) : null}
-                </tr>
-              </thead>
-              <tbody>
-                {partnerSites.data?.items.map((site) => {
-                  const state = partnerState(site);
-                  const revoked = Boolean(site.identity.revoked_at);
-                  return (
-                    <tr key={site.id}>
-                      <td className="name">
-                        {site.name}
-                        <span className="muted mono table-sub">
-                          {site.site_url}/media/&lt;oid&gt;
-                        </span>
-                        {site.notes ? (
-                          <span className="muted table-sub">{site.notes}</span>
-                        ) : null}
-                      </td>
-                      <td className="muted">
-                        {spaceNames.get(site.space_id) ?? site.space_id}
-                      </td>
-                      <td>
-                        <span className={state.className}>{state.label}</span>
-                        <span className="muted table-sub">
-                          {site.identity.scopes.join(", ") || "-"}
-                          {site.identity.expires_at
-                            ? ` · expire ${formatTs(site.identity.expires_at)}`
-                            : ""}
-                        </span>
-                      </td>
-                      <td className="num muted">
-                        {formatTtl(site.default_ttl_seconds)}
-                      </td>
-                      <td className="num muted">
-                        {formatTs(site.identity.last_used_at)}
-                      </td>
-                      {canWrite ? (
-                        <td className="row-actions">
-                          <button
-                            type="button"
-                            className="btn btn-small"
-                            onClick={() => {
-                              void navigator.clipboard
-                                .writeText(`${site.site_url}/media/`)
-                                .then(() => {
-                                  setError(null);
-                                  setCopiedPartnerId(site.id);
-                                })
-                                .catch(() =>
-                                  setError(
-                                    "Copie impossible dans ce navigateur.",
-                                  ),
-                                );
-                            }}
-                          >
-                            {copiedPartnerId === site.id
-                              ? "Préfixe copié"
-                              : "Copier l'URL"}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-small"
-                            onClick={() => setEditingPartner(site)}
-                          >
-                            Modifier
-                          </button>
-                          <ConfirmAction
-                            label="Rotation"
-                            title="Faire tourner la clé"
-                            message={
-                              <>
-                                Générer une nouvelle clé pour{" "}
-                                <strong>{site.name}</strong> ? L'ancienne cesse
-                                immédiatement de fonctionner ; le site devra être
-                                redéployé avec la nouvelle.
-                              </>
-                            }
-                            confirmLabel="Rotation"
-                            className="btn btn-small"
-                            pending={rotate.isPending}
-                            disabled={revoked}
-                            onConfirm={() => rotate.mutate(site.identity_id)}
-                          />
-                          <ConfirmAction
-                            label="Révoquer"
-                            title="Révoquer la clé"
-                            message={
-                              <>
-                                Révoquer l'accès de <strong>{site.name}</strong> ?
-                                Toute requête avec cette clé échouera
-                                immédiatement.
-                              </>
-                            }
-                            confirmLabel="Révoquer"
-                            danger
-                            className="btn btn-small"
-                            pending={revoke.isPending}
-                            disabled={revoked}
-                            onConfirm={() => revoke.mutate(site.identity_id)}
-                          />
-                          <ConfirmAction
-                            label="Supprimer"
-                            title="Supprimer l'intégration"
-                            message={
-                              <>
-                                Supprimer <strong>{site.name}</strong> ? Sa clé
-                                sera révoquée immédiatement et l'entrée
-                                disparaîtra de la console. L'historique d'audit
-                                est conservé.
-                              </>
-                            }
-                            confirmLabel="Supprimer"
-                            danger
-                            className="btn btn-small"
-                            pending={deletePartner.isPending}
-                            onConfirm={() => deletePartner.mutate(site.id)}
-                          />
-                        </td>
-                      ) : null}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
+        canWrite={canWrite}
+        createPartner={createPartner}
+        partnerName={partnerName}
+        setPartnerName={setPartnerName}
+        partnerUrl={partnerUrl}
+        setPartnerUrl={setPartnerUrl}
+        partnerSpace={partnerSpace}
+        setPartnerSpace={setPartnerSpace}
+        activeSpaceItems={activeSpaceItems}
+        partnerScopes={partnerScopes}
+        setPartnerScopes={setPartnerScopes}
+        partnerTtlDays={partnerTtlDays}
+        setPartnerTtlDays={setPartnerTtlDays}
+        partnerMediaTtl={partnerMediaTtl}
+        setPartnerMediaTtl={setPartnerMediaTtl}
+        partnerNotes={partnerNotes}
+        setPartnerNotes={setPartnerNotes}
+        partnerSites={partnerSites}
+        spaceNames={spaceNames}
+        setError={setError}
+        copiedPartnerId={copiedPartnerId}
+        setCopiedPartnerId={setCopiedPartnerId}
+        setEditingPartner={setEditingPartner}
+        rotate={rotate}
+        revoke={revoke}
+        deletePartner={deletePartner}
+      />
 
       {coverSection}
 
