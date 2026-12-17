@@ -262,7 +262,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
    * resolved from data already loaded; any other id stays shortened (the API
    * has no user directory), with the full value kept in the tooltip. */
   function actorLabel(actor: string | null | undefined): { text: string; title?: string } {
-    if (!actor) return { text: "—" };
+    if (!actor) return { text: "-" };
     if (session.data?.id === actor && session.data.name) {
       return { text: `${session.data.name} (vous)`, title: actor };
     }
@@ -730,7 +730,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
         return next;
       });
       setCoverMessage(
-        `Choix enregistré pour « ${coverTitle(input.object_id, updated.book)} » — couverture NON encore publiée. Utilisez « Appliquer les couvertures validées » ci-dessous.`,
+        `Choix enregistré pour « ${coverTitle(input.object_id, updated.book)} » - couverture NON encore publiée. Utilisez « Appliquer les couvertures validées » ci-dessous.`,
       );
       refreshAdmin();
     },
@@ -1507,7 +1507,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
               </div>
             </div>
             <p className="muted">
-              Mesuré à {formatTs(usage.data.measured_at)} — les intentions en
+              Mesuré à {formatTs(usage.data.measured_at)} - les intentions en
               attente ne portent aucun octet engagé.
             </p>
             {usage.data.capacity ? (
@@ -1561,7 +1561,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
                           {entry.space_name}{" "}
                           <span className="muted">({entry.environment})</span>
                         </td>
-                        <td>{entry.application_name ?? "—"}</td>
+                        <td>{entry.application_name ?? "-"}</td>
                         <td className="num">
                           {formatBytes(entry.stored_bytes)}
                           {entry.quota.storage_bytes !== null ? (
@@ -1689,7 +1689,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
               </button>
             </div>
             <p className="muted">
-              Objets « disponibles » introuvables au stockage (lecture seule —
+              Objets « disponibles » introuvables au stockage (lecture seule -
               rien n'est jamais supprimé sur ce signal : une panne transitoire
               produit les mêmes candidats).
             </p>
@@ -1823,7 +1823,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
                         entry.orphan_bytes ?? 0,
                       )}), ${entry.stale_uploads?.length ?? 0} envoi(s) en parties abandonné(s) sur ${
                         entry.scanned ?? 0
-                      } objet(s) analysé(s)${entry.next_start_after ? " — analyse partielle" : ""}`}
+                      } objet(s) analysé(s)${entry.next_start_after ? " - analyse partielle" : ""}`}
                   {!entry.error && entry.next_start_after ? (
                     <div className="form form-inline">
                       <span className="muted">
@@ -1889,7 +1889,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
                                 ))}
                                 {batch.input.uploads?.map((upload) => (
                                   <li key={upload.upload_id}>
-                                    <code>{upload.key}</code> — envoi <code>{upload.upload_id}</code>
+                                    <code>{upload.key}</code> - envoi <code>{upload.upload_id}</code>
                                   </li>
                                 ))}
                               </ul>
@@ -2219,7 +2219,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
                       <ul>
                         {reconcileReverse.data.orphan_keys.map((orphan) => (
                           <li key={`${orphan.bucket}:${orphan.key}`}>
-                            <code>{orphan.bucket}/{orphan.key}</code> —{" "}
+                            <code>{orphan.bucket}/{orphan.key}</code> -{" "}
                             {orphan.size === null ? "taille inconnue" : formatBytes(orphan.size)}
                           </li>
                         ))}
@@ -2254,7 +2254,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
         <p className="muted">
           Recherche du plus récent au plus ancien. Ni mots de passe, ni
           secrets, ni URL présignées n'y figurent. Rétention :{" "}
-          {auditSearch.data?.retention_days ?? "—"} jours.
+          {auditSearch.data?.retention_days ?? "-"} jours.
         </p>
         {pruneAudit.isSuccess ? (
           <p role="status" className="alert alert-ok">
@@ -2380,7 +2380,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
                       {event.request_id ? (
                         <code>{String(event.request_id).slice(0, 8)}…</code>
                       ) : (
-                        "—"
+                        "-"
                       )}
                     </td>
                   </tr>
@@ -2388,7 +2388,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
               </tbody>
             </table>
             <p className="muted">
-              {auditSearch.data.total} événement(s) — page{" "}
+              {auditSearch.data.total} événement(s) - page{" "}
               {Math.floor(auditOffset / AUDIT_PAGE_SIZE) + 1}
               {auditSearch.data.truncated
                 ? " · historique ancien au-delà de la fenêtre de lecture"
@@ -2557,7 +2557,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
                 onChange={(e) => setSpaceApp(e.target.value)}
                 required
               >
-                <option value="">— choisir —</option>
+                <option value="">- choisir -</option>
                 {appItems
                   .filter((a) => a.status === "active")
                   .map((a) => (
@@ -2735,7 +2735,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
                 onChange={(e) => setBucketSpace(e.target.value)}
                 required
               >
-                <option value="">— choisir —</option>
+                <option value="">- choisir -</option>
                 {spaceItems.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} ({s.environment})
@@ -2807,9 +2807,9 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
                     <td className="name">{b.name}</td>
                     <td className="muted">{b.space_name ?? b.space_id}</td>
                     <td className="muted">
-                      {b.application_name ?? b.application_id ?? "—"}
+                      {b.application_name ?? b.application_id ?? "-"}
                     </td>
-                    <td className="muted">{b.environment ?? "—"}</td>
+                    <td className="muted">{b.environment ?? "-"}</td>
                     <td>
                       <span
                         className={
@@ -2886,7 +2886,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
                 onChange={(e) => setIdSpace(e.target.value)}
                 required
               >
-                <option value="">— choisir —</option>
+                <option value="">- choisir -</option>
                 {activeSpaceItems.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} ({s.environment})
@@ -2971,7 +2971,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
                       <td className="muted">
                         {spaceNames.get(i.space_id) ?? i.space_id}
                       </td>
-                      <td className="muted">{i.scopes.join(", ") || "—"}</td>
+                      <td className="muted">{i.scopes.join(", ") || "-"}</td>
                       <td>
                         <span className={state.className}>{state.label}</span>
                       </td>
@@ -3069,7 +3069,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
                 onChange={(e) => setPartnerSpace(e.target.value)}
                 required
               >
-                <option value="">— choisir —</option>
+                <option value="">- choisir -</option>
                 {activeSpaceItems.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name} ({s.environment})
@@ -3189,7 +3189,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
                       <td>
                         <span className={state.className}>{state.label}</span>
                         <span className="muted table-sub">
-                          {site.identity.scopes.join(", ") || "—"}
+                          {site.identity.scopes.join(", ") || "-"}
                           {site.identity.expires_at
                             ? ` · expire ${formatTs(site.identity.expires_at)}`
                             : ""}
@@ -3360,7 +3360,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
       {coverZoom ? (
         <Dialog
           open
-          title={`Aperçu — ${coverZoom.title}`}
+          title={`Aperçu - ${coverZoom.title}`}
           onClose={() => setCoverZoom(null)}
         >
           <div className="cover-zoom">

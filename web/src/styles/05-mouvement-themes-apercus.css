@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ */
-/* Motion: three basics — a row settles into its slot, the deposit     */
+/* Motion: three basics - a row settles into its slot, the deposit     */
 /* seals, the rail slot lights up. Nothing decorative.                */
 /* ------------------------------------------------------------------ */
 @keyframes menu-in {
@@ -91,7 +91,7 @@
 /* ------------------------------------------------------------------ */
 
 /* ------------------------------------------------------------------ */
-/* Tablette : sidebar réduite aux icônes (760–1024px).               */
+/* Tablette : sidebar réduite aux icônes (760-1024px).               */
 /* ------------------------------------------------------------------ */
 @media (min-width: 761px) and (max-width: 1024px) {
   .sidebar {

@@ -1,4 +1,4 @@
-/* AURA Vault — feuille de style unique de la console (charte « Nuit & Aurore »).
+/* AURA Vault - feuille de style unique de la console (charte « Nuit & Aurore »).
  *
  * Direction visuelle unique : thème sombre « Nuit » par défaut, thème clair
  * « Papier » sous :root[data-theme="light"], barre latérale toujours sombre et
@@ -44,7 +44,7 @@
      - ink sur steel-0 : 15.2:1 ; ink sur steel-1 : 16.3:1
      - side-ink sur side : 13.1:1 ; side-muted sur side : 6.3:1
      - signal sur blanc : 4.8:1 (accent doré AA ; le #A96B13 proposé tombait
-       à 4.4:1 — même teinte, assombrie pour passer)
+       à 4.4:1 - même teinte, assombrie pour passer)
      - faint/muted sur blanc : 4.7:1 / 6.0:1
      - ok/warn/danger/run sur leurs fonds doux : 5.7/4.7/6.0/6.4:1
      ------------------------------------------------------------------ */
@@ -117,7 +117,7 @@
   --content-width: 1240px;
 
   /* ------------------------------------------------------------------
-     ESPACEMENTS — échelle unique des composants. Les gabarits de page
+     ESPACEMENTS - échelle unique des composants. Les gabarits de page
      (content padding, gaps de shell) restent expressément écrits.
      --space-2 / --space-3 / --space-4 forment le trio dominant.
      ------------------------------------------------------------------ */
@@ -130,7 +130,7 @@
   --space-7: 32px;
   --space-8: 40px;
 
-  /* CONTROLES (boutons, champs) : gabarits de pression partagés — bouton
+  /* CONTROLES (boutons, champs) : gabarits de pression partagés - bouton
      de page et bouton "petits" partagent les mêmes variables, le sélecteur
      décide seulement de la variante. */
   --control-fs: 14px;
@@ -325,8 +325,8 @@ h3 {
 }
 
 /* Sidebar repliée : rail d'icônes.
-   Les libellés sont masqués par `font-size: 0` — la technique déjà employée
-   par la requête tablette plus bas — et non par `display: none` : le texte
+   Les libellés sont masqués par `font-size: 0` - la technique déjà employée
+   par la requête tablette plus bas - et non par `display: none` : le texte
    reste dans l'arbre d'accessibilité, donc le nom accessible des liens et de
    la marque survit au repli. */
 .sidebar.sidebar-collapsed {
@@ -425,7 +425,7 @@ h3 {
   margin-right: var(--space-2);
 }
 
-/* Bouton hamburger mobile — masqué sur desktop */
+/* Bouton hamburger mobile - masqué sur desktop */
 .topbar-mobile-toggle {
   display: none;
   margin-right: var(--space-2);

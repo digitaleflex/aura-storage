@@ -1,5 +1,5 @@
 /**
- * M03 transfer engine — a single, testable upload state machine.
+ * M03 transfer engine - a single, testable upload state machine.
  *
  * The UI must never show success before the backend confirms it, must not
  * duplicate an upload on an accidental double submit, must distinguish
@@ -214,7 +214,7 @@ function classifyHttp(status: number): Classification {
   // 499: the edge proxy closed the request at `respondingTimeouts.readTimeout`
   // and answered "Client Closed Request" (measured through Traefik on
   // 2026-10-25). Each part PUT is a fresh request with its own deadline, so
-  // resending that part is exactly the right move — declaring it fatal would
+  // resending that part is exactly the right move - declaring it fatal would
   // throw away a multi-gigabyte upload that only lost one part.
   if (status === 408 || status === 410 || status === 425 || status === 429
       || status === 499) return "retryable";
@@ -817,7 +817,7 @@ export interface QueueOptions {
   /**
    * When true a batch of files that ended on a retryable failure -- or on a
    * verification that outlived the client's polling budget -- is re-queued
-   * automatically after a short backoff — no click needed. Fatal rejections
+   * automatically after a short backoff - no click needed. Fatal rejections
    * and cancellations are never replayed. Opt-in (default false).
    */
   autoRetryFailures?: boolean;

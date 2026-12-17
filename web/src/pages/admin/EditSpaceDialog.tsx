@@ -56,7 +56,7 @@ export function EditSpaceDialog({
           />
         </label>
         <p className="muted">
-          Application : <strong>{applicationName}</strong> — l'association à une
+          Application : <strong>{applicationName}</strong> - l'association à une
           application n'est pas modifiable. Identifiant stable :{" "}
           <code>{space.id}</code>
         </p>

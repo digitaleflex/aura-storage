@@ -74,10 +74,10 @@ export function PortalStats({ enabled }: { enabled: boolean }) {
                   <tr key={book.id}>
                     <td>
                       {book.title}
-                      {book.author ? <span className="muted"> — {book.author}</span> : null}
+                      {book.author ? <span className="muted"> - {book.author}</span> : null}
                     </td>
                     <td>{book.listeners}</td>
-                    <td>{book.listeners ? percent(book.completion_rate) : "—"}</td>
+                    <td>{book.listeners ? percent(book.completion_rate) : "-"}</td>
                     <td>{book.favorites}</td>
                     <td>{book.views_month}</td>
                   </tr>

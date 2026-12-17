@@ -38,7 +38,7 @@ html {
 }
 
 /* =========================================================================
-   Administration — sections become panels, details become readable.
+   Administration - sections become panels, details become readable.
    ========================================================================= */
 .admin-page .section:not([hidden]) {
   background: var(--steel-1);

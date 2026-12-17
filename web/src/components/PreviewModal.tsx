@@ -87,7 +87,7 @@ export function PreviewModal({
       aria-labelledby="preview-title"
     >
       <div className="dialog-head">
-        <h2 id="preview-title">{item ? `Aperçu — ${item.display_name}` : "Aperçu"}</h2>
+        <h2 id="preview-title">{item ? `Aperçu - ${item.display_name}` : "Aperçu"}</h2>
         <button
           type="button"
           className="btn btn-ghost btn-small"

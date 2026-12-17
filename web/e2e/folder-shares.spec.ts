@@ -103,7 +103,7 @@ async function openFolderShare(page: Page) {
     .getByRole("button", { name: "Actions pour le dossier Documents" })
     .click();
   await page.getByRole("menuitem", { name: "Partager" }).click();
-  return page.getByRole("dialog", { name: /Partager — Documents/ });
+  return page.getByRole("dialog", { name: /Partager - Documents/ });
 }
 
 test("creating a folder link shows the one-time URL", async ({ page }) => {

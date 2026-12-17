@@ -60,7 +60,7 @@ type ShellSearch = { sidebar?: string };
  * - Largeur contrôlée par le token --side-w (248px par défaut).
  * - État actif géré par le routeur TanStack + classe .nav-link-active.
  * - Collapsible : bouton en topbar + état porté par l'URL (`?sidebar=collapsed`
- *   ; la clé est absente quand la barre est étendue — l'URL reste propre).
+ *   ; la clé est absente quand la barre est étendue - l'URL reste propre).
  * - S'ouvre/referme sur clic de lien dans la sidebar mobile.
  */
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -87,7 +87,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   // État collapsible : la source de vérité est l'URL (état partageable, lien
   // profond). `location.search` est l'objet de paramètres *analysé* par le
-  // routeur — le comparer à une chaîne, ou le renvoyer au routeur sous forme
+  // routeur - le comparer à une chaîne, ou le renvoyer au routeur sous forme
   // de chaîne, le faisait échouer : le paramètre ne revenait jamais et la
   // barre ne se repliait pas.
   const shellSearch = location.search as ShellSearch;
@@ -194,8 +194,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
    * `search` est fourni sous forme fonctionnelle : le routeur attend un
    * objet (une chaîne y serait sérialisée caractère par caractère) et la
    * forme fonctionnelle préserve les autres paramètres de la requête au lieu
-   * de les écraser. La clé repart à `undefined` — et non supprimée de
-   * l'objet — parce que le routeur sérialise l'objet renvoyé tel quel : une
+   * de les écraser. La clé repart à `undefined` - et non supprimée de
+   * l'objet - parce que le routeur sérialise l'objet renvoyé tel quel : une
    * clé `undefined` est omise de l'URL.
    */
   const toggleSidebar = (collapsed: boolean) => {
@@ -290,7 +290,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         className={`sidebar${sidebarCollapsed ? " sidebar-collapsed" : ""}`}
         aria-label="Barre latérale AURA Vault"
       >
-        {/* Brand section — réduit à l'icône quand collapsed. Le lien porte
+        {/* Brand section - réduit à l'icône quand collapsed. Le lien porte
             lui-même son nom accessible (« AURA Vault ») : le libellé visible
             peut donc être masqué sans que la marque perde son identité pour un
             lecteur d'écran. Le masquage passe par `font-size: 0`

@@ -136,7 +136,7 @@ test("shows an existing duplicate during selection and offers to skip it", async
   await page.getByRole("button", { name: "Importer et valider" }).click();
   await expect(page.getByRole("dialog", { name: "Doublons détectés" })).toBeVisible();
   await page.getByRole("button", { name: "Ignorer les doublons" }).click();
-  await expect(page.getByText("Tous les fichiers sélectionnés sont des doublons — import annulé.")).toBeVisible();
+  await expect(page.getByText("Tous les fichiers sélectionnés sont des doublons - import annulé.")).toBeVisible();
   expect(mocks.intentCount()).toBe(0);
 });
 

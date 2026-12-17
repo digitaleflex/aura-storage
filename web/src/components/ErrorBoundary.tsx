@@ -3,7 +3,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 /**
  * Error boundary: captures unhandled render errors and shows a fallback
  * instead of crashing the whole application. Logs the error to console
- * (never to the server — no sensitive data).
+ * (never to the server - no sensitive data).
  *
  * Two uses:
  * - top level (main.tsx): no props, full-page fallback. The router is not
@@ -103,7 +103,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    // Log to console only — never to the server (no sensitive data).
+    // Log to console only - never to the server (no sensitive data).
     console.error("ErrorBoundary caught:", error, info.componentStack);
   }
 

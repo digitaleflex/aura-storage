@@ -38,7 +38,7 @@ const DATE_FORMAT = new Intl.DateTimeFormat("fr-FR", {
 });
 
 function formatDate(epoch: number): string {
-  return Number.isFinite(epoch) && epoch > 0 ? DATE_FORMAT.format(new Date(epoch * 1000)) : "—";
+  return Number.isFinite(epoch) && epoch > 0 ? DATE_FORMAT.format(new Date(epoch * 1000)) : "-";
 }
 
 function usesLabel(share: ShareLink, isFolder: boolean): string {
@@ -253,7 +253,7 @@ export function ShareDialog({
   const now = Math.floor(Date.now() / 1000);
 
   return (
-    <Dialog open={open} title={target ? `Partager — ${targetName}` : "Partager"} onClose={onClose}>
+    <Dialog open={open} title={target ? `Partager - ${targetName}` : "Partager"} onClose={onClose}>
       {created ? (
         <div className="share-created" role="status">
           <strong>Lien créé. Copiez-le maintenant : il ne sera plus affiché.</strong>
