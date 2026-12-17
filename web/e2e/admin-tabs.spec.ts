@@ -124,7 +124,14 @@ test("the cover studio publishes a generated typographic cover", async ({ page }
       },
     }),
   );
-  let published: { object_id?: string; template_id?: string; image_png?: string } | null = null;
+  interface PublishedGeneratedCover {
+    object_id: string;
+    template_id?: string;
+    image_png: string;
+  }
+  // No initializer: assignments happen inside the route interception below,
+  // so an explicit declared type (not a null initial narrowing) is required.
+  let published: PublishedGeneratedCover | undefined;
   await page.route("**/api/v1/admin/covers/generated", async (route) => {
     published = route.request().postDataJSON();
     await route.fulfill({
