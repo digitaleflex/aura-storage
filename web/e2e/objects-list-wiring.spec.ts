@@ -50,7 +50,9 @@ test("folder tree is fetched flat in one request and objects are paged", async (
   const objectList = apiRequests.find((url) => url.includes("/api/v1/objects?"));
   expect(objectList, "the UI must request the object list").toBeTruthy();
   expect(objectList).toContain("limit=50");
-  expect(objectList).toContain("offset=0");
+  // Cursor pagination (C5): the first page carries an empty cursor, no offset.
+  expect(objectList).toContain("cursor=");
+  expect(objectList).not.toContain("offset=");
 });
 
 test("the folders tab shows the empty state rather than fake data", async ({

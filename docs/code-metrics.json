@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-15T10:05:44Z",
+  "generated_at": "2026-12-15T21:35:53Z",
   "source": "ETAT-DES-FONCTIONNALITES.md",
-  "routes_http": 282,
-  "routes_api": 195,
+  "routes_http": 283,
+  "routes_api": 196,
   "routes_audiobook": 87,
-  "tests_backend_functions": 1088,
-  "tests_frontend_files": 15,
-  "tests_frontend_cases": 109,
+  "tests_backend_functions": 1119,
+  "tests_frontend_files": 17,
+  "tests_frontend_cases": 159,
   "feature_states_in_source_of_truth": {
     "Implémenté": 53,
     "Non exécuté": 1,

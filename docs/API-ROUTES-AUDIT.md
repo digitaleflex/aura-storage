@@ -1,8 +1,8 @@
 # Audit des routes API réelles (réconciliation docs/OpenAPI)
 
-> Généré le 2026-12-15T10:05:44Z par `scripts/regenerate-doc-metrics.py`. Ne pas modifier à la main : relancer le script.
+> Généré le 2026-12-15T21:35:53Z par `scripts/regenerate-doc-metrics.py`. Ne pas modifier à la main : relancer le script.
 
-Source : 195 routes du service api détectées par AST dans `api/routes_*.py` + `api/main.py` (hors `/docs`, `/redoc`, `/openapi.json` gérés par FastAPI). La parité du sous-ensemble documenté `/api/v1` avec `docs/openapi.yaml` est vérifiée par `tests/test_openapi_contract.py`. Inventaire complet api + audiobook : section 8 de la sortie Markdown de `scripts/audit_backend.py`. Les routes du service `audiobook` sont exclues de ce document (service séparé).
+Source : 196 routes du service api détectées par AST dans `api/routes_*.py` + `api/main.py` (hors `/docs`, `/redoc`, `/openapi.json` gérés par FastAPI). La parité du sous-ensemble documenté `/api/v1` avec `docs/openapi.yaml` est vérifiée par `tests/test_openapi_contract.py`. Inventaire complet api + audiobook : section 8 de la sortie Markdown de `scripts/audit_backend.py`. Les routes du service `audiobook` sont exclues de ce document (service séparé).
 
 ## administration
 
@@ -60,6 +60,10 @@ Source : 195 routes du service api détectées par AST dans `api/routes_*.py` + 
 - `POST /api/v1/login`
 - `POST /api/v1/logout`
 - `GET /api/v1/me`
+
+## autre
+
+- `POST /api/v1/internal/subscription-entitlements`
 
 ## classifications audio
 
