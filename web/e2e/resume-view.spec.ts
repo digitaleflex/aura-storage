@@ -52,10 +52,13 @@ async function installMocks(page: Page, state: { dead: boolean }) {
       return route.fulfill({ json: { items: [] } });
     }
     if (path === "/api/v1/objects" && method === "GET") {
-      const offset = Number(url.searchParams.get("offset") ?? "0");
+      // Cursor pagination: the UI sends back the opaque next_cursor, so the
+      // mock uses the start index as its cursor.
+      const start = Number(url.searchParams.get("cursor") || "0");
       const limit = Number(url.searchParams.get("limit") ?? "50");
+      const next = start + limit < ALL.length ? String(start + limit) : null;
       return route.fulfill({
-        json: { items: ALL.slice(offset, offset + limit) },
+        json: { items: ALL.slice(start, start + limit), next_cursor: next },
       });
     }
     if (path === "/api/v1/objects/duplicate-scan" && method === "POST") {
