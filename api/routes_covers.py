@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from .audit import audit_event
 from .authz import ADMIN_READ, ADMIN_WRITE, authorize, object_scope as _object_scope
 from .http_validation import canonical_id as _canonical_id
-from .schemas.maintenance import CoverApplyIn, CoverSearchIn, CoverSelectionIn, EmblematicCoverIn
+from .schemas.maintenance import CoverApplyIn, CoverSearchIn, CoverSelectionIn, EmblematicCoverIn, GeneratedCoverIn
 from .store import repo
 from .usecases.covers import (
     CoverBookNotFoundError,
@@ -18,6 +18,7 @@ from .usecases.covers import (
     CoverValidationError,
     apply_covers,
     list_cover_candidates,
+    publish_generated_cover,
     search_cover,
     select_cover,
     set_emblematic_cover,
@@ -85,6 +86,26 @@ def admin_search_cover(body: CoverSearchIn,
         "candidates": len(updated["candidates"]),
     })
     return {"book": updated}
+
+
+@router.post("/api/v1/admin/covers/generated")
+def admin_publish_generated_cover(body: GeneratedCoverIn,
+                                  principal: dict = Depends(authorize(ADMIN_WRITE))):
+    """Publish a typographic cover rendered in the browser for one book."""
+    try:
+        out = publish_generated_cover(body.object_id, body.image_png, body.template_id)
+    except CoverBookNotFoundError:
+        raise HTTPException(status_code=404, detail="book not in review") from None
+    except CoverObjectNotFoundError:
+        raise HTTPException(status_code=404, detail="object not found") from None
+    except CoverValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from None
+    audit_event("admin.cover.generated", principal["id"], "success", {
+        "object_id": body.object_id,
+        "template_id": (body.template_id or "").strip() or None,
+        "cover_key": out["cover_key"],
+    })
+    return out
 
 
 @router.post("/api/v1/admin/covers/apply")

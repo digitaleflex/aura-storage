@@ -5,9 +5,14 @@ routes handle transport, authentication, HTTP mapping, and audit.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 import re
 import time
 from collections.abc import Callable
+
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+MAX_GENERATED_PNG_BYTES = 3_000_000
 
 
 class CoverObjectNotFoundError(LookupError):
@@ -118,6 +123,63 @@ def search_cover(
         cr.write_review(review, path)
         updated = cr.public_review({"books": [book]})["books"][0]
     return updated
+
+
+def _decode_generated_png(image_png: str) -> bytes:
+    raw = (image_png or "").strip()
+    if raw.startswith("data:"):
+        header, separator, raw = raw.partition(",")
+        if not separator or not header.rstrip().endswith(";base64"):
+            raise CoverValidationError("invalid generated cover image")
+    try:
+        data = base64.b64decode(raw, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise CoverValidationError("invalid generated cover image") from exc
+    if not data or len(data) > MAX_GENERATED_PNG_BYTES or not data.startswith(PNG_SIGNATURE):
+        raise CoverValidationError("invalid generated cover image")
+    return data
+
+
+def publish_generated_cover(object_id: str, image_png: str, template_id: str | None = None) -> dict:
+    """Publish an operator-rendered typographic cover through the cover pipeline.
+
+    The browser renders the PNG locally (no external artwork is fetched); the
+    server reuses the same resize/store/link steps as a selected candidate.
+    """
+    from .. import cover_enrichment as ce
+    from .. import cover_review as cr
+
+    png = _decode_generated_png(image_png)
+    path = cr.review_path()
+    with cr.review_lock(path):
+        try:
+            review = cr.read_review(path, strict=True)
+        except FileNotFoundError as exc:
+            raise CoverBookNotFoundError("book not in review") from exc
+        except ValueError as exc:
+            raise CoverValidationError(str(exc)) from exc
+        book = cr.find_book(review, object_id)
+        if book is None:
+            raise CoverBookNotFoundError("book not in review")
+        obj = ce.find_object(object_id)
+        if obj is None:
+            raise CoverObjectNotFoundError("object not found")
+        jpeg = ce.resize_image(png)
+        if not jpeg:
+            raise CoverValidationError("unreadable generated cover image")
+        try:
+            key = ce.publish_cover(obj, jpeg, ce.s3_client(), apply=True)
+        except Exception as exc:
+            raise CoverValidationError("generated cover publication failed") from exc
+        book["status"] = "applied"
+        book["cover_key"] = key
+        book["chosen_provider"] = "studio"
+        book["generated_template"] = (template_id or "").strip() or None
+        book["applied_at"] = int(time.time())
+        book.pop("error", None)
+        cr.write_review(review, path)
+        published = cr.public_review({"books": [book]})["books"][0]
+    return {"book": published, "cover_key": key}
 
 
 def apply_covers(*, dry_run: bool, limit: int, confirm: bool) -> dict:

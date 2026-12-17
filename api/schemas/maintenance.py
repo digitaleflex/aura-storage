@@ -22,6 +22,15 @@ class CoverSearchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class GeneratedCoverIn(BaseModel):
+    """A typographic cover rendered in the browser (PNG, base64) by an operator."""
+
+    object_id: str = Field(min_length=1, max_length=64)
+    image_png: str = Field(min_length=1, max_length=4_500_000)
+    template_id: str | None = Field(default=None, max_length=64)
+    model_config = ConfigDict(extra="forbid")
+
+
 class CoverApplyIn(BaseModel):
     dry_run: bool = True
     confirm: bool = False
