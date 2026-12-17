@@ -25,6 +25,26 @@ export interface AudioClassificationJob {
   applied_tags?: boolean;
 }
 
+export interface AudioClassificationFeedbackRow {
+  id: string | null;
+  object_id: string | null;
+  display_name: string;
+  status: string;
+  suggested_category: string;
+  confidence: number;
+  provider: string | null;
+  reason: string | null;
+}
+
+export interface AudioClassificationFeedback {
+  total: number;
+  by_status: Record<string, number>;
+  by_category: Record<string, number>;
+  rejected: AudioClassificationFeedbackRow[];
+  low_confidence: AudioClassificationFeedbackRow[];
+  hint?: string;
+}
+
 export const audioClassificationsApi = {
   // --- Audio classification (bac à sable) ---
   listAudioClassifications(params?: { status?: string; limit?: number; offset?: number }): Promise<{ items: AudioClassificationJob[] }> {
@@ -52,11 +72,8 @@ export const audioClassificationsApi = {
     });
   },
 
-  getAudioClassificationFeedback(limit = 500): Promise<{
-    total: number; by_status: Record<string, number>; by_category: Record<string, number>;
-    rejected: Array<Record<string, unknown>>; low_confidence: Array<Record<string, unknown>>; hint?: string;
-  }> {
-    return request(`/api/v1/audio-classifications/feedback?limit=${limit}`);
+  getAudioClassificationFeedback(limit = 500): Promise<AudioClassificationFeedback> {
+    return request<AudioClassificationFeedback>(`/api/v1/audio-classifications/feedback?limit=${limit}`);
   },
 
   reviewAudioClassification(
