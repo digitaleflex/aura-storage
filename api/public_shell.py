@@ -244,7 +244,7 @@ def mobile_nav(active: str = "Accueil", principal: dict | None = None) -> str:
 
 def search_section(
     query: str = "", hidden_fields: str = "", result_count: int | None = None,
-    base_path: str = "/",
+    base_path: str = "/", suggestions: bool = True,
 ) -> str:
     """Search block shared by the anonymous landing page and the catalogue.
 
@@ -274,6 +274,14 @@ def search_section(
             f'<strong>« {ESC(query)} »</strong>{count} '
             f'<a class="search-current-clear" href="{ESC(base_path)}">Effacer</a></p>'
         )
+    suggest = ""
+    if suggestions:
+        suggest = (
+            '<div class="search-suggest"><span>En ce moment :</span>'
+            f'<a href="{ESC(base_path)}?categorie=litterature&amp;duree_max=240">Romans courts</a>'
+            f'<a href="{ESC(base_path)}?duree_max=60">Moins d’une heure</a>'
+            f'<a href="{ESC(base_path)}?tri=recent">Nouveautés</a></div>'
+        )
     return "".join([
         '<section class="search-section" id="recherche" aria-label="Recherche principale">',
         heading,
@@ -296,10 +304,7 @@ def search_section(
         'role="status" aria-live="polite"></p>',
         '<div class="search-suggestions-body" id="search-suggestions-body"></div>',
         '</div>',
-        '<div class="search-suggest"><span>En ce moment :</span>',
-        f'<a href="{ESC(base_path)}?categorie=litterature&amp;duree_max=240">Romans courts</a>',
-        f'<a href="{ESC(base_path)}?duree_max=60">Moins d’une heure</a>',
-        '<a href="/?tri=recent">Nouveautés</a></div>',
+        suggest,
         current,
         '</section>',
     ])

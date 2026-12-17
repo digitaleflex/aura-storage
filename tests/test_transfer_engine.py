@@ -223,6 +223,7 @@ def test_empty_file_is_accepted_and_committed_when_enabled(monkeypatch):
 # ---------------------------------------------------------------------------
 def test_size_over_cap_is_refused_at_intent(monkeypatch):
     monkeypatch.setattr(main.settings, "max_object_bytes", 1024)
+    monkeypatch.setattr(main.settings, "multipart_max_object_bytes", 1024)
     c, headers = _admin()
     r = _intent(c, headers, size_bytes=4096)
     assert r.status_code == 422, r.text

@@ -213,11 +213,12 @@ def unset_revision_keep_forever(
 def _update_object_head_for_restore(repo, *, obj: dict, rev: dict, archive_rid: str, new_head_key: str, next_no: int, now: int) -> None:
     try:
         if hasattr(repo, "_run"):
+            ph = getattr(repo, "ph", "%s")
             repo._run(
-                "UPDATE objects SET bucket = %s, object_key = %s, size_bytes = %s, "
-                "checksum_sha256 = %s, content_type = %s, version = COALESCE(version,0)+1, "
-                "revision_count = %s, current_revision_id = %s, replaced_at = %s, "
-                "status = 'available', updated_at = %s WHERE id = %s",
+                f"UPDATE objects SET bucket = {ph}, object_key = {ph}, size_bytes = {ph}, "
+                f"checksum_sha256 = {ph}, content_type = {ph}, version = COALESCE(version,0)+1, "
+                f"revision_count = {ph}, current_revision_id = {ph}, replaced_at = {ph}, "
+                f"status = 'available', updated_at = {ph} WHERE id = {ph}",
                 (rev["bucket"], new_head_key, int(rev["size_bytes"]),
                  rev.get("checksum_sha256") or "",
                  rev.get("content_type") or "application/octet-stream",
