@@ -32,6 +32,15 @@ for i in "${!args[@]}"; do
       exit 0
     fi
   fi
+  if [[ "${args[$i]}" == "s3api" && "${args[$((i + 1))]}" == "head-object" ]]; then
+    # The integrity check reads the stored size: report the staged object's.
+    if [[ -f "$STUB_STAGE_FILE" ]]; then
+      wc -c < "$STUB_STAGE_FILE" | tr -d ' '
+    else
+      echo 0
+    fi
+    exit 0
+  fi
 done
 exit 0
 STUB
