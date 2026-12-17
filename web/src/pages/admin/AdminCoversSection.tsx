@@ -3,6 +3,7 @@ import { ConfirmAction } from "../../components/Dialog";
 import { Loading, LoadError } from "../../components/Loading";
 import type {
   CoverApplyResult,
+  CoverCandidateBook,
   CoverCandidatesResponse,
   CoverSearchInput,
 } from "../../lib/api";
@@ -87,6 +88,7 @@ export type AdminCoversSectionProps = {
   quickSelectCover: (input: QuickSelectCoverInput) => void;
   formatTs: (ts: number | null | undefined) => string;
   objectStatusLabels: Record<string, string>;
+  onCreateCover: (book: CoverCandidateBook) => void;
 };
 
 export function AdminCoversSection({
@@ -116,6 +118,7 @@ export function AdminCoversSection({
   quickSelectCover,
   formatTs,
   objectStatusLabels: OBJECT_STATUS_LABELS,
+  onCreateCover,
 }: AdminCoversSectionProps) {
   // Missing covers first, then alphabetical. Filtering is UI-only: the review
   // file order on disk is never changed by a display choice.
@@ -286,6 +289,14 @@ export function AdminCoversSection({
                       }
                     >
                       Rechercher une couverture
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={!canWrite}
+                      onClick={() => onCreateCover(book)}
+                    >
+                      Créer une couverture
                     </button>
                     {!canWrite ? (
                       <span className="muted">

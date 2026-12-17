@@ -10,11 +10,13 @@ export function Dialog({
   title,
   onClose,
   children,
+  className,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: ReactNode;
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   // Unique per instance: several dialogs live on one page, and a shared id
@@ -53,7 +55,7 @@ export function Dialog({
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={className ? `dialog ${className}` : "dialog"}
       onClose={onClose}
       // Chrome ne ferme pas toujours un <dialog> modal sur Échap (garde
       // anti-abus des « close watchers » sans activation utilisateur récente) :

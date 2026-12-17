@@ -102,3 +102,69 @@ test("the cover validation page offers a cover search for each book", async ({ p
   await expect(page.getByRole("heading", { level: 1, name: "Validation des couvertures" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Rechercher une couverture" })).toBeVisible();
 });
+
+test("the cover studio publishes a generated typographic cover", async ({ page }) => {
+  const book = {
+    object_id: "00000000-0000-0000-0000-000000000001",
+    title: "Les Vertus de l'échec",
+    author: "Charles Pépin",
+    display_name: "Charles Pépin - Les Vertus de l'échec.m4a",
+    status: "pending",
+    chosen_url: null,
+    cover_url: null,
+    emblematic_cover: false,
+    candidates: [],
+  };
+  await page.route("**/api/v1/admin/cover-candidates", (route) =>
+    route.fulfill({
+      json: {
+        generated_at: 1_700_000_000,
+        counts: { books: 1, with_candidates: 0, candidates: 0 },
+        books: [book],
+      },
+    }),
+  );
+  interface PublishedGeneratedCover {
+    object_id: string;
+    template_id?: string;
+    image_png: string;
+  }
+  // No initializer: assignments happen inside the route interception below,
+  // so an explicit declared type (not a null initial narrowing) is required.
+  let published: PublishedGeneratedCover | undefined;
+  await page.route("**/api/v1/admin/covers/generated", async (route) => {
+    published = route.request().postDataJSON();
+    await route.fulfill({
+      json: {
+        book: { ...book, status: "applied", cover_url: "/covers/00000000-0000-0000-0000-000000000001.jpg" },
+        cover_key: "livre-audio.cover.jpg",
+      },
+    });
+  });
+
+  await loginToAdmin(page);
+  await page.getByRole("link", { name: "Couvertures" }).click();
+  await page.getByRole("button", { name: "Créer une couverture" }).click();
+  await expect(page.getByRole("heading", { name: /Créer une couverture/ })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Titre" })).toHaveValue("Les Vertus de l'échec");
+  await expect(page.getByRole("textbox", { name: "Auteur" })).toHaveValue("Charles Pépin");
+
+  // Original colors are the default; a palette replaces them, then back.
+  const originalColors = page.getByRole("button", { name: "Couleurs originales (16 modèles)" });
+  await expect(originalColors).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Palette Bleu Nuit & Glace" }).click();
+  await expect(originalColors).toHaveAttribute("aria-pressed", "false");
+  await originalColors.click();
+  await expect(originalColors).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("button", { name: "Modèle 06 / Roman & Cursive" }).click();
+  await page.getByRole("button", { name: "Publier cette couverture" }).click();
+
+  await expect
+    .poll(() => published?.template_id ?? null)
+    .toBe("m6-five-kisses");
+  // The exported PNG travels as base64 (PNG signature starts with iVBOR).
+  expect(published?.image_png?.startsWith("iVBOR")).toBe(true);
+  expect(published?.object_id).toBe(book.object_id);
+  await expect(page.getByText(/Couverture typographique publiée/)).toBeVisible();
+});
