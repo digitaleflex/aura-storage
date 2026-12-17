@@ -24,11 +24,13 @@ from __future__ import annotations
 import contextlib
 
 import json
+import logging
 import threading
 import time
 from typing import Any
 from collections.abc import Callable
 
+log = logging.getLogger("uvicorn.error")
 
 _STUB_SUMMARY = json.dumps(
     {
@@ -130,8 +132,11 @@ def run_once(
                         "error",
                         {"import_job_id": jid, "space_id": job.get("space_id")},
                     )
-        except Exception:
-            pass
+        except Exception as exc:
+            log.warning(
+                "import job %s failure could not be recorded: %s: %s",
+                jid, type(exc).__name__, exc,
+            )
         return "failed"
     return outcome
 

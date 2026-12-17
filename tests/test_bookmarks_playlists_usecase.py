@@ -186,3 +186,92 @@ def test_playlist_form_helpers_match_nojs_contract():
 
     with pytest.raises(InvalidIdError):
         delete_playlist_form(main.repo, user_id=owner, playlist_id="bad-id")
+
+
+# --- m2 except-narrowing regressions (routes_bookmarks_playlists) ---
+# Handlers now catch only the domain errors _map_uc_error translates;
+# an unexpected RuntimeError from a use-case must propagate unchanged
+# (previously _map_uc_error re-raised it, so propagation is preserved).
+
+
+def _boom(*args, **kwargs):
+    raise RuntimeError("unexpected uc failure")
+
+
+_HANDLER_CASES = [
+    "public_bookmarks",
+    "public_bookmark_add",
+    "public_bookmark_delete",
+    "public_bookmark_delete_form",
+    "public_playlist_create",
+    "public_playlist_rename",
+    "public_playlist_delete",
+    "public_playlist_items",
+    "public_playlist_add_item",
+    "public_playlist_remove_item",
+    "public_playlist_delete_form",
+]
+
+_UC_ATTRS = [
+    "list_bookmarks_uc",
+    "add_bookmark_uc",
+    "delete_bookmark_uc",
+    "delete_bookmark_uc",
+    "create_playlist_uc",
+    "rename_playlist_uc",
+    "delete_playlist_uc",
+    "list_playlist_items_uc",
+    "add_playlist_item_uc",
+    "remove_playlist_item_uc",
+    "delete_playlist_form_uc",
+]
+
+
+@pytest.mark.parametrize("index", range(len(_HANDLER_CASES)), ids=_HANDLER_CASES)
+def test_bookmark_playlist_handlers_propagate_unexpected_errors(monkeypatch, index):
+    import asyncio
+    from types import SimpleNamespace
+
+    import api.routes_bookmarks_playlists as routes
+    from api.schemas.portal import BookmarkIn, PlaylistIn
+
+    # Note: the bookmark delete form handler shares delete_bookmark_uc
+    # with the API twin; monkeypatch is function-scoped per case.
+    monkeypatch.setattr(routes, _UC_ATTRS[index], _boom)
+    monkeypatch.setattr(routes, "_rate_check", lambda request: None)
+
+    principal = {"id": "user-1"}
+    request = SimpleNamespace()
+    bookmark_in = BookmarkIn(object_id=str(uuid.uuid4()), position_seconds=1.0)
+    playlist_in = PlaylistIn(name="Ma liste")
+    calls = [
+        lambda: routes.public_bookmarks("obj-1", principal),
+        lambda: routes.public_bookmark_add(bookmark_in, request, principal),
+        lambda: routes.public_bookmark_delete("bm-1", request, principal),
+        lambda: routes.public_bookmark_delete_form("bm-1", request, principal),
+        lambda: routes.public_playlist_create(playlist_in, request, principal),
+        lambda: routes.public_playlist_rename("pl-1", playlist_in, request, principal),
+        lambda: routes.public_playlist_delete("pl-1", request, principal),
+        lambda: routes.public_playlist_items("pl-1", principal),
+        lambda: routes.public_playlist_add_item("pl-1", "obj-1", request, principal),
+        lambda: routes.public_playlist_remove_item("pl-1", "obj-1", request, principal),
+        lambda: asyncio.run(
+            routes.public_playlist_delete_form("pl-1", request, principal)
+        ),
+    ]
+    with pytest.raises(RuntimeError, match="unexpected uc failure"):
+        calls[index]()
+
+
+def test_bookmark_playlist_handlers_still_map_domain_errors(monkeypatch):
+    from fastapi import HTTPException
+
+    import api.routes_bookmarks_playlists as routes
+
+    def not_found(*args, **kwargs):
+        raise PlaylistNotFoundError()
+
+    monkeypatch.setattr(routes, "list_playlist_items_uc", not_found)
+    with pytest.raises(HTTPException) as excinfo:
+        routes.public_playlist_items("pl-1", {"id": "user-1"})
+    assert excinfo.value.status_code == 404

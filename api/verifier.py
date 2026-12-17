@@ -24,11 +24,14 @@ from __future__ import annotations
 import contextlib
 
 import hashlib
+import logging
 import threading
 import time
 
 from .avscan import INFECTED, TIMEOUT, scan_object
 from .s3 import ObjectTooLarge
+
+log = logging.getLogger("uvicorn.error")
 
 
 class _Heartbeat:
@@ -118,7 +121,14 @@ def verify_one(repo, s3ops, settings, *, now=time.time, audit=None) -> str | Non
         after = s3ops.head_object(Bucket=row["bucket"], Key=row["object_key"])
     except ObjectTooLarge:
         return fail("too_large")
-    except Exception:
+    except Exception as exc:
+        # Deliberately wide: the duck-typed storage/body iterator can surface
+        # transport, protocol and parsing failures that retry() is designed
+        # for. Log before releasing the lease so retries stay diagnosable.
+        log.warning(
+            "verification attempt failed oid=%s, will retry: %s: %s",
+            oid, type(exc).__name__, exc,
+        )
         return retry()
 
     if row.get("verify_etag") and after.get("ETag") != row["verify_etag"]:
@@ -132,7 +142,11 @@ def verify_one(repo, s3ops, settings, *, now=time.time, audit=None) -> str | Non
         # nothing is published without it.
         try:
             verdict = scan_object(s3ops, row["bucket"], row["object_key"], settings)
-        except Exception:
+        except Exception as exc:
+            log.warning(
+                "av scan during verification failed oid=%s, will retry: %s: %s",
+                oid, type(exc).__name__, exc,
+            )
             return retry()
         if verdict == INFECTED:
             with contextlib.suppress(Exception):

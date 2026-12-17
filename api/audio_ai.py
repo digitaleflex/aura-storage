@@ -49,7 +49,9 @@ def probe_quality(path: str) -> dict[str, Any]:
         return {"ok": False, "error": (r.stderr or b"").decode("utf-8", "replace")[-300]}
     try:
         data = json.loads(r.stdout.decode("utf-8", "replace") or "{}")
-    except Exception:
+    except ValueError:
+        # json.loads on a str raises JSONDecodeError (a ValueError); the
+        # decode above uses errors="replace" and cannot raise.
         return {"ok": False, "error": "invalid_ffprobe_json"}
     fmt = data.get("format") or {}
     streams = data.get("streams") or []
@@ -57,24 +59,24 @@ def probe_quality(path: str) -> dict[str, Any]:
     duration = None
     try:
         duration = float(fmt.get("duration") or audio.get("duration") or 0) or None
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         duration = None
     bitrate = None
     try:
         bitrate = int(float(fmt.get("bit_rate") or 0)) or None
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         bitrate = None
     sample_rate = None
     try:
         sample_rate = int(float(audio.get("sample_rate") or 0)) or None
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         sample_rate = None
     channels = audio.get("channels")
     codec = audio.get("codec_name") or fmt.get("format_name")
     size = None
     try:
         size = int(float(fmt.get("size") or 0)) or None
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         size = None
     # Simple heuristic score: presence + reasonable bitrate/sample rate.
     score = 50
@@ -137,7 +139,9 @@ def _normalize_result(raw: dict[str, Any], *, provider: str, model: str, quality
     conf = raw.get("confiance", raw.get("confidence", 0))
     try:
         conf = float(conf)
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
+        # Provider JSON scalars/lists/dicts: float() raises TypeError or
+        # ValueError, and OverflowError for huge JSON integers.
         conf = 0.0
     conf = max(0.0, min(1.0, conf))
     lang = str(raw.get("langue") or raw.get("language") or "fr").strip().lower()[:8]
@@ -237,7 +241,8 @@ def transcribe_excerpt(path: str, *, max_seconds: int = 480) -> dict[str, Any]:
         audio = np.frombuffer(r.stdout, dtype=np.int16).astype(np.float32) / 32768.0
         try:
             segments, info = model.transcribe(audio, beam_size=1, vad_filter=True)
-        except Exception:
+        except Exception as exc:
+            log.warning("ASR vad_filter=True failed, retrying without VAD: %s", exc)
             segments, info = model.transcribe(audio, beam_size=1, vad_filter=False)
         parts = []
         total = 0.0
@@ -377,7 +382,10 @@ def _gemini_generate(payload: dict[str, Any], model: str) -> dict[str, Any]:
                 raise RuntimeError("empty_gemini_response")
             try:
                 return json.loads(text)
-            except Exception:
+            except ValueError:
+                # json.loads on a str raises only JSONDecodeError
+                # (a ValueError); anything else is unexpected and must
+                # go to the outer retry path, not the fenced fallback.
                 # tolerate markdown-fenced JSON
                 if "```" in text:
                     text = text.split("```", 2)[1]
@@ -454,8 +462,11 @@ def _gemini_upload_file(path: str, mime_type: str) -> str:
                     info = json.loads(gr.read().decode("utf-8", "replace"))
                 if info.get("state") == "ACTIVE":
                     break
-            except Exception:
-                pass
+            except Exception as exc:
+                log.warning(
+                    "gemini file ACTIVE poll failed for %s: %s: %s",
+                    name, type(exc).__name__, exc,
+                )
             import time as _time
             _time.sleep(1)
     return uri

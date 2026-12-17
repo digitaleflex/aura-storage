@@ -35,6 +35,17 @@ def _http_error(exc: Exception) -> HTTPException:
     raise exc
 
 
+# Domain errors raised by the use-cases and translated by _http_error.
+# _http_error re-raised every other exception unchanged, so narrowing the
+# handlers to this tuple preserves propagation of unexpected errors.
+_UC_ERRORS = (
+    RevisionInvalidIdError,
+    ObjectNotFoundError,
+    RevisionNotFoundError,
+    RevisionConflictError,
+    RevisionOperationError,
+)
+
 router = APIRouter()
 
 
@@ -50,7 +61,7 @@ def list_object_revisions(oid: str, principal: dict = Depends(authorize(OBJECTS_
     """
     try:
         return list_object_revisions_uc(repo, oid, **_object_scope(principal))
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _http_error(exc) from exc
 
 
@@ -58,7 +69,7 @@ def list_object_revisions(oid: str, principal: dict = Depends(authorize(OBJECTS_
 def get_object_revision(oid: str, rid: str, principal: dict = Depends(authorize(OBJECTS_READ))):
     try:
         return get_object_revision_uc(repo, oid, rid, **_object_scope(principal))
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _http_error(exc) from exc
 
 
@@ -78,7 +89,7 @@ def download_revision_intent(
             repo, oid, rid, **_object_scope(principal),
             s3_client=s3, intent_ttl=settings.intent_ttl,
         )
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _http_error(exc) from exc
     audit_event("revision.download_intent", principal["id"], "success", intent.audit_meta)
     return intent.payload
@@ -98,7 +109,7 @@ def delete_object_revision(
 
     try:
         result = delete_object_revision_uc(repo, oid, rid, **_object_scope(principal), s3ops=s3ops)
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _http_error(exc) from exc
     audit_event("revision.delete", principal["id"], "success", {
         "object_id": result["object_id"], "revision_id": result["revision_id"],
@@ -112,7 +123,7 @@ def set_revision_keep_forever(
 ):
     try:
         result = set_revision_keep_forever_uc(repo, oid, rid, **_object_scope(principal))
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _http_error(exc) from exc
     audit_event("revision.keep_forever", principal["id"], "success", {
         "object_id": result["object_id"], "revision_id": result["revision_id"], "keep_forever": True,
@@ -126,7 +137,7 @@ def unset_revision_keep_forever(
 ):
     try:
         result = unset_revision_keep_forever_uc(repo, oid, rid, **_object_scope(principal))
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _http_error(exc) from exc
     audit_event("revision.keep_forever", principal["id"], "success", {
         "object_id": result["object_id"], "revision_id": result["revision_id"], "keep_forever": False,
@@ -153,7 +164,7 @@ def restore_object_revision(
             repo, oid, rid, **_object_scope(principal),
             s3ops=s3ops, actor_id=principal["id"], actor_kind=principal.get("kind"),
         )
-    except Exception as exc:
+    except _UC_ERRORS as exc:
         raise _http_error(exc) from exc
     audit_event("revision.restore", principal["id"], "success", result.audit_meta)
     return result.payload

@@ -84,9 +84,13 @@ async def lifespan(app, *, repo, s3ops, settings, audit):
                     "(AURA_SESSION_TTL=%ss, AURA_PUBLIC_SESSION_TTL=%ss)",
                     revoked, settings.session_ttl, settings.public_session_ttl,
                 )
-        except Exception:
-            # Never prevent the API from starting because of a session cleanup.
-            pass
+        except Exception as exc:
+            # Never prevent the API from starting because of a session cleanup,
+            # but keep the failure visible.
+            log.warning(
+                "session TTL revocation cleanup failed, continuing startup: %s: %s",
+                type(exc).__name__, exc,
+            )
         # Make the unproven multipart + no-capacity-guard combination visible.
         if settings.multipart_enabled and settings.storage_capacity_bytes <= 0:
             log.warning(

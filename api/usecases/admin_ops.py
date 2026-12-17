@@ -6,6 +6,7 @@ audit emission, and response mapping.
 """
 from __future__ import annotations
 
+import logging
 import re
 import shutil
 import time
@@ -23,12 +24,21 @@ from ..lifecycle import (
 )
 from ..normalizers import as_dict
 
+log = logging.getLogger("uvicorn.error")
+
 
 def _main_attr(name, default):
     try:
         from api import main as _main
         return getattr(_main, name, default)
-    except Exception:
+    except Exception as exc:
+        # Deliberately wide: the import of api.main precedes getattr, so
+        # import-time failures are not limited to AttributeError. Keep the
+        # historical fallback (main.* remains the test patch seam) and log.
+        log.warning(
+            "_main_attr fallback for %s: %s: %s",
+            name, type(exc).__name__, exc,
+        )
         return default
 
 
