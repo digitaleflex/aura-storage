@@ -269,13 +269,15 @@ def render_studio_cover(obj: dict) -> bytes | None:
 
 def publish_cover(
     obj: dict, jpeg: bytes, client, apply: bool, *, generated: bool = False,
-    suffix: str | None = None,
-) -> str:
+    suffix: str | None = None, only_if_empty: bool = False,
+) -> str | None:
     """Store the resized JPEG next to the object and record it in the catalogue.
 
     An explicit ``suffix`` wins (e.g. ``STUDIO_COVER_SUFFIX``); otherwise
     ``generated=True`` keeps the historical ``.jacket.jpg`` key and real
-    covers use ``.cover.jpg``.
+    covers use ``.cover.jpg``. With ``only_if_empty`` the catalogue row is
+    updated only when it still has no cover, so an automatic writer never
+    overwrites artwork published meanwhile.
     """
     if suffix is None:
         suffix = GENERATED_COVER_SUFFIX if generated else ".cover.jpg"
@@ -286,7 +288,12 @@ def publish_cover(
             Bucket=obj["bucket"], Key=key, Body=jpeg,
             ContentType="image/jpeg", **extra,
         )
-        repo.set_object_cover(obj["id"], key)
+        if only_if_empty and not repo.set_object_cover_if_empty(obj["id"], key):
+            # Another writer published a real cover between the sweep query
+            # and this update: keep it. The studio object is a harmless orphan.
+            return None
+        if not only_if_empty:
+            repo.set_object_cover(obj["id"], key)
         repo.mark_media_probe(obj["id"], "cover", int(time.time()))
     return key
 

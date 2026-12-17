@@ -1413,6 +1413,13 @@ class Repository(BaseRepository):
     def set_object_cover(self, oid: str, cover_key: str | None) -> None:
         self._run("UPDATE objects SET cover_key = %s WHERE id = %s", (cover_key, oid))
 
+    def set_object_cover_if_empty(self, oid: str, cover_key: str) -> bool:
+        """Claim the cover slot only if it is still empty (single writer wins)."""
+        return self._run(
+            "UPDATE objects SET cover_key = %s WHERE id = %s AND cover_key IS NULL",
+            (cover_key, oid),
+        ) == 1
+
     def set_object_emblematic(self, oid: str, emblematic: bool) -> None:
         """Curate real cover art for one book (0/1 for portability)."""
         self._run(

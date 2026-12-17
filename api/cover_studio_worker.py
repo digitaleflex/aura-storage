@@ -7,13 +7,16 @@ killing the loop.
 
 Each pass takes at most ``SWEEP_BATCH`` published audiobooks with no cover
 (``cover_enrichment.published_without_cover`` selects only ``cover_key IS
-NULL`` rows it has not probed yet, so an existing cover is never
-overwritten) and publishes a deterministic studio poster for each. A book
-whose rendering or publishing fails gets a warning log and a probe mark
-(``mark_miss``): the probe timestamp is what keeps the next pass from
-retrying it every minute, so there is no failure loop. Running several
-API instances at once is benign - the poster bytes and the
-``.studio.jpg`` key are deterministic for a given book.
+NULL`` rows it has not probed yet) and publishes a deterministic studio poster
+for each. The catalogue update is conditional (``keep it if a cover appeared
+meanwhile``), so an existing cover is never overwritten. A book whose rendering
+deterministically yields no poster gets a probe mark (``mark_miss``) so the
+next pass does not retry it every minute. Transient failures (rendering
+exception, storage or database outage) are logged and retried on the next
+pass: they are never probe-marked, otherwise a short outage would exclude the
+whole catalogue for good. Running several API instances at once is benign -
+the poster bytes and the ``.studio.jpg`` key are deterministic for a book and
+the conditional update lets a single writer win.
 """
 from __future__ import annotations
 
@@ -32,11 +35,11 @@ FIRST_RUN_DELAY_S = 60
 def sweep_once(limit: int = SWEEP_BATCH, client: object | None = None) -> dict[str, int]:
     """Publish studio posters for one bounded batch of books without a cover.
 
-    Returns per-outcome counts. A failure on one book (rendering or
-    publishing) is logged as a warning and probe-marked, then the batch
-    continues with the next book.
+    Returns per-outcome counts. Only a deterministic empty rendering is
+    probe-marked (``missed``); failures that may be transient are counted in
+    ``errors`` and retried on the next pass.
     """
-    counts = {"published": 0, "missed": 0, "skipped": 0}
+    counts = {"published": 0, "missed": 0, "skipped": 0, "errors": 0}
     active_client = client
     for obj in ce.published_without_cover(limit):
         if obj.get("cover_key"):
@@ -49,8 +52,7 @@ def sweep_once(limit: int = SWEEP_BATCH, client: object | None = None) -> dict[s
             jpeg = ce.render_studio_cover(obj)
         except Exception as exc:
             log.warning("studio cover sweep: rendering failed for object %s (%s)", oid, exc)
-            ce.mark_miss(obj, True)
-            counts["missed"] += 1
+            counts["errors"] += 1
             continue
         if not jpeg:
             log.warning("studio cover sweep: no poster rendered for object %s", oid)
@@ -60,11 +62,17 @@ def sweep_once(limit: int = SWEEP_BATCH, client: object | None = None) -> dict[s
         try:
             if active_client is None:
                 active_client = ce.s3_client()
-            ce.publish_cover(obj, jpeg, active_client, True, suffix=ce.STUDIO_COVER_SUFFIX)
+            claimed = ce.publish_cover(
+                obj, jpeg, active_client, True,
+                suffix=ce.STUDIO_COVER_SUFFIX, only_if_empty=True,
+            )
         except Exception as exc:
             log.warning("studio cover sweep: publishing failed for object %s (%s)", oid, exc)
-            ce.mark_miss(obj, True)
-            counts["missed"] += 1
+            counts["errors"] += 1
+            continue
+        if claimed is None:
+            # A real cover won the race; nothing was recorded for this book.
+            counts["skipped"] += 1
             continue
         counts["published"] += 1
     return counts
