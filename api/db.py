@@ -4,6 +4,7 @@ import contextlib
 import threading
 import time
 from pathlib import Path
+from typing import Any, cast
 
 from . import ids, listen_events
 from .auth import new_token, session_key
@@ -98,13 +99,13 @@ class Repository(BaseRepository):
         with self._lock:
             yield
 
-    def _all(self, sql: str, params: tuple = ()) -> list:
-        return self.conn.execute(sql, params).fetchall()
+    def _all(self, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+        return cast("list[dict[str, Any]]", self.conn.execute(sql, params).fetchall())
 
-    def _one(self, sql: str, params: tuple = ()) -> sqlite3.Row | None:
-        return self.conn.execute(sql, params).fetchone()
+    def _one(self, sql: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
+        return cast("dict[str, Any] | None", self.conn.execute(sql, params).fetchone())
 
-    def _run(self, sql: str, params: tuple = ()) -> int:
+    def _run(self, sql: str, params: tuple[Any, ...] = ()) -> int:
         cur = self.conn.execute(sql, params)
         self.conn.commit()
         return cur.rowcount
@@ -1613,7 +1614,8 @@ class Repository(BaseRepository):
         # Cursor mode (C5): "" is the first page, anything else must decode
         # and match the requested sort/order. The caller passes limit+1 so
         # an extra row signals has_more without a COUNT query.
-        predicate, pred_params = "", []
+        predicate = ""
+        pred_params: list[Any] = []
         if cursor != "":
             value, oid, cursor_sort, cursor_order = decode_cursor(cursor)
             if cursor_sort != sort or cursor_order != order:

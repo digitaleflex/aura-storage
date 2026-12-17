@@ -247,10 +247,10 @@ export function TransfersPage() {
     const active = counts.active;
     document.title =
       failed > 0
-        ? `(${failed} échec${failed > 1 ? "s" : ""}) Transferts — AURA Vault`
+        ? `(${failed} échec${failed > 1 ? "s" : ""}) Transferts - AURA Vault`
         : active > 0
-          ? `(${active}) Transferts — AURA Vault`
-          : "Transferts — AURA Vault";
+          ? `(${active}) Transferts - AURA Vault`
+          : "Transferts - AURA Vault";
     return () => {
       document.title = previous;
     };
@@ -472,7 +472,7 @@ export function TransfersPage() {
 
   function handleCopyError(item: QueueItem) {
     void copyText(
-      `${item.fileName} — ${failureTitle(item)} — ${
+      `${item.fileName} - ${failureTitle(item)} - ${
         item.state.error ?? "aucun message serveur"
       }`,
       "Erreur",

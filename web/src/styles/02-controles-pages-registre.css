@@ -1,5 +1,5 @@
 /* ------------------------------------------------------------------ */
-/* Controls: one grammar — square, hairline, deliberate press.         */
+/* Controls: one grammar - square, hairline, deliberate press.         */
 /* ------------------------------------------------------------------ */
 .btn {
   appearance: none;
@@ -527,7 +527,7 @@ select:focus-visible {
   border-radius: var(--radius-small);
 }
 
-/* Status: a dot plus a word — never colour alone. */
+/* Status: a dot plus a word - never colour alone. */
 .status {
   display: inline-flex;
   align-items: center;

@@ -77,28 +77,320 @@ import {
   useMasterMode,
 } from "../components/MasterMode";
 import { isPreviewable } from "../lib/preview";
-import {
-  CONTENT_TYPE_SUGGESTIONS,
-  KIND_PILLS,
-  OBJECTS_PAGE_SIZE,
-  SORT_COLUMNS,
-  STATUS_LABELS,
-  STATUS_OPTIONS,
-  dateToEpoch,
-  fileKind,
-  formatBytes,
-  formatDateTime,
-  formatDuration,
-  isDeletable,
-  isRestorable,
-  isTextEntryTarget,
-  newIdempotencyKey,
-  parseSize,
-  selectionSummary,
-  statusVariantClass,
-  typeLabel,
-} from "./objects/objectDisplay";
-import { FileTypeIcon, StatusLabel } from "./objects/ObjectBadges";
+import { ObjectsFolderDialogs } from "./objects/ObjectsFolderDialogs";
+
+/** Objects fetched per page ("Charger plus" follows the next cursor). */
+const OBJECTS_PAGE_SIZE = 50;
+
+/**
+ * True when a key event belongs to text entry. Global shortcuts must not
+ * hijack typing, but they should still work when focus is on a checkbox or a
+ * button (e.g. selecting rows then pressing Suppr).
+ */
+function isTextEntryTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  if (target.tagName === "TEXTAREA" || target.tagName === "SELECT") return true;
+  if (target.tagName === "INPUT") {
+    const type = (target as HTMLInputElement).type;
+    return ![
+      "checkbox",
+      "radio",
+      "button",
+      "submit",
+      "reset",
+      "file",
+      "range",
+      "color",
+    ].includes(type);
+  }
+  return false;
+}
+
+const STATUS_OPTIONS: { value: string; label: string }[] = [
+  { value: "", label: "Tous les états" },
+  { value: "available", label: "Disponible" },
+  { value: "pending", label: "En cours" },
+  { value: "verifying", label: "Vérification" },
+  { value: "deleted", label: "Corbeille" },
+  { value: "expired", label: "Expiré" },
+  { value: "failed", label: "Échec" },
+  { value: "aborted", label: "Abandonné" },
+];
+
+/**
+ * File-family pills. Each one is a preset of the server-side filters: media
+ * types (`content_type`, exact entries or `prefix*`, comma separated) and an
+ * optional status. "Tous" clears both. A pill is active only while the filters
+ * equal its preset, so the advanced fields stay the single source of truth.
+ */
+const KIND_PILLS: { id: string; label: string; types: string; status: string }[] = [
+  { id: "all", label: "Tous", types: "", status: "" },
+  { id: "image", label: "Images", types: "image/*", status: "" },
+  {
+    id: "document",
+    label: "Documents",
+    types: [
+      "application/pdf",
+      "text/*",
+      "application/msword",
+      "application/rtf",
+      "application/vnd.openxmlformats-officedocument.*",
+      "application/vnd.ms-*",
+      "application/vnd.oasis.opendocument.*",
+    ].join(","),
+    status: "",
+  },
+  { id: "media", label: "Audio et vidéo", types: "audio/*,video/*", status: "" },
+  { id: "attention", label: "À traiter", types: "", status: "failed" },
+];
+
+/** Sortable columns: the API field, its label and the order a first click uses. */
+const SORT_COLUMNS: {
+  field: NonNullable<ObjectQuery["sort"]>;
+  label: string;
+  firstOrder: NonNullable<ObjectQuery["order"]>;
+}[] = [
+  { field: "display_name", label: "Nom", firstOrder: "asc" },
+  { field: "size_bytes", label: "Taille", firstOrder: "desc" },
+  { field: "created_at", label: "Ajouté", firstOrder: "desc" },
+];
+
+/** Common media types offered as suggestions; the field stays free text. */
+const CONTENT_TYPE_SUGGESTIONS = [
+  "application/pdf",
+  "application/json",
+  "application/octet-stream",
+  "image/jpeg",
+  "image/png",
+  "text/csv",
+  "text/plain",
+  "audio/mpeg",
+  "video/mp4",
+];
+
+function formatBytes(size: number): string {
+  if (!Number.isFinite(size) || size < 0) {
+    return "taille inconnue";
+  }
+  if (size === 0) {
+    return "0 o";
+  }
+  const units = ["o", "Ko", "Mo", "Go", "To"];
+  const index = Math.min(Math.floor(Math.log(size) / Math.log(1024)), units.length - 1);
+  const value = size / 1024 ** index;
+  return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
+}
+
+/** Seconds -> "m:ss" / "h:mm:ss" for media duration badges. */
+function formatDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) return "-";
+  const total = Math.round(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return h > 0
+    ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+    : `${m}:${String(s).padStart(2, "0")}`;
+}
+
+const DATE_FORMAT = new Intl.DateTimeFormat("fr-FR", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+/** Epoch seconds -> localized label. Invalid/zero values render an em dash. */
+function formatDateTime(epoch: number | undefined): string {
+  if (epoch === undefined || !Number.isFinite(epoch) || epoch <= 0) {
+    return "-";
+  }
+  return DATE_FORMAT.format(new Date(epoch * 1000));
+}
+
+/** "<input type=date>" value -> inclusive epoch-second bound (local day). */
+function dateToEpoch(value: string, endOfDay = false): number | undefined {
+  if (!value) return undefined;
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return undefined;
+  if (endOfDay) date.setHours(23, 59, 59, 999);
+  return Math.floor(date.getTime() / 1000);
+}
+
+/** Free-text byte count -> a non-negative integer, or undefined when blank. */
+function parseSize(value: string): number | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return undefined;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) && parsed >= 0 ? Math.floor(parsed) : undefined;
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  available: "Disponible",
+  pending: "En cours",
+  verifying: "Vérification…",
+  deleted: "Supprimé",
+  purging: "Purge en cours",
+  expired: "Expiré",
+  failed: "Échec",
+  aborted: "Abandonné",
+};
+
+/** Friendly type label for scanning; the raw MIME stays in the details panel. */
+/** SVG icon for a recognized file type. Returns null for unknown types. */
+function FileTypeIcon({ contentType }: { contentType: string }) {
+  const value = contentType.toLowerCase();
+  if (value.startsWith("image/")) {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" strokeWidth="1.6" />
+        <circle cx="8" cy="10" r="2" fill="currentColor" />
+        <path d="M3 17l5-4 4 3 5-5 4 4" stroke="currentColor" strokeWidth="1.4" />
+      </svg>
+    );
+  }
+  if (value === "application/pdf") {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="6" y="2" width="12" height="20" rx="1" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M9 7h6M9 11h6M9 15h4" stroke="currentColor" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  if (value.startsWith("audio/")) {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3" stroke="currentColor" strokeWidth="1.6" />
+      </svg>
+    );
+  }
+  if (value.startsWith("video/")) {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="2" y="4" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M18 9l4-2v10l-4-2" stroke="currentColor" strokeWidth="1.6" />
+      </svg>
+    );
+  }
+  if (value === "application/zip" || value === "application/gzip" || value === "application/x-tar") {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="4" y="4" width="16" height="16" rx="2" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M4 10h16M10 4v6" stroke="currentColor" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  if (value.startsWith("text/")) {
+    return (
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke="currentColor" strokeWidth="1.6" />
+        <path d="M14 2v6h6M8 13h8M8 17h5" stroke="currentColor" strokeWidth="1.2" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M14 2v6h6" stroke="currentColor" strokeWidth="1.2" />
+    </svg>
+  );
+}
+
+/** Visual family of a file, for the coloured tile in the ledger. */
+function fileKind(contentType: string): string {
+  const value = contentType.toLowerCase();
+  if (value === "application/pdf") return "pdf";
+  if (value.startsWith("audio/")) return "audio";
+  if (value.startsWith("image/")) return "image";
+  if (value.startsWith("video/")) return "video";
+  if (value === "application/zip" || value === "application/gzip" || value === "application/x-tar") {
+    return "archive";
+  }
+  if (
+    value.includes("wordprocessingml") || value.includes("spreadsheetml") ||
+    value.includes("presentationml") || value === "application/msword" ||
+    value.startsWith("text/")
+  ) {
+    return "doc";
+  }
+  return "other";
+}
+
+function typeLabel(contentType: string): string {
+  const value = contentType.toLowerCase();
+  if (value === "application/pdf") return "PDF";
+  if (value.startsWith("image/")) return "Image";
+  if (value.startsWith("audio/")) return "Audio";
+  if (value.startsWith("video/")) return "Vidéo";
+  if (
+    value === "application/zip" ||
+    value === "application/gzip" ||
+    value === "application/x-tar"
+  ) {
+    return "Archive";
+  }
+  if (value.includes("wordprocessingml") || value === "application/msword") return "Word";
+  if (value.includes("spreadsheetml") || value === "application/vnd.ms-excel") return "Excel";
+  if (value.includes("presentationml") || value === "application/vnd.ms-powerpoint") {
+    return "PowerPoint";
+  }
+  if (value === "application/json") return "JSON";
+  if (value === "text/csv") return "CSV";
+  if (value.startsWith("text/")) return "Texte";
+  if (value === "application/octet-stream") return "Binaire";
+  return contentType.split("/")[1] ?? contentType;
+}
+
+/** Variant class shared by the status badge and the loaded-pages tally, so the
+ * two never diverge on colour semantics. */
+function statusVariantClass(status: string): string {
+  if (status === "available") return "status status-ok";
+  if (status === "pending" || status === "verifying") return "status status-warn";
+  if (status === "failed") return "status status-error";
+  // Deletion stays neutral grey: it never borrows the activity colour.
+  if (status === "deleted") return "status status-muted";
+  return "status";
+}
+
+/** Status shown as a dot plus a word, so it never relies on colour alone. */
+function StatusLabel({ status }: { status: string }) {
+  return <span className={statusVariantClass(status)}>{STATUS_LABELS[status] ?? status}</span>;
+}
+
+/** Commit phase durations, in whole milliseconds, French number grouping. */
+/** Server-side soft delete accepts only `available` or `pending` rows; anything
+ * else is refused with 409. The bulk selection and the per-row "Supprimer"
+ * action share this predicate so they never diverge. */
+function newIdempotencyKey(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
+  return `k-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+/** In the trash and fully uploaded: the server refuses to restore anything else. */
+function isRestorable(item: ObjectItem): boolean {
+  return item.status === "deleted" && item.size_bytes >= 0;
+}
+
+function isDeletable(item: ObjectItem): boolean {
+  return item.status === "available" || item.status === "pending";
+}
+
+/** Résumé français de la sélection : accords corrects, zéro partie masquée. */
+function selectionSummary(fileCount: number, folderCount: number): string {
+  const parts: string[] = [];
+  if (fileCount > 0) {
+    parts.push(`${fileCount} ${fileCount === 1 ? "fichier" : "fichiers"}`);
+  }
+  if (folderCount > 0) {
+    parts.push(
+      `${folderCount} ${
+        folderCount === 1 ? "dossier sélectionné" : "dossiers sélectionnés"
+      }`,
+    );
+  }
+  return parts.join(" · ");
+}
+
 
 /** The whole folder tree is fetched in one request (`?all=true`); the hierarchy
  * is rebuilt client-side from parent_id for breadcrumbs and the move pickers. */
@@ -1341,7 +1633,7 @@ export function ObjectsPage() {
       keptRels.push(rel);
     });
     if (keptFiles.length === 0) {
-      notify("info", "Tous les fichiers sélectionnés sont des doublons — import annulé.");
+      notify("info", "Tous les fichiers sélectionnés sont des doublons - import annulé.");
       return;
     }
     notify("info", `${matches.length} doublon(s) ignoré(s).`);
@@ -1360,11 +1652,11 @@ export function ObjectsPage() {
       autoQueueArmedRef.current = true;
       if (pendingFiles.length > 0) {
         setNotice(
-          `${pendingFiles.length} fichier(s) mis en file d'attente — ils seront uploadés automatiquement à la fin du transfert en cours.`,
+          `${pendingFiles.length} fichier(s) mis en file d'attente - ils seront uploadés automatiquement à la fin du transfert en cours.`,
         );
       }
       if (pendingFolderEntries.length > 0) {
-        setNotice("Dossiers en attente — ils seront importés à la fin du transfert en cours.");
+        setNotice("Dossiers en attente - ils seront importés à la fin du transfert en cours.");
       }
       return;
     }
@@ -1782,7 +2074,7 @@ export function ObjectsPage() {
     setDropScan({ files: 0 });
     notify(
       "info",
-      "Lecture du dépôt en cours — patientez pendant que les fichiers sont analysés.",
+      "Lecture du dépôt en cours - patientez pendant que les fichiers sont analysés.",
     );
     try {
       // Throttle: a large folder would otherwise re-render on every file.
@@ -1803,8 +2095,8 @@ export function ObjectsPage() {
         // policy (empty objects are refused unless explicitly allowed).
         const emptyFileNote =
           emptyFiles === 1
-            ? "1 fichier vide (0 o) ignoré — le backend refuse les objets vides tant que la politique ne les autorise pas"
-            : `${emptyFiles} fichiers vides (0 o) ignorés — le backend refuse les objets vides tant que la politique ne les autorise pas`;
+            ? "1 fichier vide (0 o) ignoré - le backend refuse les objets vides tant que la politique ne les autorise pas"
+            : `${emptyFiles} fichiers vides (0 o) ignorés - le backend refuse les objets vides tant que la politique ne les autorise pas`;
         const emptyFolderNote =
           emptyFolders === 1
             ? "1 dossier vide ignoré (aucun fichier à l'intérieur)"
@@ -1834,7 +2126,7 @@ export function ObjectsPage() {
           ]);
           notify(
             "info",
-            `Transfert en cours — ${
+            `Transfert en cours - ${
               loose.length === 1
                 ? "1 fichier ajouté à la file d'attente."
                 : `${loose.length} fichiers ajoutés à la sélection en attente.`
@@ -1844,7 +2136,7 @@ export function ObjectsPage() {
         if (hasFolders) {
           const folderEntries = entries.filter((entry) => entry.rel.includes("/"));
           setPendingFolderEntries((current) => [...current, ...folderEntries]);
-          notify("info", "Transfert en cours — dossiers ajoutés à la sélection en attente.");
+          notify("info", "Transfert en cours - dossiers ajoutés à la sélection en attente.");
         }
         if (loose.length === 0 && !hasFolders) {
           // Folder creation needs a free queue: say so instead of swallowing.
@@ -1866,8 +2158,8 @@ export function ObjectsPage() {
       notify(
         "info",
         entries.length === 1
-          ? "1 fichier prêt — vérification des doublons…"
-          : `${entries.length} fichiers prêts — vérification des doublons…`,
+          ? "1 fichier prêt - vérification des doublons…"
+          : `${entries.length} fichiers prêts - vérification des doublons…`,
       );
     } catch (error) {
       setUploadError(describeError(error, "Lecture du dépôt impossible."));
@@ -2954,7 +3246,7 @@ export function ObjectsPage() {
       ) : null}
 
       {/* Admin-only query: surface a real failure instead of leaving the
-          readout blank (non-admins are silently skipped — no error). */}
+          readout blank (non-admins are silently skipped - no error). */}
       {hasAdminAccess(session.data?.role) && usageQuery.isError ? (
         <p role="alert" className="alert alert-error">
           Espace utilisé indisponible.
@@ -2971,7 +3263,7 @@ export function ObjectsPage() {
       {dragDepth > 0 ? (
         <div className="drop-overlay" role="status">
           <p className="drop-hint">
-            Relâchez pour importer{currentName ? ` dans « ${currentName} »` : ""} —
+            Relâchez pour importer{currentName ? ` dans « ${currentName} »` : ""} -
             dossiers acceptés.
           </p>
         </div>
@@ -3018,7 +3310,7 @@ export function ObjectsPage() {
                 : dropScan.files > 1
                   ? `${dropScan.files} fichiers trouvés. `
                   : null}
-              Patientez pendant que les fichiers sont analysés — rien n'est encore
+              Patientez pendant que les fichiers sont analysés - rien n'est encore
               envoyé.
             </span>
           </p>
@@ -3026,7 +3318,7 @@ export function ObjectsPage() {
         {folderProgress ? (
           <p className="pending-hint" role="status">
             Arborescence : dossier {folderProgress.done + 1}/
-            {folderProgress.total} — «&nbsp;{folderProgress.name}&nbsp;»
+            {folderProgress.total} - «&nbsp;{folderProgress.name}&nbsp;»
           </p>
         ) : null}
         <ImportPreflight
@@ -3153,7 +3445,7 @@ export function ObjectsPage() {
         ) : null}
         {transferActive && importCandidates.length > 0 ? (
           <p className="pending-hint" role="status">
-            En attente du prochain import — le transfert en cours se termine
+            En attente du prochain import - le transfert en cours se termine
             d'abord. La vérification des doublons sera relancée automatiquement.
           </p>
         ) : null}
@@ -3182,7 +3474,7 @@ export function ObjectsPage() {
       <section className="section" aria-labelledby="objects-title">
         <div className="section-head">
           <h2 id="objects-title" className="visually-hidden">
-            Contenu — {currentName ?? "racine"}
+            Contenu - {currentName ?? "racine"}
           </h2>
           <span className="visually-hidden" aria-live="polite">
             {items.length} fichier{items.length > 1 ? "s" : ""} affiché
@@ -3393,7 +3685,7 @@ export function ObjectsPage() {
                 >
                   Partielle
                   <span className="visually-hidden">
-                    {" — toutes les pages ne sont pas encore chargées"}
+                    {" - toutes les pages ne sont pas encore chargées"}
                   </span>
                 </span>
               ) : null}
@@ -4361,190 +4653,26 @@ export function ObjectsPage() {
                     }}
                   />
 
-      {/* New folder */}
-      <Dialog
-        open={newFolderOpen}
-        title="Nouveau dossier"
-        onClose={() => setNewFolderOpen(false)}
-      >
-        <form
-          className="form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            createFolderMutation.mutate(newFolderName);
-          }}
-        >
-          <label className="field">
-            <span>Nom</span>
-            <input
-              type="text"
-              value={newFolderName}
-              onChange={(e) => setNewFolderName(e.target.value)}
-              required
-              autoFocus
-            />
-          </label>
-          <div className="dialog-actions">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setNewFolderOpen(false)}
-            >
-              Annuler
-            </button>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={createFolderMutation.isPending}
-            >
-              Créer
-            </button>
-          </div>
-        </form>
-      </Dialog>
-
-      {/* Rename folder */}
-      <Dialog
-        open={renameTarget !== null}
-        title="Renommer le dossier"
-        onClose={() => setRenameTarget(null)}
-      >
-        <form
-          className="form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (renameTarget) {
-              renameMutation.mutate({ id: renameTarget.id, name: renameName });
-            }
-          }}
-        >
-          <label className="field">
-            <span>Nom</span>
-            <input
-              type="text"
-              value={renameName}
-              onChange={(e) => setRenameName(e.target.value)}
-              required
-              autoFocus
-            />
-          </label>
-          <div className="dialog-actions">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setRenameTarget(null)}
-            >
-              Annuler
-            </button>
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={renameMutation.isPending}
-            >
-              Renommer
-            </button>
-          </div>
-        </form>
-      </Dialog>
-
-      {/* Move folder */}
-      <Dialog
-        open={moveTarget !== null}
-        title="Déplacer le dossier"
-        onClose={() => setMoveTarget(null)}
-      >
-        <p className="muted">
-          Choisissez le nouveau dossier parent de « {moveTarget?.name} ».
-        </p>
-        <ul className="move-list">
-          <li>
-            <button
-              type="button"
-              className="btn btn-small"
-              disabled={moveMutation.isPending}
-              onClick={() =>
-                moveTarget && moveMutation.mutate({ id: moveTarget.id, parentId: null })
-              }
-            >
-              Racine
-            </button>
-          </li>
-          {tree
-            .filter((f) => !moveBlocked.has(f.id))
-            .map((f) => (
-              <li key={f.id}>
-                <button
-                  type="button"
-                  className="btn btn-small"
-                  disabled={moveMutation.isPending}
-                  onClick={() =>
-                    moveTarget &&
-                    moveMutation.mutate({ id: moveTarget.id, parentId: f.id })
-                  }
-                >
-                  {f.name}
-                </button>
-              </li>
-            ))}
-        </ul>
-      </Dialog>
-
-      {/* Move an object into a folder */}
-      <Dialog
-        open={moveObjectTarget !== null}
-        title="Déplacer l'objet"
-        onClose={() => setMoveObjectTarget(null)}
-      >
-        <p className="muted">
-          Choisissez le dossier de destination de «{" "}
-          {moveObjectTarget?.display_name} ».
-        </p>
-        {tree.length === 0 ? (
-          <p className="empty">
-            Aucun dossier pour l'instant. Créez-en un depuis la barre d'actions.
-          </p>
-        ) : (
-          <ul className="move-list">
-            <li>
-              <button
-                type="button"
-                className="btn btn-small"
-                disabled={moveObjectMutation.isPending}
-                onClick={() =>
-                  moveObjectTarget &&
-                  moveObjectMutation.mutate({
-                    id: moveObjectTarget.id,
-                    folderId: null,
-                  })
-                }
-              >
-                Racine (sans dossier)
-              </button>
-            </li>
-            {tree.map((folder) => (
-              <li key={folder.id}>
-                <button
-                  type="button"
-                  className="btn btn-small"
-                  disabled={
-                    moveObjectMutation.isPending ||
-                    moveObjectTarget?.folder_id === folder.id
-                  }
-                  onClick={() =>
-                    moveObjectTarget &&
-                    moveObjectMutation.mutate({
-                      id: moveObjectTarget.id,
-                      folderId: folder.id,
-                    })
-                  }
-                >
-                  {folder.name}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Dialog>
+      <ObjectsFolderDialogs
+        newFolderOpen={newFolderOpen}
+        setNewFolderOpen={setNewFolderOpen}
+        newFolderName={newFolderName}
+        setNewFolderName={setNewFolderName}
+        createFolderMutation={createFolderMutation}
+        renameTarget={renameTarget}
+        setRenameTarget={setRenameTarget}
+        renameName={renameName}
+        setRenameName={setRenameName}
+        renameMutation={renameMutation}
+        moveTarget={moveTarget}
+        setMoveTarget={setMoveTarget}
+        moveMutation={moveMutation}
+        moveBlocked={moveBlocked}
+        tree={tree}
+        moveObjectTarget={moveObjectTarget}
+        setMoveObjectTarget={setMoveObjectTarget}
+        moveObjectMutation={moveObjectMutation}
+      />
 
       {/* Destructive confirmation opened from a row menu (owned by the page so
           the menu panel can unmount safely). */}
@@ -4949,16 +5077,16 @@ export function ObjectsPage() {
                   }
                 >
                   {cascade.phase === "deleting"
-                    ? `Suppression en cours — ${cascade.done}/${cascade.ops.length}`
+                    ? `Suppression en cours - ${cascade.done}/${cascade.ops.length}`
                     : cascade.cancelled
-                      ? `Suppression interrompue — ${cascade.done}/${cascade.ops.length}`
+                      ? `Suppression interrompue - ${cascade.done}/${cascade.ops.length}`
                       : cascade.failures.length === 0
                         ? `${
                             cascadeMany || cascadeExtraFiles > 0
                               ? "Sélection supprimée"
                               : "Contenu supprimé et dossier supprimé"
-                          } — ${cascade.done}/${cascade.ops.length}`
-                        : `Suppression terminée avec échecs — ${cascade.done}/${cascade.ops.length}`}
+                          } - ${cascade.done}/${cascade.ops.length}`
+                        : `Suppression terminée avec échecs - ${cascade.done}/${cascade.ops.length}`}
                 </p>
                 <div
                   className="progress"

@@ -82,7 +82,7 @@ function transferredTotal(queue: QueueState): number {
  * UI forgotten) as soon as the user navigated. It now sits above the router:
  * the files page starts imports, the transfers page reads and controls the
  * same queue, and the floating tray keeps working. The engine itself is
- * untouched — this provider only forwards its snapshots and actions.
+ * untouched - this provider only forwards its snapshots and actions.
  */
 export function TransfersProvider({ children }: { children: ReactNode }) {
   const [queue, setQueue] = useState<QueueState>(() => emptyQueue());

@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { describeError } from "../lib/errors";
 
 /**
- * Waiting indicator: a spinner and what is being loaded, then — if it takes
- * longer than usual — a second line saying so, so nobody wonders whether the
+ * Waiting indicator: a spinner and what is being loaded, then - if it takes
+ * longer than usual - a second line saying so, so nobody wonders whether the
  * page froze.
  */
 export function Loading({

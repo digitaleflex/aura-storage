@@ -13,7 +13,7 @@ export const DATE_FMT = new Intl.DateTimeFormat("fr-FR", {
 
 export function formatTs(ts: number | null | undefined): string {
   if (!ts) {
-    return "—";
+    return "-";
   }
   return DATE_FMT.format(new Date(ts * 1000));
 }
@@ -93,7 +93,7 @@ export function bytesToGib(value: number | null): string {
 
 /** Seconds -> a short human duration for the media-TTL recommendation. */
 export function formatTtl(seconds: number | null): string {
-  if (!seconds) return "—";
+  if (!seconds) return "-";
   if (seconds % 3600 === 0) return `${seconds / 3600} h`;
   if (seconds % 60 === 0) return `${seconds / 60} min`;
   return `${seconds} s`;
@@ -120,7 +120,7 @@ export const OBJECT_STATUS_LABELS: Record<string, string> = {
 /** Human byte counts for the consumption section (measured values only). */
 export function formatBytes(size: number): string {
   if (!Number.isFinite(size) || size < 0) {
-    return "—";
+    return "-";
   }
   if (size === 0) {
     return "0 o";

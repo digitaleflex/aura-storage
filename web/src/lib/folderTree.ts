@@ -58,7 +58,7 @@ function folderKey(parentId: string | null, name: string): string {
  * Resolve planned folder paths to existing folder ids without guessing.
  *
  * A nested folder can only match when its parent was itself resolved. If a
- * parent is new, every child below it is new too — falling back to the current
+ * parent is new, every child below it is new too - falling back to the current
  * folder would compare against an unrelated folder with the same leaf name.
  */
 export function resolvePlannedFolderIds(

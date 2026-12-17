@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+from typing import Any, cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
@@ -73,7 +74,7 @@ def create_collection(
     )
     audit_event("collection.create", principal["id"], "success",
                 {"collection_id": cid, "slug": body.slug})
-    return _collection_public(repo.get_collection(cid))
+    return _collection_public(cast("dict[str, Any]", repo.get_collection(cid)))
 
 
 @router.get("/api/v1/collections/{cid}")
@@ -111,7 +112,7 @@ def update_collection(
     audit_event("collection.update", principal["id"], "success", {
         "collection_id": col["id"], "published": published_at is not None,
     })
-    return _collection_public(repo.get_collection(col["id"]))
+    return _collection_public(cast("dict[str, Any]", repo.get_collection(col["id"])))
 
 
 @router.put("/api/v1/collections/{cid}/items")
@@ -131,7 +132,7 @@ def set_collection_items(
     audit_event("collection.items", principal["id"], "success", {
         "collection_id": col["id"], "count": len(seen),
     })
-    fresh = repo.get_collection(col["id"])
+    fresh = cast("dict[str, Any]", repo.get_collection(col["id"]))
     return _collection_public({**fresh, "item_count": len(seen)})
 
 

@@ -11,8 +11,8 @@ import {
 describe("formatBytes", () => {
   it("formats zero and invalid values", () => {
     expect(formatBytes(0)).toBe("0 o");
-    expect(formatBytes(-1)).toBe("—");
-    expect(formatBytes(Number.NaN)).toBe("—");
+    expect(formatBytes(-1)).toBe("-");
+    expect(formatBytes(Number.NaN)).toBe("-");
   });
   it("uses binary units with one decimal", () => {
     expect(formatBytes(1024)).toBe("1.0 Ko");
@@ -23,8 +23,8 @@ describe("formatBytes", () => {
 
 describe("formatRate", () => {
   it("returns a dash when inactive", () => {
-    expect(formatRate(0)).toBe("—");
-    expect(formatRate(-1)).toBe("—");
+    expect(formatRate(0)).toBe("-");
+    expect(formatRate(-1)).toBe("-");
   });
   it("formats a positive rate", () => {
     expect(formatRate(1024)).toBe("1.0 Ko/s");
@@ -53,7 +53,7 @@ describe("formatDuration", () => {
     expect(formatDuration(3660)).toBe("1 h 01 min");
   });
   it("returns a dash for invalid input", () => {
-    expect(formatDuration(Number.NaN)).toBe("—");
+    expect(formatDuration(Number.NaN)).toBe("-");
   });
 });
 

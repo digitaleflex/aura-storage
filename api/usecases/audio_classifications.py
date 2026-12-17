@@ -6,6 +6,7 @@ These functions keep classification rules testable without FastAPI.
 from __future__ import annotations
 
 import json
+from typing import Any, cast
 
 from .. import ids
 
@@ -38,7 +39,7 @@ def _as_dict(row) -> dict | None:
 
 def list_jobs(repo, *, space_id: str, status: str | None = None, limit: int = 100, offset: int = 0) -> list[dict]:
     rows = repo.list_audio_classification_jobs(space_id, status=status, limit=limit, offset=offset)
-    return [_as_dict(r) for r in rows]
+    return cast("list[dict[str, Any]]", [_as_dict(r) for r in rows])
 
 
 def feedback(repo, *, space_id: str, limit: int = 500) -> dict:
@@ -49,7 +50,7 @@ def feedback(repo, *, space_id: str, limit: int = 500) -> dict:
     low_conf: list[dict] = []
     rejected: list[dict] = []
     for raw in rows:
-        r = _as_dict(raw)
+        r = cast("dict[str, Any]", _as_dict(raw))
         st = r.get("status") or "unknown"
         by_status[st] = by_status.get(st, 0) + 1
         cat = r.get("suggested_category") or "autre"
@@ -161,7 +162,7 @@ def review_job(
     if not ok:
         raise AudioClassificationConflictError("job cannot be reviewed")
 
-    correction = {}
+    correction: dict[str, str | list[str]] = {}
     if corrected_category:
         correction["corrected_category"] = corrected_category.strip().lower()[:64]
     if corrected_themes is not None:
@@ -183,7 +184,7 @@ def review_job(
     if status == "accepted":
         conf = float(row.get("confidence") or 0)
         effective_cat = correction.get("corrected_category") or row.get("suggested_category")
-        effective_themes = correction.get("corrected_themes")
+        effective_themes = cast("list[str] | None", correction.get("corrected_themes"))
         if effective_themes is None:
             try:
                 effective_themes = json.loads(row.get("suggested_themes") or "[]")

@@ -56,7 +56,7 @@ def send(settings, to: str, link: str) -> None:
     msg = build_message(settings, to, link)
     context = ssl.create_default_context()
     if settings.smtp_port == 465:
-        server = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=10, context=context)
+        server: smtplib.SMTP = smtplib.SMTP_SSL(settings.smtp_host, settings.smtp_port, timeout=10, context=context)
     else:
         server = smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10)
     with server:

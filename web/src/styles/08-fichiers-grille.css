@@ -250,7 +250,7 @@
 /* 2. Hiérarchie et surfaces (ex-aura-vault-refresh.css)                  */
 /* ====================================================================== */
 
-/* AURA Vault — Obsidian UI refresh
+/* AURA Vault - Obsidian UI refresh
  * Presentation-only layer: keeps API calls, routes, upload queue, permissions,
  * and storage semantics unchanged. Uses the existing design tokens as source
  * of truth and enhances hierarchy, spacing, surfaces, and dark-mode contrast.

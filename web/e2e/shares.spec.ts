@@ -106,7 +106,7 @@ async function setup(page: Page, shares: MockShare[], items = ITEMS) {
 async function openShare(page: Page) {
   await page.getByRole("button", { name: "Actions pour notes.txt" }).click();
   await page.getByRole("menuitem", { name: "Partager" }).click();
-  return page.getByRole("dialog", { name: /Partager — notes\.txt/ });
+  return page.getByRole("dialog", { name: /Partager - notes\.txt/ });
 }
 
 test("creating a link shows the one-time URL", async ({ page }) => {
@@ -149,7 +149,7 @@ test("an active document is shared as a download only", async ({ page }) => {
   await setup(page, shares, [item("html-1", "page.html", "text/html")]);
   await page.getByRole("button", { name: "Actions pour page.html" }).click();
   await page.getByRole("menuitem", { name: "Partager" }).click();
-  const dialog = page.getByRole("dialog", { name: /Partager — page\.html/ });
+  const dialog = page.getByRole("dialog", { name: /Partager - page\.html/ });
   const mode = dialog.getByLabel("À l'ouverture");
   await expect(mode.locator("option")).toHaveCount(1);
   await expect(mode).toHaveValue("attachment");
@@ -160,7 +160,7 @@ test("a video offers inline playback for embedding", async ({ page }) => {
   await setup(page, shares, [item("vid-1", "clip.mp4", "video/mp4")]);
   await page.getByRole("button", { name: "Actions pour clip.mp4" }).click();
   await page.getByRole("menuitem", { name: "Partager" }).click();
-  const dialog = page.getByRole("dialog", { name: /Partager — clip\.mp4/ });
+  const dialog = page.getByRole("dialog", { name: /Partager - clip\.mp4/ });
   const mode = dialog.getByLabel("À l'ouverture");
   await expect(mode.locator("option")).toHaveCount(2);
   await mode.selectOption("inline");
