@@ -51,6 +51,7 @@ import { AdminOverviewHealthSection } from "./admin/AdminOverviewHealthSection";
 import { AdminOverviewStorageOrphansSection } from "./admin/AdminOverviewStorageOrphansSection";
 import { AdminOverviewIntegritySection } from "./admin/AdminOverviewIntegritySection";
 import { AdminOverviewMaintenanceSection } from "./admin/AdminOverviewMaintenanceSection";
+import { CoverEditor } from "./admin/CoverEditor";
 import { EditApplicationDialog } from "./admin/EditApplicationDialog";
 import { EditPartnerDialog } from "./admin/EditPartnerDialog";
 import { EditSpaceDialog } from "./admin/EditSpaceDialog";
@@ -133,6 +134,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
     fallbackUrl?: string | null;
   } | null>(null);
   const coverClickTimer = useRef<number | null>(null);
+  const [studioBook, setStudioBook] = useState<CoverCandidateBook | null>(null);
 
   function openCoverZoom(zoom: NonNullable<typeof coverZoom>) {
     setCoverZoom(zoom);
@@ -790,6 +792,26 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
     },
   });
 
+  const publishGeneratedCover = useMutation({
+    mutationFn: (input: { objectId: string; image_png: string; template_id: string }) => {
+      if (!csrf) throw new Error("Session expirée.");
+      return api.publishGeneratedCover(
+        { object_id: input.objectId, image_png: input.image_png, template_id: input.template_id },
+        csrf,
+      );
+    },
+    onSuccess: (result, input) => {
+      setError(null);
+      setStudioBook(null);
+      setCoverMessage(
+        `Couverture typographique publiée pour « ${coverTitle(input.objectId, result.book)} ».`,
+      );
+      refreshAdmin();
+    },
+    // The studio dialog surfaces this failure itself; no page banner duplicate.
+    onError: () => undefined,
+  });
+
   // The backend is the authority; this only keeps the UI honest.
   if (!canAdmin) {
     return (
@@ -845,8 +867,31 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
       quickSelectCover={quickSelectCover}
       formatTs={formatTs}
       objectStatusLabels={OBJECT_STATUS_LABELS}
+      onCreateCover={setStudioBook}
     />
   );
+
+  const studioDialog = studioBook ? (
+    <Dialog
+      open
+      className="dialog-cover-studio"
+      title={`Créer une couverture - ${studioBook.title || studioBook.display_name}`}
+      onClose={() => setStudioBook(null)}
+    >
+      <CoverEditor
+        book={studioBook}
+        canWrite={canWrite}
+        onClose={() => setStudioBook(null)}
+        onPublish={async (image_png, template_id) => {
+          await publishGeneratedCover.mutateAsync({
+            objectId: studioBook.object_id,
+            image_png,
+            template_id,
+          });
+        }}
+      />
+    </Dialog>
+  ) : null;
 
   if (onlyCovers) {
     return (
@@ -869,6 +914,7 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
           </p>
         ) : null}
         {coverSection}
+        {studioDialog}
       </div>
     );
   }
@@ -1236,6 +1282,8 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
           </div>
         </Dialog>
       ) : null}
+
+      {studioDialog}
     </div>
   );
 }

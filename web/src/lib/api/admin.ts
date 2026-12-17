@@ -162,6 +162,12 @@ export interface CoverSearchInput {
   limit?: number;
 }
 
+/** Outcome of POST /api/v1/admin/covers/generated. */
+export interface GeneratedCoverResult {
+  book: CoverCandidateBook;
+  cover_key: string;
+}
+
 /** Outcome of POST /api/v1/admin/covers/apply. */
 export interface CoverApplyResult {
   applied: number;
@@ -676,6 +682,22 @@ export const adminApi = {
     return request(`/api/v1/admin/objects/${encodeURIComponent(objectId)}/emblematic-cover`, {
       method: "PUT",
       body: { emblematic },
+      csrf,
+    });
+  },
+
+  /**
+   * Publish a typographic cover rendered in the browser (PNG in base64, no
+   * external artwork fetched). The server resizes and stores it like any
+   * selected candidate.
+   */
+  publishGeneratedCover(
+    input: { object_id: string; image_png: string; template_id?: string | null },
+    csrf: string,
+  ): Promise<GeneratedCoverResult> {
+    return request<GeneratedCoverResult>("/api/v1/admin/covers/generated", {
+      method: "POST",
+      body: input,
       csrf,
     });
   },

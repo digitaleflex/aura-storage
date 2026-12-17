@@ -1,0 +1,155 @@
+/* ------------------------------------------------------------------ */
+/* Studio de couvertures typographiques (section Couvertures admin).  */
+/* Le chrome de l'outil reste sobre : les couleurs franches vivent    */
+/* dans les couvertures elles-mêmes, pas autour.                      */
+/* ------------------------------------------------------------------ */
+.dialog-cover-studio {
+  width: min(980px, 94vw);
+}
+
+.cover-studio {
+  display: grid;
+  gap: 14px;
+}
+
+.cover-studio-controls {
+  display: grid;
+  gap: 10px;
+}
+
+.cover-studio-texts {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 10px;
+}
+
+.cover-studio-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.cover-studio-font {
+  margin-left: auto;
+}
+
+.cover-studio-font select {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
+.cover-studio-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.cover-studio-swatch {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line-2);
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.cover-studio-swatch.active {
+  box-shadow: 0 0 0 2px var(--steel-1), 0 0 0 4px var(--ink);
+}
+
+.cover-studio-swatch-accent {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 10px 0 0 0;
+}
+
+.cover-studio-main {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.cover-studio-preview {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.cover-studio-preview canvas {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+}
+
+.cover-studio-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  max-height: 440px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.cover-studio-thumb {
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  background: var(--steel-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.cover-studio-thumb:hover {
+  border-color: var(--field-line);
+}
+
+.cover-studio-thumb.active {
+  border-color: var(--signal);
+  box-shadow: 0 0 0 1px var(--signal);
+}
+
+.cover-studio-thumb canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+
+.cover-studio-thumb-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .cover-studio-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cover-studio-texts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cover-studio-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-height: none;
+  }
+
+  .cover-studio-font,
+  .cover-studio-swatches {
+    margin-left: 0;
+  }
+}
