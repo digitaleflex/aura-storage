@@ -22,6 +22,7 @@ import random
 import re
 import unicodedata
 from pathlib import Path
+from typing import cast
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -72,7 +73,7 @@ def _font(size: int, *, weight: str = "ExtraBold") -> ImageFont.FreeTypeFont:
                 return ImageFont.truetype(str(path), size)
             except OSError:
                 continue
-    return ImageFont.load_default(size=size)
+    return cast(ImageFont.FreeTypeFont, ImageFont.load_default(size=size))
 
 
 def _spaced(draw: ImageDraw.ImageDraw, text: str, font, xy: tuple[int, int],
@@ -116,22 +117,28 @@ def _wrap(draw: ImageDraw.ImageDraw, text: str, font, max_width: int,
 
 
 def _fit_title(draw: ImageDraw.ImageDraw, label: str, max_width: int,
-               max_height: int) -> tuple[int, list[str]]:
+               max_height: int, *, sizes: tuple[int, ...] = (72, 66, 60, 54, 48, 43, 38, 34),
+               weight: str = "ExtraBold", line_height: float = 1.04) -> tuple[int, list[str]]:
     """Largest size at which the WHOLE title fits, words never cut.
 
     Shrinks step by step until every line fits the width and the block fits
     the height. Only a title too long for the smallest size gets an ellipsis.
+    ``sizes``, ``weight`` and ``line_height`` let the cover studio reuse this
+    exact fitting over its own template boxes without changing the jacket
+    defaults (the last entry of ``sizes`` is the smallest fallback size).
     """
-    for size in (72, 66, 60, 54, 48, 43, 38, 34):
-        font = _font(size)
+    for size in sizes:
+        font = _font(size, weight=weight)
         words = [word for word in label.split(" ") if word]
         if any(draw.textlength(word, font=font) > max_width for word in words):
             continue  # a single word wider than the jacket: never break it
         lines = _wrap(draw, label, font, max_width, 99)
-        if round(size * 1.04) * len(lines) <= max_height and not lines[-1].endswith("…"):
+        if round(size * line_height) * len(lines) <= max_height and not lines[-1].endswith("…"):
             return size, lines
-    size = 34
-    return size, _wrap(draw, label, _font(size), max_width, max(1, max_height // round(size * 1.04)))
+    size = sizes[-1]
+    step = round(size * line_height)
+    return size, _wrap(draw, label, _font(size, weight=weight), max_width,
+                       max(1, max_height // step))
 
 
 def _glow(image: Image.Image, colour: tuple[int, int, int], centre: tuple[int, int],
@@ -143,7 +150,7 @@ def _glow(image: Image.Image, colour: tuple[int, int, int], centre: tuple[int, i
         for x in range(steps):
             distance = ((x - steps / 2 + .5) ** 2 + (y - steps / 2 + .5) ** 2) ** .5 / (steps / 2)
             small.putpixel((x, y), int(255 * strength * max(0.0, 1 - distance) ** 2))
-    mask = small.resize((radius * 2, radius * 2), Image.BICUBIC)
+    mask = small.resize((radius * 2, radius * 2), Image.Resampling.BICUBIC)
     layer = Image.new("L", image.size, 0)
     layer.paste(mask, (centre[0] - radius, centre[1] - radius))
     return Image.composite(Image.new("RGB", image.size, colour), image, layer)
