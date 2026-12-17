@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-05",
+  "generated_at": "2026-12-17",
   "issue": 350,
   "scope": {
     "python": "git-tracked *.py under api/, audiobook/, scripts/, tests/"
@@ -62,28 +62,29 @@
         "PLW",
         "C901"
       ],
-      "total": 220,
+      "total": 237,
       "counts": {
-        "B008": 113,
+        "B008": 114,
         "B017": 0,
         "B018": 0,
         "B904": 19,
-        "C901": 56,
+        "C901": 66,
         "E731": 0,
-        "F401": 0,
-        "F841": 0,
-        "PLW0603": 16,
+        "F401": 4,
+        "F841": 2,
+        "PLW0108": 1,
+        "PLW0603": 17,
         "PLW1510": 0,
         "PLW2901": 7,
-        "SIM102": 4,
+        "SIM102": 5,
         "SIM103": 0,
-        "SIM105": 5,
-        "SIM108": 0,
+        "SIM105": 0,
+        "SIM108": 1,
         "SIM114": 0,
         "SIM115": 0,
         "SIM117": 0,
         "SIM118": 0,
-        "SIM300": 0,
+        "SIM300": 1,
         "UP006": 0,
         "UP012": 0,
         "UP015": 0,
@@ -98,8 +99,8 @@
   },
   "mypy": {
     "command": "mypy (pyproject.toml config, files=[api])",
-    "errors": 64,
-    "files_with_errors": 20,
+    "errors": 0,
+    "files_with_errors": 0,
     "files_checked": 109,
     "clean_modules_check_untyped_defs": 44
   },
@@ -110,5 +111,5 @@
     "fail_under": 60,
     "notes": "Baseline mesurée 2026-11-28; 90 échecs dans cet environnement après mise à jour de dépendances venv, la couverture reste indicative. Le seuil est volontairement conservateur sous la baseline mesurée. Mypy baseline relevée 2026-11-29 pour refléter l’état mesuré du worktree dirty (nouvelles extractions/use-cases non encore typées strictement)."
   },
-  "notes_baseline_update": "2026-12-05: baseline relevée pour intégrer le snapshot refactor PR #431 (dette advisory remontée sur code extrait/muté) + corrections F401/UP035; aucun relâchement des règles bloquantes ni de mypy."
+  "notes_baseline_update": "2026-12-17: baseline régénérée sur main après les merges des refactos C3 et des studios de couvertures (#633-#646). La dette advisory vient de code fusionné, pas d'un relâchement des règles bloquantes ni du seuil mypy. mypy repassé à zéro (annotation ImageFont de cover_studio)."
 }
