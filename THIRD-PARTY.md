@@ -40,6 +40,8 @@ The rules and the intended use of each planned brick are in
 | PyYAML | 6.0.4 | MIT | Test-only |
 | openapi-spec-validator | 0.9.0 | Apache-2.0 | Test-only |
 | pytest-cov | 7.1.0 | MIT | Test-only |
+| ruff | 0.17.6 | MIT | Test-only (lint) |
+| mypy | 2.4.1 | MIT | Test-only (type checking) |
 
 ## Frontend dependencies (in-tree, `web/package.json`)
 

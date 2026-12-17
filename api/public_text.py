@@ -43,6 +43,12 @@ def ESC(value):  # noqa: N802 - established template helper name
     return html.escape(str(value if value is not None else ""), quote=True)
 
 
+def book_href(item: dict) -> str:
+    """Readable path of a book page: its public slug when published, else its id."""
+    slug = item.get("published_slug") or item.get("slug") or item.get("public_slug")
+    return f"/livre/{slug or item.get('id') or ''}"
+
+
 _MONTHS_FR = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."]
 
 
