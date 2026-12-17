@@ -19,6 +19,7 @@ import os
 import subprocess
 import time
 from pathlib import Path
+from typing import cast
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -182,7 +183,7 @@ def embedded_indices(url: str, max_streams: int = 3) -> list[int]:
 
 def extract_embedded(url: str, max_streams: int = 3) -> bytes | None:
     """Try every early video stream, not just the first one."""
-    indexes = embedded_indices(url, max_streams)
+    indexes: list[int | None] = cast("list[int | None]", embedded_indices(url, max_streams))
     if not indexes:
         indexes = [None]  # older ffprobe output: let ffmpeg pick the first video
     for index in indexes:

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import time
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 from urllib.parse import quote_plus
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -162,11 +162,11 @@ def public_search_suggest(request: Request):
     facet_terms = portal_search.search_tokens(intent.q)
     facet_options = public_facets.catalog_facets(catalog)
     candidates = []
-    for kind, key, parameter in (
+    for kind, facet_key, parameter in (
         ("Catégorie", "categories", "categorie"),
         ("Thème", "themes", "theme"),
     ):
-        for option in facet_options.get(key, []):
+        for option in facet_options.get(facet_key, []):
             value = str(option.get("value") or "")
             label = str(option.get("label") or value)
             searchable = portal_search.canonicalize(f"{label} {value}")
@@ -175,7 +175,7 @@ def public_search_suggest(request: Request):
                     "kind": kind, "label": label, "count": int(option.get("count") or 0),
                     "url": f"/?{parameter}=" + quote_plus(value),
                 })
-    candidates.sort(key=lambda option: (-option["count"], option["label"].casefold()))
+    candidates.sort(key=lambda option: (-cast(int, option["count"]), cast(str, option["label"]).casefold()))
 
     return JSONResponse(
         {

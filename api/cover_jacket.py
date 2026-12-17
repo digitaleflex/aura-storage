@@ -55,7 +55,7 @@ def _hsl(hue: int, saturation: float, lightness: float) -> tuple[int, int, int]:
     return (round(red * 255), round(green * 255), round(blue * 255))
 
 
-def _font(size: int, *, weight: str = "ExtraBold") -> ImageFont.FreeTypeFont:
+def _font(size: int, *, weight: str = "ExtraBold") -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     """Bricolage Grotesque at ``weight``; DejaVu Sans Bold if it is missing."""
     if _BUNDLED_DISPLAY.is_file():
         try:
@@ -143,7 +143,7 @@ def _glow(image: Image.Image, colour: tuple[int, int, int], centre: tuple[int, i
         for x in range(steps):
             distance = ((x - steps / 2 + .5) ** 2 + (y - steps / 2 + .5) ** 2) ** .5 / (steps / 2)
             small.putpixel((x, y), int(255 * strength * max(0.0, 1 - distance) ** 2))
-    mask = small.resize((radius * 2, radius * 2), Image.BICUBIC)
+    mask = small.resize((radius * 2, radius * 2), Image.Resampling.BICUBIC)
     layer = Image.new("L", image.size, 0)
     layer.paste(mask, (centre[0] - radius, centre[1] - radius))
     return Image.composite(Image.new("RGB", image.size, colour), image, layer)

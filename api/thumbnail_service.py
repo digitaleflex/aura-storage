@@ -92,7 +92,7 @@ def generate_thumbnail(row: dict) -> str | None:
     args = ["ffmpeg", "-v", "error"]
     if is_video:
         # A frame around 10 % of the video, bounded so short clips still work.
-        duration = _probe_duration(url) or 0
+        duration: float | None = _probe_duration(url) or 0
         seek = min(max(duration * 0.1, 0), 10) if duration else 1
         args += ["-ss", f"{seek:.2f}"]
     args += ["-i", url, "-frames:v", "1", "-vf", "scale=480:-2",
