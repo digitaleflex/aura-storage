@@ -136,7 +136,7 @@ def public_search_suggest(request: Request):
             "author": author,
             "cover_url": item.get("cover_url"),
             "duration_seconds": item.get("duration_seconds"),
-            "url": f"/livre/{item.get('id')}",
+            "url": f"/livre/{item.get('published_slug') or item.get('slug') or item.get('id')}",
         })
         if len(books) == 5:
             break

@@ -28,6 +28,7 @@ from tests import catalogue_sql  # noqa: E402
 from api import authz  # noqa: E402
 from api.auth import hash_password  # noqa: E402
 from api.config import settings  # noqa: E402
+from api.usecases.admin_ops import upload_ceiling  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -285,7 +286,7 @@ def test_m07_usage_reports_real_values():
     assert r.status_code == 200, r.text
     body = r.json()
     assert abs(body["measured_at"] - before) <= 10
-    assert body["limits"]["max_object_bytes"] == settings.max_object_bytes
+    assert body["limits"]["max_object_bytes"] == upload_ceiling(settings)
     assert body["limits"]["max_pending_intents"] == settings.max_pending_intents
     (entry,) = body["spaces"]
     assert entry["space_id"] == space
