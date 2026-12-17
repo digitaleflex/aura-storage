@@ -78,7 +78,7 @@ def _delete_intent_row_best_effort(repo, intent_oid: str | None) -> None:
         return
     try:
         if hasattr(repo, "_run"):
-            repo._run("DELETE FROM objects WHERE id = %s", (intent_oid,))
+            repo._run(f"DELETE FROM objects WHERE id = {getattr(repo, 'ph', '%s')}", (intent_oid,))
         else:
             repo.conn.execute("DELETE FROM objects WHERE id = ?", (intent_oid,))
             repo.conn.commit()
@@ -224,13 +224,14 @@ def finalize_replacement_commit(
     # Free intent's (bucket,object_key) uniqueness before adopting it on target.
     now = int(time.time())
     if hasattr(repo, "_run"):
+        ph = getattr(repo, "ph", "%s")
         swap_sql = (
-            "UPDATE objects SET bucket = %s, object_key = %s, size_bytes = %s, "
-            "checksum_sha256 = %s, content_type = %s, expected_size_bytes = %s, "
-            "content_encoding = %s, version = COALESCE(version,0)+1, "
-            "revision_count = %s, current_revision_id = %s, replaced_at = %s, "
-            "status = 'available', updated_at = %s, scrubbed_at = %s, scrub_result = 'ok' "
-            "WHERE id = %s AND status = 'available' AND COALESCE(version,0) = COALESCE(%s,0) AND object_key = %s"
+            f"UPDATE objects SET bucket = {ph}, object_key = {ph}, size_bytes = {ph}, "
+            f"checksum_sha256 = {ph}, content_type = {ph}, expected_size_bytes = {ph}, "
+            f"content_encoding = {ph}, version = COALESCE(version,0)+1, "
+            f"revision_count = {ph}, current_revision_id = {ph}, replaced_at = {ph}, "
+            f"status = 'available', updated_at = {ph}, scrubbed_at = {ph}, scrub_result = 'ok' "
+            f"WHERE id = {ph} AND status = 'available' AND COALESCE(version,0) = COALESCE({ph},0) AND object_key = {ph}"
         )
         swap_params = (
             intent["bucket"], intent["object_key"], size, digest,
@@ -248,7 +249,7 @@ def finalize_replacement_commit(
         try:
             with (transaction() if transaction else contextlib.nullcontext()):
                 if intent_oid:
-                    repo._run("DELETE FROM objects WHERE id = %s", (intent_oid,))
+                    repo._run(f"DELETE FROM objects WHERE id = {ph}", (intent_oid,))
                 res = repo._run(swap_sql, swap_params)
                 updated = int(res if isinstance(res, int) else (getattr(res, "rowcount", 0) or 0))
                 if updated == 0:
