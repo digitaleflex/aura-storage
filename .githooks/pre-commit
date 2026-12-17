@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+PYTHON="${PYTHON:-}"
+if [[ -z "$PYTHON" ]]; then
+  if [[ -x "$ROOT/.venv/bin/python" ]]; then
+    PYTHON="$ROOT/.venv/bin/python"
+  elif [[ -x "/home/aura-admin/aura-storage/.venv/bin/python" ]]; then
+    PYTHON="/home/aura-admin/aura-storage/.venv/bin/python"
+  else
+    PYTHON="python3"
+  fi
+fi
+
+echo "→ Ruff"
+"$PYTHON" -m ruff check api audiobook scripts tests
+
+echo "→ Architecture guard"
+"$PYTHON" scripts/check_architecture_imports.py
+
+echo "✓ Pre-commit checks passed"
