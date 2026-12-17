@@ -333,6 +333,21 @@ def apply_migrations(conn, dialect: str = "sqlite") -> None:
         "CREATE INDEX IF NOT EXISTS idx_listen_progress_user "
         "ON listen_progress(user_id, updated_at)"
     )
+    # Signed subscription mirror pushed by the audiobook service (email
+    # entitlement, no payment data). Additive for existing catalogues.
+    runner.exec(
+        "CREATE TABLE IF NOT EXISTS subscription_entitlements ("
+        "email TEXT PRIMARY KEY, "
+        "plan_code TEXT NOT NULL, "
+        "status TEXT NOT NULL, "
+        "period_end INTEGER NOT NULL, "
+        "event_id TEXT, "
+        "updated_at INTEGER NOT NULL)"
+    )
+    runner.exec(
+        "CREATE INDEX IF NOT EXISTS idx_subscription_entitlements_active "
+        "ON subscription_entitlements(status, period_end)"
+    )
     # Portal access settings (#485): preview_seconds, book_of_month,
     # grandfather_until. Empty table falls back to AURA_PUBLIC_PREVIEW_SECONDS.
     runner.exec(

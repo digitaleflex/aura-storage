@@ -412,9 +412,4 @@ def profile_page(
         '</main>', site_footer(principal), '</body></html>',
     ])
 
-def book_href(item: dict) -> str:
-    """Readable path of a book page: its public slug when published, else its id."""
-    slug = item.get("published_slug") or item.get("slug") or item.get("public_slug")
-    return f"/livre/{slug or item.get('id') or ''}"
-
 

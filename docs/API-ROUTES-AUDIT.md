@@ -1,8 +1,8 @@
 # Audit des routes API réelles (réconciliation docs/OpenAPI)
 
-> Généré le 2026-12-15T21:35:53Z par `scripts/regenerate-doc-metrics.py`. Ne pas modifier à la main : relancer le script.
+> Généré le 2026-12-17T23:15:24Z par `scripts/regenerate-doc-metrics.py`. Ne pas modifier à la main : relancer le script.
 
-Source : 196 routes du service api détectées par AST dans `api/routes_*.py` + `api/main.py` (hors `/docs`, `/redoc`, `/openapi.json` gérés par FastAPI). La parité du sous-ensemble documenté `/api/v1` avec `docs/openapi.yaml` est vérifiée par `tests/test_openapi_contract.py`. Inventaire complet api + audiobook : section 8 de la sortie Markdown de `scripts/audit_backend.py`. Les routes du service `audiobook` sont exclues de ce document (service séparé).
+Source : 197 routes du service api détectées par AST dans `api/routes_*.py` + `api/main.py` (hors `/docs`, `/redoc`, `/openapi.json` gérés par FastAPI). La parité du sous-ensemble documenté `/api/v1` avec `docs/openapi.yaml` est vérifiée par `tests/test_openapi_contract.py`. Inventaire complet api + audiobook : section 8 de la sortie Markdown de `scripts/audit_backend.py`. Les routes du service `audiobook` sont exclues de ce document (service séparé).
 
 ## administration
 
@@ -22,6 +22,7 @@ Source : 196 routes du service api détectées par AST dans `api/routes_*.py` + 
 - `PATCH /api/v1/admin/buckets/{bid}`
 - `GET /api/v1/admin/cover-candidates`
 - `POST /api/v1/admin/covers/apply`
+- `POST /api/v1/admin/covers/generated`
 - `POST /api/v1/admin/covers/search`
 - `POST /api/v1/admin/covers/select`
 - `GET /api/v1/admin/health`

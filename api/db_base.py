@@ -41,7 +41,47 @@ class BaseRepository:
         self, email: str, plan_code: str, status: str, period_end: int,
         event_id: str, now: int,
     ) -> bool:
-        raise NotImplementedError
+        """Mirror a signed subscription event; False when nothing changed.
+
+        Replayed events (same ``event_id``) are idempotent, and a manually
+        granted premium row (no event id) is never downgraded by an event.
+        """
+        email = email.strip().lower()
+        with self._locked():
+            existing = self._one(
+                f"SELECT plan_code, status, period_end, event_id "
+                f"FROM subscription_entitlements WHERE email = {self.ph}",
+                (email,),
+            )
+            if existing is not None:
+                if existing["event_id"] == event_id:
+                    return False
+                manual_premium = (
+                    not existing["event_id"]
+                    and existing["plan_code"] == "premium"
+                )
+                if manual_premium and status != "active":
+                    return False
+            self._run(
+                "INSERT INTO subscription_entitlements "
+                "(email, plan_code, status, period_end, event_id, updated_at) "
+                f"VALUES ({self.ph}, {self.ph}, {self.ph}, {self.ph}, {self.ph}, {self.ph}) "
+                "ON CONFLICT(email) DO UPDATE SET "
+                "plan_code = excluded.plan_code, status = excluded.status, "
+                "period_end = excluded.period_end, event_id = excluded.event_id, "
+                "updated_at = excluded.updated_at",
+                (email, plan_code, status, period_end, event_id, now),
+            )
+            return True
+
+    def get_active_subscription_entitlement(self, email: str, now: int) -> dict | None:
+        """Paid, unexpired entitlement for ``email`` (expiry needs no event)."""
+        return self._one(
+            f"SELECT email, plan_code, status, period_end "
+            f"FROM subscription_entitlements "
+            f"WHERE email = {self.ph} AND status = 'active' AND period_end > {self.ph}",
+            (email.strip().lower(), now),
+        )
 
     def _locked(self):
         """Optional serializing lock for multi-statement methods.

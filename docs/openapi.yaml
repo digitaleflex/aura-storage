@@ -1745,6 +1745,28 @@ paths:
         "401": { description: Authentication required }
         "403": { description: Not authorised or missing CSRF }
         "404": { description: "Book not present in the review" }
+  /api/v1/admin/covers/generated:
+    post:
+      summary: Publish a browser-rendered typographic cover (admin:write)
+      tags: [administration]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [object_id, image_png]
+              properties:
+                object_id: { type: string, minLength: 1, maxLength: 64 }
+                image_png: { type: string, minLength: 1, maxLength: 4500000, description: "Base64 PNG (data URL accepted), signed PNG required" }
+                template_id: { type: string, nullable: true, maxLength: 64 }
+      responses:
+        "200": { description: "Published cover key and updated review book" }
+        "400": { description: "Invalid image, missing PNG signature or too large" }
+        "401": { description: Authentication required }
+        "403": { description: Not authorised or missing CSRF }
+        "404": { description: "Book not in review or object not found" }
   /api/v1/admin/covers/apply:
     post:
       summary: Publish selected cover candidates (admin:write)

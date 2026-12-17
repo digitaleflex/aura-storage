@@ -283,11 +283,17 @@ def test_premium_ends_with_the_subscription(provider):
                 json={"transaction_id": "tx-expire"}, headers=headers)
     assert _plan(client) == "premium"
     past = int(time.time()) - 10
-    main.repo.conn.execute(
-        "UPDATE subscriptions SET current_period_start = ?, current_period_end = ? "
-        "WHERE user_id = ?", (past - 86400, past, uid),
-    )
-    main.repo.conn.commit()
+    if main.repo.dialect == "sqlite":
+        main.repo.conn.execute(
+            "UPDATE subscriptions SET current_period_start = ?, current_period_end = ? "
+            "WHERE user_id = ?", (past - 86400, past, uid),
+        )
+        main.repo.conn.commit()
+    else:  # psycopg connection: go through the repository helper
+        main.repo._run(
+            "UPDATE subscriptions SET current_period_start = %s, current_period_end = %s "
+            "WHERE user_id = %s", (past - 86400, past, uid),
+        )
     assert _plan(client) == "free"
 
 
