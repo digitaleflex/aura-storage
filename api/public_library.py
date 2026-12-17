@@ -843,11 +843,12 @@ def _profile_bottombar(dashboard: dict, has_resume: bool, csrf: str = "") -> str
     return "".join(parts)
 
 
-def _subscription_html(principal: dict) -> str:
+def _subscription_html(principal: dict, subscription_url: str = "") -> str:
     """Subscription card: plan, benefits, end date and the way to subscribe.
 
     Prices and payment live on « Choisir ma formule » (/profil/abonnement);
-    this card only links to it.
+    this card only links to it. When ``subscription_url`` is set, the portal
+    sells nothing itself: the card links out to the audiobook service page.
     """
     from .public_subscription_ui import date_long_fr
 
@@ -863,7 +864,15 @@ def _subscription_html(principal: dict) -> str:
     if premium:
         included.append("Téléchargement hors ligne des livres publiés")
     features = "".join(f'<li>{ESC(text)}</li>' for text in included)
-    if premium and until:
+    if subscription_url:
+        cta_label = "Gérer mon abonnement" if premium else "Voir les formules d’abonnement"
+        status = (f'<p>Accès premium jusqu’au <strong>{ESC(date_long_fr(until))}</strong>.</p>'
+                  if premium and until else "")
+        status += (f'<p class="subscription-cta"><a class="button-secondary" '
+                   f'href="{ESC(subscription_url)}">{cta_label}</a></p>')
+        fine = ('<p class="fine"><a class="inline-link" href="/conditions">'
+                'Voir les conditions</a>.</p>')
+    elif premium and until:
         status = (f'<p>Accès premium jusqu’au <strong>{ESC(date_long_fr(until))}</strong>.</p>'
                   '<p class="subscription-cta"><a class="button-secondary" '
                   'href="/profil/abonnement">Prolonger mon accès</a></p>')
@@ -873,6 +882,9 @@ def _subscription_html(principal: dict) -> str:
         status = ('<p>Passez au premium pour télécharger les livres et les écouter hors ligne.</p>'
                   '<p class="subscription-cta"><a class="primary-button" '
                   'href="/profil/abonnement">S’abonner</a></p>')
+    if not subscription_url:
+        fine = ('<p class="fine">Paiement par KKiaPay (Mobile Money ou carte), sans renouvellement '
+                'automatique. <a class="inline-link" href="/conditions">Voir les conditions</a>.</p>')
     return "".join([
         '<section class="profile-card" id="abonnement" aria-labelledby="subscription-title">',
         '<h2 id="subscription-title">Mon abonnement</h2>',
@@ -880,7 +892,6 @@ def _subscription_html(principal: dict) -> str:
         '<h3 class="listen-subtitle">Ce que comprend votre formule</h3>',
         f'<ul class="plan-features">{features}</ul>',
         status,
-        '<p class="fine">Paiement par KKiaPay (Mobile Money ou carte), sans renouvellement '
-        'automatique. <a class="inline-link" href="/conditions">Voir les conditions</a>.</p>',
+        fine,
         '</section>',
     ])
