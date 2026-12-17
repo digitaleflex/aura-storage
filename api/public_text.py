@@ -144,13 +144,29 @@ def cover_hue(label: str) -> int:
     return COVER_HUES[sum(ord(c) for c in str(label or "")) % len(COVER_HUES)]
 
 
-def use_real_cover(item: dict) -> bool:
-    """Editorial gate: real artwork only for curated, emblematic books.
+# Our own generated studio posters, published by api.cover_enrichment under
+# this suffix (kept in sync with cover_enrichment.STUDIO_COVER_SUFFIX, a
+# test asserts it). They are recognised - and shown - as real covers.
+STUDIO_COVER_SUFFIX = ".studio.jpg"
 
-    Everything else keeps the AURA jacket, even when a cover key exists:
-    locally generated jackets and unreviewed third-party art stay uniform.
+
+def is_studio_cover_key(cover_key) -> bool:
+    """Whether a catalogue cover key is one of our generated studio posters."""
+    return str(cover_key or "").endswith(STUDIO_COVER_SUFFIX)
+
+
+def use_real_cover(item: dict) -> bool:
+    """Editorial gate: real artwork for emblematic books and studio posters.
+
+    Curated emblematic books keep their real artwork, and our own generated
+    studio posters (``studio_cover``, derived by the catalogue from the
+    ``.studio.jpg`` suffix) now display too. Everything else keeps the AURA
+    jacket, even when a cover key exists: locally generated jackets and
+    unreviewed third-party art stay uniform.
     """
-    return bool(item.get("emblematic_cover") and item.get("cover_url"))
+    if not item.get("cover_url"):
+        return False
+    return bool(item.get("emblematic_cover") or item.get("studio_cover"))
 
 
 def real_cover_img(item: dict) -> str:

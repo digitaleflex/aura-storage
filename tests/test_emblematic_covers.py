@@ -17,15 +17,16 @@ os.environ.setdefault("AURA_COVER_REVIEW_FILE", "/tmp/opencode/aura-emblematic-r
 from fastapi.testclient import TestClient  # noqa: E402
 
 import api.main as main  # noqa: E402
-from api import migrations, public_book, public_ui  # noqa: E402
+from api import migrations, public_book, public_catalog, public_ui  # noqa: E402
 from api.auth import hash_password  # noqa: E402
 from api.db import SCHEMA  # noqa: E402
 
 
-def _item(emblematic: bool = False) -> dict:
+def _item(emblematic: bool = False, studio_cover: bool = False) -> dict:
     return {
         "id": "book-1", "title": "Le Secret", "author": "Rhonda Byrne",
         "cover_url": "/covers/book-1.jpg", "emblematic_cover": emblematic,
+        "studio_cover": studio_cover,
         "duration_seconds": 3600, "chapters": [], "categories": [], "themes": [],
     }
 
@@ -57,6 +58,57 @@ def test_real_cover_is_gated_by_the_editorial_flag():
     page = public_book.book_page(curated, "", [], None, base_url="https://example.test")
     assert 'property="og:image" content="https://example.test/covers/book-1.jpg"' in page
     assert 'name="twitter:image"' in page
+
+
+def test_real_cover_accepts_our_studio_poster_without_the_editorial_flag():
+    studio = _item(studio_cover=True)
+    plain = _item()
+    no_url = dict(studio, cover_url=None)
+    assert public_ui.use_real_cover(studio) is True
+    assert public_ui.use_real_cover(plain) is False
+    assert public_ui.use_real_cover(no_url) is False
+    for html in (
+        public_ui.hero_cover_html(studio),
+        public_ui._track_html(studio),
+        public_book._cover(studio),
+        public_book.book_page(studio, "", [], None, base_url="https://example.test"),
+    ):
+        assert "/covers/book-1.jpg" in html
+    page = public_book.book_page(studio, "", [], None, base_url="https://example.test")
+    assert 'property="og:image" content="https://example.test/covers/book-1.jpg"' in page
+
+
+def test_library_items_derive_studio_cover_from_the_cover_key(monkeypatch):
+    def row(cover_key):
+        return {
+            "id": "book-1", "display_name": "Auteur - Le Secret.mp3",
+            "status": "available", "published_at": 1, "public_slug": "le-secret",
+            "folder_id": None, "content_type": "audio/mpeg", "size_bytes": 10,
+            "created_at": 1, "duration_seconds": 3600, "subtitle_object_id": None,
+            "emblematic_cover": 0, "cover_key": cover_key,
+        }
+
+    class Repo:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def get_collection_items(self, _collection_id):
+            return self.rows
+
+        def get_audio_chapters_map(self, _ids):
+            return {}
+
+    cases = [
+        ("auteur - le secret.mp3.studio.jpg", True),
+        ("auteur - le secret.mp3.jacket.jpg", False),
+        ("auteur - le secret.mp3.cover.jpg", False),
+        (None, False),
+    ]
+    for cover_key, expected in cases:
+        monkeypatch.setattr(public_catalog, "repo", Repo([row(cover_key)]))
+        items = public_catalog._library_items({"id": "col-1"})
+        assert items[0]["studio_cover"] is expected, cover_key
+        assert items[0]["emblematic_cover"] is False
 
 
 def test_migration_defaults_the_flag_to_zero(tmp_path):

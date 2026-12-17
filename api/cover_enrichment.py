@@ -49,7 +49,7 @@ import boto3  # noqa: E402
 
 from api.config import settings  # noqa: E402
 from api.db_columns import OBJECTS_COLUMNS  # noqa: E402
-from api.s3 import SSE_ALGORITHM  # noqa: E402
+from api.s3 import SSE_ALGORITHM, presigned_get  # noqa: E402,F401
 from api.store import repo  # noqa: E402
 
 AUDIO_TYPES = ("audio/mpeg", "audio/mp4", "audio/ogg", "audio/wav", "audio/flac", "audio/aac")
@@ -58,6 +58,10 @@ COVER_NAMES = {"cover", "folder", "albumart", "album", "front", "artwork", "jack
 # A locally generated AURA jacket uses a distinct key so an operator-approved
 # (or auto-selected) real cover can still replace it later.
 GENERATED_COVER_SUFFIX = ".jacket.jpg"
+# A locally generated studio poster (api.cover_studio) uses its own suffix so
+# the public portal can recognise - and display - our own generated posters
+# while third-party covers stay gated by the emblematic flag.
+STUDIO_COVER_SUFFIX = ".studio.jpg"
 COVER_WIDTH = 480
 TIMEOUT_S = 60
 MAX_SOURCE_BYTES = 12 * 1024 * 1024
@@ -203,8 +207,17 @@ def extract_embedded(url: str, max_streams: int = 3) -> bytes | None:
 
 
 def is_generated_cover(cover_key: object) -> bool:
-    """Whether a catalogue cover is a replaceable, locally generated jacket."""
-    return str(cover_key or "").endswith(GENERATED_COVER_SUFFIX)
+    """Whether a catalogue cover is a replaceable, locally generated jacket.
+
+    Studio posters (``.studio.jpg``) count as generated too: an approved real
+    cover may replace them later, exactly like a generated jacket.
+    """
+    return str(cover_key or "").endswith((GENERATED_COVER_SUFFIX, STUDIO_COVER_SUFFIX))
+
+
+def is_studio_cover(cover_key: object) -> bool:
+    """Whether a catalogue cover is one of our generated studio posters."""
+    return str(cover_key or "").endswith(STUDIO_COVER_SUFFIX)
 
 
 def render_jacket(obj: dict) -> bytes | None:
@@ -230,11 +243,41 @@ def render_jacket(obj: dict) -> bytes | None:
     return jpeg
 
 
+def render_studio_cover(obj: dict) -> bytes | None:
+    """Render the deterministic studio poster for a book with no artwork.
+
+    Mirror of :func:`render_jacket` (same display-name split), drawing from
+    ``api.cover_studio`` instead of the AURA jacket. Purely local too.
+    """
+    from . import cover_studio  # imported lazily: Pillow is only needed here
+
+    display = str(obj.get("display_name") or "")
+    stem = display.rsplit(".", 1)[0] if "." in display else display
+    author, separator, title = stem.partition(" - ")
+    if not separator:
+        author, title = "", stem
+    label = title.strip() or str(obj.get("title") or "").strip() or "Livre"
+    try:
+        jpeg = cover_studio.render_cover(label, author.strip())
+    except (OSError, ValueError, TypeError):
+        return None
+    if len(jpeg) < 1024 or not jpeg.startswith(b"\xff\xd8"):
+        return None
+    return jpeg
+
+
 def publish_cover(
     obj: dict, jpeg: bytes, client, apply: bool, *, generated: bool = False,
+    suffix: str | None = None,
 ) -> str:
-    """Store the resized JPEG next to the object and record it in the catalogue."""
-    suffix = GENERATED_COVER_SUFFIX if generated else ".cover.jpg"
+    """Store the resized JPEG next to the object and record it in the catalogue.
+
+    An explicit ``suffix`` wins (e.g. ``STUDIO_COVER_SUFFIX``); otherwise
+    ``generated=True`` keeps the historical ``.jacket.jpg`` key and real
+    covers use ``.cover.jpg``.
+    """
+    if suffix is None:
+        suffix = GENERATED_COVER_SUFFIX if generated else ".cover.jpg"
     key = f"{obj['object_key']}{suffix}"
     if apply:
         extra = {"ServerSideEncryption": SSE_ALGORITHM} if settings.require_sse else {}

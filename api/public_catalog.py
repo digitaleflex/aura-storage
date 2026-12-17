@@ -10,7 +10,7 @@ import sys
 
 from fastapi import Request
 
-from . import public_facets, public_series, public_titles, public_ui
+from . import public_facets, public_series, public_text, public_titles, public_ui
 from .config import settings
 from .normalizers import as_dict as _as_dict
 from .public_catalog_rules import listable_items
@@ -88,6 +88,7 @@ def _library_items(col: dict, only_published: bool = False) -> list:
             "published_slug": row.get("public_slug"),
             "cover_url": f"/covers/{row['id']}.jpg" if row.get("cover_key") else None,
             "emblematic_cover": bool(row.get("emblematic_cover")),
+            "studio_cover": public_text.is_studio_cover_key(row.get("cover_key")),
             "url": f"/m/{row['public_slug']}" if published else None,
             "subtitle_url": (
                 f"/m/{row['public_slug']}/subtitles.vtt"

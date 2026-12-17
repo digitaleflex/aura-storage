@@ -8,14 +8,16 @@ with no cover yet, this script tries in order:
    not only the first video stream;
 2. an image object stored beside the audio in the same bucket (``cover.jpg``,
    ``folder.jpg``, an image with the same stem, ...);
-3. otherwise a deterministic AURA jacket rendered locally from the title and
-   author, using the same palette as the portal's typographic fallback.
+3. otherwise a deterministic studio poster (``api.cover_studio``, the 16
+   server models) rendered locally from the title and author. Pass
+   ``--jacket`` for the older AURA jacket instead.
 
 Local artwork is resized with ffmpeg and stored as ``{object_key}.cover.jpg``.
-A generated jacket is stored as ``{object_key}.jacket.jpg`` so a real cover can
-still replace it later. Both use the same SSE settings as the payload. The
-catalogue column ``cover_key`` is then set so ``/covers/{oid}.jpg`` can redirect
-to it. Use ``--no-jacket`` to keep the previous "no cover" behaviour.
+A generated poster is stored as ``{object_key}.studio.jpg`` (a generated
+jacket as ``{object_key}.jacket.jpg``) so a real cover can still replace it
+later. Both use the same SSE settings as the payload. The catalogue column
+``cover_key`` is then set so ``/covers/{oid}.jpg`` can redirect to it. Use
+``--no-jacket`` to keep the previous "no cover" behaviour.
 
 Bounded and resumable: only objects with no cover_key and no previous probe are
 considered, at most --limit per run. Dry-run by default; pass --apply to write.
@@ -40,7 +42,11 @@ def main() -> int:
     )
     parser.add_argument(
         "--no-jacket", action="store_true",
-        help="do not generate a local AURA jacket when no artwork is found",
+        help="do not generate a local poster when no artwork is found",
+    )
+    parser.add_argument(
+        "--jacket", action="store_true",
+        help="generate the legacy AURA jacket instead of a studio poster",
     )
     args = parser.parse_args()
 
@@ -70,13 +76,22 @@ def main() -> int:
                     source = f"image sœur {candidate['object_key']}"
                     break
         generated = False
+        suffix = None
         if not jpeg and not args.no_jacket:
-            jpeg = ce.render_jacket(row)
-            if jpeg:
-                source = "jaquette AURA générée"
-                generated = True
+            if args.jacket:
+                jpeg = ce.render_jacket(row)
+                if jpeg:
+                    source = "jaquette AURA générée"
+                    generated = True
+            else:
+                jpeg = ce.render_studio_cover(row)
+                if jpeg:
+                    source = "affiche studio générée"
+                    suffix = ce.STUDIO_COVER_SUFFIX
         if jpeg:
-            key = ce.publish_cover(row, jpeg, client, args.apply, generated=generated)
+            key = ce.publish_cover(
+                row, jpeg, client, args.apply, generated=generated, suffix=suffix,
+            )
             print(f"  couverture ({source}): {row['display_name']} -> {key}")
             made += 1
         else:
