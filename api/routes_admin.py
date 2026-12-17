@@ -67,16 +67,6 @@ from .routes_admin_common import (
 
 router = APIRouter()
 
-def _catalog_http_error(exc: Exception) -> HTTPException:
-    if isinstance(exc, AdminCatalogValidationError):
-        return HTTPException(status_code=422, detail=exc.detail)
-    if isinstance(exc, AdminCatalogNotFoundError):
-        return HTTPException(status_code=404, detail=exc.detail)
-    if isinstance(exc, AdminCatalogConflictError):
-        return HTTPException(status_code=409, detail=exc.detail)
-    raise exc
-
-
 @router.post("/api/v1/admin/applications")
 def create_application(body: ApplicationIn, principal: dict = Depends(authorize(ADMIN_WRITE))):
     try:

@@ -6,6 +6,11 @@ from fastapi import Depends, HTTPException
 from .authz import ADMIN_READ, ADMIN_WRITE, authorize, effective_scopes
 from . import ids
 from .usecases import admin_ops as admin_ops_uc
+from .usecases.admin_catalog import (
+    AdminCatalogConflictError,
+    AdminCatalogNotFoundError,
+    AdminCatalogValidationError,
+)
 
 
 def _canonical_id(value: str, field: str) -> str:
@@ -41,5 +46,10 @@ def _ops_http_error(exc: Exception) -> HTTPException:
 
 
 def _catalog_http_error(exc: Exception) -> HTTPException:
-    # placeholder; catalog module may define its own
+    if isinstance(exc, AdminCatalogValidationError):
+        return HTTPException(status_code=422, detail=exc.detail)
+    if isinstance(exc, AdminCatalogNotFoundError):
+        return HTTPException(status_code=404, detail=exc.detail)
+    if isinstance(exc, AdminCatalogConflictError):
+        return HTTPException(status_code=409, detail=exc.detail)
     raise exc
