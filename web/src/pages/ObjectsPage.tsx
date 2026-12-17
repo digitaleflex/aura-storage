@@ -21,6 +21,13 @@ import {
   planCascadeOpsForRoots,
   cascadeOpKey,
 } from "../lib/cascade";
+import { ObjectsImportPanel } from "./objects/ObjectsImportPanel";
+import { ObjectsDetailPanel } from "./objects/ObjectsDetailPanel";
+import { ObjectsCascadeDialog } from "./objects/ObjectsCascadeDialog";
+import { ObjectsPageHeader } from "./objects/ObjectsPageHeader";
+import { ObjectsBanners } from "./objects/ObjectsBanners";
+import { ObjectsListSection } from "./objects/ObjectsListSection";
+import { ObjectsFolderDialogs } from "./objects/ObjectsFolderDialogs";
 import { UploadTray } from "../components/UploadTray";
 import { VaultOverview } from "../components/VaultOverview";
 import {
@@ -51,33 +58,20 @@ import {
   type ExistingObjectRef,
   type PreflightResult,
 } from "../lib/duplicateCheck";
-import { ImportPreflight } from "../components/ImportPreflight";
 import { useAuth, useSession } from "../lib/auth";
-import { ConfirmAction, Dialog } from "../components/Dialog";
+import { Dialog } from "../components/Dialog";
 import { makeToast, ToastStack, type Toast } from "../components/Toasts";
-import { FolderMark } from "../components/FolderMark";
-import { Icon } from "../components/Icon";
-import { RowMenu } from "../components/RowMenu";
 import { describeError } from "../lib/errors";
 import { PreviewModal } from "../components/PreviewModal";
 import { ShareDialog } from "../components/ShareDialog";
 import type { ShareTarget } from "../components/ShareDialog";
 import { PublishDialog } from "../components/PublishDialog";
 import { PacksDialog } from "../components/PacksDialog";
-import { EmptyState } from "../components/EmptyState";
-import { TagsEditor } from "../components/TagsEditor";
-import { ObjectAnalytics } from "../components/ObjectAnalytics";
 import {
   downloadFolderAsZip,
   downloadSelectionAsZip,
 } from "../lib/zip";
-import {
-  MasterModeBanner,
-  MasterModeDialog,
-  useMasterMode,
-} from "../components/MasterMode";
-import { isPreviewable } from "../lib/preview";
-import { ObjectsFolderDialogs } from "./objects/ObjectsFolderDialogs";
+import { MasterModeDialog, useMasterMode } from "../components/MasterMode";
 
 /** Objects fetched per page ("Charger plus" follows the next cursor). */
 const OBJECTS_PAGE_SIZE = 50;
@@ -2997,120 +2991,28 @@ export function ObjectsPage() {
         void handleDrop(e);
       }}
     >
-      <nav className="breadcrumb" aria-label="Fil d'Ariane">
-        <button
-          type="button"
-          className={currentFolderId === null ? "crumb crumb-current" : "crumb"}
-          aria-current={currentFolderId === null ? "page" : undefined}
-          onClick={() => setCurrentFolderId(null)}
-        >
-          <span className="crumb-icon" aria-hidden="true">
-            <Icon name="home" size={16} />
-          </span>
-          <span className="crumb-label">Mes fichiers</span>
-        </button>
-        {breadcrumb.map((folder, index) => (
-          <span key={folder.id} className="crumb-item">
-            <span className="crumb-sep" aria-hidden="true">
-              /
-            </span>
-            <button
-              type="button"
-              className={
-                index === breadcrumb.length - 1 ? "crumb crumb-current" : "crumb"
-              }
-              aria-current={index === breadcrumb.length - 1 ? "page" : undefined}
-              onClick={() => setCurrentFolderId(folder.id)}
-            >
-              <span className="crumb-icon" aria-hidden="true">
-                <Icon name="folder" size={16} />
-              </span>
-              <span className="crumb-label">{folder.name}</span>
-            </button>
-          </span>
-        ))}
-      </nav>
-
-      <div className="page-head">
-        <div className="page-title">
-          <h1>{currentName ?? "Mes fichiers"}</h1>
-          <p className="muted page-sub">
-            {subfolders.length} dossier{subfolders.length > 1 ? "s" : ""} ·{" "}
-            {items.length} fichier{items.length > 1 ? "s" : ""}
-            {objectsQuery.hasNextPage ? " (d'autres restent à charger)" : ""}
-          </p>
-        </div>
-        <div className="head-actions">
-          {/* Action primaire : toujours isolée, jamais noyée dans le groupe. */}
-          {canCreate ? (
-            <button
-              type="button"
-              className="btn btn-primary head-actions-primary"
-              onClick={() => setIntakeOpen(true)}
-            >
-              Importer
-            </button>
-          ) : null}
-          <div className="head-actions-group" role="group" aria-label="Actions courantes">
-            {canCreateFolder ? (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setNewFolderOpen(true)}
-              >
-                Nouveau dossier
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="btn btn-ghost"
-              title="Actualiser la liste"
-              aria-label="Actualiser la liste"
-              disabled={objectsQuery.isFetching || treeQuery.isFetching}
-              onClick={() => {
-                setActionError(null);
-                void queryClient.invalidateQueries({ queryKey: ["objects"] });
-                void queryClient.invalidateQueries({ queryKey: ["folders"] });
-              }}
-            >
-              {objectsQuery.isFetching ? "Actualisation…" : "Actualiser"}
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              aria-label="Afficher les raccourcis clavier"
-              title="Raccourcis clavier (?)"
-              aria-keyshortcuts="?"
-              aria-haspopup="dialog"
-              onClick={() => setShortcutsOpen(true)}
-            >
-              ?
-            </button>
-          </div>
-          {canPurge && !master.active ? (
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => setMasterDialogOpen(true)}
-            >
-              Mode maître
-            </button>
-          ) : null}
-          {master.active && statusFilter === "deleted" ? (
-            <button
-              type="button"
-              className="btn btn-danger"
-              disabled={emptyTrashMutation.isPending}
-              onClick={() => emptyTrashMutation.mutate()}
-            >
-              {emptyTrashMutation.isPending ? (
-                <span className="spinner" aria-hidden="true" />
-              ) : null}
-              {emptyTrashMutation.isPending ? "Vidage…" : "Vider la corbeille"}
-            </button>
-          ) : null}
-        </div>
-      </div>
+      <ObjectsPageHeader
+        breadcrumb={breadcrumb}
+        canCreate={canCreate}
+        canCreateFolder={canCreateFolder}
+        canPurge={canPurge}
+        currentFolderId={currentFolderId}
+        currentName={currentName}
+        emptyTrashMutation={emptyTrashMutation}
+        items={items}
+        master={master}
+        objectsQuery={objectsQuery}
+        queryClient={queryClient}
+        setActionError={setActionError}
+        setCurrentFolderId={setCurrentFolderId}
+        setIntakeOpen={setIntakeOpen}
+        setMasterDialogOpen={setMasterDialogOpen}
+        setNewFolderOpen={setNewFolderOpen}
+        setShortcutsOpen={setShortcutsOpen}
+        statusFilter={statusFilter}
+        subfolders={subfolders}
+        treeQuery={treeQuery}
+      />
 
       <VaultOverview
         usage={usageQuery.data}
@@ -3118,1509 +3020,200 @@ export function ObjectsPage() {
         measuredLabel={usageQuery.data ? formatDateTime(usageQuery.data.measured_at) : ""}
       />
 
-      {master.active ? (
-        <MasterModeBanner secondsLeft={master.secondsLeft} csrf={csrf} />
-      ) : null}
+      <ObjectsBanners
+        canCascadeDelete={canCascadeDelete}
+        collectDroppedEntries={collectDroppedEntries}
+        csrf={csrf}
+        currentName={currentName}
+        deleteFolderMutation={deleteFolderMutation}
+        dragDepth={dragDepth}
+        folderDeleteError={folderDeleteError}
+        forgetResumable={forgetResumable}
+        formatBytes={formatBytes}
+        handleResume={handleResume}
+        handleResumeEntries={handleResumeEntries}
+        master={master}
+        openCascade={openCascade}
+        resumable={resumable}
+        resumeDirRef={resumeDirRef}
+        resumeDragOver={resumeDragOver}
+        resumeFilesRef={resumeFilesRef}
+        session={session}
+        setFolderDeleteError={setFolderDeleteError}
+        setResumeDragOver={setResumeDragOver}
+        transferActive={transferActive}
+        treeQuery={treeQuery}
+        usageQuery={usageQuery}
+      />
 
-      {resumable.length > 0 && !transferActive ? (
-        <div
-          role="region"
-          aria-label="Import interrompu"
-          className={`alert alert-warn resume-banner${resumeDragOver ? " drop-over" : ""}`}
-          onDragEnter={(e) => {
-            e.preventDefault();
-            setResumeDragOver(true);
-          }}
-          onDragOver={(e) => e.preventDefault()}
-          onDragLeave={(e) => {
-            e.preventDefault();
-            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-              setResumeDragOver(false);
-            }
-          }}
-          onDrop={(e) => {
-            e.preventDefault();
-            setResumeDragOver(false);
-            if (e.dataTransfer.items.length === 0) return;
-            void collectDroppedEntries(e.dataTransfer.items).then(({ entries }) => {
-              handleResumeEntries(entries);
-            });
-          }}
-        >
-          <p>
-            <strong>Import interrompu</strong> : {resumable.length} fichier(s) restant(s) (
-            {formatBytes(resumable.reduce((sum, entry) => sum + entry.size, 0))}). Choisissez
-            à nouveau les mêmes fichiers, le même dossier ou <strong>plusieurs dossiers</strong>,
-            ou déposez-les ici : seuls ceux qui manquent seront envoyés.
-          </p>
-          <div className="resume-actions">
-            <button
-              type="button"
-              className="btn btn-primary btn-small"
-              onClick={() => resumeFilesRef.current?.click()}
-            >
-              Reprendre avec des fichiers…
-            </button>
-            <button
-              type="button"
-              className="btn btn-small"
-              onClick={() => resumeDirRef.current?.click()}
-            >
-              Reprendre avec un dossier…
-            </button>
-            <button type="button" className="btn btn-ghost btn-small" onClick={forgetResumable}>
-              Oublier
-            </button>
-          </div>
-          <input
-            ref={resumeFilesRef}
-            type="file"
-            multiple
-            data-testid="resume-files-input"
-            aria-label="Reprendre l'import : choisir les fichiers"
-            tabIndex={-1}
-            className="visually-hidden"
-            onChange={(e) => {
-              handleResume(e.target.files);
-              e.target.value = "";
-            }}
-          />
-          <input
-            ref={resumeDirRef}
-            type="file"
-            multiple
-            data-testid="resume-folder-input"
-            aria-label="Reprendre l'import : choisir le dossier"
-            tabIndex={-1}
-            className="visually-hidden"
-            onChange={(e) => {
-              handleResume(e.target.files);
-              e.target.value = "";
-            }}
-            {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
-          />
-        </div>
-      ) : null}
-      {folderDeleteError ? (
-        <p role="alert" className="alert alert-error">
-          Le dossier «&nbsp;{folderDeleteError.name}&nbsp;» n'est pas vide : supprimez
-          ou déplacez d'abord ses fichiers et sous-dossiers, puis réessayez.
-          {canCascadeDelete ? (
-            <button
-              type="button"
-              className="btn btn-ghost btn-small"
-              onClick={() => openCascade(folderDeleteError)}
-            >
-              Supprimer avec son contenu…
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="btn btn-ghost btn-small"
-            disabled={deleteFolderMutation.isPending}
-            onClick={() => deleteFolderMutation.mutate(folderDeleteError)}
-          >
-            {deleteFolderMutation.isPending ? "Suppression…" : "Réessayer"}
-          </button>
-          <button
-            type="button"
-            className="btn btn-ghost btn-small"
-            onClick={() => setFolderDeleteError(null)}
-          >
-            Fermer
-          </button>
-        </p>
-      ) : null}
-
-      {treeQuery.isError ? (
-        <p role="alert" className="alert alert-error">
-          Dossiers indisponibles.
-          <button
-            type="button"
-            className="btn btn-ghost btn-small"
-            onClick={() => void treeQuery.refetch()}
-          >
-            Réessayer
-          </button>
-        </p>
-      ) : null}
-
-      {/* Admin-only query: surface a real failure instead of leaving the
-          readout blank (non-admins are silently skipped - no error). */}
-      {hasAdminAccess(session.data?.role) && usageQuery.isError ? (
-        <p role="alert" className="alert alert-error">
-          Espace utilisé indisponible.
-          <button
-            type="button"
-            className="btn btn-ghost btn-small"
-            onClick={() => void usageQuery.refetch()}
-          >
-            Réessayer
-          </button>
-        </p>
-      ) : null}
-
-      {dragDepth > 0 ? (
-        <div className="drop-overlay" role="status">
-          <p className="drop-hint">
-            Relâchez pour importer{currentName ? ` dans « ${currentName} »` : ""} -
-            dossiers acceptés.
-          </p>
-        </div>
-      ) : null}
-
-      <section
-        id="intake"
-        className="card intake"
-        aria-labelledby="upload-title"
-        hidden={!intakeVisible}
-      >
-        <div className="intake-head">
-          <h2 id="upload-title">
-            Importer{currentName ? ` dans « ${currentName} »` : ""}
-          </h2>
-          {!transferActive && pendingFiles.length === 0 && pendingFolderEntries.length === 0 && dropScan === null ? (
-            <button
-              type="button"
-              className="btn btn-ghost btn-small"
-              onClick={() => {
-                setIntakeOpen(false);
-                setUploadError(null);
-                if (queue.finished) transfers.clear();
-              }}
-            >
-              Fermer
-            </button>
-          ) : null}
-        </div>
-        <p className="muted">
-          Déposez des fichiers ou des dossiers n'importe où sur la page, ou
-          choisissez-les. Vous pouvez ajouter plusieurs fichiers et plusieurs dossiers
-          successivement avant de lancer l'import. Les doublons sont signalés au fil
-          de la sélection. Un fichier n'est déclaré disponible qu'une fois sa taille
-          et son empreinte SHA-256 vérifiées par le serveur.
-        </p>
-        {dropScan ? (
-          <p className="pending-hint import-scan" role="status">
-            <span className="spinner" aria-hidden="true" />
-            <span>
-              Lecture du dépôt en cours…{" "}
-              {dropScan.files === 1
-                ? "1 fichier trouvé. "
-                : dropScan.files > 1
-                  ? `${dropScan.files} fichiers trouvés. `
-                  : null}
-              Patientez pendant que les fichiers sont analysés - rien n'est encore
-              envoyé.
-            </span>
-          </p>
-        ) : null}
-        {folderProgress ? (
-          <p className="pending-hint" role="status">
-            Arborescence : dossier {folderProgress.done + 1}/
-            {folderProgress.total} - «&nbsp;{folderProgress.name}&nbsp;»
-          </p>
-        ) : null}
-        <ImportPreflight
-          items={preflightItems}
-          running={preflightRunning || duplicateChecking}
-          formatBytes={formatBytes}
-          onRemove={removeImportCandidate}
-        />
-        <form onSubmit={handleUpload} className="form form-inline">
-          <div className="field file-field">
-            <span>Fichiers</span>
-            <label className="file-picker">
-              <input
-                type="file"
-                name="files"
-                multiple
-                data-testid="files-input"
-                className="visually-hidden"
-                disabled={transferActive}
-                onChange={(e) => {
-                  handleFilesChange(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-              <span className="btn">Choisir des fichiers…</span>
-              <span className="file-picker-name">
-                {pendingFiles.length === 0
-                  ? "Aucun fichier sélectionné"
-                  : pendingFiles.length === 1
-                    ? (pendingFiles[0]?.name ?? "")
-                    : `${pendingFiles.length} fichiers sélectionnés`}
-              </span>
-            </label>
-          </div>
-          <input
-            ref={dirInputRef}
-            type="file"
-            multiple
-            data-testid="folder-input"
-            aria-label="Choisir un dossier à importer"
-            tabIndex={-1}
-            className="visually-hidden"
-            disabled={transferActive}
-            onChange={(e) => {
-              void handleFolderUpload(e.target.files);
-              e.target.value = "";
-            }}
-            {...({ webkitdirectory: "", directory: "" } as Record<string, string>)}
-          />
-          <button
-            type="button"
-            className="btn"
-            disabled={transferActive}
-            onClick={() => dirInputRef.current?.click()}
-          >
-            {pendingFolderEntries.length > 0 ? "Ajouter un autre dossier…" : "Ajouter un dossier…"}
-          </button>
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={(pendingFiles.length === 0 && pendingFolderEntries.length === 0) || duplicateChecking || preflightRunning}
-          >
-            {duplicateChecking || preflightRunning ? "Vérification…" : transferActive ? "Mettre en attente" : "Importer et valider"}
-          </button>
-          {transferActive ? (
-            <ConfirmAction
-              label="Annuler"
-              title="Arrêter l'import ?"
-              message={
-                <>
-                  {queue.items.length - queue.done} fichier(s) sur {queue.items.length} ne sont
-                  pas encore transférés ({formatBytes(
-                    queue.items.reduce(
-                      (sum, item) => sum + (item.state.phase === "available" ? 0 : item.sizeBytes),
-                      0,
-                    ),
-                  )}). Les envois en cours sont interrompus ; les fichiers déjà validés restent.
-                </>
-              }
-              confirmLabel="Arrêter l'import"
-              danger
-              className="btn"
-              onConfirm={handleCancelUpload}
-            />
-          ) : null}
-          {queue.failed > 0 || (!transferActive && queue.cancelled > 0) ? (
-            <button type="button" className="btn" onClick={handleRetryFailed}>
-              Réessayer les échecs
-            </button>
-          ) : null}
-        </form>
-
-        {pendingFolderRoots.length > 0 ? (
-          <div className="pending-folders">
-            <div className="import-roots" role="list" aria-label="Dossiers sélectionnés">
-              {pendingFolderRoots.map(([root, count]) => (
-                <div className="import-root" role="listitem" key={root}>
-                  <span className="import-root-name" title={root}>{root}</span>
-                  <span className="import-root-count">
-                    {count} fichier{count > 1 ? "s" : ""}
-                  </span>
-                  <button
-                    type="button"
-                    className="preflight-remove"
-                    aria-label={`Retirer le dossier ${root}`}
-                    onClick={() => removePendingFolderRoot(root)}
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="btn btn-ghost btn-small"
-              onClick={() => {
-                invalidateSubmitScan();
-                setPendingFolderEntries([]);
-              }}
-            >
-              Retirer tous les dossiers
-            </button>
-          </div>
-        ) : null}
-        {transferActive && importCandidates.length > 0 ? (
-          <p className="pending-hint" role="status">
-            En attente du prochain import - le transfert en cours se termine
-            d'abord. La vérification des doublons sera relancée automatiquement.
-          </p>
-        ) : null}
-
-        {uploadError ? (
-          <p role="alert" className="alert alert-error">
-            {uploadError}
-          </p>
-        ) : null}
-        {queue.finished &&
-        queue.items.length > 0 &&
-        queue.done === queue.items.length ? (
-          <p role="status" className="alert alert-ok">
-            Import validé et vérifié par le backend.
-          </p>
-        ) : null}
-        {queue.finished &&
-        queue.items.length > 0 &&
-        queue.cancelled === queue.items.length ? (
-          <p role="status" className="alert">
-            Import annulé.
-          </p>
-        ) : null}
-      </section>
-
-      <section className="section" aria-labelledby="objects-title">
-        <div className="section-head">
-          <h2 id="objects-title" className="visually-hidden">
-            Contenu - {currentName ?? "racine"}
-          </h2>
-          <span className="visually-hidden" aria-live="polite">
-            {items.length} fichier{items.length > 1 ? "s" : ""} affiché
-            {items.length > 1 ? "s" : ""}
-          </span>
-          <button
-            type="button"
-            className="btn btn-small"
-            onClick={() => setPacksOpen(true)}
-          >
-            Packs
-          </button>
-          <div className="view-toggle" role="group" aria-label="Affichage">
-            <button
-              type="button"
-              className={viewMode === "list" ? "btn btn-small btn-primary" : "btn btn-small"}
-              aria-pressed={viewMode === "list"}
-              onClick={() => setViewMode("list")}
-            >
-              Liste
-            </button>
-            <button
-              type="button"
-              className={viewMode === "grid" ? "btn btn-small btn-primary" : "btn btn-small"}
-              aria-pressed={viewMode === "grid"}
-              onClick={() => setViewMode("grid")}
-            >
-              Grille
-            </button>
-          </div>
-        </div>
-
-        <form
-          className="filters"
-          role="search"
-          onSubmit={(e) => e.preventDefault()}
-          aria-label="Recherche et filtres"
-        >
-          <label className="field">
-            <span>Rechercher</span>
-            <input
-              type="search"
-              name="filter"
-              placeholder="Nom du fichier…"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </label>
-          <div className="filter-pills" role="group" aria-label="Famille de fichiers">
-            {KIND_PILLS.map((pill) => (
-              <button
-                key={pill.id}
-                type="button"
-                className="pill"
-                aria-pressed={activePillId === pill.id}
-                onClick={() => selectKindPill(pill.id)}
-              >
-                {pill.label}
-              </button>
-            ))}
-          </div>
-          <button
-            type="button"
-            className="btn filters-toggle"
-            aria-expanded={advancedOpen}
-            aria-controls="advanced-filters"
-            onClick={() => setAdvancedOpen((value) => !value)}
-          >
-            Filtres
-            {advancedCount > 0 ? (
-              <span className="filters-count">{advancedCount}</span>
-            ) : null}
-          </button>
-          <button
-            type="button"
-            className="btn btn-small"
-            onClick={resetFilters}
-            disabled={!hasActiveFilters}
-          >
-            Réinitialiser
-          </button>
-        </form>
-
-        {advancedOpen ? (
-          <div className="filters-advanced" id="advanced-filters">
-            <label className="field">
-              <span>État</span>
-              <select
-                name="status"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                {STATUS_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Type MIME</span>
-              <input
-                type="text"
-                name="contentType"
-                list="content-type-options"
-                placeholder="application/pdf…"
-                value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
-              />
-              <datalist id="content-type-options">
-                {CONTENT_TYPE_SUGGESTIONS.map((type) => (
-                  <option key={type} value={type} />
-                ))}
-              </datalist>
-            </label>
-            <label className="field">
-              <span>Étiquettes (séparées par des virgules)</span>
-              <input
-                type="text"
-                name="tag"
-                list="tag-options"
-                placeholder="ex. maths, l1"
-                value={tagFilter}
-                onChange={(e) => setTagFilter(e.target.value)}
-              />
-              <datalist id="tag-options">
-                {tagOptions.map(([tag, count]) => (
-                  <option
-                    key={tag}
-                    value={tag}
-                    label={count > 0 ? `${tag} (${count})` : tag}
-                  />
-                ))}
-              </datalist>
-            </label>
-            {tagFilter.includes(",") ? (
-              <label className="field">
-                <span>Combinaison</span>
-                <select
-                  name="tagMode"
-                  value={tagMode}
-                  onChange={(e) => setTagMode(e.target.value as "all" | "any")}
-                >
-                  <option value="all">Toutes les étiquettes</option>
-                  <option value="any">Au moins une étiquette</option>
-                </select>
-              </label>
-            ) : null}
-            <label className="field">
-              <span>Taille min (o)</span>
-              <input
-                type="number"
-                name="minSize"
-                min={0}
-                value={minSize}
-                onChange={(e) => setMinSize(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>Taille max (o)</span>
-              <input
-                type="number"
-                name="maxSize"
-                min={0}
-                value={maxSize}
-                onChange={(e) => setMaxSize(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>Créé après le</span>
-              <input
-                type="date"
-                name="from"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>Créé avant le</span>
-              <input
-                type="date"
-                name="to"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-              />
-            </label>
-          </div>
-        ) : null}
-
-        {statusFilter === "" ? (
-          statusTally.length > 0 ? (
-            <div className="filters-tally">
-              <span className="filters-tally-label">Répartition chargée</span>
-              <span className="filters-tally-list">
-                {statusTally.map((entry) => (
-                  <span
-                    key={entry.value}
-                    className={`filters-tally-item ${statusVariantClass(entry.value)}`}
-                  >
-                    {`${entry.label} · ${entry.count}`}
-                  </span>
-                ))}
-              </span>
-              {objectsQuery.hasNextPage ? (
-                <span
-                  className="filters-tally-note"
-                  title="Décompte partiel : toutes les pages ne sont pas encore chargées."
-                >
-                  Partielle
-                  <span className="visually-hidden">
-                    {" - toutes les pages ne sont pas encore chargées"}
-                  </span>
-                </span>
-              ) : null}
-            </div>
-          ) : null
-        ) : null}
-
-        {objectsQuery.isError ? (
-          <p role="alert" className="alert alert-error">
-            Catalogue indisponible. Aucune donnée en cache n'est présentée comme
-            actuelle.
-            <button
-              type="button"
-              className="btn btn-ghost btn-small"
-              onClick={() => void objectsQuery.refetch()}
-            >
-              Réessayer
-            </button>
-          </p>
-        ) : objectsQuery.isPending ? (
-          <div className="ledger skeleton" role="status" aria-label="Chargement du catalogue">
-            <span className="visually-hidden">Chargement du catalogue…</span>
-            {Array.from({ length: 6 }).map((_, index) => (
-              <div className="skeleton-row" key={index} aria-hidden="true">
-                <div className="skeleton-bar" />
-                <div className="skeleton-bar" />
-                <div className="skeleton-bar" />
-                <div className="skeleton-bar" />
-                <div className="skeleton-bar" />
-                <div className="skeleton-bar" />
-              </div>
-            ))}
-          </div>
-        ) : items.length === 0 && visibleFolders.length === 0 ? (
-          <EmptyState
-            className="empty empty-rich"
-            icon={
-              <FileTypeIcon contentType={hasActiveFilters ? "" : "application/pdf"} />
-            }
-            title={
-              hasActiveFilters
-                ? "Aucun fichier ne correspond à ces critères."
-                : "Aucun fichier dans ce dossier."
-            }
-            description={
-              hasActiveFilters
-                ? "Aucun objet ne correspond aux filtres actuellement appliqués."
-                : "Glissez des fichiers ou des dossiers n'importe où sur la page. Chaque fichier n'est déclaré disponible qu'une fois sa taille et son empreinte SHA-256 vérifiées par le serveur."
-            }
-            actions={
-              <>
-                {canCreate ? (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => setIntakeOpen(true)}
-                  >
-                    Importer des fichiers
-                  </button>
-                ) : null}
-                {hasActiveFilters ? (
-                  <button
-                    type="button"
-                    className="btn btn-small btn-ghost"
-                    onClick={() => {
-                      setSearch("");
-                      setStatusFilter("");
-                      setTypeFilter("");
-                      setMinSize("");
-                      setMaxSize("");
-                      setFromDate("");
-                      setToDate("");
-                      setSortField("created_at");
-                      setSortOrder("desc");
-                      void queryClient.invalidateQueries({ queryKey: ["objects"] });
-                      void queryClient.invalidateQueries({ queryKey: ["folders"] });
-                    }}
-                  >
-                    Réinitialiser les filtres
-                  </button>
-                ) : null}
-              </>
-            }
-          />
-        ) : (
-          <>
-            {selectedKnownCount > 0 ? (
-              <div
-                className="selection-bar bulk-bar"
-                role="group"
-                aria-label="Actions sur la sélection"
-              >
-                <span
-                  className="selection-bar-count"
-                  role="status"
-                  aria-live="polite"
-                >
-                  {selectionSummary(selectedFileCount, selectedFolderCount)}
-                </span>
-                <div className="selection-bar-actions">
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-small"
-                    disabled={selectionBusy}
-                    onClick={() => setSelectedIds(new Set())}
-                  >
-                    Tout désélectionner
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-small"
-                    disabled={selectionBusy}
-                    onClick={() => void handleDownloadSelection()}
-                  >
-                    {zippingSelection ? "Préparation du ZIP…" : "Télécharger en ZIP"}
-                  </button>
-                  {master.active ? (
-                    <button
-                      type="button"
-                      className="btn btn-danger btn-small"
-                      disabled={selectionBusy || selectedFileCount === 0}
-                      onClick={() => bulkPurgeMutation.mutate(selectedFileIds)}
-                    >
-                      {bulkPurgeMutation.isPending ? (
-                        <span className="spinner" aria-hidden="true" />
-                      ) : null}
-                      {bulkPurgeMutation.isPending
-                        ? "Purge…"
-                        : `Purger définitivement (${selectedFileCount})`}
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="btn btn-small"
-                    disabled={selectionBusy}
-                    onClick={requestBulkDelete}
-                  >
-                    {deleteManyMutation.isPending && deleteManyProgress
-                      ? `Suppression ${deleteManyProgress.done}/${deleteManyProgress.total}…`
-                      : `Supprimer la sélection (${selectedKnownCount})`}
-                  </button>
-                  {deleteManyProgress ? (
-                    <span role="status" className="muted">
-                      Suppression {deleteManyProgress.done}/
-                      {deleteManyProgress.total}…
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-            ) : null}
-            {viewMode === "grid" ? (
-              <>
-                <div className="grid-select-bar">
-                  <label>
-                    <input
-                      type="checkbox"
-                      aria-label="Tout sélectionner"
-                      checked={allSelected}
-                      disabled={selectAllDisabled}
-                      onChange={(e) => toggleSelectAll(e.target.checked)}
-                    />{" "}
-                    Tout sélectionner
-                  </label>
-                </div>
-                <div className="object-grid" role="list">
-                  {visibleFolders.map((folder) => (
-                    <div
-                      className="object-card object-card-folder"
-                      role="listitem"
-                      key={folder.id}
-                    >
-                      <input
-                        type="checkbox"
-                        className="object-card-check"
-                        aria-label={`Sélectionner le dossier ${folder.name}`}
-                        checked={selectedIds.has(folder.id)}
-                        disabled={deleteManyMutation.isPending}
-                        onChange={(e) =>
-                          setSelectedIds((current) => {
-                            const next = new Set(current);
-                            if (e.target.checked) next.add(folder.id);
-                            else next.delete(folder.id);
-                            return next;
-                          })
-                        }
-                      />
-                      <div className="object-card-menu">
-                        <RowMenu
-                          label={`Actions pour le dossier ${folder.name}`}
-                          items={folderMenuItems(folder)}
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        className="object-card-open"
-                        onClick={() => setCurrentFolderId(folder.id)}
-                        aria-label={`Ouvrir le dossier ${folder.name}`}
-                      >
-                        <span className="object-card-media folder-card-media">
-                          <FolderMark />
-                        </span>
-                        <span className="object-card-name">{folder.name}</span>
-                        <span className="muted object-card-meta">
-                          Dossier ·{" "}
-                          {folder.size_bytes != null
-                            ? formatBytes(folder.size_bytes)
-                            : "taille indisponible"}
-                        </span>
-                      </button>
-                    </div>
-                  ))}
-                  {items.map((item) => (
-                    <div className="object-card" key={item.id} role="listitem">
-                      <input
-                        type="checkbox"
-                        className="object-card-check"
-                        aria-label={`Sélectionner ${item.display_name}`}
-                        checked={selectedIds.has(item.id)}
-                        disabled={
-                          !selectableIds.has(item.id) ||
-                          deleteManyMutation.isPending
-                        }
-                        onChange={(e) =>
-                          setSelectedIds((current) => {
-                            const next = new Set(current);
-                            if (e.target.checked) next.add(item.id);
-                            else next.delete(item.id);
-                            return next;
-                          })
-                        }
-                      />
-                      <button
-                        type="button"
-                        className="object-card-open"
-                        onClick={() => setDetails(item)}
-                        aria-label={`Détails de ${item.display_name}`}
-                      >
-                        <span className={`object-card-media file-tile-${fileKind(item.content_type)}`}>
-                          <FileTypeIcon contentType={item.content_type} />
-                          {item.thumbnail ? (
-                            <img
-                              src={`/api/v1/objects/${item.id}/thumbnail`}
-                              alt=""
-                              loading="lazy"
-                              onError={(e) => {
-                                e.currentTarget.style.display = "none";
-                              }}
-                            />
-                          ) : null}
-                          {item.duration_seconds ? (
-                            <span className="object-card-duration">
-                              {formatDuration(item.duration_seconds)}
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="object-card-name">{item.display_name}</span>
-                        <span className="muted object-card-meta">
-                          {typeLabel(item.content_type)} ·{" "}
-                          {formatBytes(item.size_bytes)}
-                        </span>
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </>
-            ) : null}
-            <div className="ledger" role="list" hidden={viewMode === "grid"}>
-            <div className="ledger-head" role="listitem">
-              <span>
-                <input
-                  type="checkbox"
-                  aria-label="Tout sélectionner"
-                  checked={allSelected}
-                  disabled={selectAllDisabled}
-                  onChange={(e) => toggleSelectAll(e.target.checked)}
-                />{" "}
-                {sortHeader("display_name")}
-              </span>
-              <span aria-hidden="true">Type</span>
-              {sortHeader("size_bytes")}
-              <span aria-hidden="true">État</span>
-              {sortHeader("created_at")}
-              <span aria-hidden="true" />
-            </div>
-            {visibleFolders.map((folder) => {
-              const folderChecked = selectedIds.has(folder.id);
-              return (
-                <div className="ledger-row folder-row" role="listitem" key={folder.id}>
-                  <div className="ledger-name">
-                    <input
-                      type="checkbox"
-                      className="folder-check"
-                      aria-label={`Sélectionner le dossier ${folder.name}`}
-                      checked={folderChecked}
-                      disabled={deleteManyMutation.isPending}
-                      onChange={(e) => {
-                        setSelectedIds((prev) => {
-                          const next = new Set(prev);
-                          if (e.target.checked) next.add(folder.id);
-                          else next.delete(folder.id);
-                          return next;
-                        });
-                      }}
-                    />{" "}
-                    <button
-                      type="button"
-                      className="folder-open"
-                      onClick={() => setCurrentFolderId(folder.id)}
-                      title={`Ouvrir le dossier « ${folder.name} »`}
-                    >
-                      <span className="folder-icon" aria-hidden="true">
-                        <FolderMark />
-                      </span>
-                      <span className="folder-name">{folder.name}</span>
-                    </button>
-                  </div>
-                  <div className="ledger-meta">
-                    <span className="ledger-type">Dossier</span>
-                    <span
-                      className="ledger-size num"
-                      title="Taille totale du dossier (fichiers disponibles, sous-dossiers inclus)"
-                    >
-                      {folder.size_bytes != null
-                        ? formatBytes(folder.size_bytes)
-                        : "taille indisponible"}
-                    </span>
-                    <span className="ledger-status" />
-                    <span className="ledger-date num">
-                      {formatDateTime(folder.created_at)}
-                    </span>
-                  </div>
-                  <div className="ledger-menu">
-                    <RowMenu
-                      label={`Actions pour le dossier ${folder.name}`}
-                      items={folderMenuItems(folder)}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-            {items.map((item) => {
-              const rowBusy =
-                deletePendingId === item.id ||
-                purgePendingId === item.id ||
-                abortPendingId === item.id ||
-                downloadingId === item.id;
-              return (
-                <div className="ledger-row" role="listitem" key={item.id}>
-                  <div className="ledger-name">
-                    <input
-                      type="checkbox"
-                      aria-label={`Sélectionner ${item.display_name}`}
-                      checked={selectedIds.has(item.id)}
-                      disabled={
-                        !selectableIds.has(item.id) ||
-                        deleteManyMutation.isPending
-                      }
-                      onChange={(e) => {
-                        setSelectedIds((prev) => {
-                          const next = new Set(prev);
-                          if (e.target.checked) {
-                            next.add(item.id);
-                          } else {
-                            next.delete(item.id);
-                          }
-                          return next;
-                        });
-                      }}
-                    />{" "}
-                    <span
-                      className={`file-tile file-tile-${fileKind(item.content_type)}`}
-                      aria-hidden="true"
-                    >
-                      <FileTypeIcon contentType={item.content_type} />
-                    </span>
-                    <button
-                      type="button"
-                      className="link-button"
-                      onClick={() => setDetails(item)}
-                      aria-label={`Détails de ${item.display_name}`}
-                    >
-                      {item.display_name}
-                    </button>
-                  </div>
-                  <div className="ledger-meta">
-                    <span className="ledger-type" title={item.content_type}>
-                      <FileTypeIcon contentType={item.content_type} />{" "}
-                      {typeLabel(item.content_type)}
-                    </span>
-                    <span className="ledger-size num">
-                      {formatBytes(
-                        item.status === "pending" && item.expected_size_bytes != null
-                          ? item.expected_size_bytes
-                          : item.size_bytes,
-                      )}
-                    </span>
-                    <span className="ledger-status">
-                      <StatusLabel status={item.status} />
-                    </span>
-                    <span className="ledger-date num">
-                      {formatDateTime(item.created_at)}
-                    </span>
-                  </div>
-                  <div className="ledger-menu">
-                    <RowMenu
-                      label={`Actions pour ${item.display_name}`}
-                      items={[
-                        { label: "Détails", onSelect: () => setDetails(item), title: `Voir les détails de "${item.display_name}"` },
-                        ...(item.status === "available"
-                          ? [{
-                              label: "Remplacer la version",
-                              disabled: objectBusy || !csrf,
-                              onSelect: () => {
-                                replaceMenuTargetRef.current = item;
-                                replaceMenuInputRef.current?.click();
-                              },
-                              title: `Remplacer "${item.display_name}" par une nouvelle version (archivage)`,
-                            }]
-                          : []),
-                        ...(item.status === "available" && isPreviewable(item.content_type)
-                          ? [{ label: "Aperçu", onSelect: () => setPreviewTarget(item), title: `Aperçu de "${item.display_name}"` }]
-                          : []),
-                        {
-                          label: "Télécharger",
-                          disabled:
-                            item.status !== "available" || downloadingId !== null,
-                          onSelect: () => void handleDownload(item),
-                          title: `Télécharger "${item.display_name}"`,
-                        },
-                        ...(canShare && item.status === "available"
-                          ? [{
-                              label: "Partager",
-                              onSelect: () =>
-                                setShareTarget({ kind: "object" as const, item }),
-                              title: `Partager "${item.display_name}"`,
-                            }]
-                          : []),
-                        ...(canShare && item.status === "available"
-                          ? [{ label: "Publier", onSelect: () => setPublishTarget(item), title: `Publier "${item.display_name}"` }]
-                          : []),
-                        {
-                          label: "Copier la référence",
-                          onSelect: () => void handleCopyReference(item),
-                          title: `Copier la référence de "${item.display_name}"`,
-                        },
-                        {
-                          label: "Déplacer",
-                          disabled: rowBusy,
-                          onSelect: () => setMoveObjectTarget(item),
-                          title: `Déplacer "${item.display_name}"`,
-                        },
-                        ...(item.status === "pending"
-                          ? [
-                              {
-                                label: "Abandonner l'envoi",
-                                danger: true,
-                                disabled: rowBusy,
-                                onSelect: () =>
-                                  setPendingConfirm({
-                                    title: "Abandonner l'envoi",
-                                    message: (
-                                      <>
-                                        Abandonner l'envoi de{" "}
-                                        <strong>{item.display_name}</strong> ?
-                                        Les octets partiels seront supprimés.
-                                        Pour réessayer, importez à nouveau le
-                                        fichier.
-                                      </>
-                                    ),
-                                    confirmLabel: "Abandonner",
-                                    danger: true,
-                                    onConfirm: () =>
-                                      abortUploadMutation.mutate(item.id),
-                                  }),
-                              },
-                            ]
-                          : []),
-                        ...(isRestorable(item)
-                          ? [
-                              {
-                                label: "Restaurer",
-                                disabled: objectBusy,
-                                onSelect: () => restoreMutation.mutate(item.id),
-                                title: `Restaurer "${item.display_name}"`,
-                              },
-                            ]
-                          : []),
-                        {
-                          label: "Supprimer",
-                          danger: true,
-                          // Same rule as the bulk selection (available|pending):
-                          // the server 409s every other status, so an enabled
-                          // entry here would only manufacture a failure.
-                          disabled: objectBusy || !isDeletable(item),
-                          onSelect: () =>
-                            setPendingConfirm({
-                              title: "Supprimer l'objet",
-                              message: (
-                                <>
-                                  Marquer <strong>{item.display_name}</strong> comme
-                                  supprimé ? Les octets restent jusqu'à une purge.
-                                </>
-                              ),
-                              confirmLabel: "Supprimer",
-                              danger: true,
-                              onConfirm: () => deleteObjectMutation.mutate(item.id),
-                            }),
-                          title: `Supprimer "${item.display_name}"`,
-                        },
-                        // Only the trash can be purged (#590): the server 409s
-                        // any other status.
-                        ...(canPurge && item.status === "deleted"
-                          ? [
-                              {
-                                label: "Purger définitivement",
-                                danger: true,
-                                disabled: objectBusy,
-                                title: `Purger définitivement "${item.display_name}"`,
-                                // Master mode: no confirmation per item.
-                                onSelect: () =>
-                                  master.active
-                                    ? purgeMutation.mutate(item.id)
-                                    : setPendingConfirm({
-                                        title: "Purger définitivement",
-                                        message: (
-                                          <>
-                                            Supprimer définitivement{" "}
-                                            <strong>{item.display_name}</strong> et ses
-                                            octets ? Action irréversible.
-                                          </>
-                                        ),
-                                        confirmLabel: "Purger",
-                                        danger: true,
-                                        onConfirm: () => purgeMutation.mutate(item.id),
-                                      }),
-                              },
-                            ]
-                          : []),
-                      ]}
-                    />
-                  </div>
-                </div>
-                  );
-            })}
-          </div>
-          </>
-        )}
-        {objectsQuery.hasNextPage ? (
-          <div className="load-more" ref={loadMoreRef}>
-            <button
-              type="button"
-              className="btn"
-              disabled={objectsQuery.isFetchingNextPage}
-              onClick={() => void objectsQuery.fetchNextPage()}
-            >
-              {objectsQuery.isFetchingNextPage ? "Chargement…" : "Charger plus"}
-            </button>
-          </div>
-        ) : null}
-      </section>
+      <ObjectsImportPanel
+        currentName={currentName}
+        dirInputRef={dirInputRef}
+        dropScan={dropScan}
+        duplicateChecking={duplicateChecking}
+        folderProgress={folderProgress}
+        formatBytes={formatBytes}
+        handleCancelUpload={handleCancelUpload}
+        handleFilesChange={handleFilesChange}
+        handleFolderUpload={handleFolderUpload}
+        handleRetryFailed={handleRetryFailed}
+        handleUpload={handleUpload}
+        importCandidates={importCandidates}
+        intakeVisible={intakeVisible}
+        invalidateSubmitScan={invalidateSubmitScan}
+        pendingFiles={pendingFiles}
+        pendingFolderEntries={pendingFolderEntries}
+        pendingFolderRoots={pendingFolderRoots}
+        preflightItems={preflightItems}
+        preflightRunning={preflightRunning}
+        queue={queue}
+        removeImportCandidate={removeImportCandidate}
+        removePendingFolderRoot={removePendingFolderRoot}
+        setIntakeOpen={setIntakeOpen}
+        setPendingFolderEntries={setPendingFolderEntries}
+        setUploadError={setUploadError}
+        transferActive={transferActive}
+        transfers={transfers}
+        uploadError={uploadError}
+      />
+      <ObjectsListSection
+        CONTENT_TYPE_SUGGESTIONS={CONTENT_TYPE_SUGGESTIONS}
+        FileTypeIcon={FileTypeIcon}
+        KIND_PILLS={KIND_PILLS}
+        STATUS_OPTIONS={STATUS_OPTIONS}
+        StatusLabel={StatusLabel}
+        abortPendingId={abortPendingId}
+        abortUploadMutation={abortUploadMutation}
+        activePillId={activePillId}
+        advancedCount={advancedCount}
+        advancedOpen={advancedOpen}
+        allSelected={allSelected}
+        bulkPurgeMutation={bulkPurgeMutation}
+        canCreate={canCreate}
+        canPurge={canPurge}
+        canShare={canShare}
+        csrf={csrf}
+        currentName={currentName}
+        deleteManyMutation={deleteManyMutation}
+        deleteManyProgress={deleteManyProgress}
+        deleteObjectMutation={deleteObjectMutation}
+        deletePendingId={deletePendingId}
+        downloadingId={downloadingId}
+        fileKind={fileKind}
+        folderMenuItems={folderMenuItems}
+        formatBytes={formatBytes}
+        formatDateTime={formatDateTime}
+        formatDuration={formatDuration}
+        fromDate={fromDate}
+        handleCopyReference={handleCopyReference}
+        handleDownload={handleDownload}
+        handleDownloadSelection={handleDownloadSelection}
+        hasActiveFilters={hasActiveFilters}
+        isDeletable={isDeletable}
+        isRestorable={isRestorable}
+        items={items}
+        loadMoreRef={loadMoreRef}
+        master={master}
+        maxSize={maxSize}
+        minSize={minSize}
+        objectBusy={objectBusy}
+        objectsQuery={objectsQuery}
+        purgeMutation={purgeMutation}
+        purgePendingId={purgePendingId}
+        queryClient={queryClient}
+        replaceMenuInputRef={replaceMenuInputRef}
+        replaceMenuTargetRef={replaceMenuTargetRef}
+        requestBulkDelete={requestBulkDelete}
+        resetFilters={resetFilters}
+        restoreMutation={restoreMutation}
+        search={search}
+        selectAllDisabled={selectAllDisabled}
+        selectKindPill={selectKindPill}
+        selectableIds={selectableIds}
+        selectedFileCount={selectedFileCount}
+        selectedFileIds={selectedFileIds}
+        selectedFolderCount={selectedFolderCount}
+        selectedIds={selectedIds}
+        selectedKnownCount={selectedKnownCount}
+        selectionBusy={selectionBusy}
+        selectionSummary={selectionSummary}
+        setAdvancedOpen={setAdvancedOpen}
+        setCurrentFolderId={setCurrentFolderId}
+        setDetails={setDetails}
+        setFromDate={setFromDate}
+        setIntakeOpen={setIntakeOpen}
+        setMaxSize={setMaxSize}
+        setMinSize={setMinSize}
+        setMoveObjectTarget={setMoveObjectTarget}
+        setPacksOpen={setPacksOpen}
+        setPendingConfirm={setPendingConfirm}
+        setPreviewTarget={setPreviewTarget}
+        setPublishTarget={setPublishTarget}
+        setSearch={setSearch}
+        setSelectedIds={setSelectedIds}
+        setShareTarget={setShareTarget}
+        setSortField={setSortField}
+        setSortOrder={setSortOrder}
+        setStatusFilter={setStatusFilter}
+        setTagFilter={setTagFilter}
+        setTagMode={setTagMode}
+        setToDate={setToDate}
+        setTypeFilter={setTypeFilter}
+        setViewMode={setViewMode}
+        sortHeader={sortHeader}
+        statusFilter={statusFilter}
+        statusTally={statusTally}
+        statusVariantClass={statusVariantClass}
+        tagFilter={tagFilter}
+        tagMode={tagMode}
+        tagOptions={tagOptions}
+        toDate={toDate}
+        toggleSelectAll={toggleSelectAll}
+        typeFilter={typeFilter}
+        typeLabel={typeLabel}
+        viewMode={viewMode}
+        visibleFolders={visibleFolders}
+        zippingSelection={zippingSelection}
+      />
 
       {/* Object details side panel (only fields the API actually exposes). */}
-      {details ? (
-        <>
-          <div
-            className="drawer-scrim"
-            aria-hidden="true"
-            onClick={() => setDetails(null)}
-          />
-          <aside
-            className="drawer"
-            role="dialog"
-            aria-modal="false"
-            aria-labelledby="details-title"
-          >
-          <div className="drawer-head">
-            <span
-              className={`file-tile file-tile-lg file-tile-${fileKind(details.content_type)}`}
-              aria-hidden="true"
-            >
-              <FileTypeIcon contentType={details.content_type} />
-            </span>
-            <div className="drawer-title">
-              <span className="muted">{typeLabel(details.content_type)}</span>
-              <h2 id="details-title">{details.display_name}</h2>
-            </div>
-            <button
-              ref={detailsCloseRef}
-              type="button"
-              className="btn btn-ghost btn-small"
-              onClick={() => setDetails(null)}
-              aria-label="Fermer les détails"
-            >
-              Fermer
-            </button>
-          </div>
-          <div
-            className={`drawer-banner drawer-banner-${
-              details.status === "available"
-                ? "ok"
-                : details.status === "pending"
-                  ? "run"
-                  : details.status === "failed"
-                    ? "error"
-                    : "muted"
-            }`}
-          >
-            <strong>
-              {details.status === "available"
-                ? "Disponible et vérifié"
-                : (STATUS_LABELS[details.status] ?? details.status)}
-            </strong>
-            <span>
-              {details.status === "available"
-                ? "Taille et SHA-256 contrôlés à l'import."
-                : details.status === "pending"
-                  ? "L'envoi n'est pas terminé : rien n'est téléchargeable."
-                  : details.status === "deleted"
-                    ? "Les octets restent jusqu'à une purge."
-                    : "Ce fichier n'est pas utilisable en l'état."}
-            </span>
-          </div>
-          <div className="drawer-actions">
-            {details.status === "available" && isPreviewable(details.content_type) ? (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setPreviewTarget(details)}
-              >
-                Aperçu
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="btn btn-primary"
-              disabled={details.status !== "available" || downloadingId !== null}
-              onClick={() => void handleDownload(details)}
-            >
-              {downloadingId === details.id ? "…" : "Télécharger"}
-            </button>
-            {canShare && details.status === "available" ? (
-              <>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() =>
-                    setShareTarget({ kind: "object" as const, item: details })
-                  }
-                >
-                  Partager
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => setPublishTarget(details)}
-                >
-                  Publier
-                </button>
-              </>
-            ) : null}
-            {details.status === "available" ? (
-              <>
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={objectBusy || !csrf}
-                  onClick={() => replaceFileInputRef.current?.click()}
-                  title="Importer une nouvelle version (l’ancienne sera archivée)"
-                >
-                  Remplacer la version
-                </button>
-                <input
-                  ref={replaceFileInputRef}
-                  type="file"
-                  hidden
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = "";
-                    if (!file || !csrf) return;
-                    try {
-                      transfers.start(
-                        [{ file, folderId: details.folder_id ?? null, replaceTargetId: details.id }],
-                        {
-                          csrf,
-                          folderId: details.folder_id ?? null,
-                          onUpdate: (q) => {
-                            if (q.finished) {
-                              void revisionsQuery.refetch();
-                              void objectsQuery.refetch();
-                            }
-                          },
-                        },
-                      );
-                      notify("ok", `Remplacement lancé : ${file.name}`);
-                    } catch {
-                      notify("error", "Impossible de lancer le remplacement.");
-                    }
-                  }}
-                />
-              </>
-            ) : null}
-            {isRestorable(details) ? (
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={objectBusy}
-                onClick={() => restoreMutation.mutate(details.id)}
-              >
-                Restaurer
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="btn"
-              disabled={objectBusy}
-              onClick={() => setMoveObjectTarget(details)}
-            >
-              Déplacer
-            </button>
-          </div>
-          <ObjectAnalytics objectId={details.id} />
-          <TagsEditor
-            item={details}
-            csrf={csrf}
-            onSaved={() => {
-              void queryClient.invalidateQueries({ queryKey: ["objects"] });
-              void queryClient.invalidateQueries({ queryKey: ["object-tags"] });
-              void objectsQuery.refetch();
-            }}
-            onNotify={notify}
-            onFilterTag={(tag) => {
-              setTagFilter((current) => {
-                const tags = current
-                  .split(",")
-                  .map((entry) => entry.trim())
-                  .filter(Boolean);
-                if (tags.includes(tag)) return current;
-                return [...tags, tag].join(", ");
-              });
-              setAdvancedOpen(true);
-              setDetails(null);
-            }}
-          />
-          <dl className="detail-list">
-            <dt>Taille</dt>
-            <dd>
-              {formatBytes(details.size_bytes)}
-              <span className="muted"> ({details.size_bytes} octets)</span>
-            </dd>
-            <dt>Dossier</dt>
-            <dd>{folderPath(details.folder_id)}</dd>
-            <dt>Ajouté le</dt>
-            <dd>{formatDateTime(details.created_at)}</dd>
-            <dt>Modifié le</dt>
-            <dd>{formatDateTime(details.updated_at)}</dd>
-            <dt>Type MIME</dt>
-            <dd className="mono">{details.content_type}</dd>
-            <dt>Empreinte SHA-256</dt>
-            <dd className="detail-hash">
-              {details.checksum_sha256 ? (
-                <>
-                  <code className="mono">{details.checksum_sha256}</code>
-                  <button
-                    type="button"
-                    className="btn btn-small"
-                    onClick={() => {
-                      const value = details.checksum_sha256;
-                      if (!navigator.clipboard) {
-                        notify("error", "Copie impossible : contexte non sécurisé.");
-                        return;
-                      }
-                      void navigator.clipboard.writeText(value).then(
-                        () => notify("ok", "Empreinte SHA-256 copiée."),
-                        () => notify("error", "Copie refusée par le navigateur."),
-                      );
-                    }}
-                  >
-                    Copier
-                  </button>
-                </>
-              ) : (
-                "non disponible"
-              )}
-            </dd>
-            <dt>Référence</dt>
-            <dd className="detail-hash">
-              <code className="mono">{details.id}</code>
-              <button
-                type="button"
-                className="btn btn-small"
-                onClick={() => void handleCopyReference(details)}
-              >
-                Copier la référence
-              </button>
-            </dd>
-          </dl>
-          <section className="detail-section" aria-labelledby="revisions-title">
-            <h3 id="revisions-title">Révisions</h3>
-            {revisionsQuery.isLoading ? (
-              <p className="muted">Chargement des révisions…</p>
-            ) : revisionsQuery.isError ? (
-              <p className="muted">Impossible de charger les révisions.</p>
-            ) : (revisionsQuery.data?.items?.length ?? 0) === 0 ? (
-              <p className="muted">Aucune révision disponible.</p>
-            ) : (
-              <ul className="revisions-list">
-                {revisionsQuery.data!.items.map((rev) => (
-                  <li key={rev.id} className="revision-item">
-                    <div className="revision-meta">
-                      <strong>v{rev.revision_number}</strong>
-                      <span className="muted">{formatDateTime(rev.created_at)}</span>
-                      <span className="muted">{formatBytes(rev.size_bytes)}</span>
-                      {rev.keep_forever ? <span className="badge">Conservée</span> : null}
-                    </div>
-                    <div className="revision-actions">
-                      <button
-                        type="button"
-                        className="btn btn-small"
-                        onClick={async () => {
-                          try {
-                            const intent = await api.downloadRevisionIntent(details.id, rev.id);
-                            window.open(intent.download_url, "_blank", "noopener,noreferrer");
-                          } catch {
-                            notify("error", "Impossible de télécharger cette révision.");
-                          }
-                        }}
-                      >
-                        Télécharger
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-small"
-                        disabled={!csrf}
-                        onClick={async () => {
-                          if (!csrf) return;
-                          if (!window.confirm(`Restaurer la révision v${rev.revision_number} comme version courante ?`)) return;
-                          try {
-                            await api.restoreRevision(details.id, rev.id, csrf);
-                            notify("ok", `Révision v${rev.revision_number} restaurée.`);
-                            await revisionsQuery.refetch();
-                            await objectsQuery.refetch();
-                          } catch {
-                            notify("error", "Impossible de restaurer cette révision.");
-                          }
-                        }}
-                      >
-                        Restaurer
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-small"
-                        disabled={!csrf}
-                        onClick={async () => {
-                          if (!csrf) return;
-                          try {
-                            await api.setRevisionKeepForever(details.id, rev.id, !rev.keep_forever, csrf);
-                            notify("ok", rev.keep_forever ? "Révision désépinglée." : "Révision conservée.");
-                            await revisionsQuery.refetch();
-                          } catch {
-                            notify("error", "Impossible de modifier la conservation.");
-                          }
-                        }}
-                      >
-                        {rev.keep_forever ? "Désépingler" : "Conserver"}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-small btn-danger-outline"
-                        disabled={!csrf || rev.keep_forever}
-                        title={rev.keep_forever ? "Désépingler avant suppression" : undefined}
-                        onClick={async () => {
-                          if (!csrf) return;
-                          if (!window.confirm(`Supprimer définitivement la révision v${rev.revision_number} ?`)) return;
-                          try {
-                            await api.deleteRevision(details.id, rev.id, csrf);
-                            notify("ok", "Révision supprimée.");
-                            await revisionsQuery.refetch();
-                          } catch {
-                            notify("error", "Impossible de supprimer cette révision.");
-                          }
-                        }}
-                      >
-                        Supprimer
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-          <div className="drawer-danger">
-            <h3>Zone sensible</h3>
-            <div className="drawer-actions">
-              <ConfirmAction
-                label="Supprimer"
-                title="Supprimer l'objet"
-                message={
-                  <>
-                    Marquer <strong>{details.display_name}</strong> comme supprimé ?
-                    Les octets restent jusqu'à une purge.
-                  </>
-                }
-                confirmLabel="Supprimer"
-                danger
-                className="btn btn-danger-outline"
-                disabled={objectBusy}
-                pending={deletePendingId === details.id}
-                onConfirm={() => deleteObjectMutation.mutate(details.id)}
-              />
-              {canPurge && details.status === "deleted" ? (
-                <ConfirmAction
-                  label="Purger définitivement"
-                  title="Purger définitivement"
-                  message={
-                    <>
-                      Supprimer définitivement <strong>{details.display_name}</strong>{" "}
-                      et ses octets ? Action irréversible.
-                    </>
-                  }
-                  confirmLabel="Purger"
-                  danger
-                  className="btn btn-danger-text"
-                  disabled={objectBusy}
-                  pending={purgePendingId === details.id}
-                  onConfirm={() => purgeMutation.mutate(details.id)}
-                />
-              ) : null}
-            </div>
-            <p className="muted">
-              La purge efface les octets et ne peut pas être annulée.
-            </p>
-          </div>
-          </aside>
-        </>
-      ) : null}
+      <ObjectsDetailPanel
+        FileTypeIcon={FileTypeIcon}
+        STATUS_LABELS={STATUS_LABELS}
+        canPurge={canPurge}
+        canShare={canShare}
+        csrf={csrf}
+        deleteObjectMutation={deleteObjectMutation}
+        deletePendingId={deletePendingId}
+        details={details}
+        detailsCloseRef={detailsCloseRef}
+        downloadingId={downloadingId}
+        fileKind={fileKind}
+        folderPath={folderPath}
+        formatBytes={formatBytes}
+        formatDateTime={formatDateTime}
+        handleCopyReference={handleCopyReference}
+        handleDownload={handleDownload}
+        isRestorable={isRestorable}
+        notify={notify}
+        objectBusy={objectBusy}
+        objectsQuery={objectsQuery}
+        purgeMutation={purgeMutation}
+        purgePendingId={purgePendingId}
+        queryClient={queryClient}
+        replaceFileInputRef={replaceFileInputRef}
+        restoreMutation={restoreMutation}
+        revisionsQuery={revisionsQuery}
+        setAdvancedOpen={setAdvancedOpen}
+        setDetails={setDetails}
+        setMoveObjectTarget={setMoveObjectTarget}
+        setPreviewTarget={setPreviewTarget}
+        setPublishTarget={setPublishTarget}
+        setShareTarget={setShareTarget}
+        setTagFilter={setTagFilter}
+        transfers={transfers}
+        typeLabel={typeLabel}
+      />
 
       <input
                     ref={replaceMenuInputRef}
@@ -4936,258 +3529,25 @@ export function ObjectsPage() {
           live progress, explicit per-item failure log. A native <dialog> so
           Escape/focus trapping are built in; Escape is routed to an explicit
           cancel while deleting instead of closing mid-run. */}
-      {cascade ? (
-        <dialog
-          ref={cascadeDialogRef}
-          className="dialog cascade-dialog"
-          aria-labelledby="cascade-title"
-          onCancel={(event) => {
-            if (cascade.phase === "deleting") {
-              event.preventDefault();
-              cancelCascade();
-            } else {
-              closeCascade();
-            }
-          }}
-        >
-          <div className="dialog-head">
-            <h2 id="cascade-title">
-              {cascadeMany
-                ? "Supprimer la sélection et son contenu"
-                : "Supprimer le dossier et son contenu"}
-            </h2>
-            {cascade.phase === "scanning" || cascade.phase === "confirm" ? (
-              <button
-                type="button"
-                className="btn btn-ghost btn-small"
-                onClick={closeCascade}
-                aria-label="Fermer"
-              >
-                Fermer
-              </button>
-            ) : null}
-          </div>
-          <div className="dialog-body">
-            {cascade.phase === "scanning" ? (
-              <p className="muted" role="status">
-                {cascadeMany
-                  ? "Analyse du contenu réel des dossiers…"
-                  : "Analyse du contenu réel du dossier…"}
-              </p>
-            ) : null}
-
-            {cascade.phase === "confirm" ? (
-              cascade.scanError ? (
-                <p role="alert" className="alert alert-error">
-                  {cascade.scanError}
-                  <button
-                    type="button"
-                    className="btn btn-ghost btn-small"
-                    onClick={() => void runCascadeScan(cascadeRoots)}
-                  >
-                    Réessayer
-                  </button>
-                </p>
-              ) : cascade.plan ? (
-                <>
-                  <p className="dialog-text">
-                    {cascadeMany ? (
-                      <>
-                        Les <strong>{cascadeRoots.length} dossiers sélectionnés</strong>{" "}
-                        contiennent{" "}
-                        <strong>
-                          {cascade.plan.fileCount - cascadeExtraFiles} fichier(s)
-                        </strong>{" "}
-                        et <strong>{cascade.plan.folderCount} sous-dossier(s)</strong>.
-                      </>
-                    ) : (
-                      <>
-                        Le dossier <strong>{cascade.rootName}</strong> contient{" "}
-                        <strong>
-                          {cascade.plan.fileCount - cascadeExtraFiles} fichier(s)
-                        </strong>{" "}
-                        et <strong>{cascade.plan.folderCount} sous-dossier(s)</strong>.
-                      </>
-                    )}
-                    {cascadeExtraFiles > 0 ? (
-                      <>
-                        {" "}
-                        Plus{" "}
-                        <strong>
-                          {cascadeExtraFiles} fichier(s) sélectionné(s) hors dossier
-                        </strong>
-                        .
-                      </>
-                    ) : null}
-                  </p>
-                  {cascadeBlocked > 0 ? (
-                    <p role="alert" className="alert alert-warn">
-                      {cascadeBlocked} fichier(s) en cours de vérification ne
-                      peuvent pas encore être supprimés et empêchent la
-                      suppression du dossier. Attendez la fin de la vérification,
-                      puis réessayez.
-                    </p>
-                  ) : null}
-                  <p role="alert" className="alert alert-error">
-                    Suppression du contenu : chaque fichier est marqué supprimé
-                    (les octets restent jusqu'à une purge), puis chaque dossier
-                    vidé est supprimé, des feuilles vers la racine.
-                  </p>
-                  <label className="field cascade-confirm-field">
-                    <span>Recopiez «&nbsp;{cascadeConfirmTarget}&nbsp;» pour confirmer</span>
-                    <input
-                      type="text"
-                      value={cascadeConfirmText}
-                      onChange={(event) =>
-                        setCascadeConfirmText(event.target.value)
-                      }
-                      autoFocus
-                      aria-label="Confirmation par recopie du nom"
-                    />
-                  </label>
-                  <div className="dialog-actions">
-                    <button type="button" className="btn" onClick={closeCascade}>
-                      Annuler
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-danger"
-                      disabled={!cascadeConfirmed || cascadeBlocked > 0}
-                      onClick={startCascade}
-                    >
-                      {cascadeMany || cascadeExtraFiles > 0
-                        ? "Supprimer la sélection et son contenu"
-                        : "Supprimer le contenu et le dossier"}
-                    </button>
-                  </div>
-                </>
-              ) : null
-            ) : null}
-
-            {cascade.phase === "deleting" || cascade.phase === "done" ? (
-              <>
-                <p
-                  role="status"
-                  className={
-                    cascade.phase === "done" &&
-                    !cascade.cancelled &&
-                    cascade.failures.length === 0
-                      ? "alert alert-ok"
-                      : "dialog-text cascade-progress-text"
-                  }
-                >
-                  {cascade.phase === "deleting"
-                    ? `Suppression en cours - ${cascade.done}/${cascade.ops.length}`
-                    : cascade.cancelled
-                      ? `Suppression interrompue - ${cascade.done}/${cascade.ops.length}`
-                      : cascade.failures.length === 0
-                        ? `${
-                            cascadeMany || cascadeExtraFiles > 0
-                              ? "Sélection supprimée"
-                              : "Contenu supprimé et dossier supprimé"
-                          } - ${cascade.done}/${cascade.ops.length}`
-                        : `Suppression terminée avec échecs - ${cascade.done}/${cascade.ops.length}`}
-                </p>
-                <div
-                  className="progress"
-                  role="progressbar"
-                  aria-valuemin={0}
-                  aria-valuemax={cascade.ops.length}
-                  aria-valuenow={cascade.done}
-                  aria-label="Progression de la suppression récursive"
-                >
-                  <span
-                    className="progress-bar"
-                    style={{
-                      width: `${
-                        cascade.ops.length > 0
-                          ? Math.round((cascade.done / cascade.ops.length) * 100)
-                          : 0
-                      }%`,
-                    }}
-                  />
-                </div>
-                {cascade.phase === "deleting" && cascade.current ? (
-                  <p className="muted">Traitement : {cascade.current}</p>
-                ) : null}
-
-                {cascade.failures.length > 0 ? (
-                  <div className="cascade-log">
-                    <h3 className="cascade-log-title">
-                      Journal des échecs ({cascade.failures.length})
-                    </h3>
-                    <ul className="cascade-log-list">
-                      {cascade.failures.map((failure) => (
-                        <li key={failure.key} className="cascade-log-item">
-                          <span
-                            className={`chip ${
-                              failure.kind === "folder" ? "chip-warn" : "chip-error"
-                            }`}
-                          >
-                            {failure.kind === "folder" ? "Dossier" : "Fichier"}
-                          </span>
-                          <span className="cascade-log-name">{failure.label}</span>
-                          <span className="muted cascade-log-path">
-                            {failure.path}
-                          </span>
-                          <span className="muted cascade-log-error">
-                            {failure.error}
-                          </span>
-                          {cascade.phase === "done" ? (
-                            <span className="cascade-log-actions">
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-small"
-                                onClick={() => retryCascadeItem(failure)}
-                              >
-                                Réessayer
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-ghost btn-small"
-                                onClick={() => abandonCascadeItem(failure)}
-                              >
-                                Abandonner
-                              </button>
-                            </span>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-
-                <div className="dialog-actions">
-                  {cascade.phase === "deleting" ? (
-                    <button type="button" className="btn" onClick={cancelCascade}>
-                      Annuler
-                    </button>
-                  ) : (
-                    <>
-                      {cascade.failures.length > 0 ? (
-                        <button
-                          type="button"
-                          className="btn"
-                          onClick={retryCascadeFailures}
-                        >
-                          Réessayer les échecs
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="btn btn-primary"
-                        onClick={closeCascade}
-                      >
-                        Fermer
-                      </button>
-                    </>
-                  )}
-                </div>
-              </>
-            ) : null}
-          </div>
-        </dialog>
-      ) : null}
+      <ObjectsCascadeDialog
+        abandonCascadeItem={abandonCascadeItem}
+        cancelCascade={cancelCascade}
+        cascade={cascade}
+        cascadeBlocked={cascadeBlocked}
+        cascadeConfirmTarget={cascadeConfirmTarget}
+        cascadeConfirmText={cascadeConfirmText}
+        cascadeConfirmed={cascadeConfirmed}
+        cascadeDialogRef={cascadeDialogRef}
+        cascadeExtraFiles={cascadeExtraFiles}
+        cascadeMany={cascadeMany}
+        cascadeRoots={cascadeRoots}
+        closeCascade={closeCascade}
+        retryCascadeFailures={retryCascadeFailures}
+        retryCascadeItem={retryCascadeItem}
+        runCascadeScan={runCascadeScan}
+        setCascadeConfirmText={setCascadeConfirmText}
+        startCascade={startCascade}
+      />
     </div>
   );
 }
