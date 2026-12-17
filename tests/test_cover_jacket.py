@@ -13,6 +13,8 @@ os.environ.setdefault("AURA_COVER_REVIEW_FILE", "/tmp/opencode/aura-cover-jacket
 from api import cover_enrichment as ce  # noqa: E402
 from api import cover_jacket  # noqa: E402
 from api import cover_review as cr  # noqa: E402
+from api import cover_studio  # noqa: E402
+from api import public_text  # noqa: E402
 from api import public_ui  # noqa: E402
 
 
@@ -89,6 +91,66 @@ def test_generated_cover_uses_a_replaceable_key(monkeypatch):
     assert ce.repo.calls[1][:3] == ("probe", "object-1", "cover")
 
 
+def test_studio_suffix_stays_in_sync_with_the_portal():
+    assert public_text.STUDIO_COVER_SUFFIX == ce.STUDIO_COVER_SUFFIX == ".studio.jpg"
+    assert public_text.is_studio_cover_key("auteur - livre.mp3.studio.jpg")
+    assert not public_text.is_studio_cover_key("auteur - livre.mp3.jacket.jpg")
+    assert not public_text.is_studio_cover_key(None)
+
+
+def test_studio_cover_uses_its_dedicated_replaceable_key(monkeypatch):
+    class Client:
+        def __init__(self):
+            self.calls = []
+
+        def put_object(self, **kwargs):
+            self.calls.append(kwargs)
+
+    class Repo:
+        def __init__(self):
+            self.calls = []
+
+        def set_object_cover(self, oid, key):
+            self.calls.append(("cover", oid, key))
+
+        def mark_media_probe(self, oid, kind, timestamp):
+            self.calls.append(("probe", oid, kind, timestamp))
+
+    monkeypatch.setattr(ce, "repo", Repo())
+    client = Client()
+    obj = {"id": "object-1", "bucket": "bucket", "object_key": "auteur - livre.mp3"}
+    key = ce.publish_cover(
+        obj, b"\xff\xd8" + b"0" * 2000, client, True, suffix=ce.STUDIO_COVER_SUFFIX,
+    )
+    assert key == "auteur - livre.mp3.studio.jpg"
+    assert ce.is_studio_cover(key)
+    assert ce.is_generated_cover(key)
+    assert client.calls[0]["Key"] == key
+    # The historical generated path keeps the jacket suffix, and a real
+    # cover key is neither studio nor generated.
+    jacket_key = ce.publish_cover(obj, b"\xff\xd8" + b"0" * 2000, client, False, generated=True)
+    assert jacket_key == "auteur - livre.mp3.jacket.jpg"
+    assert not ce.is_studio_cover(jacket_key)
+    assert not ce.is_studio_cover("auteur - livre.mp3.cover.jpg")
+    assert not ce.is_generated_cover("auteur - livre.mp3.cover.jpg")
+
+
+def test_render_studio_cover_splits_the_display_name(monkeypatch):
+    seen = {}
+
+    def fake_render(title, author=""):
+        seen["title"], seen["author"] = title, author
+        return b"\xff\xd8" + b"0" * 2000
+
+    monkeypatch.setattr(cover_studio, "render_cover", fake_render)
+    jpeg = ce.render_studio_cover({
+        "display_name": "Alice Écrivain - Les mystères de la forêt.mp3",
+        "title": "autre chose",
+    })
+    assert jpeg is not None
+    assert seen == {"title": "Les mystères de la forêt", "author": "Alice Écrivain"}
+
+
 def _review(cover_key):
     url = "https://is1-ssl.mzstatic.com/image/thumb/cover.jpg"
     return {
@@ -118,6 +180,23 @@ def test_selected_cover_replaces_a_generated_jacket(monkeypatch):
     result = cr.apply_selected(review, dry_run=False)
     assert result == {"applied": 1, "failed": 0, "skipped": 0, "dry_run": False}
     assert review["books"][0]["status"] == "applied"
+    assert review["books"][0]["cover_key"] == "auteur - livre.mp3.cover.jpg"
+
+
+def test_selected_cover_replaces_a_studio_poster(monkeypatch):
+    review, cover_key = _review("auteur - livre.mp3.studio.jpg")
+    monkeypatch.setattr(ce, "find_object", lambda _oid: {
+        "id": "object-1", "bucket": "bucket", "object_key": "auteur - livre.mp3",
+        "cover_key": cover_key,
+    })
+    monkeypatch.setattr(ce, "resize_image", lambda _data: b"jpeg")
+    monkeypatch.setattr(ce, "s3_client", object)
+    monkeypatch.setattr(ce, "publish_cover", lambda *_a, **_k: "auteur - livre.mp3.cover.jpg")
+    monkeypatch.setattr(cr, "fetch_image", lambda _url: b"image")
+    monkeypatch.setattr(cr, "write_review", lambda _review: None)
+
+    result = cr.apply_selected(review, dry_run=False)
+    assert result == {"applied": 1, "failed": 0, "skipped": 0, "dry_run": False}
     assert review["books"][0]["cover_key"] == "auteur - livre.mp3.cover.jpg"
 
 

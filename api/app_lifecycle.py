@@ -60,7 +60,7 @@ async def lifespan(app, *, repo, s3ops, settings, audit):
         return
 
     try:
-        from . import audio_classification_worker, media_worker
+        from . import audio_classification_worker, cover_studio_worker, media_worker
 
         _register_stop(media_worker.start())
         _register_stop(audio_classification_worker.start())
@@ -115,6 +115,10 @@ async def lifespan(app, *, repo, s3ops, settings, audit):
 
             _register_stop(start_reconciler(repo, s3ops, settings, audit=audit))
         _start_listen_prune(repo, settings)
+        # Published audiobooks without a cover get a generated studio
+        # poster automatically; a real cover still wins whenever one is
+        # selected or extracted later (see api.cover_studio_worker).
+        _register_stop(cover_studio_worker.start_background())
         # Bulk import jobs booked by the API are processed in the background.
         if settings.import_worker_enabled:
             from .import_worker import start_background as start_import_worker

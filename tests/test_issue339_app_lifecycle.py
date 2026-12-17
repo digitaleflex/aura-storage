@@ -84,6 +84,7 @@ def test_lifespan_starts_once_and_stops_workers(monkeypatch):
     monkeypatch.setattr("api.scrubber.start_background", mk("scrub"))
     monkeypatch.setattr("api.reconciler.start_background", mk("reconcile"))
     monkeypatch.setattr("api.import_worker.start_background", mk("import"))
+    monkeypatch.setattr("api.cover_studio_worker.start_background", mk("covers"))
 
     class S:
         multipart_enabled = False
@@ -109,7 +110,7 @@ def test_lifespan_starts_once_and_stops_workers(monkeypatch):
 
     started = int(time.time())
     with TestClient(app):
-        assert len(events) == 6
+        assert len(events) == 7
         assert not any(e.is_set() for e in events)
 
     # The boot cleanup must enforce both policies: the 1-hour human session TTL
@@ -124,8 +125,8 @@ def test_lifespan_starts_once_and_stops_workers(monkeypatch):
 
     # A second startup/shutdown cycle must work cleanly (init multiple).
     with TestClient(app):
-        assert len(events) == 12
-        assert not any(e.is_set() for e in events[6:])
+        assert len(events) == 14
+        assert not any(e.is_set() for e in events[7:])
 
     assert all(e.is_set() for e in events)
     lifecycle._reset_for_tests()
@@ -149,6 +150,7 @@ def test_extracted_modules_do_not_start_threads_on_import():
         "aura-scrubber",
         "aura-reconciler",
         "aura-import-worker",
+        "aura-cover-studio",
     }
     assert not (new_threads & forbidden)
 
