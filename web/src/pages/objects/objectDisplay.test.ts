@@ -21,7 +21,7 @@ import {
   typeLabel,
 } from "./objectDisplay";
 
-const DASH = "\u2014";
+const DASH = "-";
 
 function item(status: string, sizeBytes = 0): ObjectItem {
   return {

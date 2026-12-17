@@ -136,7 +136,7 @@ def display_title(display_name: str) -> str:
 
 def dedupe_key(item: dict) -> tuple[str, str]:
     """Same book whatever its accents, case or spacing."""
-    def fold(value: str) -> str:
+    def fold(value: str | None) -> str:
         value = unicodedata.normalize("NFKD", str(value or ""))
         value = "".join(ch for ch in value if not unicodedata.combining(ch))
         return " ".join(re.sub(r"[^\w]+", " ", value.lower()).split())

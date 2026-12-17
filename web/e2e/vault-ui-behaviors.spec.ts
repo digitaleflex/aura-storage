@@ -266,7 +266,7 @@ test("a drop during a transfer is buffered as a backlog, never swallowed", async
   ).toBeVisible();
   await expect(
     page.getByText(
-      "En attente du prochain import — le transfert en cours se termine d'abord.",
+      "En attente du prochain import - le transfert en cours se termine d'abord.",
     ),
   ).toBeVisible();
 

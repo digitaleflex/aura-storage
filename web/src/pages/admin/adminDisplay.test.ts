@@ -23,7 +23,7 @@ import {
   UUID_PATTERN,
 } from "./adminDisplay";
 
-const LONG_DASH = "\u2014";
+const LONG_DASH = "-";
 const GIB = 1024 ** 3;
 const nowSeconds = (): number => Math.floor(Date.now() / 1000);
 

@@ -1,4 +1,4 @@
-/** Logo AURA — charte « Nuit & Aurore » : disque Aurore, arc et point Nuit.
+/** Logo AURA - charte « Nuit & Aurore » : disque Aurore, arc et point Nuit.
  *  Le même dessin sert au portail public, à la console et aux icônes. */
 export function VaultMark({ size = 26 }: { size?: number }) {
   return (

@@ -87,7 +87,7 @@ test("an image opens in the preview as an <img>", async ({ page }) => {
   await setup(page);
   await openMenu(page, "plan.png");
   await page.getByRole("menuitem", { name: "Aperçu" }).click();
-  const dialog = page.getByRole("dialog", { name: /Aperçu — plan\.png/ });
+  const dialog = page.getByRole("dialog", { name: /Aperçu - plan\.png/ });
   await expect(dialog.locator("img.preview-media")).toHaveAttribute("src", "/fake-s3/img-1");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -97,7 +97,7 @@ test("a PDF opens in a iframe pointing at the preview URL", async ({ page }) => 
   await setup(page);
   await openMenu(page, "contrat.pdf");
   await page.getByRole("menuitem", { name: "Aperçu" }).click();
-  const dialog = page.getByRole("dialog", { name: /Aperçu — contrat\.pdf/ });
+  const dialog = page.getByRole("dialog", { name: /Aperçu - contrat\.pdf/ });
   await expect(dialog.locator("iframe.preview-frame")).toHaveAttribute("src", "/fake-s3/pdf-1");
 });
 
@@ -105,7 +105,7 @@ test("a video opens in the preview as a <video>", async ({ page }) => {
   await setup(page);
   await openMenu(page, "clip.mp4");
   await page.getByRole("menuitem", { name: "Aperçu" }).click();
-  const dialog = page.getByRole("dialog", { name: /Aperçu — clip\.mp4/ });
+  const dialog = page.getByRole("dialog", { name: /Aperçu - clip\.mp4/ });
   const video = dialog.locator("video.preview-video");
   await expect(video).toHaveAttribute("src", "/fake-s3/vid-1");
   await expect(video).toHaveAttribute("controls", "");
@@ -125,7 +125,7 @@ test("a 415 from the API shows a clear message", async ({ page }) => {
   await openMenu(page, "forcee.png");
   await page.getByRole("menuitem", { name: "Aperçu" }).click();
   await expect(
-    page.getByRole("dialog", { name: /Aperçu — forcee\.png/ }).getByRole("alert"),
+    page.getByRole("dialog", { name: /Aperçu - forcee\.png/ }).getByRole("alert"),
   ).toContainText("ne peut pas être affiché");
 });
 

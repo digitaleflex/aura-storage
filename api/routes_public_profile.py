@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+from typing import cast
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
@@ -63,7 +64,7 @@ def public_me(request: Request, response: Response, principal: dict = Depends(re
     extend = result["extend_session"]
     if extend is not None:
         repo.extend_session(extend["session_id"], extend["expires_at"])
-        _set_public_session_cookie(response, request.cookies.get(settings.public_session_cookie), extend["max_age"])
+        _set_public_session_cookie(response, cast(str, request.cookies.get(settings.public_session_cookie)), extend["max_age"])
     return result["profile"]
 
 

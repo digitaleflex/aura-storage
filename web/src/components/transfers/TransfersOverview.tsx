@@ -25,7 +25,7 @@ interface LiveStat {
 
 /**
  * Live console band: the one thing to read at a glance is the current rate.
- * Everything else — state, volume, ETA and operational counters — stays in the
+ * Everything else - state, volume, ETA and operational counters - stays in the
  * same band so the eye never has to jump between a ring and a grid of tiles.
  * Every figure comes from the live queue snapshot; nothing is simulated.
  */
@@ -95,7 +95,7 @@ export function TransfersOverview({
       return counts.active > 0 ? "Calcul en cours" : "Indisponible";
     }
     if (queue.schedulerPaused && counts.total > 0) return "En pause";
-    return "—";
+    return "-";
   })();
 
   const stats: LiveStat[] = [

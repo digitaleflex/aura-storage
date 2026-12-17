@@ -36,7 +36,7 @@ def _split_audio_name(display_name: str) -> tuple[str, str]:
     return public_titles.split_audio_name(display_name)
 
 
-def _folder_names(folder_ids: list[str]) -> dict:
+def _folder_names(folder_ids: list[str | None]) -> dict:
     _f = _main_override("_folder_names", _folder_names)
     if _f is not None:
         return _f(folder_ids)

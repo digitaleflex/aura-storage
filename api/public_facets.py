@@ -7,6 +7,7 @@ projected into the public catalogue.
 from __future__ import annotations
 
 from collections import Counter
+from typing import cast
 
 from . import public_classification
 
@@ -172,7 +173,7 @@ def catalog_facets(collections: list[dict]) -> dict:
             "label": collection.get("title") or "Bibliothèque",
             "count": len(ids),
         })
-    collection_options.sort(key=lambda option: (-option["count"], option["label"].lower()))
+    collection_options.sort(key=lambda option: (-cast(int, option["count"]), cast(str, option["label"]).lower()))
 
     return {
         "collections": collection_options,

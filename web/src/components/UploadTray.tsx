@@ -239,7 +239,7 @@ export const UploadTray = memo(function UploadTray({
     queue.concurrency < queue.maxConcurrency ? (
       <p className="muted" role="status">
         Connexion difficile : envois limités à {queue.concurrency} à la
-        fois — retour à {queue.maxConcurrency} dès que ça passe.
+        fois - retour à {queue.maxConcurrency} dès que ça passe.
       </p>
     ) : null}
     {queue.items.length > TRAY_AUTO_ALL_MAX ? (
@@ -348,7 +348,7 @@ export const UploadTray = memo(function UploadTray({
           </div>
           {item.state.phase === "available" && item.state.commitTiming ? (
             <p className="muted commit-timing">
-              Commit serveur — total{" "}
+              Commit serveur - total{" "}
               <span className="mono">{formatMs(item.state.commitTiming.total_ms)}</span>{" "}
               (métadonnées{" "}
               <span className="mono">{formatMs(item.state.commitTiming.head_ms)}</span>{" "}
@@ -401,7 +401,7 @@ export const UploadTray = memo(function UploadTray({
       <p className="muted">
         {hiddenCount} autre{hiddenCount > 1 ? "s" : ""} fichier
         {hiddenCount > 1 ? "s" : ""} non affiché{hiddenCount > 1 ? "s" : ""} (
-        {queue.done} transféré{queue.done > 1 ? "s" : ""}, {queue.failed} en échec) —
+        {queue.done} transféré{queue.done > 1 ? "s" : ""}, {queue.failed} en échec) -
         choisissez « Tous » ou « Échecs » pour les parcourir.
       </p>
     ) : null}

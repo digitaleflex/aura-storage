@@ -43,7 +43,7 @@ function run(deps: TransferDeps, config: Record<string, unknown> = {}, states: T
   });
 }
 
-describe("classifyError — expiry is not a permission refusal", () => {
+describe("classifyError - expiry is not a permission refusal", () => {
   it("keeps an expired S3 URL replayable but treats an API 403 as final", () => {
     expect(classifyError(new PresignedUploadError("rejected", 403, "AccessDenied"))).toBe("expired");
     expect(classifyError(new PresignedUploadError("expired", 403, "URL expirée."))).toBe("expired");
@@ -52,7 +52,7 @@ describe("classifyError — expiry is not a permission refusal", () => {
   });
 });
 
-describe("runTransfer — bounded verification follow-up", () => {
+describe("runTransfer - bounded verification follow-up", () => {
   it("leaves a replayable outcome after maxVerifyPolls instead of holding a slot forever", async () => {
     const objectStatus = vi.fn(async () => ({ status: "verifying" }));
     const deps = makeDeps({
@@ -86,7 +86,7 @@ describe("runTransfer — bounded verification follow-up", () => {
   });
 });
 
-describe("runTransfer — retry feedback", () => {
+describe("runTransfer - retry feedback", () => {
   it("clears a transient error as soon as bytes progress again", async () => {
     const states: TransferState[] = [];
     let uploads = 0;
@@ -126,7 +126,7 @@ describe("runTransfer — retry feedback", () => {
   });
 });
 
-describe("startUploadQueue — automatic batch retry", () => {
+describe("startUploadQueue - automatic batch retry", () => {
   afterEach(() => {
     vi.useRealTimers();
   });

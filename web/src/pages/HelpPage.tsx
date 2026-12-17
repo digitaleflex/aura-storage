@@ -11,7 +11,7 @@ export function HelpPage() {
       <VaultMark />
       <div className="help-shell">
         <div className="help-header">
-          <h1>Aide — AURA Vault</h1>
+          <h1>Aide - AURA Vault</h1>
           <p className="help-subtitle">
             Guide rapide et réponses aux questions courantes
           </p>

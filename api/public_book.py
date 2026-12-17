@@ -298,7 +298,7 @@ def book_page(
     ] + [
         public_facets.facet_label("theme", value) for value in facets["themes"]
     ]
-    ld = {
+    ld: dict[str, object] = {
         "@context": "https://schema.org", "@type": "Audiobook", "name": label,
         "url": url,
     }

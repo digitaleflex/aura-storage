@@ -1,6 +1,6 @@
 /**
  * Remember the files page view (folder, filters, loaded pages, scroll) for the
- * lifetime of the tab, so a lost session — which redirects to /login and back —
+ * lifetime of the tab, so a lost session - which redirects to /login and back -
  * does not dump the user at page 1 of the root folder.
  *
  * Metadata only: no file names, no object ids, no catalogue data. The list is

@@ -85,7 +85,7 @@ def presigned_put(client, bucket: str, key: str, content_type: str, expires: int
     Note: enforcement relies on the gateway validating signed headers; this is
     exercised live on the pilot, not in the offline suite.
     """
-    params = {"Bucket": bucket, "Key": key, "ContentType": content_type,
+    params: dict[str, str | int] = {"Bucket": bucket, "Key": key, "ContentType": content_type,
               "ServerSideEncryption": SSE_ALGORITHM,
               "IfNoneMatch": "*"}
     if content_length is not None:

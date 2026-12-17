@@ -30,7 +30,7 @@ export function SpaceQuotasDialog({
     (storage.trim() !== "" && gibToBytes(storage) === null) ||
     (egress.trim() !== "" && gibToBytes(egress) === null);
   return (
-    <Dialog open title={`Quotas — ${space.name}`} onClose={onClose}>
+    <Dialog open title={`Quotas - ${space.name}`} onClose={onClose}>
       <form
         className="form"
         onSubmit={(e) => {

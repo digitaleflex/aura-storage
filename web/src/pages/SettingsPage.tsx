@@ -64,7 +64,7 @@ export function SettingsPage() {
             <tbody>
               <tr>
                 <th scope="row">Nom d'utilisateur</th>
-                <td>{user?.name ?? "—"}</td>
+                <td>{user?.name ?? "-"}</td>
               </tr>
               <tr>
                 <th scope="row">Rôle</th>
@@ -86,7 +86,7 @@ export function SettingsPage() {
               </tr>
               <tr>
                 <th scope="row">Espace</th>
-                <td>{user?.space_id ?? "—"}</td>
+                <td>{user?.space_id ?? "-"}</td>
               </tr>
             </tbody>
           </table>

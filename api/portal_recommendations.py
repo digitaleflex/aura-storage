@@ -22,7 +22,7 @@ def _prefs_from_signals(items: list[dict], stored: dict | None = None) -> dict:
                 authors.append(author)
         if item.get("favorite") and item.get("duration_seconds"):
             favourites_ms.append(int(float(item["duration_seconds"]) * 1000))
-    prefs = {
+    prefs: dict[str, object] = {
         "preferred_languages": [],
         "preferred_category_slugs": [],
         "preferred_authors": authors,

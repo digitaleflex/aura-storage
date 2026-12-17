@@ -3,7 +3,7 @@ import type { TransferDeps } from "./transfer";
 
 /**
  * Control-plane calls are small and quick: a hung one must free its queue slot
- * instead of holding it. The commit is the exception — the API deliberately
+ * instead of holding it. The commit is the exception - the API deliberately
  * spends up to 300 s hashing, under a 310 s proxy deadline, so give it margin.
  */
 const CONTROL_TIMEOUT_MS = 60_000;

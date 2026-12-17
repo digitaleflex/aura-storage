@@ -7,7 +7,7 @@
 const BYTE_UNITS = ["o", "Ko", "Mo", "Go", "To"];
 
 export function formatBytes(size: number): string {
-  if (!Number.isFinite(size) || size < 0) return "—";
+  if (!Number.isFinite(size) || size < 0) return "-";
   if (size === 0) return "0 o";
   const index = Math.min(
     Math.floor(Math.log(size) / Math.log(1024)),
@@ -18,7 +18,7 @@ export function formatBytes(size: number): string {
 }
 
 export function formatRate(bytesPerSecond: number): string {
-  if (!Number.isFinite(bytesPerSecond) || bytesPerSecond <= 0) return "—";
+  if (!Number.isFinite(bytesPerSecond) || bytesPerSecond <= 0) return "-";
   return `${formatBytes(Math.round(bytesPerSecond))}/s`;
 }
 
@@ -36,7 +36,7 @@ export function formatRemaining(seconds: number | null): string {
 }
 
 export function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return "—";
+  if (!Number.isFinite(seconds) || seconds < 0) return "-";
   if (seconds > 0 && seconds < 1) return "< 1 s";
   const total = Math.floor(seconds);
   const hours = Math.floor(total / 3600);
@@ -72,7 +72,7 @@ export function formatMilliseconds(value: number): string {
   return `${MS_FORMAT.format(Math.round(value))}\u00A0ms`;
 }
 
-/** "MP4", "PDF", "ZIP" — extension shown as a small type hint. */
+/** "MP4", "PDF", "ZIP" - extension shown as a small type hint. */
 export function fileExtension(fileName: string): string {
   const dot = fileName.lastIndexOf(".");
   if (dot < 0 || dot === fileName.length - 1) return "";

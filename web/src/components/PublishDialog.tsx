@@ -152,7 +152,7 @@ export function PublishDialog({
   return (
     <Dialog
       open={open}
-      title={item ? `Publier — ${item.display_name}` : "Publier"}
+      title={item ? `Publier - ${item.display_name}` : "Publier"}
       onClose={onClose}
     >
       {item ? (
@@ -165,7 +165,7 @@ export function PublishDialog({
             }}
           >
             <label className="field">
-              <span>Slug public (2–63 caractères, minuscules, chiffres, tirets)</span>
+              <span>Slug public (2-63 caractères, minuscules, chiffres, tirets)</span>
               <input
                 type="text"
                 value={slug}
@@ -177,7 +177,7 @@ export function PublishDialog({
             </label>
             <p className="muted share-hint">
               URL permanente :{" "}
-              <span className="mono">{slug ? `${origin}/m/${slug}` : "—"}</span>
+              <span className="mono">{slug ? `${origin}/m/${slug}` : "-"}</span>
               . Elle survit au remplacement du contenu ; dépublier la réserve
               sans la libérer.
             </p>
@@ -283,7 +283,7 @@ export function PublishDialog({
                   value={subtitleId}
                   onChange={(e) => setSubtitleId(e.target.value)}
                 >
-                  <option value="">— aucun —</option>
+                  <option value="">- aucun -</option>
                   {objects
                     .filter((o) => o.display_name.toLowerCase().endsWith(".vtt"))
                     .map((o) => (
@@ -315,7 +315,7 @@ export function PublishDialog({
               <label className="field">
                 <span>Nouveau contenu</span>
                 <select value={sourceId} onChange={(e) => setSourceId(e.target.value)}>
-                  <option value="">— choisir un fichier disponible —</option>
+                  <option value="">- choisir un fichier disponible -</option>
                   {candidates.map((candidate) => (
                     <option key={candidate.id} value={candidate.id}>
                       {candidate.display_name} ({candidate.content_type})
