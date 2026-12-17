@@ -320,7 +320,7 @@ def _typeset(text: str) -> str:
 
 
 def _fit_text(draw: ImageDraw.ImageDraw, text: str, box: Box, fit: Fit,
-              weight: int, tracking_em: float, is_title: bool) -> tuple[int, list[str], ImageFont.FreeTypeFont, int]:
+              weight: int, tracking_em: float, is_title: bool) -> tuple[int, list[str], ImageFont.FreeTypeFont | ImageFont.ImageFont, int]:
     """TS estimate, then cover_jacket fitting: shrink until the box fits.
 
     Letter tracking widens every glyph, so a positive tracking re-fits over
@@ -344,7 +344,7 @@ def _fit_text(draw: ImageDraw.ImageDraw, text: str, box: Box, fit: Fit,
     return size, lines, _font(size, weight=weight_name), tracking_px
 
 
-def _tracked_width(draw: ImageDraw.ImageDraw, line: str, font: ImageFont.FreeTypeFont,
+def _tracked_width(draw: ImageDraw.ImageDraw, line: str, font: ImageFont.FreeTypeFont | ImageFont.ImageFont,
                    tracking_px: int) -> float:
     plain = draw.textlength(line, font=font)
     return plain + tracking_px * max(0, len(line) - 1)

@@ -566,3 +566,17 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 );
 CREATE INDEX IF NOT EXISTS idx_subscriptions_user
   ON subscriptions(user_id, status, current_period_end);
+
+-- Mirror of paid audiobook subscriptions (email entitlement pushed by the
+-- audiobook service, signed). No payment data: plan, status and period end.
+-- Expiry is derived from period_end, so no expiry event is needed.
+CREATE TABLE IF NOT EXISTS subscription_entitlements (
+  email TEXT PRIMARY KEY,
+  plan_code TEXT NOT NULL,
+  status TEXT NOT NULL,
+  period_end INTEGER NOT NULL,
+  event_id TEXT,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_subscription_entitlements_active
+  ON subscription_entitlements(status, period_end);

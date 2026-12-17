@@ -1,7 +1,9 @@
 Inter — Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 Bricolage Grotesque — Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
+Alex Brush, Anton, Bebas Neue, Cinzel, Cormorant Garamond, Montserrat, Oswald,
+Playfair Display, Syne — Copyright their respective project authors (Google Fonts)
 
-Ces deux familles sont distribuées sous SIL Open Font License 1.1 :
+Ces familles sont distribuées sous SIL Open Font License 1.1 :
 
 SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
 -----------------------------------------------------------

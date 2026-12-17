@@ -1496,6 +1496,15 @@ class Repository(BaseRepository):
         )
         self.conn.commit()
 
+    def set_object_cover_if_empty(self, oid: str, cover_key: str) -> bool:
+        """Claim the cover slot only if it is still empty (single writer wins)."""
+        cur = self.conn.execute(
+            "UPDATE objects SET cover_key = ? WHERE id = ? AND cover_key IS NULL",
+            (cover_key, oid),
+        )
+        self.conn.commit()
+        return cur.rowcount == 1
+
     def set_object_emblematic(self, oid: str, emblematic: bool) -> None:
         """Curate real cover art for one book (0/1 for portability)."""
         self.conn.execute(

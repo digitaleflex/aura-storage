@@ -23,5 +23,8 @@ def test_profile_assets_stay_small():
         for name in ("common.js", "library-tabs.js", "library-manager.js",
                      "profile-nav.js", "calendar.js", "account-settings.js")
     )
-    assert css < 105_000
+    # Budget raised from 105_000 after the "aurore nocturne" redesign (the
+    # stylesheet is hand-written and served as-is). Keep it a ceiling: any
+    # further growth must remove something or justify itself here.
+    assert css < 115_000
     assert js < 60_000

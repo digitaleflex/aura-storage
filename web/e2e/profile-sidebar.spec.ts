@@ -371,7 +371,7 @@ test("the profile resume card keeps its two-column layout at every width", async
   }
 });
 
-test("the home resume hero keeps its own layout and stacks on mobile", async ({ page }) => {
+test("the home resume hero keeps its own compact layout on mobile", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openHome(page);
   const cover = (await page.locator("#resume-card .resume-cover").boundingBox())!;
@@ -385,8 +385,10 @@ test("the home resume hero keeps its own layout and stacks on mobile", async ({ 
   await openHome(page);
   const coverMobile = (await page.locator("#resume-card .resume-cover").boundingBox())!;
   const copyMobile = (await page.locator("#resume-card .resume-copy").boundingBox())!;
-  expect(coverMobile.y + coverMobile.height).toBeLessThanOrEqual(copyMobile.y);
-  expect(copyMobile.width).toBeGreaterThan(300);
+  // Sous 560 px, la carte du catalogue reste compacte en deux colonnes
+  // (main.library:not(.home) .home-resume) : pochette à gauche, texte à droite.
+  expect(coverMobile.x + coverMobile.width).toBeLessThanOrEqual(copyMobile.x);
+  expect(copyMobile.width).toBeGreaterThan(150);
 });
 
 test("loading /profil without a hash neither rewrites the URL nor scrolls", async ({ page }) => {
