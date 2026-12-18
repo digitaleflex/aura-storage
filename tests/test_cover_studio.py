@@ -105,6 +105,29 @@ def test_missing_author_still_renders():
     _assert_jpeg(cover_studio.render_cover("Les mystères de la forêt", ""))
 
 
+def test_typeset_words_keeps_colour_on_the_right_word():
+    text = (0, 0, 0)
+    accent = (255, 0, 0)
+    words = [
+        cover_studio.Word("La", text),
+        cover_studio.Word("nuit", text),
+        cover_studio.Word(":", text),
+        cover_studio.Word("tome", accent),
+        cover_studio.Word("2", text),
+    ]
+
+    tokens = cover_studio._typeset_words(words, "none")
+
+    # Same tokenisation as the wrapper: French punctuation stays glued.
+    joined = " ".join(word.text for word in words)
+    assert [token.text for token in tokens] == [
+        token for token in cover_studio._typeset(joined).split(" ") if token
+    ]
+    assert [token.text for token in tokens] == ["La", "nuit\u00a0:", "tome", "2"]
+    # The accent stays on "tome" instead of sliding onto the next token.
+    assert [token.color for token in tokens] == [text, text, accent, text]
+
+
 def test_unknown_template_yields_no_artwork():
     assert cover_studio.render_cover("Titre", "Auteur", template_id="nope") == b""
 

@@ -27,7 +27,16 @@ from api.usecases.covers import (  # noqa: E402
     publish_generated_cover,
 )
 
-PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"studio-cover-payload"
+PNG_BYTES = (
+    b"\x89PNG\r\n\x1a\n"
+    b"\x00\x00\x00\x0d"          # IHDR chunk length
+    b"IHDR"
+    b"\x00\x00\x03\x20"          # width 800
+    b"\x00\x00\x03\x20"          # height 800
+    b"\x08\x06\x00\x00\x00"      # bit depth, colour type, compression, filter, interlace
+    b"\x00\x00\x00\x00"          # CRC (not validated by the size gate)
+    b"studio-cover-payload"
+)
 PNG_B64 = base64.b64encode(PNG_BYTES).decode("ascii")
 
 
@@ -96,6 +105,42 @@ def test_publish_generated_cover_rejects_invalid_images(review_file):
         publish_generated_cover("book-1", base64.b64encode(b"jpeg-bytes").decode("ascii"))
     with pytest.raises(CoverValidationError, match="invalid generated cover image"):
         publish_generated_cover("book-1", "")
+
+
+def test_publish_generated_cover_rejects_a_decompression_bomb(review_file):
+    bomb = bytearray(PNG_BYTES)
+    bomb[16:24] = (30_000).to_bytes(4, "big") * 2
+    with pytest.raises(CoverValidationError, match="too large"):
+        publish_generated_cover("book-1", base64.b64encode(bytes(bomb)).decode("ascii"))
+
+
+def test_publish_generated_cover_does_not_hold_the_review_lock_while_publishing(
+    review_file, monkeypatch,
+):
+    from contextlib import contextmanager
+
+    from api import cover_review as cr
+
+    held = {"value": False}
+
+    @contextmanager
+    def tracking_lock(_path):
+        held["value"] = True
+        try:
+            yield
+        finally:
+            held["value"] = False
+
+    def guarded_publish(obj, jpeg, client, apply):
+        assert not held["value"], "publish_cover must run outside the review lock"
+        return f"{obj['object_key']}.cover.jpg"
+
+    monkeypatch.setattr(cr, "review_lock", tracking_lock)
+    monkeypatch.setattr(ce, "publish_cover", guarded_publish)
+
+    out = publish_generated_cover("book-1", PNG_B64)
+    assert out["cover_key"] == "audio.mp3.cover.jpg"
+    assert out["book"]["status"] == "applied"
 
 
 def test_publish_generated_cover_rejects_unknown_book_or_object(review_file, monkeypatch):

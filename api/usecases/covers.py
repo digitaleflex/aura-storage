@@ -7,12 +7,20 @@ from __future__ import annotations
 
 import base64
 import binascii
+import logging
 import re
+import struct
 import time
 from collections.abc import Callable
 
+log = logging.getLogger("uvicorn.error")
+
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 MAX_GENERATED_PNG_BYTES = 3_000_000
+# A small compressed PNG can declare huge dimensions (decompression bomb):
+# bound the pixels before ffmpeg/Pillow ever decodes them.
+MAX_GENERATED_PNG_DIMENSION = 4096
+MAX_GENERATED_PNG_PIXELS = 16_000_000
 
 
 class CoverObjectNotFoundError(LookupError):
@@ -137,6 +145,16 @@ def _decode_generated_png(image_png: str) -> bytes:
         raise CoverValidationError("invalid generated cover image") from exc
     if not data or len(data) > MAX_GENERATED_PNG_BYTES or not data.startswith(PNG_SIGNATURE):
         raise CoverValidationError("invalid generated cover image")
+    if len(data) < 24 or data[12:16] != b"IHDR":
+        raise CoverValidationError("invalid generated cover image")
+    width, height = struct.unpack(">II", data[16:24])
+    if (
+        width == 0 or height == 0
+        or width > MAX_GENERATED_PNG_DIMENSION
+        or height > MAX_GENERATED_PNG_DIMENSION
+        or width * height > MAX_GENERATED_PNG_PIXELS
+    ):
+        raise CoverValidationError("generated cover image is too large")
     return data
 
 
@@ -151,6 +169,35 @@ def publish_generated_cover(object_id: str, image_png: str, template_id: str | N
 
     png = _decode_generated_png(image_png)
     path = cr.review_path()
+
+    # Validate under the lock, but keep only this short read inside it.
+    with cr.review_lock(path):
+        try:
+            review = cr.read_review(path, strict=True)
+        except FileNotFoundError as exc:
+            raise CoverBookNotFoundError("book not in review") from exc
+        except ValueError as exc:
+            raise CoverValidationError(str(exc)) from exc
+        if cr.find_book(review, object_id) is None:
+            raise CoverBookNotFoundError("book not in review")
+
+    # Resize, upload and catalogue-link outside the lock: they are slow and do
+    # not touch the review file.
+    obj = ce.find_object(object_id)
+    if obj is None:
+        raise CoverObjectNotFoundError("object not found")
+    jpeg = ce.resize_image(png)
+    if not jpeg:
+        raise CoverValidationError("unreadable generated cover image")
+    try:
+        key = ce.publish_cover(obj, jpeg, ce.s3_client(), apply=True)
+    except Exception as exc:
+        # Keep the HTTP mapping stable (the admin UI shows a 400), but never
+        # lose the real cause: an S3 or database fault is not a bad request.
+        log.exception("generated cover publication failed for object %s", object_id)
+        raise CoverValidationError("generated cover publication failed") from exc
+
+    # Reacquire the lock and re-read: the review may have changed meanwhile.
     with cr.review_lock(path):
         try:
             review = cr.read_review(path, strict=True)
@@ -161,16 +208,6 @@ def publish_generated_cover(object_id: str, image_png: str, template_id: str | N
         book = cr.find_book(review, object_id)
         if book is None:
             raise CoverBookNotFoundError("book not in review")
-        obj = ce.find_object(object_id)
-        if obj is None:
-            raise CoverObjectNotFoundError("object not found")
-        jpeg = ce.resize_image(png)
-        if not jpeg:
-            raise CoverValidationError("unreadable generated cover image")
-        try:
-            key = ce.publish_cover(obj, jpeg, ce.s3_client(), apply=True)
-        except Exception as exc:
-            raise CoverValidationError("generated cover publication failed") from exc
         book["status"] = "applied"
         book["cover_key"] = key
         book["chosen_provider"] = "studio"
