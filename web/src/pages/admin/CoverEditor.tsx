@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CoverCandidateBook } from "../../lib/api";
 import { describeError } from "../../lib/errors";
-import { drawCover, ensureStudioFonts } from "./coverCanvas";
+import { createTrailingDebounce, drawCover, ensureStudioFonts } from "./coverCanvas";
 import {
   FONT_OPTIONS,
   ORIGINAL_COLORS,
@@ -26,6 +26,7 @@ export interface CoverEditorProps {
 
 const PREVIEW_SIZE = 800;
 const THUMB_SIZE = 320;
+const THUMB_DEBOUNCE_MS = 100;
 
 function blobToBase64(blob: Blob): Promise<string> {
   return blob.arrayBuffer().then((buffer) => {
@@ -57,6 +58,7 @@ export function CoverEditor({ book, canWrite, onPublish, onClose }: CoverEditorP
   const [localError, setLocalError] = useState<string | null>(null);
   const previewRef = useRef<HTMLCanvasElement>(null);
   const thumbRefs = useRef(new Map<string, HTMLCanvasElement>());
+  const [thumbDebounce] = useState(() => createTrailingDebounce(THUMB_DEBOUNCE_MS));
 
   const selected = templateById(selectedId) ?? TEMPLATES[0];
 
@@ -70,22 +72,31 @@ export function CoverEditor({ book, canWrite, onPublish, onClose }: CoverEditorP
     };
   }, []);
 
+  // The main preview follows every keystroke: it is the operator's direct feedback.
   useEffect(() => {
     const preview = previewRef.current;
-    if (preview && selected) {
-      const ctx = preview.getContext("2d");
-      if (ctx) {
-        drawCover(ctx, PREVIEW_SIZE, selected, title, author, resolvePalette(selected, paletteIndex), fontOverride);
-      }
-    }
-    for (const template of TEMPLATES) {
-      const canvas = thumbRefs.current.get(template.id);
-      const ctx = canvas?.getContext("2d");
-      if (ctx) {
-        drawCover(ctx, THUMB_SIZE, template, title, author, resolvePalette(template, paletteIndex), fontOverride);
-      }
+    if (!preview || !selected) return;
+    const ctx = preview.getContext("2d");
+    if (ctx) {
+      drawCover(ctx, PREVIEW_SIZE, selected, title, author, resolvePalette(selected, paletteIndex), fontOverride);
     }
   }, [title, author, paletteIndex, fontOverride, fontsReady, selected]);
+
+  // The 16 thumbnails cost thousands of measureText calls: coalesce keystrokes
+  // into one redraw per burst instead of redrawing on every character.
+  useEffect(() => {
+    thumbDebounce.schedule(() => {
+      for (const template of TEMPLATES) {
+        const canvas = thumbRefs.current.get(template.id);
+        const ctx = canvas?.getContext("2d");
+        if (ctx) {
+          drawCover(ctx, THUMB_SIZE, template, title, author, resolvePalette(template, paletteIndex), fontOverride);
+        }
+      }
+    });
+  }, [title, author, paletteIndex, fontOverride, fontsReady, thumbDebounce]);
+
+  useEffect(() => () => thumbDebounce.cancel(), [thumbDebounce]);
 
   function choosePreset(mode: TextLengthMode) {
     const preset = applyTextPreset(mode);

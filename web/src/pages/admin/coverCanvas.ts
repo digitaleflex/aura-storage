@@ -22,7 +22,7 @@ type TextCase = "upper" | "lower" | "none";
 type HAlign = "left" | "center" | "right";
 type VAlign = "top" | "middle" | "bottom";
 
-interface FittedWord {
+export interface FittedWord {
   text: string;
   color: string;
 }
@@ -62,12 +62,33 @@ function fontSpec(family: string, weight: number, sizePx: number, italic: boolea
   return `${italic ? "italic " : ""}${weight} ${sizePx}px ${family}`;
 }
 
-interface WrappedLine {
+export interface WrappedLine {
   words: FittedWord[];
   width: number;
 }
 
-function wrapWords(
+/** Split one over-wide word into chunks that each fit `boxWidth`. */
+function splitWordToWidth(
+  ctx: CanvasRenderingContext2D,
+  word: FittedWord,
+  boxWidth: number,
+): FittedWord[] {
+  const chunks: FittedWord[] = [];
+  let chunk = "";
+  for (const char of word.text) {
+    const candidate = chunk + char;
+    if (chunk && ctx.measureText(candidate).width > boxWidth) {
+      chunks.push({ text: chunk, color: word.color });
+      chunk = char;
+    } else {
+      chunk = candidate;
+    }
+  }
+  if (chunk) chunks.push({ text: chunk, color: word.color });
+  return chunks;
+}
+
+export function wrapWords(
   ctx: CanvasRenderingContext2D,
   words: FittedWord[],
   boxWidth: number,
@@ -76,10 +97,31 @@ function wrapWords(
   const lines: WrappedLine[] = [];
   let current: FittedWord[] = [];
   let currentWidth = 0;
+  const flush = (): void => {
+    if (current.length > 0) lines.push({ words: current, width: currentWidth });
+    current = [];
+    currentWidth = 0;
+  };
   for (const word of words) {
     const wordWidth = ctx.measureText(word.text).width;
+    if (wordWidth > boxWidth) {
+      // A single word wider than the box can never wrap normally: flush the
+      // current line, then hard-break it character by character.
+      flush();
+      const chunks = splitWordToWidth(ctx, word, boxWidth);
+      chunks.forEach((chunk, index) => {
+        const chunkWidth = ctx.measureText(chunk.text).width;
+        if (index === chunks.length - 1) {
+          current = [chunk];
+          currentWidth = chunkWidth;
+        } else {
+          lines.push({ words: [chunk], width: chunkWidth });
+        }
+      });
+      continue;
+    }
     if (current.length > 0 && currentWidth + spaceWidth + wordWidth > boxWidth) {
-      lines.push({ words: current, width: currentWidth });
+      flush();
       current = [word];
       currentWidth = wordWidth;
     } else {
@@ -87,7 +129,7 @@ function wrapWords(
       current.push(word);
     }
   }
-  if (current.length > 0) lines.push({ words: current, width: currentWidth });
+  flush();
   return lines;
 }
 
@@ -470,6 +512,39 @@ export function drawCover(
       break;
     }
   }
+}
+
+export interface TrailingDebounce {
+  /** Queue `run` to execute once after the delay, replacing any pending call. */
+  schedule(run: () => void): void;
+  /** Drop a pending call (for example on unmount). */
+  cancel(): void;
+}
+
+/**
+ * Coalesce a burst of calls into a single trailing execution. The studio uses
+ * it so typing in a field redraws the 16 thumbnails once, not on every keystroke.
+ */
+export function createTrailingDebounce(delayMs: number): TrailingDebounce {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let queued: (() => void) | null = null;
+  return {
+    schedule(run) {
+      queued = run;
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        const callback = queued;
+        queued = null;
+        callback?.();
+      }, delayMs);
+    },
+    cancel() {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      queued = null;
+    },
+  };
 }
 
 const FONT_LOAD_SPECS: string[] = [

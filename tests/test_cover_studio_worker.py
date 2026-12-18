@@ -184,3 +184,12 @@ def test_start_background_starts_a_daemon_thread_that_stops_cleanly():
     stop.set()
     threads[0].join(timeout=5)
     assert not threads[0].is_alive()
+
+
+def test_background_loop_is_disabled_by_the_setting(monkeypatch):
+    from api.config import settings
+
+    monkeypatch.setattr(settings, "cover_studio_enabled", False)
+    stop = worker.start_background()
+    assert not [t for t in threading.enumerate() if t.name == "aura-cover-studio"]
+    stop.set()

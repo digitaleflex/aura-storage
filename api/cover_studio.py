@@ -319,6 +319,44 @@ def _typeset(text: str) -> str:
     return re.sub(r" ([:;!?»])", "\u00a0\\1", text).replace("« ", "«\u00a0")
 
 
+def _typeset_words(words: list[Word], text_case: TextCase) -> list[Word]:
+    """Tokenise words exactly like the wrapper, keeping each token's colour.
+
+    ``_wrap`` splits on plain spaces, and ``_typeset`` swaps the space before
+    French punctuation for a no-break space so « : » stays glued to its word.
+    Colours must follow that same tokenisation, otherwise an accented word
+    slides onto its neighbour as soon as the title is punctuated. Each token
+    inherits the colour of the first word it contains that carries letters or
+    digits, so a lone « or : rides along with the word it is glued to.
+    """
+    prepared = [Word(text=_apply_case(word.text, text_case), color=word.color)
+                for word in words]
+    if not prepared:
+        return []
+    spans: list[tuple[int, int, Word]] = []
+    offset = 0
+    for word in prepared:
+        spans.append((offset, offset + len(word.text), word))
+        offset += len(word.text) + 1
+    tokens: list[Word] = []
+    offset = 0
+    for token in _typeset(" ".join(word.text for word in prepared)).split(" "):
+        if not token:
+            offset += 1
+            continue
+        end = offset + len(token)
+        overlapping = [word for (start, stop, word) in spans
+                       if start < end and stop > offset]
+        color = next(
+            (word.color for word in overlapping
+             if any(char.isalnum() for char in word.text)),
+            overlapping[0].color if overlapping else prepared[-1].color,
+        )
+        tokens.append(Word(text=token, color=color))
+        offset = end + 1
+    return tokens
+
+
 def _fit_text(draw: ImageDraw.ImageDraw, text: str, box: Box, fit: Fit,
               weight: int, tracking_em: float, is_title: bool) -> tuple[int, list[str], ImageFont.FreeTypeFont | ImageFont.ImageFont, int]:
     """TS estimate, then cover_jacket fitting: shrink until the box fits.
@@ -353,7 +391,7 @@ def _tracked_width(draw: ImageDraw.ImageDraw, line: str, font: ImageFont.FreeTyp
 def _draw_fitted_plain(draw: ImageDraw.ImageDraw, words: list[Word], box: Box, fit: Fit, *,
                        weight: int, tracking_em: float, text_case: TextCase,
                        align: HAlign, valign: VAlign, is_title: bool = True) -> int:
-    prepared = [Word(text=_apply_case(word.text, text_case), color=word.color) for word in words]
+    prepared = _typeset_words(words, text_case)
     full_text = " ".join(word.text for word in prepared)
     if not full_text:
         return 0
