@@ -2,14 +2,18 @@
 
 **Version :** 0.3 — conception acceptée, fondations Lots 1 et 2 implémentées
 **Date :** 2026-11-20
-**Statut :** **recommandations D-01 à D-12 acceptées par l'utilisateur** ; une **fondation Lot 1** est implémentée dans `audiobook/` (domaine, services, repository PostgreSQL, API FastAPI, tests). Le service n'est **pas encore déployé/intégré** à la stack Compose et ne remplace pas le portail public AURA en production.
+**Statut :** **recommandations D-01 à D-12 acceptées par l'utilisateur** ; les **fondations des Lots 1 et 2** sont implémentées dans `audiobook/` (domaine, services, repository PostgreSQL, API FastAPI, tests). Le service n'est **pas encore déployé/intégré** à la stack Compose et ne remplace pas le portail public AURA en production.
 **Périmètre :** les 12 domaines du brief, leurs règles, invariants, cycles de vie,
 scénarios de défaillance, permissions, tests d'acceptation, plan de réalisation,
 registre des risques, revue de conception et état d'implémentation des Lots 1 et 2.
 
 ---
 
-## Consignes obligatoires pour les agents\n\nTout agent intervenant sur AURA Audiobooks doit lire [les instructions globales du dépôt](../../AGENTS.md) et le [guide d'implémentation Audiobooks](12-agent-implementation-guide.md) avant toute modification. Ces documents définissent les frontières avec AURA Vault, les décisions techniques non validées, les règles de sécurité et les critères de livraison.\n\n## 1. Pourquoi ce dossier existe
+## Consignes obligatoires pour les agents
+
+Tout agent intervenant sur AURA Audiobooks doit lire [les instructions globales du dépôt](../../AGENTS.md) et le [guide d'implémentation Audiobooks](12-agent-implementation-guide.md) avant toute modification. Ces documents définissent les frontières avec AURA Vault, les décisions techniques non validées, les règles de sécurité et les critères de livraison.
+
+## 1. Pourquoi ce dossier existe
 
 Le dépôt contient aujourd'hui deux choses différentes :
 
