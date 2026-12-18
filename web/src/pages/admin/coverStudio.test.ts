@@ -9,7 +9,6 @@ import {
   displayTitleFor,
   estimateFitCqw,
   highlightedWordIndex,
-  nextPaletteIndex,
   paletteNameForIndex,
   resolveFont,
   resolvePalette,
@@ -79,13 +78,6 @@ describe("original colors toggle", () => {
     if (!template) throw new Error("missing template");
     expect(resolvePalette(template, 99)).toEqual(template.defaultPalette);
     expect(paletteNameForIndex(99)).toBe("Couleurs originales");
-  });
-
-  it("cycles original -> first -> ... -> last -> original", () => {
-    expect(nextPaletteIndex(ORIGINAL_COLORS)).toBe(0);
-    expect(nextPaletteIndex(0)).toBe(1);
-    expect(nextPaletteIndex(PALETTES.length - 2)).toBe(PALETTES.length - 1);
-    expect(nextPaletteIndex(PALETTES.length - 1)).toBe(ORIGINAL_COLORS);
   });
 });
 

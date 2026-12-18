@@ -133,12 +133,6 @@ export function resolvePalette(
   return PALETTES[paletteIndex] ?? template.defaultPalette;
 }
 
-export function nextPaletteIndex(current: number, count: number = PALETTES.length): number {
-  if (current === ORIGINAL_COLORS) return 0;
-  if (current >= count - 1) return ORIGINAL_COLORS;
-  return current + 1;
-}
-
 export function paletteNameForIndex(paletteIndex: number): string {
   if (paletteIndex === ORIGINAL_COLORS) return "Couleurs originales";
   return PALETTES[paletteIndex]?.name ?? "Couleurs originales";

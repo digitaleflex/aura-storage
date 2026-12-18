@@ -133,7 +133,8 @@ def _fit_title(draw: ImageDraw.ImageDraw, label: str, max_width: int,
         if any(draw.textlength(word, font=font) > max_width for word in words):
             continue  # a single word wider than the jacket: never break it
         lines = _wrap(draw, label, font, max_width, 99)
-        if round(size * line_height) * len(lines) <= max_height and not lines[-1].endswith("…"):
+        if (lines and round(size * line_height) * len(lines) <= max_height
+                and not lines[-1].endswith("…")):
             return size, lines
     size = sizes[-1]
     step = round(size * line_height)

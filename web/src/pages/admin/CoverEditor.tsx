@@ -122,6 +122,7 @@ export function CoverEditor({ book, canWrite, onPublish, onClose }: CoverEditorP
       await onPublish(await blobToBase64(blob), selected.id);
     } catch (err) {
       setLocalError(describeError(err, "Publication impossible."));
+    } finally {
       setBusy(false);
     }
   }
