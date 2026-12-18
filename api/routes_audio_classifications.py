@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from . import ids
 from .audit import audit_event
 from .authz import OBJECTS_READ, OBJECTS_WRITE, authorize
+from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 from .config import settings
 from .schemas.audio import (
     AudioClassificationEnqueueIn,
@@ -82,7 +83,6 @@ def audio_classification_feedback(
 
 @router.get("/api/v1/audio-classifications/{jid}")
 def get_audio_classification(jid: str, principal: dict = Depends(authorize(OBJECTS_READ))):
-    from .main import _canonical_id
 
     try:
         row = get_job(repo, jid, space_id=principal["space_id"], canonicalize=_canonical_id)
@@ -96,7 +96,6 @@ def enqueue_audio_classifications(
     body: AudioClassificationEnqueueIn,
     principal: dict = Depends(authorize(OBJECTS_WRITE)),
 ):
-    from .main import _canonical_id, _object_scope
 
     try:
         out = enqueue_jobs(
@@ -151,7 +150,6 @@ def review_audio_classification(
     body: AudioClassificationReviewIn,
     principal: dict = Depends(authorize(OBJECTS_WRITE)),
 ):
-    from .main import _canonical_id
 
     try:
         out = review_job(
