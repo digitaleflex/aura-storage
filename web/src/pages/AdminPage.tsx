@@ -288,7 +288,10 @@ export function AdminPage({ onlyCovers = false }: AdminPageProps) {
   }
 
   /** Readable book name for a cover action's confirmation message. */
-  function coverTitle(objectId: string, book?: CoverCandidateBook): string {
+  function coverTitle(
+    objectId: string,
+    book?: Pick<CoverCandidateBook, "title" | "display_name">,
+  ): string {
     return (
       book?.title ||
       book?.display_name ||

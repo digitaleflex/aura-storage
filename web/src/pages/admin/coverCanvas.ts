@@ -380,7 +380,7 @@ export function drawCover(
       rect(ctx, size, 0, 76, 100, 24, palette.panel);
       rect(ctx, size, 15, 75.6, 70, 0.5, palette.accent);
       centeredTitle(box(size, 7, 10, 86, 58), 700, 0.24, palette.accent);
-      drawAuthor(box(size, 7, 82, 86, 12), "#FFFFFF", 600, 0.18, "upper", "center");
+      drawAuthor(box(size, 7, 82, 86, 12), palette.text, 600, 0.18, "upper", "center");
       break;
     }
     case "m5-devils-sons": {

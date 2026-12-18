@@ -88,6 +88,11 @@ def main() -> int:
                 if jpeg:
                     source = "affiche studio générée"
                     suffix = ce.STUDIO_COVER_SUFFIX
+                else:
+                    jpeg = ce.render_jacket(row)
+                    if jpeg:
+                        source = "jaquette AURA générée (repli)"
+                        generated = True
         if jpeg:
             key = ce.publish_cover(
                 row, jpeg, client, args.apply, generated=generated, suffix=suffix,

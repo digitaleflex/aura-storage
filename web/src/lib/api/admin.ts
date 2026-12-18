@@ -164,7 +164,8 @@ export interface CoverSearchInput {
 
 /** Outcome of POST /api/v1/admin/covers/generated. */
 export interface GeneratedCoverResult {
-  book: CoverCandidateBook;
+  /** public_review book: no editorial flag is attached to this payload. */
+  book: Omit<CoverCandidateBook, "emblematic_cover">;
   cover_key: string;
 }
 

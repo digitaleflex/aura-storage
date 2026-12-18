@@ -16,6 +16,8 @@ from collections.abc import Callable
 log = logging.getLogger("uvicorn.error")
 
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+# The request schema caps image_png at 4_500_000 base64 characters (see
+# api/schemas/maintenance.py); this is the tighter limit on decoded bytes.
 MAX_GENERATED_PNG_BYTES = 3_000_000
 # A small compressed PNG can declare huge dimensions (decompression bomb):
 # bound the pixels before ffmpeg/Pillow ever decodes them.
@@ -137,7 +139,8 @@ def _decode_generated_png(image_png: str) -> bytes:
     raw = (image_png or "").strip()
     if raw.startswith("data:"):
         header, separator, raw = raw.partition(",")
-        if not separator or not header.rstrip().endswith(";base64"):
+        if (not separator or not header.lower().startswith("data:image/png")
+                or not header.rstrip().endswith(";base64")):
             raise CoverValidationError("invalid generated cover image")
     try:
         data = base64.b64decode(raw, validate=True)
@@ -211,6 +214,9 @@ def publish_generated_cover(object_id: str, image_png: str, template_id: str | N
         book["status"] = "applied"
         book["cover_key"] = key
         book["chosen_provider"] = "studio"
+        # A studio cover has no candidate URL: keep the review honest.
+        book["chosen_url"] = None
+        book["chosen_candidate"] = None
         book["generated_template"] = (template_id or "").strip() or None
         book["applied_at"] = int(time.time())
         book.pop("error", None)

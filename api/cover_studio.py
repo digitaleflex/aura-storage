@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import logging
 import re
 import unicodedata
 from collections.abc import Callable
@@ -45,6 +46,8 @@ from dataclasses import dataclass, replace
 from PIL import Image, ImageDraw, ImageFont
 
 from api.cover_jacket import WIDTH, _fit_title, _font, _spaced
+
+log = logging.getLogger("uvicorn.error")
 
 SIZE = WIDTH
 RGB = tuple[int, int, int]
@@ -675,4 +678,5 @@ def render_cover(title: str, author: str = "", *, template_id: str | None = None
         image.save(buffer, format="JPEG", quality=88, optimize=True)
         return buffer.getvalue()
     except Exception:
+        log.exception("studio cover rendering failed for template %s", chosen.id)
         return b""
