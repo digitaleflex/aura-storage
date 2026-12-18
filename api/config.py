@@ -363,6 +363,10 @@ class Settings:
     listen_prune_enabled: bool = os.environ.get("AURA_LISTEN_PRUNE_ENABLED", "1") == "1"
     listen_prune_interval_s: int = _int("AURA_LISTEN_PRUNE_INTERVAL_S", 86400)
     listen_prune_batch: int = _int("AURA_LISTEN_PRUNE_BATCH", 5000)
+    # Automatic studio posters for published audiobooks without a cover
+    # (api.cover_studio_worker). Disable on hosts that must not write covers.
+    cover_studio_enabled: bool = os.environ.get("AURA_COVER_STUDIO_ENABLED", "1") == "1"
+    cover_studio_interval_s: int = _int("AURA_COVER_STUDIO_INTERVAL_S", 60)
     # Legacy switch kept for compatibility: it used to gate full-file access.
     # Listening is now always available to signed-in listeners (/m/{slug});
     # use public_download_require_premium for the paid capability.

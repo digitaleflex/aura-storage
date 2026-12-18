@@ -103,3 +103,12 @@ def test_empty_and_long_titles_do_not_crash():
 def test_missing_author_still_renders():
     _assert_jpeg(cover_studio.render_cover("Les mystères de la forêt"))
     _assert_jpeg(cover_studio.render_cover("Les mystères de la forêt", ""))
+
+
+def test_unknown_template_yields_no_artwork():
+    assert cover_studio.render_cover("Titre", "Auteur", template_id="nope") == b""
+
+
+def test_emoji_and_cjk_titles_do_not_crash():
+    _assert_jpeg(cover_studio.render_cover("日本語のタイトル", "著者"))
+    _assert_jpeg(cover_studio.render_cover("Emoji 🎧📚 test", "Auteur 🎤"))

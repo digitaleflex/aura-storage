@@ -24,12 +24,22 @@ import logging
 import threading
 
 from . import cover_enrichment as ce
+from .config import settings
 
 log = logging.getLogger("uvicorn.error")
 
 SWEEP_INTERVAL_S = 60
 SWEEP_BATCH = 10
 FIRST_RUN_DELAY_S = 60
+
+_last_counts: dict[str, int] = {}
+_last_counts_lock = threading.Lock()
+
+
+def status() -> dict[str, int]:
+    """Per-outcome counts of the last completed pass (empty before the first)."""
+    with _last_counts_lock:
+        return dict(_last_counts)
 
 
 def sweep_once(limit: int = SWEEP_BATCH, client: object | None = None) -> dict[str, int]:
@@ -85,18 +95,27 @@ def start_background() -> threading.Event:
     by poster rendering.
     """
     stop = threading.Event()
+    if not settings.cover_studio_enabled:
+        return stop
 
     def loop() -> None:
         if stop.wait(FIRST_RUN_DELAY_S):
             return
         while not stop.is_set():
             try:
-                sweep_once()
+                counts = sweep_once()
+                with _last_counts_lock:
+                    _last_counts.clear()
+                    _last_counts.update(counts)
+                log.info(
+                    "studio cover sweep: published=%d missed=%d skipped=%d errors=%d",
+                    counts["published"], counts["missed"], counts["skipped"], counts["errors"],
+                )
             except Exception:
                 # A catalogue/storage outage must not kill the loop; the
                 # next pass retries whatever is still without a cover.
                 log.exception("studio cover sweep failed")
-            stop.wait(SWEEP_INTERVAL_S)
+            stop.wait(settings.cover_studio_interval_s)
 
     threading.Thread(target=loop, name="aura-cover-studio", daemon=True).start()
     return stop
