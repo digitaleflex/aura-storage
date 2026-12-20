@@ -6,3 +6,7 @@ export { Input } from './Input';
 export type { InputProps } from './Input';
 export { Badge } from './Badge';
 export type { BadgeProps, BadgeVariant } from './Badge';
+export { AmbianceSwitcher } from './AmbianceSwitcher';
+export type { AmbianceSwitcherProps, AmbianceOption } from './AmbianceSwitcher';
+export { ThemeSwitcher } from './ThemeSwitcher';
+export type { ThemeSwitcherProps, ThemeOption } from './ThemeSwitcher';

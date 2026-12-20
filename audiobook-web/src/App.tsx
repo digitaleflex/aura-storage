@@ -1,41 +1,11 @@
 import { useState } from 'react';
 import { Routes, Route } from 'react-router-dom';
-import { Button, Card, Input, Badge } from './components';
-
-type Ambiance = 'discover' | 'learn' | 'relax' | 'night';
-type Theme = 'light' | 'dark' | 'system';
-
-const AMBIANCES: { id: Ambiance; label: string }[] = [
-  { id: 'discover', label: 'Discover' },
-  { id: 'learn', label: 'Learn' },
-  { id: 'relax', label: 'Relax' },
-  { id: 'night', label: 'Night' },
-];
-
-const THEMES: { id: Theme; label: string }[] = [
-  { id: 'light', label: 'Clair' },
-  { id: 'dark', label: 'Sombre' },
-  { id: 'system', label: 'Système' },
-];
+import { Button, Card, Input, Badge, AmbianceSwitcher, ThemeSwitcher } from './components';
+import { useAmbiance } from './hooks';
 
 function Showcase() {
-  const [ambiance, setAmbiance] = useState<Ambiance>('discover');
-  const [theme, setTheme] = useState<Theme>('dark');
+  const { ambiance, theme, setAmbiance, setTheme } = useAmbiance();
   const [name, setName] = useState('');
-
-  const applyAmbiance = (a: Ambiance) => {
-    setAmbiance(a);
-    document.documentElement.setAttribute('data-aura-ambiance', a);
-  };
-
-  const applyTheme = (t: Theme) => {
-    setTheme(t);
-    if (t === 'system') {
-      document.documentElement.removeAttribute('data-theme');
-    } else {
-      document.documentElement.setAttribute('data-theme', t);
-    }
-  };
 
   return (
     <main style={{ padding: 'var(--aura-space-6)', maxWidth: 1100, margin: '0 auto' }}>
@@ -59,36 +29,14 @@ function Showcase() {
         <h2 style={{ fontSize: 'var(--aura-text-xl)', marginBottom: 'var(--aura-space-3)' }}>
           Ambiance
         </h2>
-        <div style={{ display: 'flex', gap: 'var(--aura-space-2)', flexWrap: 'wrap' }}>
-          {AMBIANCES.map((a) => (
-            <Button
-              key={a.id}
-              variant={ambiance === a.id ? 'primary' : 'secondary'}
-              size="sm"
-              onClick={() => applyAmbiance(a.id)}
-            >
-              {a.label}
-            </Button>
-          ))}
-        </div>
+        <AmbianceSwitcher value={ambiance} onChange={setAmbiance} />
       </section>
 
       <section style={{ marginBottom: 'var(--aura-space-7)' }}>
         <h2 style={{ fontSize: 'var(--aura-text-xl)', marginBottom: 'var(--aura-space-3)' }}>
           Thème
         </h2>
-        <div style={{ display: 'flex', gap: 'var(--aura-space-2)', flexWrap: 'wrap' }}>
-          {THEMES.map((t) => (
-            <Button
-              key={t.id}
-              variant={theme === t.id ? 'primary' : 'secondary'}
-              size="sm"
-              onClick={() => applyTheme(t.id)}
-            >
-              {t.label}
-            </Button>
-          ))}
-        </div>
+        <ThemeSwitcher value={theme} onChange={setTheme} />
       </section>
 
       <section style={{ marginBottom: 'var(--aura-space-7)' }}>

@@ -15,6 +15,26 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background-color var(--aura-transition-base),
+    color var(--aura-transition-base),
+    border-color var(--aura-transition-base);
+}
+
+/* Transitions douces lors du changement d'ambiance/thème */
+*,
+*::before,
+*::after {
+  transition-property: background-color, color, border-color;
+  transition-duration: var(--aura-duration-base);
+  transition-timing-function: var(--aura-easing-standard);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+  }
 }
 
 #root {

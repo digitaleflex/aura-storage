@@ -6,6 +6,17 @@
     <meta name="theme-color" content="#170D28" />
     <title>AURA — Écouter. Comprendre. Évoluer.</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      (function () {
+        try {
+          var a = localStorage.getItem('aura-ambiance');
+          if (a) document.documentElement.setAttribute('data-aura-ambiance', a);
+          var t = localStorage.getItem('aura-theme');
+          if (t && t !== 'system') document.documentElement.setAttribute('data-theme', t);
+          else if (t === 'system') document.documentElement.removeAttribute('data-theme');
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
