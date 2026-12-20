@@ -1,0 +1,34 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: var(--aura-space-3);
+  padding: var(--aura-space-8) var(--aura-space-4);
+  color: var(--aura-text-primary);
+}
+
+.icon {
+  font-size: 2.5rem;
+  line-height: 1;
+  color: var(--aura-text-muted);
+}
+
+.title {
+  margin: 0;
+  font-family: var(--aura-font-editorial);
+  font-size: var(--aura-text-xl);
+  color: var(--aura-text-primary);
+}
+
+.description {
+  margin: 0;
+  max-width: 420px;
+  color: var(--aura-text-secondary);
+  font-size: var(--aura-text-sm);
+}
+
+.action {
+  margin-top: var(--aura-space-2);
+}

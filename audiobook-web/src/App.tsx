@@ -1,11 +1,32 @@
 import { useState } from 'react';
 import { Routes, Route } from 'react-router-dom';
-import { Button, Card, Input, Badge, AmbianceSwitcher, ThemeSwitcher } from './components';
+import {
+  Button,
+  Card,
+  Input,
+  Badge,
+  AmbianceSwitcher,
+  ThemeSwitcher,
+  Tabs,
+  BottomNav,
+  Sidebar,
+  Dialog,
+  ToastProvider,
+  useToast,
+  Skeleton,
+  EmptyState,
+  ErrorState,
+} from './components';
 import { useAmbiance } from './hooks';
 
 function Showcase() {
   const { ambiance, theme, setAmbiance, setTheme } = useAmbiance();
+  const { showToast } = useToast();
   const [name, setName] = useState('');
+  const [tab, setTab] = useState('a');
+  const [nav, setNav] = useState('home');
+  const [side, setSide] = useState('home');
+  const [dialogOpen, setDialogOpen] = useState(false);
 
   return (
     <main style={{ padding: 'var(--aura-space-6)', maxWidth: 1100, margin: '0 auto' }}>
@@ -122,14 +143,152 @@ function Showcase() {
           </Card>
         </div>
       </section>
+
+      <section style={{ marginBottom: 'var(--aura-space-7)' }}>
+        <h2 style={{ fontSize: 'var(--aura-text-xl)', marginBottom: 'var(--aura-space-4)' }}>
+          Onglets
+        </h2>
+        <Tabs
+          tabs={[
+            { id: 'a', label: 'Découvrir', content: <p>Contenu de l'onglet Découvrir.</p> },
+            { id: 'b', label: 'Apprendre', content: <p>Contenu de l'onglet Apprendre.</p> },
+            { id: 'c', label: 'Se détendre', content: <p>Contenu de l'onglet Se détendre.</p> },
+          ]}
+          value={tab}
+          onChange={setTab}
+        />
+      </section>
+
+      <section style={{ marginBottom: 'var(--aura-space-7)' }}>
+        <h2 style={{ fontSize: 'var(--aura-text-xl)', marginBottom: 'var(--aura-space-4)' }}>
+          Navigation latérale
+        </h2>
+        <Sidebar
+          title="Menu"
+          items={[
+            { id: 'home', label: 'Accueil', icon: '🏠' },
+            { id: 'library', label: 'Bibliothèque', icon: '📚', badge: <Badge variant="accent">3</Badge> },
+            { id: 'settings', label: 'Paramètres', icon: '⚙️' },
+          ]}
+          value={side}
+          onChange={setSide}
+        />
+      </section>
+
+      <section style={{ marginBottom: 'var(--aura-space-7)' }}>
+        <h2 style={{ fontSize: 'var(--aura-text-xl)', marginBottom: 'var(--aura-space-4)' }}>
+          Barre de navigation mobile
+        </h2>
+        <div style={{ position: 'relative', height: 96 }}>
+          <BottomNav
+            items={[
+              { id: 'home', label: 'Accueil', icon: '🏠' },
+              { id: 'search', label: 'Recherche', icon: '🔍' },
+              { id: 'library', label: 'Biblio', icon: '📚' },
+              { id: 'progress', label: 'Progrès', icon: '📈' },
+              { id: 'profile', label: 'Profil', icon: '👤' },
+            ]}
+            value={nav}
+            onChange={setNav}
+          />
+        </div>
+      </section>
+
+      <section style={{ marginBottom: 'var(--aura-space-7)' }}>
+        <h2 style={{ fontSize: 'var(--aura-text-xl)', marginBottom: 'var(--aura-space-4)' }}>
+          Boîte de dialogue
+        </h2>
+        <Button onClick={() => setDialogOpen(true)}>Ouvrir la boîte de dialogue</Button>
+        <Dialog
+          open={dialogOpen}
+          onClose={() => setDialogOpen(false)}
+          title="Confirmation"
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setDialogOpen(false)}>
+                Annuler
+              </Button>
+              <Button variant="primary" onClick={() => setDialogOpen(false)}>
+                Confirmer
+              </Button>
+            </>
+          }
+        >
+          <p>Êtes-vous sûr de vouloir continuer ?</p>
+        </Dialog>
+      </section>
+
+      <section style={{ marginBottom: 'var(--aura-space-7)' }}>
+        <h2 style={{ fontSize: 'var(--aura-text-xl)', marginBottom: 'var(--aura-space-4)' }}>
+          Notifications
+        </h2>
+        <div style={{ display: 'flex', gap: 'var(--aura-space-3)', flexWrap: 'wrap' }}>
+          <Button
+            onClick={() =>
+              showToast({ variant: 'success', title: 'Succès', message: 'Opération réussie.' })
+            }
+          >
+            Succès
+          </Button>
+          <Button
+            onClick={() =>
+              showToast({ variant: 'error', title: 'Erreur', message: 'Une erreur est survenue.' })
+            }
+          >
+            Erreur
+          </Button>
+          <Button
+            onClick={() =>
+              showToast({ variant: 'info', message: 'Information importante.' })
+            }
+          >
+            Info
+          </Button>
+        </div>
+      </section>
+
+      <section style={{ marginBottom: 'var(--aura-space-7)' }}>
+        <h2 style={{ fontSize: 'var(--aura-text-xl)', marginBottom: 'var(--aura-space-4)' }}>
+          Squelettes
+        </h2>
+        <div style={{ display: 'grid', gap: 'var(--aura-space-4)', maxWidth: 320 }}>
+          <Skeleton variant="card" />
+          <Skeleton variant="text" lines={4} />
+          <div style={{ display: 'flex', gap: 'var(--aura-space-3)', alignItems: 'center' }}>
+            <Skeleton variant="avatar" />
+            <Skeleton variant="text" lines={2} />
+          </div>
+        </div>
+      </section>
+
+      <section style={{ marginBottom: 'var(--aura-space-7)' }}>
+        <h2 style={{ fontSize: 'var(--aura-text-xl)', marginBottom: 'var(--aura-space-4)' }}>
+          État vide
+        </h2>
+        <EmptyState
+          icon="📚"
+          title="Aucun livre pour le moment"
+          description="Votre bibliothèque est vide. Ajoutez votre premier audiobook pour commencer."
+          action={<Button variant="primary">Ajouter un livre</Button>}
+        />
+      </section>
+
+      <section>
+        <h2 style={{ fontSize: 'var(--aura-text-xl)', marginBottom: 'var(--aura-space-4)' }}>
+          État d'erreur
+        </h2>
+        <ErrorState onRetry={() => showToast({ variant: 'info', message: 'Nouvelle tentative…' })} />
+      </section>
     </main>
   );
 }
 
 export default function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Showcase />} />
-    </Routes>
+    <ToastProvider>
+      <Routes>
+        <Route path="/" element={<Showcase />} />
+      </Routes>
+    </ToastProvider>
   );
 }

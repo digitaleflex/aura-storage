@@ -1,0 +1,88 @@
+.nav {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  background-color: var(--aura-surface);
+  border-top: 1px solid var(--aura-border);
+  padding: var(--aura-space-1) var(--aura-space-2);
+  padding-bottom: calc(var(--aura-space-1) + env(safe-area-inset-bottom, 0px));
+}
+
+.list {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: var(--aura-space-1);
+}
+
+.item {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  padding: var(--aura-space-1) 0;
+  border: none;
+  background: transparent;
+  color: var(--aura-text-muted);
+  font-family: var(--aura-font-ui);
+  font-size: var(--aura-text-xs);
+  cursor: pointer;
+  border-radius: var(--aura-radius-sm);
+  transition: color var(--aura-transition-base), background-color var(--aura-transition-base);
+}
+
+.button:focus-visible {
+  outline: none;
+  box-shadow: var(--aura-focus-ring);
+}
+
+.button:hover {
+  color: var(--aura-text-primary);
+  background-color: var(--aura-accent-soft);
+}
+
+.active {
+  color: var(--aura-accent);
+}
+
+.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.label {
+  line-height: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Sur grands écrans, la barre reste disponible mais plus discrète */
+@media (min-width: 1024px) {
+  .nav {
+    max-width: 480px;
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    border-radius: var(--aura-radius-lg) var(--aura-radius-lg) 0 0;
+    border: 1px solid var(--aura-border);
+    border-bottom: none;
+  }
+}

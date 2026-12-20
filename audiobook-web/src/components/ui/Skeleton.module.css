@@ -1,0 +1,95 @@
+.textGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-2);
+  width: 100%;
+}
+
+.textLine {
+  display: block;
+  height: 0.875rem;
+  border-radius: var(--aura-radius-xs);
+  background: linear-gradient(
+    90deg,
+    var(--aura-surface-2) 0%,
+    var(--aura-surface-elevated) 50%,
+    var(--aura-surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: aura-skeleton-shimmer var(--aura-duration-slow) linear infinite;
+}
+
+.avatar {
+  display: inline-block;
+  border-radius: var(--aura-radius-full);
+  background: linear-gradient(
+    90deg,
+    var(--aura-surface-2) 0%,
+    var(--aura-surface-elevated) 50%,
+    var(--aura-surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: aura-skeleton-shimmer var(--aura-duration-slow) linear infinite;
+}
+
+.rect {
+  display: inline-block;
+  border-radius: var(--aura-radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--aura-surface-2) 0%,
+    var(--aura-surface-elevated) 50%,
+    var(--aura-surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: aura-skeleton-shimmer var(--aura-duration-slow) linear infinite;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-3);
+  padding: var(--aura-space-4);
+  border: 1px solid var(--aura-border);
+  border-radius: var(--aura-radius-card);
+  background-color: var(--aura-surface);
+}
+
+.cardCover {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--aura-radius-md);
+  background: linear-gradient(
+    90deg,
+    var(--aura-surface-2) 0%,
+    var(--aura-surface-elevated) 50%,
+    var(--aura-surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: aura-skeleton-shimmer var(--aura-duration-slow) linear infinite;
+}
+
+.cardBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-2);
+}
+
+@keyframes aura-skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .textLine,
+  .avatar,
+  .rect,
+  .cardCover {
+    animation: none;
+    background: var(--aura-surface-2);
+  }
+}
