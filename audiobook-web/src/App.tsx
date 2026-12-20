@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Routes, Route, Link } from 'react-router-dom';
+import { Routes, Route, Link, useLocation } from 'react-router-dom';
 import {
   Button,
   Card,
@@ -20,8 +20,14 @@ import {
 } from './components';
 import { useAmbiance } from './hooks';
 import { OnboardingProvider } from './features/onboarding/OnboardingProvider';
+import { PlayerProvider } from './features/player/PlayerContext';
+import { ImmersivePlayer } from './features/player/ImmersivePlayer';
+import { MiniPlayer } from './features/player/MiniPlayer';
+import { LibraryScreen } from './features/library/LibraryScreen';
 import { WelcomeScreen } from './features/onboarding/screens/WelcomeScreen';
 import { IntentionScreen } from './features/onboarding/screens/IntentionScreen';
+import { HomeScreen } from './features/discovery/screens/HomeScreen';
+import { CollectionDetailScreen } from './features/discovery/screens/CollectionDetailScreen';
 import { InterestsScreen } from './features/onboarding/screens/InterestsScreen';
 import { RecommendationsScreen } from './features/onboarding/screens/RecommendationsScreen';
 import { PreviewScreen } from './features/onboarding/screens/PreviewScreen';
@@ -68,6 +74,20 @@ function Showcase() {
         <Link to="/bienvenue">
           <Button variant="primary">Lancer l’onboarding</Button>
         </Link>
+      </section>
+
+      <section style={{ marginBottom: 'var(--aura-space-7)' }}>
+        <h2 style={{ fontSize: 'var(--aura-text-xl)', marginBottom: 'var(--aura-space-4)' }}>
+          Lecteur & Bibliothèque (EPIC UX-04)
+        </h2>
+        <div style={{ display: 'flex', gap: 'var(--aura-space-3)', flexWrap: 'wrap' }}>
+          <Link to="/bibliotheque">
+            <Button variant="secondary">Ma bibliothèque</Button>
+          </Link>
+          <Link to="/ecoute/eveil-interieur">
+            <Button variant="primary">Ouvrir le lecteur</Button>
+          </Link>
+        </div>
       </section>
 
       <section style={{ marginBottom: 'var(--aura-space-7)' }}>
@@ -311,19 +331,36 @@ function Showcase() {
   );
 }
 
+function AppShell() {
+  const location = useLocation();
+  const hideMini = location.pathname.startsWith('/ecoute');
+  return (
+    <>
+      <SkipLink />
+      <Routes>
+        <Route path="/" element={<HomeScreen />} />
+        <Route path="/showcase" element={<Showcase />} />
+        <Route path="/collections/:slug" element={<CollectionDetailScreen />} />
+        <Route path="/bienvenue" element={<WelcomeScreen />} />
+        <Route path="/bienvenue/intention" element={<IntentionScreen />} />
+        <Route path="/bienvenue/interets" element={<InterestsScreen />} />
+        <Route path="/bienvenue/recommandations" element={<RecommendationsScreen />} />
+        <Route path="/bienvenue/apercu" element={<PreviewScreen />} />
+        <Route path="/ecoute/:slug" element={<ImmersivePlayer />} />
+        <Route path="/bibliotheque" element={<LibraryScreen />} />
+      </Routes>
+      {!hideMini && <MiniPlayer />}
+    </>
+  );
+}
+
 export default function App() {
   return (
     <ToastProvider>
       <OnboardingProvider>
-        <SkipLink />
-        <Routes>
-          <Route path="/" element={<Showcase />} />
-          <Route path="/bienvenue" element={<WelcomeScreen />} />
-          <Route path="/bienvenue/intention" element={<IntentionScreen />} />
-          <Route path="/bienvenue/interets" element={<InterestsScreen />} />
-          <Route path="/bienvenue/recommandations" element={<RecommendationsScreen />} />
-          <Route path="/bienvenue/apercu" element={<PreviewScreen />} />
-        </Routes>
+        <PlayerProvider>
+          <AppShell />
+        </PlayerProvider>
       </OnboardingProvider>
     </ToastProvider>
   );

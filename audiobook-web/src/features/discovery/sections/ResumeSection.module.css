@@ -1,0 +1,69 @@
+.section {
+  margin-bottom: var(--aura-space-7);
+}
+
+.title {
+  font-size: var(--aura-text-xl);
+  margin: 0 0 var(--aura-space-4);
+  color: var(--aura-text-primary);
+}
+
+.card {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: var(--aura-space-4);
+  padding: var(--aura-space-4);
+  border-radius: var(--aura-radius-card);
+  border: 1px solid var(--aura-border);
+  background: var(--aura-surface);
+}
+
+.cover {
+  width: 96px;
+  height: 144px;
+  object-fit: cover;
+  border-radius: var(--aura-radius-sm);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-2);
+}
+
+.bookTitle {
+  font-size: var(--aura-text-lg);
+  font-weight: 600;
+  margin: 0;
+  color: var(--aura-text-primary);
+}
+
+.author {
+  font-size: var(--aura-text-sm);
+  color: var(--aura-text-secondary);
+  margin: 0;
+}
+
+.progress {
+  height: 6px;
+  background: var(--aura-surface-2);
+  border-radius: var(--aura-radius-pill);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  background: var(--aura-accent);
+}
+
+.remaining {
+  font-size: var(--aura-text-xs);
+  color: var(--aura-text-secondary);
+  margin: 0;
+}
+
+.cardSkeleton {
+  height: 120px;
+  border-radius: var(--aura-radius-card);
+  background: var(--aura-surface-2);
+}

@@ -1,0 +1,29 @@
+.section {
+  margin-bottom: var(--aura-space-7);
+}
+
+.title {
+  font-size: var(--aura-text-xl);
+  margin: 0 0 var(--aura-space-4);
+  color: var(--aura-text-primary);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--aura-space-2);
+  margin-bottom: var(--aura-space-3);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--aura-space-4);
+  margin-top: var(--aura-space-4);
+}
+
+.empty {
+  color: var(--aura-text-secondary);
+  font-size: var(--aura-text-sm);
+  margin-top: var(--aura-space-3);
+}

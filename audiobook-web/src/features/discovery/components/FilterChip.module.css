@@ -1,0 +1,27 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--aura-space-2) var(--aura-space-3);
+  border-radius: var(--aura-radius-pill);
+  border: 1px solid var(--aura-border);
+  background: var(--aura-surface);
+  color: var(--aura-text-primary);
+  font-size: var(--aura-text-sm);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.chip:hover {
+  border-color: var(--aura-accent);
+}
+
+.selected {
+  background: var(--aura-accent-soft);
+  border-color: var(--aura-accent);
+  color: var(--aura-text-primary);
+}
+
+.chip:focus-visible {
+  outline: var(--aura-focus-outline);
+  outline-offset: 2px;
+}

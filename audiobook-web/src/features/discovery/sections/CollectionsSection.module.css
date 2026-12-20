@@ -1,0 +1,29 @@
+.section {
+  margin-bottom: var(--aura-space-7);
+}
+
+.title {
+  font-size: var(--aura-text-xl);
+  margin: 0 0 var(--aura-space-4);
+  color: var(--aura-text-primary);
+}
+
+.scroll {
+  display: flex;
+  gap: var(--aura-space-4);
+  overflow-x: auto;
+  padding-bottom: var(--aura-space-2);
+  scroll-snap-type: x mandatory;
+}
+
+.scroll > * {
+  scroll-snap-align: start;
+}
+
+.skeleton {
+  min-width: 220px;
+  height: 200px;
+  border-radius: var(--aura-radius-card);
+  background: var(--aura-surface-2);
+  flex: 0 0 auto;
+}

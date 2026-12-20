@@ -1,0 +1,24 @@
+.bar {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: var(--aura-space-3);
+  padding: var(--aura-space-2) var(--aura-space-3);
+  background: var(--aura-surface-overlay);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--aura-border);
+}
+.coverBtn { background: none; border: none; padding: 0; cursor: pointer; }
+.cover { width: 40px; height: 40px; border-radius: var(--aura-radius-sm); object-fit: cover; }
+.info { flex: 1; min-width: 0; }
+.title { margin: 0; font-size: var(--aura-text-sm); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.author { margin: 0; font-size: var(--aura-text-xs); color: var(--aura-text-secondary); }
+.progress { height: 3px; background: var(--aura-border); border-radius: 2px; margin-top: var(--aura-space-1); overflow: hidden; }
+.progressFill { height: 100%; background: var(--aura-accent); }
+.controls { display: flex; gap: var(--aura-space-2); }
+.btn { width: 36px; height: 36px; border-radius: var(--aura-radius-full); border: 1px solid var(--aura-border); background: var(--aura-surface-2); color: var(--aura-text-primary); cursor: pointer; font-size: var(--aura-text-sm); }
+.time { font-size: var(--aura-text-xs); color: var(--aura-text-secondary); min-width: 36px; text-align: right; }

@@ -1,0 +1,39 @@
+.screen {
+  padding: var(--aura-space-6);
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.hero {
+  margin-bottom: var(--aura-space-7);
+}
+
+.heroTitle {
+  font-family: var(--aura-font-editorial);
+  font-size: var(--aura-text-4xl);
+  line-height: var(--aura-line-height-tight);
+  margin: 0 0 var(--aura-space-2);
+  color: var(--aura-text-primary);
+}
+
+.heroSubtitle {
+  color: var(--aura-text-secondary);
+  font-size: var(--aura-text-lg);
+  margin: 0 0 var(--aura-space-4);
+}
+
+.heroCta {
+  display: flex;
+  gap: var(--aura-space-3);
+  flex-wrap: wrap;
+}
+
+.skeletons {
+  display: grid;
+  gap: var(--aura-space-4);
+  max-width: 480px;
+}
+
+.anonymous {
+  margin-top: var(--aura-space-7);
+}

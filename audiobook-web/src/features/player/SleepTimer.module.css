@@ -1,0 +1,10 @@
+.wrapper { display: flex; flex-direction: column; align-items: center; gap: var(--aura-space-1); }
+.label { font-size: var(--aura-text-xs); color: var(--aura-text-secondary); }
+.select {
+  background: var(--aura-surface-2);
+  color: var(--aura-text-primary);
+  border: 1px solid var(--aura-border);
+  border-radius: var(--aura-radius-sm);
+  padding: var(--aura-space-2) var(--aura-space-3);
+  font-size: var(--aura-text-sm);
+}
