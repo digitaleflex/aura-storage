@@ -2,7 +2,7 @@
   "name": "aura-frontend",
   "private": true,
   "version": "0.1.0",
-  "description": "AURA Vault console — charte « Nuit & Aurore », feuille de style unique src/styles.css.",
+  "description": "AURA Vault console \u2014 charte \u00ab Nuit & Aurore \u00bb, feuille de style unique src/styles.css.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test:e2e": "playwright test",
     "test:unit": "vitest run --coverage",
-    "lint": "eslint . --max-warnings=0"
+    "lint": "eslint . --max-warnings=0",
+    "gen:api": "openapi-typescript ../docs/openapi.json -o src/lib/api.generated.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",
@@ -33,6 +34,7 @@
     "eslint": "^10.16.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
+    "openapi-typescript": "^7.13.0",
     "playwright": "1.66.0",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.75.0",
