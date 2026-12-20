@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 
 from . import magic_link, portal_search, public_facets, public_info
-from .audit import set_request_principal
+from .audit import audit_event, set_request_principal
 from .transfer import AVAILABLE
 
 from .public_catalog_rules import MAX_PACK_AS_SERIES
@@ -136,6 +136,41 @@ def public_library_page(request: Request):
     return _render_catalog(request, base_path="/bibliotheque")
 
 
+@router.post("/api/public/ab/view")
+async def public_ab_view(request: Request):
+    if not main._public_host_ok(request):
+        raise HTTPException(status_code=404, detail="not found")
+    main._public_rate_check("ab", request)
+    variant = request.query_params.get("variant")
+    if variant is None:
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        variant = body.get("variant") if isinstance(body, dict) else None
+    if variant not in ("a", "b"):
+        raise HTTPException(status_code=400, detail="invalid variant")
+    audit_event("landing-ab", None, "view", {"variant": variant})
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/public/ab")
+async def public_ab_event(request: Request):
+    if not main._public_host_ok(request):
+        raise HTTPException(status_code=404, detail="not found")
+    main._public_rate_check("ab", request)
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    variant = body.get("variant") if isinstance(body, dict) else None
+    event = body.get("event") if isinstance(body, dict) else None
+    if variant not in ("a", "b") or event not in ("view", "click"):
+        raise HTTPException(status_code=400, detail="invalid event")
+    audit_event("landing-ab", None, event, {"variant": variant})
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
 def _render_home(request: Request):
     """Personal or visitor home page, served on the public host."""
     if not main._public_host_ok(request):
@@ -249,6 +284,17 @@ def _render_catalog(request: Request, base_path: str = "/"):
                 "duration_min", "duration_max",
             ))
         )
+        now = int(__import__("time").time())
+        top_ids = main.repo.top_listened_objects(now - 7 * 86400, 8)
+        listening_proof = main.repo.public_listening_proof(now - 30 * 86400)
+        preview_seconds = 0
+        preview_item_id = ""
+        if not filters_active:
+            for item in [i for col in filtered for i in col.get("items", [])]:
+                if main._preview_bytes(item):
+                    preview_seconds = int(main.settings.public_preview_seconds or 0)
+                    preview_item_id = str(item.get("id") or "")
+                    break
         try:
             page = max(1, int(request.query_params.get("page", "1")))
         except ValueError:
@@ -262,6 +308,10 @@ def _render_catalog(request: Request, base_path: str = "/"):
                 filter_error=filter_error,
                 base_url=main._public_base_url(), with_email=magic_link.enabled(main.settings),
                 page=page, base_path=base_path,
+                preview_seconds=preview_seconds,
+                preview_item_id=preview_item_id,
+                listening_proof=listening_proof,
+                top_ids=top_ids,
             ),
             headers=main._public_profile_headers(indexable=not filters_active),
         )

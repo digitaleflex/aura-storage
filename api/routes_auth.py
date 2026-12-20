@@ -220,6 +220,12 @@ def public_auth_google(request: Request):
             status_code=429, detail="too many login attempts",
             headers={"Retry-After": str(settings.login_rate_window)},
         )
+    ab_variant = (request.query_params.get("ab") or "").strip().lower()
+    if ab_variant in ("a", "b"):
+        cta = (request.query_params.get("cta") or "hero").strip().lower()
+        if cta not in ("hero", "closing", "preview"):
+            cta = "hero"
+        audit_event("landing-ab", None, "click", {"variant": ab_variant, "cta": cta})
     state = new_token(32)
     verifier, challenge = google_oauth.new_pkce()
     out = RedirectResponse(

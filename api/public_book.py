@@ -10,7 +10,7 @@ from urllib.parse import quote, quote_plus, urlencode
 from . import public_facets
 from .public_ui import (
     _share_card_meta,
-    ESC, _GOOGLE, _SKIP_LINK, _duration_text, _heart_button, _player_icon, _position_text, asset_url, book_href, carousel_shelves, catalog_filter_fields,
+    ESC, _GOOGLE, _SKIP_LINK, _duration_text, _heart_button, _nav_icon, _player_icon, _position_text, asset_url, book_href, carousel_shelf, carousel_shelves, catalog_filter_fields,
     category_theme_nav, cover_hue, email_form, fallback_cover_inner,
     hero_cover_html, mobile_nav, page_head, real_cover_img, search_section,
     site_footer, site_header, use_real_cover,
@@ -69,12 +69,24 @@ def landing_page(
     page: int = 1,
     page_size: int = 24,
     base_path: str = "/",
+    preview_seconds: int = 0,
+    preview_item_id: str = "",
+    listening_proof: dict | None = None,
+    top_ids: list[str] | None = None,
 ) -> str:
     """Anonymous front page: the catalogue to browse, a clear way to sign in."""
     authors = authors or []
     facet_options = facet_options or {}
     active_facets = active_facets or {}
     items = [i for col in collections for i in col.get("items", [])]
+    _filters_active = bool(
+        query or active_author or sort or filter_error or any(
+            active_facets.get(key) for key in (
+                "collection", "category", "theme", "language", "format",
+                "duration_min", "duration_max",
+            )
+        )
+    )
     page = max(1, int(page or 1))
     page_size = max(1, min(int(page_size or 24), 60))
     total = len(items)
@@ -141,9 +153,48 @@ def landing_page(
     stats = f'{len(items)} livres · {total_hours} h d\'écoute' if total_hours else f'{len(items)} livres audio'
     featured = page_items[0] if page_items else (items[0] if items else None)
     featured_cta = (
-        f'<a class="secondary-link-button" href="{ESC(book_path(featured))}">Écouter un extrait</a>'
+        f'<a class="secondary-link-button" href="{ESC(book_path(featured))}">Écouter un extrait gratuit</a>'
         if featured else ''
     )
+    preview_item = None
+    if preview_item_id:
+        preview_item = next((i for i in items if str(i.get("id") or "") == str(preview_item_id)), None)
+    if preview_item is None:
+        preview_item = featured
+    preview_markup = ""
+    preview_js = ""
+    if preview_seconds and preview_item:
+        duration = float(preview_item.get("duration_seconds") or 0)
+        whole = bool(preview_seconds) and 0 < duration <= preview_seconds
+        if whole:
+            preview_seconds = max(1, int(round(duration)))
+            preview_label = f"Écoute libre · {_duration_text(duration)}, sans compte"
+            play_label = "Lire le livre"
+            seek_label = "Position dans l’écoute"
+        else:
+            minutes = max(1, int(preview_seconds) // 60)
+            preview_label = f"Extrait gratuit · {minutes} min, sans compte"
+            play_label = "Lire l’extrait"
+            seek_label = "Position dans l’extrait"
+        preview_markup = "".join([
+            '<div class="hero-preview">',
+            f'<p class="eyebrow">{ESC(preview_label)}</p>',
+            '<div class="preview-player" data-preview-player>',
+            f'<audio preload="metadata" controlsList="nodownload" disablePictureInPicture '
+            f'data-preview-audio data-preview-duration="{int(preview_seconds)}" '
+            f'src="/extrait/{ESC(preview_item["id"])}">Votre navigateur ne sait pas lire l’audio.</audio>',
+            f'<button type="button" class="preview-play" data-preview-toggle '
+            f'aria-label="{play_label}" title="{play_label}">{_player_icon("play")}</button>',
+            '<span class="preview-time" data-preview-current>0:00</span>',
+            '<input class="preview-seek" data-preview-seek type="range" min="0" max="100" '
+            f'value="0" step="0.1" aria-label="{seek_label}" aria-valuetext="0:00">',
+            f'<span class="preview-time" data-preview-total>{_position_text(preview_seconds)}</span>',
+            '</div>',
+            '<noscript><audio controls controlsList="nodownload" preload="none" '
+            f'src="/extrait/{ESC(preview_item["id"])}">Votre navigateur ne sait pas lire l’audio.</audio></noscript>',
+            '</div>',
+        ])
+        preview_js = f'<script defer src="{asset_url("preview.js")}"></script>'
     parts = [
         page_head("AURA — Bibliothèque de livres audio", description, meta),
         (f'<link rel="canonical" href="{ESC(base_url)}/">'
@@ -151,14 +202,65 @@ def landing_page(
         '</head><body>', _SKIP_LINK, _brand_bar(None, "Bibliothèque"),
         f'<main class="library view-grille{" searching" if query else ""}" id="main">',
         '<section class="welcome"><div class="hero-grid"><div class="hero-copy">',
-        '<p class="kicker">La bibliothèque audio</p>',
-        '<h1>Des histoires<br>qui vous <em>suivent</em>.</h1>',
-        f'<p class="lede">{stats}. Un extrait gratuit sur chaque livre, puis votre compte Google pour tout écouter et reprendre où vous vous êtes arrêté.</p>',
-        '<div class="hero-actions welcome-actions"><a class="google-button" href="/api/public/auth/google">',
-        _GOOGLE, '<span>Continuer avec Google</span></a>',
-        featured_cta,
-        '<a class="secondary-link-button subtle" href="#tous">Explorer le catalogue</a></div>',
+        '<p class="kicker">Votre prochaine histoire commence ici</p>',
+        '<h1>'
+        '<span data-ab-variant="a">Appuyez sur play.<br><em>Évadez-vous.</em></span>'
+        '<span data-ab-variant="b" hidden>Le bon livre, au bon moment.<br><em>Écoutez-le maintenant.</em></span>'
+        '</h1>',
+        f'<p class="lede">Des livres audio qui vous accompagnent partout — dans les transports, au sport, avant de dormir. '
+        f'<strong>{stats}</strong> à découvrir, avec un extrait gratuit sur chaque livre pour choisir en toute confiance.</p>',
+        '<div class="hero-actions welcome-actions" data-ab-variant="a">'
+        '<a class="google-button" href="/api/public/auth/google?ab=a">'
+        + _GOOGLE + '<span>Commencer à écouter gratuitement</span></a>'
+        + featured_cta + '</div>',
+        '<div class="hero-actions welcome-actions" data-ab-variant="b" hidden>'
+        '<a class="google-button" href="/api/public/auth/google?ab=b">'
+        + _GOOGLE + '<span>Continuer avec Google</span></a>'
+        + featured_cta + '</div>',
+        preview_markup,
+        '<p class="hero-trust" aria-label="Garanties">'
+        + _nav_icon("shield") + '<span>Connexion Google sécurisée</span>'
+        + '<span class="hero-trust-sep" aria-hidden="true">·</span>'
+        + _nav_icon("shield") + '<span>Sans carte bancaire</span>'
+        + '<span class="hero-trust-sep" aria-hidden="true">·</span>'
+        + _nav_icon("shield") + '<span>Reprise automatique</span>'
+        + '</p>',
+        '<p class="hero-reassure" aria-label="Avantages">'
+        '<span class="hero-reassure-item">Extrait gratuit sur chaque livre</span>'
+        '<span class="hero-reassure-sep" aria-hidden="true">·</span>'
+        '<span class="hero-reassure-item">Sans carte bancaire</span>'
+        '<span class="hero-reassure-sep" aria-hidden="true">·</span>'
+        '<span class="hero-reassure-item">Reprise automatique</span>'
+        '</p>',
         email_form() if with_email else '', '</div>', hero_figure, '</div></section>',
+        '<section class="proof-strip" aria-label="Pourquoi AURA">',
+        f'<div class="proof-item"><span class="proof-number">{len(items)}</span><span class="proof-label">livres audio à explorer</span></div>',
+        f'<div class="proof-item"><span class="proof-number">{total_hours} h</span><span class="proof-label">d\'histoires à vivre</span></div>',
+        '<div class="proof-item"><span class="proof-number">0 €</span><span class="proof-label">pour commencer l\'écoute</span></div>',
+        '<div class="proof-item"><span class="proof-number">1 clic</span><span class="proof-label">avec votre compte Google</span></div>',
+        '</section>',
+        ("" if (query or _filters_active or not listening_proof) else
+         '<section class="proof-strip proof-real" aria-label="Preuves d’usage réelles">'
+         + (f'<div class="proof-item"><span class="proof-number">{listening_proof.get("listeners", 0)}</span><span class="proof-label">auditeurs uniques ce mois-ci</span></div>' if int(listening_proof.get("listeners", 0) or 0) > 0 else '')
+         + (f'<div class="proof-item"><span class="proof-number">{int((listening_proof.get("listened_seconds", 0) or 0) // 3600)} h</span><span class="proof-label">écoutées ce mois-ci</span></div>' if int(listening_proof.get("listened_seconds", 0) or 0) >= 3600 else '')
+         + (f'<div class="proof-item"><span class="proof-number">{listening_proof.get("starts", 0)}</span><span class="proof-label">lectures lancées ce mois-ci</span></div>' if int(listening_proof.get("starts", 0) or 0) > 0 else '')
+         + (f'<div class="proof-item"><span class="proof-number">{listening_proof.get("completions", 0)}</span><span class="proof-label">écoutes terminées ce mois-ci</span></div>' if int(listening_proof.get("completions", 0) or 0) > 0 else '')
+         + (f'<div class="proof-item"><span class="proof-number">{len(items)}</span><span class="proof-label">extraits gratuits à essayer</span></div>')
+         + '</section>'),
+        '<section class="how-it-works" aria-labelledby="how-title">',
+        '<p class="eyebrow">Simple comme bonjour</p>',
+        '<h2 id="how-title">Commencez en 3 gestes</h2>',
+        '<ol class="how-steps">',
+        '<li class="how-step"><span class="how-step-num" aria-hidden="true">1</span>'
+        '<h3>Choisissez une histoire</h3>'
+        '<p>Parcourez le catalogue et lancez un extrait gratuit en un clic.</p></li>',
+        '<li class="how-step"><span class="how-step-num" aria-hidden="true">2</span>'
+        '<h3>Connectez-vous en douceur</h3>'
+        '<p>Un seul bouton Google, sans mot de passe ni formulaire à remplir.</p></li>',
+        '<li class="how-step"><span class="how-step-num" aria-hidden="true">3</span>'
+        '<h3>Reprenez où vous voulez</h3>'
+        '<p>Votre lecture se sauvegarde toute seule, sur tous vos appareils.</p></li>',
+        '</ol></section>',
         category_nav,
         search_section(
             query=query,
@@ -224,6 +326,15 @@ def landing_page(
     parts.append(theme_nav)
     parts.append('<div id="decouvrir"></div>')
     parts.append(carousel_shelves(items))
+    if not query and not _filters_active and top_ids:
+        wanted = {str(x) for x in top_ids}
+        top_items = [i for i in items if str(i.get("id") or "") in wanted]
+        top_items.sort(key=lambda i: [str(x) for x in top_ids].index(str(i.get("id") or "")) if str(i.get("id") or "") in wanted else 999)
+        if len(top_items) >= 3:
+            parts.append(carousel_shelf(
+                {"slug": "plus-ecoutes", "label": "Les plus écoutés cette semaine", "items": top_items[:6]},
+                all_href="/bibliotheque",
+            ))
     if not items:
         parts.append('<p class="empty">Aucun livre ne correspond à votre recherche.</p>')
     else:
@@ -246,8 +357,35 @@ def landing_page(
                 parts.append(f'<a class="page-link" href="{ESC(_href(page+1))}">Suivant</a>')
             parts.append('</nav>')
         parts.append('</section>')
+    if not query and not _filters_active:
+        parts.append(
+            '<section class="closing-cta" aria-labelledby="closing-cta-title">'
+            '<p class="eyebrow">Prêt à écouter ?</p>'
+            '<h2 id="closing-cta-title">'
+            '<span data-ab-variant="a">Votre prochaine histoire vous attend.</span>'
+            '<span data-ab-variant="b" hidden>Prêt à choisir votre prochaine histoire ?</span>'
+            '</h2>'
+            '<p class="closing-cta-copy">'
+            '<span data-ab-variant="a">Choisissez un livre, écoutez un extrait gratuit, puis continuez en un clic avec Google. '
+            'Votre progression vous suit automatiquement.</span>'
+            '<span data-ab-variant="b" hidden">Lancez un extrait gratuit, puis continuez en un clic avec Google. '
+            'Votre progression vous suit automatiquement.</span>'
+            '</p>'
+            '<div class="hero-actions closing-cta-actions" data-ab-variant="a">'
+            '<a class="google-button" href="/api/public/auth/google?ab=a">'
+            + _GOOGLE + '<span>Commencer à écouter gratuitement</span></a>'
+            '<a class="secondary-link-button" href="#tous">Remonter au catalogue</a>'
+            '</div>'
+            '<div class="hero-actions closing-cta-actions" data-ab-variant="b" hidden>'
+            '<a class="google-button" href="/api/public/auth/google?ab=b">'
+            + _GOOGLE + '<span>Continuer avec Google</span></a>'
+            '<a class="secondary-link-button" href="#tous">Remonter au catalogue</a>'
+            '</div></section>'
+        )
     parts.extend([
         f'<script defer src="{asset_url("carousel.js")}"></script>',
+        f'<script defer src="{asset_url("ab.js")}"></script>',
+        preview_js,
         mobile_nav("Bibliothèque"),
         '</main>', site_footer(), '</body></html>',
     ])

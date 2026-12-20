@@ -400,6 +400,24 @@ class Repository(BaseRepository):
         ).fetchall()
         return [str(r["object_id"]) for r in rows]
 
+    def public_listening_proof(self, since_ts: int, top_limit: int = 8) -> dict:
+        """Aggregate, non-identifying listening proof for the public landing page."""
+        row = self.conn.execute(
+            "SELECT COUNT(DISTINCT user_id) AS listeners, "
+            "COALESCE(SUM(delta_seconds), 0) AS listened_seconds, "
+            "COALESCE(SUM(CASE WHEN kind = 'start' THEN 1 ELSE 0 END), 0) AS starts, "
+            "COALESCE(SUM(CASE WHEN kind = 'end' THEN 1 ELSE 0 END), 0) AS completions "
+            "FROM listen_events WHERE created_at >= ?",
+            (int(since_ts),),
+        ).fetchone()
+        return {
+            "listeners": int(row["listeners"] or 0),
+            "listened_seconds": int(float(row["listened_seconds"] or 0.0)),
+            "starts": int(row["starts"] or 0),
+            "completions": int(row["completions"] or 0),
+            "top_ids": self.top_listened_objects(since_ts, top_limit),
+        }
+
     def listening_seconds_by_hour(self, user_id: str, since_ts: int) -> list[tuple[int, float]]:
         """Measured seconds per UTC hour: one bounded read for the dashboard."""
         rows = self.conn.execute(
