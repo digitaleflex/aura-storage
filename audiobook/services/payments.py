@@ -58,6 +58,12 @@ class PaymentsService(BaseService):
             "sandbox": self.settings.kkiapay_sandbox,
             "currency": CURRENCY,
             "callback_url": self.settings.kkiapay_callback_url,
+            "fees_policy": "client",
+            "fees_note": (
+                "Les frais de transaction sont à la charge du client et dépendent "
+                "du moyen de paiement choisi (Mobile Money, carte, wallet). "
+                "Le montant exact est communiqué par KKiaPay lors du paiement."
+            ),
         }
 
     # ------------------------------------------------------------------
@@ -119,10 +125,16 @@ class PaymentsService(BaseService):
                 "sandbox": self.settings.kkiapay_sandbox,
                 "currency": CURRENCY,
                 "amount_xof": int(order["amount_xof"]),
+                "fees_xof": int(order.get("fees_xof", 0) or 0),
+                "total_xof": int(order["amount_xof"]) + int(order.get("fees_xof", 0) or 0),
                 "partner_id": order["provider_partner_id"],
                 "plan_code": order["plan_code"],
                 "period_months": int(order["period_months"]),
                 "callback_url": self.settings.kkiapay_callback_url,
+                "fees_note": (
+                    "Les frais de transaction (selon le moyen de paiement) "
+                    "s'ajoutent au montant ci-dessus et sont à la charge du client."
+                ),
             },
         }
 
@@ -133,11 +145,22 @@ class PaymentsService(BaseService):
         return order
 
     def subscription_summary(self, listener_id: UUID) -> dict:
+        sub = self.repo.get_active_subscription(listener_id)
         return {
-            "subscription": self.repo.get_active_subscription(listener_id),
+            "subscription": sub,
             "entitlements": self.repo.list_active_subscription_entitlements(
                 listener_id
             ),
+            "renewal": {
+                "manual": True,
+                "automatic": False,
+                "automatic_reason": (
+                    "Le renouvellement automatique nécessite une capacité "
+                    "récurrente/tokenisée KKiaPay non confirmée à ce jour. "
+                    "Le renouvellement manuel est disponible via un nouveau paiement."
+                ),
+                "can_renew_now": sub is not None,
+            },
         }
 
     def list_admin_orders(self, *, limit: int = 100) -> dict:
