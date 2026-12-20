@@ -1,0 +1,54 @@
+name: CI Audiobook Web
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'audiobook-web/**'
+      - '.github/workflows/audiobook-web.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'audiobook-web/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: audiobook-web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Type check
+        run: npx tsc -b
+      - name: Run unit tests
+        run: npm run test
+      - name: Build
+        run: npm run build
+      - name: Verify build output
+        run: |
+          test -f dist/index.html || (echo "Missing dist/index.html" && exit 1)
+          test -d dist/assets || (echo "Missing dist/assets" && exit 1)
+          echo "Build output verified: $(ls dist/assets/ | wc -l) assets"
+
+  docker-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Build Docker image
+        run: docker build -t aura-audiobook-web:ci ./audiobook-web
+      - name: Verify image
+        run: |
+          docker images aura-audiobook-web:ci --format "{{.Size}}"
+          docker run --rm aura-audiobook-web:ci test -f /usr/share/nginx/html/index.html && echo "Image verified"
