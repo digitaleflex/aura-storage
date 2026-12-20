@@ -1,0 +1,39 @@
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-3);
+  padding: var(--aura-space-4);
+  border: 1px solid var(--aura-border-subtle, rgba(255,255,255,0.08));
+  border-radius: var(--aura-radius-md, 12px);
+  background: var(--aura-surface-card, var(--aura-bg-elevated));
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-2);
+  font-size: var(--aura-text-sm);
+  color: var(--aura-text-secondary);
+}
+
+.select,
+.textarea {
+  font-family: var(--aura-font-ui);
+  font-size: var(--aura-text-base);
+  color: var(--aura-text-primary);
+  background: var(--aura-bg-surface, var(--aura-bg));
+  border: 1px solid var(--aura-border-subtle, rgba(255,255,255,0.12));
+  border-radius: var(--aura-radius-sm, 8px);
+  padding: var(--aura-space-2) var(--aura-space-3);
+}
+
+.textarea {
+  resize: vertical;
+  min-height: 100px;
+}
+
+.actions {
+  display: flex;
+  gap: var(--aura-space-2);
+  justify-content: flex-end;
+}

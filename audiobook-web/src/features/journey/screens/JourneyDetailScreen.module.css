@@ -1,0 +1,111 @@
+.screen {
+  padding: var(--aura-space-6);
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.back {
+  color: var(--aura-text-secondary);
+  text-decoration: none;
+  font-size: var(--aura-text-sm);
+  display: inline-block;
+  margin-bottom: var(--aura-space-3);
+}
+
+.header {
+  margin-bottom: var(--aura-space-4);
+}
+
+.title {
+  font-family: var(--aura-font-editorial);
+  font-size: var(--aura-text-3xl);
+  margin: 0 0 var(--aura-space-2);
+  color: var(--aura-text-primary);
+}
+
+.objective {
+  font-size: var(--aura-text-base);
+  color: var(--aura-text-secondary);
+  margin: 0 0 var(--aura-space-2);
+}
+
+.desc {
+  font-size: var(--aura-text-sm);
+  color: var(--aura-text-muted);
+  margin: 0;
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-1);
+  margin-bottom: var(--aura-space-4);
+}
+
+.bar {
+  height: 10px;
+  background: var(--aura-bg-surface, rgba(255,255,255,0.06));
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  background: var(--aura-accent, #7c5cff);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.label {
+  font-size: var(--aura-text-sm);
+  color: var(--aura-text-secondary);
+}
+
+.list {
+  list-style: none;
+  padding: 0;
+  margin: var(--aura-space-4) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-3);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--aura-space-3);
+  padding: var(--aura-space-3);
+  border: 1px solid var(--aura-border-subtle, rgba(255,255,255,0.08));
+  border-radius: var(--aura-radius-md, 12px);
+  background: var(--aura-surface-card, var(--aura-bg-elevated));
+}
+
+.done {
+  opacity: 0.7;
+}
+
+.index {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--aura-bg-surface, rgba(255,255,255,0.08));
+  color: var(--aura-text-primary);
+  font-size: var(--aura-text-sm);
+  font-weight: var(--aura-font-weight-semibold);
+}
+
+.bookTitle {
+  flex: 1;
+  color: var(--aura-text-primary);
+}
+
+.badge {
+  font-size: var(--aura-text-xs);
+  color: var(--aura-text-on-accent, #fff);
+  background: var(--aura-accent, #7c5cff);
+  padding: var(--aura-space-1) var(--aura-space-2);
+  border-radius: 999px;
+}

@@ -1,0 +1,26 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--aura-space-2);
+  padding: var(--aura-space-4);
+  border: 1px solid var(--aura-border-subtle, rgba(255,255,255,0.08));
+  border-radius: var(--aura-radius-md, 12px);
+  background: var(--aura-surface-card, var(--aura-bg-elevated));
+  text-align: center;
+}
+
+.icon {
+  font-size: var(--aura-text-2xl);
+}
+
+.value {
+  font-size: var(--aura-text-2xl);
+  font-weight: var(--aura-font-weight-bold);
+  color: var(--aura-text-primary);
+}
+
+.label {
+  font-size: var(--aura-text-sm);
+  color: var(--aura-text-secondary);
+}

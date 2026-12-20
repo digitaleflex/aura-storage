@@ -1,0 +1,35 @@
+.screen {
+  padding: var(--aura-space-6);
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.header {
+  margin-bottom: var(--aura-space-6);
+}
+
+.back {
+  color: var(--aura-text-secondary);
+  text-decoration: none;
+  font-size: var(--aura-text-sm);
+  display: inline-block;
+  margin-bottom: var(--aura-space-3);
+}
+
+.title {
+  font-family: var(--aura-font-editorial);
+  font-size: var(--aura-text-3xl);
+  margin: 0 0 var(--aura-space-2);
+  color: var(--aura-text-primary);
+}
+
+.subtitle {
+  color: var(--aura-text-secondary);
+  margin: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--aura-space-4);
+}

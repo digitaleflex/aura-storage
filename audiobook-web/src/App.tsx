@@ -24,6 +24,10 @@ import { PlayerProvider } from './features/player/PlayerContext';
 import { ImmersivePlayer } from './features/player/ImmersivePlayer';
 import { MiniPlayer } from './features/player/MiniPlayer';
 import { LibraryScreen } from './features/library/LibraryScreen';
+import { MomentsScreen } from './features/moments/screens/MomentsScreen';
+import { InsightsScreen } from './features/insights/screens/InsightsScreen';
+import { JourneyScreen } from './features/journey/screens/JourneyScreen';
+import { JourneyDetailScreen } from './features/journey/screens/JourneyDetailScreen';
 import { WelcomeScreen } from './features/onboarding/screens/WelcomeScreen';
 import { IntentionScreen } from './features/onboarding/screens/IntentionScreen';
 import { HomeScreen } from './features/discovery/screens/HomeScreen';
@@ -348,6 +352,10 @@ function AppShell() {
         <Route path="/bienvenue/apercu" element={<PreviewScreen />} />
         <Route path="/ecoute/:slug" element={<ImmersivePlayer />} />
         <Route path="/bibliotheque" element={<LibraryScreen />} />
+        <Route path="/moments" element={<MomentsScreen />} />
+        <Route path="/activite" element={<InsightsScreen />} />
+        <Route path="/parcours" element={<JourneyScreen />} />
+        <Route path="/parcours/:slug" element={<JourneyDetailScreen />} />
       </Routes>
       {!hideMini && <MiniPlayer />}
     </>
