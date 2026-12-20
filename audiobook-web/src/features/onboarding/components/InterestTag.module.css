@@ -1,0 +1,32 @@
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--aura-space-2) var(--aura-space-4);
+  border-radius: var(--aura-radius-full, 999px);
+  border: 1px solid var(--aura-border);
+  background: var(--aura-surface);
+  color: var(--aura-text-primary);
+  font-size: var(--aura-text-sm);
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.tag:hover {
+  border-color: var(--aura-accent, var(--aura-color-accent, #6366f1));
+}
+
+.selected {
+  background: var(--aura-accent, var(--aura-color-accent, #6366f1));
+  color: var(--aura-text-on-accent, #fff);
+  border-color: var(--aura-accent, var(--aura-color-accent, #6366f1));
+}
+
+.tag:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.tag:focus-visible {
+  outline: 2px solid var(--aura-accent, var(--aura-color-accent, #6366f1));
+  outline-offset: 2px;
+}

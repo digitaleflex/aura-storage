@@ -1,0 +1,54 @@
+.player {
+  display: flex;
+  flex-direction: column;
+  gap: var(--aura-space-3);
+  padding: var(--aura-space-4);
+  border-radius: var(--aura-radius-card);
+  border: 1px solid var(--aura-border);
+  background: var(--aura-surface);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--aura-text-base);
+  font-weight: 600;
+  color: var(--aura-text-primary);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--aura-space-3);
+}
+
+.playButton {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--aura-radius-full);
+  border: none;
+  background: var(--aura-accent);
+  color: var(--aura-text-on-accent);
+  cursor: pointer;
+  font-size: var(--aura-text-base);
+}
+
+.playButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.seek {
+  flex: 1;
+}
+
+.time {
+  font-size: var(--aura-text-sm);
+  color: var(--aura-text-secondary);
+  white-space: nowrap;
+}
+
+.hint {
+  font-size: var(--aura-text-sm);
+  color: var(--aura-text-secondary);
+  margin: 0;
+}

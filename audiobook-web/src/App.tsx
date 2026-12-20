@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Link } from 'react-router-dom';
 import {
   Button,
   Card,
@@ -19,6 +19,12 @@ import {
   SkipLink,
 } from './components';
 import { useAmbiance } from './hooks';
+import { OnboardingProvider } from './features/onboarding/OnboardingProvider';
+import { WelcomeScreen } from './features/onboarding/screens/WelcomeScreen';
+import { IntentionScreen } from './features/onboarding/screens/IntentionScreen';
+import { InterestsScreen } from './features/onboarding/screens/InterestsScreen';
+import { RecommendationsScreen } from './features/onboarding/screens/RecommendationsScreen';
+import { PreviewScreen } from './features/onboarding/screens/PreviewScreen';
 
 function Showcase() {
   const { ambiance, theme, setAmbiance, setTheme } = useAmbiance();
@@ -54,6 +60,15 @@ function Showcase() {
       </nav>
 
       <main id="main-content" style={{ padding: 'var(--aura-space-6)', maxWidth: 1100, margin: '0 auto' }}>
+
+      <section style={{ marginBottom: 'var(--aura-space-7)' }}>
+        <h2 style={{ fontSize: 'var(--aura-text-xl)', marginBottom: 'var(--aura-space-4)' }}>
+          Onboarding (EPIC UX-02)
+        </h2>
+        <Link to="/bienvenue">
+          <Button variant="primary">Lancer l’onboarding</Button>
+        </Link>
+      </section>
 
       <section style={{ marginBottom: 'var(--aura-space-7)' }}>
         <h2 style={{ fontSize: 'var(--aura-text-xl)', marginBottom: 'var(--aura-space-3)' }}>
@@ -299,10 +314,17 @@ function Showcase() {
 export default function App() {
   return (
     <ToastProvider>
-      <SkipLink />
-      <Routes>
-        <Route path="/" element={<Showcase />} />
-      </Routes>
+      <OnboardingProvider>
+        <SkipLink />
+        <Routes>
+          <Route path="/" element={<Showcase />} />
+          <Route path="/bienvenue" element={<WelcomeScreen />} />
+          <Route path="/bienvenue/intention" element={<IntentionScreen />} />
+          <Route path="/bienvenue/interets" element={<InterestsScreen />} />
+          <Route path="/bienvenue/recommandations" element={<RecommendationsScreen />} />
+          <Route path="/bienvenue/apercu" element={<PreviewScreen />} />
+        </Routes>
+      </OnboardingProvider>
     </ToastProvider>
   );
 }
