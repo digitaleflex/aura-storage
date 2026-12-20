@@ -130,6 +130,14 @@ PAYMENT_ORDERS_COLUMNS = (
     "created_at, updated_at, expires_at, paid_at"
 )
 
+DOWNLOAD_QUOTAS_COLUMNS = (
+    "id, listener_id, period_start, period_end, quota_limit, quota_used, created_at, updated_at"
+)
+
+DOWNLOAD_CONSUMPTIONS_COLUMNS = (
+    "id, listener_id, edition_id, quota_id, idempotency_key, consumed_at"
+)
+
 PAYMENT_EVENTS_COLUMNS = (
     "id, provider, event_type, transaction_id, order_id, signature_valid, outcome, payload, "
     "received_at, processed_at"

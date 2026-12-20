@@ -211,6 +211,29 @@ class PaymentsService(BaseService):
         return sub
 
     # ------------------------------------------------------------------
+    # Download quotas (SUB-04)
+    # ------------------------------------------------------------------
+    def get_quota_status(self, *, listener_id: UUID) -> dict:
+        quota = self.repo.get_quota_status(listener_id)
+        if quota is None:
+            return {"quota_limit": 0, "quota_used": 0, "quota_remaining": 0, "period_end": None}
+        used = int(quota.get("quota_used", 0))
+        limit = int(quota.get("quota_limit", 0))
+        return {
+            "quota_limit": limit,
+            "quota_used": used,
+            "quota_remaining": max(0, limit - used),
+            "period_start": str(quota.get("period_start")),
+            "period_end": str(quota.get("period_end")),
+        }
+
+    def setup_quota(self, *, listener_id: UUID, period_start, period_end, quota_limit: int) -> dict:
+        quota = self.repo.get_or_create_quota(
+            listener_id, period_start=period_start, period_end=period_end, quota_limit=quota_limit,
+        )
+        return quota
+
+    # ------------------------------------------------------------------
     # KKiaPay webhook
     # ------------------------------------------------------------------
     def handle_kkiapay_webhook(

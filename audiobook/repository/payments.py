@@ -11,6 +11,8 @@ from ..errors import ConflictError, NotFoundError
 from ..ids import new_id, utcnow
 from .base import BaseRepository, _jsonable
 from .columns import (
+    DOWNLOAD_CONSUMPTIONS_COLUMNS,
+    DOWNLOAD_QUOTAS_COLUMNS,
     ENTITLEMENTS_COLUMNS,
     PAYMENT_EVENTS_COLUMNS,
     PAYMENT_ORDERS_COLUMNS,
@@ -526,3 +528,128 @@ class PaymentsRepository(BaseRepository):
                 (subscription_id,),
             )
             return cur.fetchone()
+
+    # -- Download quotas (SUB-04) --
+    def get_or_create_quota(
+        self, listener_id: UUID, *, period_start, period_end, quota_limit: int
+    ) -> dict:
+        """Get or create a quota row for the given period (idempotent)."""
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                f"""
+                SELECT {DOWNLOAD_QUOTAS_COLUMNS} FROM download_quotas
+                WHERE listener_id = %s AND period_start = %s
+                """,
+                (listener_id, period_start),
+            )
+            row = cur.fetchone()
+            if row is not None:
+                return row
+            qid = new_id()
+            cur.execute(
+                f"""
+                INSERT INTO download_quotas
+                  (id, listener_id, period_start, period_end, quota_limit)
+                VALUES (%s, %s, %s, %s, %s)
+                ON CONFLICT (listener_id, period_start) DO NOTHING
+                RETURNING {DOWNLOAD_QUOTAS_COLUMNS}
+                """,
+                (qid, listener_id, period_start, period_end, quota_limit),
+            )
+            row = cur.fetchone()
+            if row is None:
+                cur.execute(
+                    f"""
+                    SELECT {DOWNLOAD_QUOTAS_COLUMNS} FROM download_quotas
+                    WHERE listener_id = %s AND period_start = %s
+                    """,
+                    (listener_id, period_start),
+                )
+                row = cur.fetchone()
+            conn.commit()
+            return row
+
+    def consume_download(
+        self, listener_id: UUID, edition_id: UUID, quota_id: UUID,
+        *, idempotency_key: str,
+    ) -> tuple[bool, str]:
+        """Atomically consume one download unit.
+
+        Returns (consumed, reason). If already consumed (idempotent), returns
+        (False, 'already_consumed'). If quota exceeded, returns (False, 'quota_exceeded').
+        """
+        with self.db.connect() as conn, conn.cursor() as cur:
+            # Check idempotency
+            cur.execute(
+                """
+                SELECT 1 FROM download_consumptions
+                WHERE listener_id = %s AND edition_id = %s
+                  AND quota_id = %s AND idempotency_key = %s
+                """,
+                (listener_id, edition_id, quota_id, idempotency_key),
+            )
+            if cur.fetchone() is not None:
+                return False, "already_consumed"
+
+            # Check if this edition was already downloaded in this period
+            cur.execute(
+                """
+                SELECT 1 FROM download_consumptions
+                WHERE listener_id = %s AND edition_id = %s AND quota_id = %s
+                """,
+                (listener_id, edition_id, quota_id),
+            )
+            if cur.fetchone() is not None:
+                return False, "already_downloaded"
+
+            # Atomic debit with row lock
+            cur.execute(
+                """
+                UPDATE download_quotas
+                SET quota_used = quota_used + 1, updated_at = now()
+                WHERE id = %s AND quota_used < quota_limit
+                RETURNING quota_used, quota_limit
+                """,
+                (quota_id,),
+            )
+            row = cur.fetchone()
+            if row is None:
+                return False, "quota_exceeded"
+
+            # Record consumption
+            cur.execute(
+                """
+                INSERT INTO download_consumptions
+                  (id, listener_id, edition_id, quota_id, idempotency_key)
+                VALUES (%s, %s, %s, %s, %s)
+                """,
+                (new_id(), listener_id, edition_id, quota_id, idempotency_key),
+            )
+            conn.commit()
+            return True, "consumed"
+
+    def get_quota_status(self, listener_id: UUID) -> dict | None:
+        """Get the current quota status for a listener."""
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                f"""
+                SELECT {DOWNLOAD_QUOTAS_COLUMNS} FROM download_quotas
+                WHERE listener_id = %s
+                ORDER BY period_start DESC
+                LIMIT 1
+                """,
+                (listener_id,),
+            )
+            return cur.fetchone()
+
+    def list_consumptions(self, listener_id: UUID, quota_id: UUID) -> list[dict]:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT * FROM download_consumptions
+                WHERE listener_id = %s AND quota_id = %s
+                ORDER BY consumed_at DESC
+                """,
+                (listener_id, quota_id),
+            )
+            return list(cur.fetchall())

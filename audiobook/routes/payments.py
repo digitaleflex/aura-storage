@@ -65,6 +65,15 @@ def register_payment_routes(app):
             subscription_id=subscription_id,
         )
 
+    @app.get("/api/v1/downloads/quota")
+    def download_quota(
+        request: Request,
+        principal=Depends(get_principal),
+    ) -> dict:
+        return request.app.state.service.get_quota_status(
+            listener_id=principal.listener_id,
+        )
+
     @app.get("/api/v1/payments/orders/{order_id}")
     def payment_order(
         order_id: UUID,
