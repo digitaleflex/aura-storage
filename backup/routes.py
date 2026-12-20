@@ -159,6 +159,27 @@ def register_routes(app):
             raise HTTPException(status_code=404, detail="restore run not found")
         return run
 
+    @app.get("/api/v1/backup/restore-points")
+    def list_restore_points(tenant_id: str):
+        from .restore import list_restore_points as _list
+        return {"items": _list(repo, tenant_id)}
+
+    @app.post("/api/v1/backup/restore/plan")
+    def create_restore_plan(artifact_id: str, tenant_id: str, target: str = "", confirm: bool = False):
+        from .restore import create_restore_plan as _plan
+        try:
+            return _plan(repo, artifact_id=artifact_id, tenant_id=tenant_id, target=target, confirm=confirm)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+    @app.post("/api/v1/backup/restore/{restore_id}/execute")
+    def execute_restore(restore_id: str):
+        from .restore import execute_restore as _exec
+        try:
+            return _exec(repo, restore_id)
+        except Exception as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
     # -- Integrity --
     @app.get("/api/v1/backup/runs/{run_id}/manifest")
     def get_manifest(run_id: str):

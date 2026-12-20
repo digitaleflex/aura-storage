@@ -31,7 +31,7 @@ ACTIVE_STATES = frozenset({RunState.QUEUED, RunState.RUNNING, RunState.VERIFYING
 # Valid state transitions: from_state -> set of allowed to_states
 TRANSITIONS: dict[RunState, frozenset[RunState]] = {
     RunState.QUEUED: frozenset({RunState.RUNNING, RunState.CANCELLED, RunState.EXPIRED}),
-    RunState.RUNNING: frozenset({RunState.VERIFYING, RunState.FAILED, RunState.CANCELLED}),
+    RunState.RUNNING: frozenset({RunState.VERIFYING, RunState.COMPLETED, RunState.FAILED, RunState.CANCELLED}),
     RunState.VERIFYING: frozenset({RunState.COMPLETED, RunState.FAILED}),
     RunState.COMPLETED: frozenset(),
     RunState.FAILED: frozenset({RunState.QUEUED}),  # retry
