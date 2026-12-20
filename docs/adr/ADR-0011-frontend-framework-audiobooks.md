@@ -52,12 +52,15 @@ Le frontend Audiobooks sera une application monopage React bundlée par Vite, d�
 - Authentification déléguée au backend (cookies, CSRF).
 - Nom définitif du dossier frontend : `audiobook-web/`.
 
+**Périmètre décidé (validé 2026-12-20) :**
+- Topologie des origines : same-origin (frontend + API sur AUDIOBOOK_DOMAIN, API sous /api/v1). Pas de sous-domaine dédié.
+- CORS : non nécessaire (same-origin). Cookies : SameSite=Lax; Secure; HttpOnly sur le domaine partagé. CSRF : token sur routes mutantes (existant). OIDC : redirection via backend, frontend ne touche jamais au token.
+- Client API typé : openapi-typescript (types only, fetch natif). Script npm run gen:api. Régénéré en CI.
+- Tests/E2E/CI : Vitest + Testing Library (unitaires), Playwright (E2E), axe-core (a11y). Pipeline : lint → tsc → vitest → build → playwright → axe.
+- Compose/Traefik : conteneur nginx dans docker-compose.audiobook.yml, routage par path (/ → frontend, /api → backend).
+
 **Périmètre non décidé (à valider dans des ADR ou issues dédiées) :**
-- Topologie des origines et domaine public.
-- Stratégie CORS/cookies/CSRF détaillée.
-- Outil de génération du client API.
-- Outil de tests UI/E2E et pipeline CI.
-- Service Compose et routage Traefik.
+- (aucun restant pour le frontend — toutes les décisions ADR-0011 sont actées)
 
 ## Options considérées
 
