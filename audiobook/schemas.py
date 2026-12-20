@@ -201,6 +201,7 @@ class EntitlementRevokeIn(BaseModel):
 class CheckoutIn(BaseModel):
     plan_code: str = Field(min_length=1, max_length=80)
     idempotency_key: str = Field(default="", max_length=200)
+    promo_code: str = Field(default="", max_length=50)
 
 
 class MetadataSearchIn(BaseModel):
@@ -253,3 +254,13 @@ class IngestRejectIn(BaseModel):
 
 
 # ---------------------------------------------------------------------------
+
+
+class PromoCodeIn(BaseModel):
+    code: str = Field(min_length=1, max_length=50)
+    discount_type: Literal["percent", "fixed"]
+    discount_value: int = Field(gt=0)
+    scope: Literal["all", "plan"] = "all"
+    plan_code: str | None = None
+    max_uses: int | None = None
+    one_per_listener: bool = True

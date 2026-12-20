@@ -653,3 +653,131 @@ class PaymentsRepository(BaseRepository):
                 (listener_id, quota_id),
             )
             return list(cur.fetchall())
+
+    # -- Promo codes (SUB-06) --
+    def create_promo_code(
+        self, *, code: str, discount_type: str, discount_value: int,
+        scope: str = "all", plan_code: str | None = None,
+        max_uses: int | None = None, one_per_listener: bool = True,
+        starts_at=None, expires_at=None,
+    ) -> dict:
+        import re
+        normalized = re.sub(r"\s+", "", code).upper()
+        if not normalized:
+            raise ValueError("promo code is required")
+        if discount_type not in ("percent", "fixed"):
+            raise ValueError("invalid discount type")
+        if discount_value <= 0:
+            raise ValueError("discount value must be positive")
+        if discount_type == "percent" and discount_value > 100:
+            raise ValueError("percent discount cannot exceed 100")
+        pid = new_id()
+        now = utcnow()
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO promo_codes
+                  (id, code, discount_type, discount_value, scope, plan_code,
+                   max_uses, one_per_listener, starts_at, expires_at, active, created_at, updated_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, true, %s, %s)
+                RETURNING *
+                """,
+                (pid, normalized, discount_type, discount_value, scope, plan_code,
+                 max_uses, one_per_listener, starts_at, expires_at, now, now),
+            )
+            row = cur.fetchone()
+            conn.commit()
+            return row
+
+    def get_promo_code(self, code: str) -> dict | None:
+        normalized = code.strip().upper().replace(" ", "")
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute("SELECT * FROM promo_codes WHERE code = %s", (normalized,))
+            return cur.fetchone()
+
+    def get_promo_code_by_id(self, pid) -> dict | None:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute("SELECT * FROM promo_codes WHERE id = %s", (pid,))
+            return cur.fetchone()
+
+    def list_promo_codes(self) -> list[dict]:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute("SELECT * FROM promo_codes ORDER BY created_at DESC")
+            return list(cur.fetchall())
+
+    def deactivate_promo_code(self, pid) -> dict | None:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "UPDATE promo_codes SET active = false, updated_at = now() WHERE id = %s RETURNING *",
+                (pid,),
+            )
+            row = cur.fetchone()
+            conn.commit()
+            return row
+
+    def validate_promo_code(
+        self, *, code: str, listener_id, plan_code: str, now=None
+    ) -> tuple[dict | None, str]:
+        """Validate a promo code for a given listener and plan.
+
+        Returns (promo_code_row, error_reason). If valid, error_reason is ''.
+        """
+        if now is None:
+            now = utcnow()
+        promo = self.get_promo_code(code)
+        if promo is None:
+            return None, "code_not_found"
+        if not promo["active"]:
+            return None, "code_inactive"
+        if promo["starts_at"] is not None and now < promo["starts_at"]:
+            return None, "code_not_yet_valid"
+        if promo["expires_at"] is not None and now > promo["expires_at"]:
+            return None, "code_expired"
+        if promo["scope"] == "plan" and promo["plan_code"] != plan_code:
+            return None, "code_not_applicable"
+        if promo["max_uses"] is not None and promo["uses_count"] >= promo["max_uses"]:
+            return None, "code_exhausted"
+        if promo["one_per_listener"]:
+            with self.db.connect() as conn, conn.cursor() as cur:
+                cur.execute(
+                    "SELECT 1 FROM promo_code_redemptions WHERE promo_code_id = %s AND listener_id = %s",
+                    (promo["id"], listener_id),
+                )
+                if cur.fetchone() is not None:
+                    return None, "already_redeemed"
+        return promo, ""
+
+    def redeem_promo_code(self, *, promo_code_id, listener_id, order_id) -> None:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO promo_code_redemptions (id, promo_code_id, listener_id, order_id)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (promo_code_id, listener_id) DO NOTHING
+                """,
+                (new_id(), promo_code_id, listener_id, order_id),
+            )
+            cur.execute(
+                "UPDATE promo_codes SET uses_count = uses_count + 1, updated_at = now() WHERE id = %s",
+                (promo_code_id,),
+            )
+            conn.commit()
+
+    def compute_discount(self, promo: dict, catalog_amount: int) -> int:
+        """Compute the discount amount in XOF for a given promo code and catalog amount."""
+        if promo["discount_type"] == "percent":
+            return int(catalog_amount * promo["discount_value"] / 100)
+        else:  # fixed
+            return min(promo["discount_value"], catalog_amount)
+
+    def apply_promo_to_order(self, order_id, promo_code_id, discount_xof: int, catalog_amount: int) -> None:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE payment_orders
+                SET promo_code_id = %s, discount_xof = %s, catalog_amount_xof = %s, updated_at = now()
+                WHERE id = %s
+                """,
+                (promo_code_id, discount_xof, catalog_amount, order_id),
+            )
+            conn.commit()

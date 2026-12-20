@@ -6,7 +6,7 @@ from fastapi import Depends, Query, Request
 from starlette.concurrency import run_in_threadpool
 
 from ..deps import get_admin, get_principal, request_id
-from ..schemas import CheckoutIn
+from ..schemas import CheckoutIn, PromoCodeIn
 
 
 def register_payment_routes(app):
@@ -27,6 +27,14 @@ def register_payment_routes(app):
         request: Request,
         principal=Depends(get_principal),
     ) -> dict:
+        if body.promo_code.strip():
+            return request.app.state.service.apply_promo_code_to_checkout(
+                listener_id=principal.listener_id,
+                plan_code=body.plan_code,
+                promo_code=body.promo_code,
+                idempotency_key=body.idempotency_key,
+                request_id=request_id(request),
+            )
         return request.app.state.service.create_checkout(
             listener_id=principal.listener_id,
             plan_code=body.plan_code,
@@ -109,6 +117,46 @@ def register_payment_routes(app):
     ) -> dict:
         del admin
         return request.app.state.service.list_admin_orders(limit=limit)
+
+    # ------------------------------------------------------------------
+    # Promo codes (admin)
+    # ------------------------------------------------------------------
+    @app.post("/api/v1/admin/promo-codes", status_code=201)
+    def create_promo_code(
+        body: PromoCodeIn,
+        request: Request,
+        admin: dict = Depends(get_admin),
+    ) -> dict:
+        del admin
+        return request.app.state.service.create_promo_code(
+            code=body.code,
+            discount_type=body.discount_type,
+            discount_value=body.discount_value,
+            scope=body.scope,
+            plan_code=body.plan_code,
+            max_uses=body.max_uses,
+            one_per_listener=body.one_per_listener,
+        )
+
+    @app.get("/api/v1/admin/promo-codes")
+    def list_promo_codes(
+        request: Request,
+        admin: dict = Depends(get_admin),
+    ) -> dict:
+        del admin
+        return request.app.state.service.list_promo_codes()
+
+    @app.post("/api/v1/admin/promo-codes/{promo_id}/deactivate")
+    def deactivate_promo_code(
+        promo_id: UUID,
+        request: Request,
+        admin: dict = Depends(get_admin),
+    ) -> dict:
+        del admin
+        result = request.app.state.service.deactivate_promo_code(promo_code_id=promo_id)
+        if result is None:
+            raise HTTPException(status_code=404, detail="promo code not found")
+        return result
 
     @app.post("/api/v1/admin/subscriptions/expire")
     def admin_expire_subscriptions(

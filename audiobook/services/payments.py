@@ -234,6 +234,89 @@ class PaymentsService(BaseService):
         return quota
 
     # ------------------------------------------------------------------
+    # Promo codes (SUB-06)
+    # ------------------------------------------------------------------
+    def create_promo_code(self, *, code: str, discount_type: str, discount_value: int,
+                          scope: str = "all", plan_code: str | None = None,
+                          max_uses: int | None = None, one_per_listener: bool = True,
+                          starts_at=None, expires_at=None) -> dict:
+        return self.repo.create_promo_code(
+            code=code, discount_type=discount_type, discount_value=discount_value,
+            scope=scope, plan_code=plan_code, max_uses=max_uses,
+            one_per_listener=one_per_listener, starts_at=starts_at, expires_at=expires_at,
+        )
+
+    def list_promo_codes(self) -> dict:
+        return {"items": self.repo.list_promo_codes()}
+
+    def deactivate_promo_code(self, *, promo_code_id) -> dict | None:
+        return self.repo.deactivate_promo_code(promo_code_id)
+
+    def validate_promo_code(self, *, code: str, listener_id, plan_code: str) -> dict:
+        promo, reason = self.repo.validate_promo_code(
+            code=code, listener_id=listener_id, plan_code=plan_code,
+        )
+        if promo is None:
+            return {"valid": False, "reason": reason}
+        discount = self.repo.compute_discount(promo, 0)  # placeholder, computed at checkout
+        return {"valid": True, "promo_code_id": str(promo["id"]), "code": promo["code"],
+                "discount_type": promo["discount_type"], "discount_value": promo["discount_value"]}
+
+    def apply_promo_code_to_checkout(
+        self, *, listener_id, plan_code: str, promo_code: str, idempotency_key: str = "",
+        request_id: str = "",
+    ) -> dict:
+        plan = get_plan(plan_code)
+        if not plan.purchasable:
+            raise ValidationError("this plan cannot be purchased", code="PLAN_NOT_PURCHASABLE")
+        if not self.settings.kkiapay_configured:
+            raise UnavailableError("payment provider is not configured", code="PAYMENT_PROVIDER_UNAVAILABLE")
+
+        promo, reason = self.repo.validate_promo_code(
+            code=promo_code, listener_id=listener_id, plan_code=plan_code,
+        )
+        if promo is None:
+            raise ValidationError(f"invalid promo code: {reason}", code="PROMO_CODE_INVALID")
+
+        discount = self.repo.compute_discount(promo, int(plan.price_xof))
+        final_amount = int(plan.price_xof) - discount
+        if final_amount < 0:
+            final_amount = 0
+
+        key = (idempotency_key or "").strip() or f"srv-{new_id()}"
+        order = self.repo.create_payment_order(
+            listener_id, plan=plan, plan_version=PLAN_VERSION,
+            idempotency_key=key, expires_at=utcnow() + timedelta(seconds=self.settings.payment_order_ttl_seconds),
+        )
+        # Apply promo discount to order
+        self.repo.apply_promo_to_order(order["id"], promo["id"], discount, int(plan.price_xof))
+
+        self.repo.redeem_promo_code(promo_code_id=promo["id"], listener_id=listener_id, order_id=order["id"])
+        self.repo.record_audit(
+            actor_type="listener", actor_id=str(listener_id),
+            action="payment.promo_applied", target_type="payment_order",
+            target_id=str(order["id"]), request_id=request_id,
+        )
+        return {
+            "order": order,
+            "payment": {
+                "provider": "kkiapay",
+                "public_key": self.settings.kkiapay_public_key,
+                "sandbox": self.settings.kkiapay_sandbox,
+                "currency": CURRENCY,
+                "amount_xof": final_amount,
+                "catalog_amount_xof": int(plan.price_xof),
+                "discount_xof": discount,
+                "partner_id": order["provider_partner_id"],
+                "plan_code": order["plan_code"],
+                "period_months": int(order["period_months"]),
+                "callback_url": self.settings.kkiapay_callback_url,
+            },
+            "promo": {"code": promo["code"], "discount_type": promo["discount_type"],
+                      "discount_value": promo["discount_value"]},
+        }
+
+    # ------------------------------------------------------------------
     # KKiaPay webhook
     # ------------------------------------------------------------------
     def handle_kkiapay_webhook(
