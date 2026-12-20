@@ -16,6 +16,7 @@ import {
   Skeleton,
   EmptyState,
   ErrorState,
+  SkipLink,
 } from './components';
 import { useAmbiance } from './hooks';
 
@@ -29,8 +30,8 @@ function Showcase() {
   const [dialogOpen, setDialogOpen] = useState(false);
 
   return (
-    <main style={{ padding: 'var(--aura-space-6)', maxWidth: 1100, margin: '0 auto' }}>
-      <header style={{ marginBottom: 'var(--aura-space-7)' }}>
+    <>
+      <header style={{ padding: 'var(--aura-space-6)', maxWidth: 1100, margin: '0 auto', marginBottom: 'var(--aura-space-4)' }}>
         <h1
           style={{
             fontFamily: 'var(--aura-font-editorial)',
@@ -45,6 +46,14 @@ function Showcase() {
           Vitrine du système de design (EPIC UX-01).
         </p>
       </header>
+
+      <nav aria-label="Navigation principale" style={{ padding: '0 var(--aura-space-6)', maxWidth: 1100, margin: '0 auto', marginBottom: 'var(--aura-space-4)' }}>
+        <span style={{ color: 'var(--aura-text-secondary)', fontSize: 'var(--aura-text-sm)' }}>
+          Navigation de démonstration
+        </span>
+      </nav>
+
+      <main id="main-content" style={{ padding: 'var(--aura-space-6)', maxWidth: 1100, margin: '0 auto' }}>
 
       <section style={{ marginBottom: 'var(--aura-space-7)' }}>
         <h2 style={{ fontSize: 'var(--aura-text-xl)', marginBottom: 'var(--aura-space-3)' }}>
@@ -279,13 +288,18 @@ function Showcase() {
         </h2>
         <ErrorState onRetry={() => showToast({ variant: 'info', message: 'Nouvelle tentative…' })} />
       </section>
-    </main>
+      </main>
+      <footer style={{ padding: 'var(--aura-space-6)', maxWidth: 1100, margin: '0 auto', color: 'var(--aura-text-secondary)', fontSize: 'var(--aura-text-sm)' }}>
+        AURA — Système de design (EPIC UX-01)
+      </footer>
+    </>
   );
 }
 
 export default function App() {
   return (
     <ToastProvider>
+      <SkipLink />
       <Routes>
         <Route path="/" element={<Showcase />} />
       </Routes>

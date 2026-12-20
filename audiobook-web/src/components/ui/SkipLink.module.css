@@ -1,0 +1,29 @@
+.skipLink {
+  position: absolute;
+  top: var(--aura-space-2);
+  left: var(--aura-space-2);
+  z-index: 1000;
+  padding: var(--aura-space-2) var(--aura-space-4);
+  background-color: var(--aura-accent);
+  color: var(--aura-text-on-accent, #ffffff);
+  border-radius: var(--aura-radius-md, 8px);
+  font-weight: 600;
+  font-size: var(--aura-text-sm);
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform var(--aura-duration-fast, 150ms) var(--aura-easing-decelerate, ease-out);
+  box-shadow: var(--aura-shadow-md);
+}
+
+.skipLink:focus,
+.skipLink:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid var(--aura-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skipLink {
+    transition: none;
+  }
+}
