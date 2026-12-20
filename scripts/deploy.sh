@@ -43,6 +43,7 @@ if [[ ! "${AURA_KEEP_RELEASES}" =~ ^[0-9]+$ ]]; then
 fi
 KEEP_RELEASES=$((10#${AURA_KEEP_RELEASES}))
 GIT_SHA="$(git -C "${ROOT_DIR}" rev-parse --short HEAD 2>/dev/null || true)"
+export AURA_GIT_SHA="${GIT_SHA}"
 RELEASE_STAMP="$(date -u +%Y%m%dT%H%M%S%NZ)"
 RELEASE_DIR="${AURA_RELEASES_DIR%/}/web-${RELEASE_STAMP}-${GIT_SHA:-nogit}"
 mkdir -p "${RELEASE_DIR}"
@@ -206,6 +207,31 @@ if [[ "${LOCAL_ASSET_HASH}" != "${SERVED_ASSET_HASH}" ]]; then
   exit 1
 fi
 echo "Bundle verified: ${ASSET_PATH}"
+
+# Postflight: commit SHA. The API container must report the same commit as
+# this checkout so a stale image is never mistaken for a successful deploy.
+APP_DOMAIN_VALUE="${APP_DOMAIN_VALUE:-}"
+if [[ -n "${APP_DOMAIN_VALUE}" ]]; then
+  EXPECTED_SHA="$(git -C "${ROOT_DIR}" rev-parse --short HEAD 2>/dev/null || true)"
+  if [[ -n "${EXPECTED_SHA}" ]]; then
+    SERVED_SHA=""
+    for _ in $(seq 1 30); do
+      SERVED_SHA="$(curl -sS --resolve "${APP_DOMAIN_VALUE}:443:127.0.0.1" \
+        "https://${APP_DOMAIN_VALUE}/api/v1/health/live" 2>/dev/null \
+        | python3 -c "import sys,json; print(json.load(sys.stdin).get('commit',''))" 2>/dev/null || true)"
+      [[ -n "${SERVED_SHA}" ]] && break
+      sleep 2
+    done
+    if [[ -z "${SERVED_SHA}" ]]; then
+      echo "WARNING: could not read commit SHA from API (endpoint may not expose it yet)." >&2
+    elif [[ "${SERVED_SHA}" != "${EXPECTED_SHA}" ]]; then
+      echo "ERROR: deployed commit (${SERVED_SHA}) differs from expected (${EXPECTED_SHA})." >&2
+      exit 1
+    else
+      echo "Commit verified: ${SERVED_SHA}"
+    fi
+  fi
+fi
 
 # Postflight: the PUBLIC portal. The app checks above say nothing about
 # PUBLIC_DOMAIN, so a stale API container or a missing Traefik route would

@@ -51,6 +51,7 @@ services:
       AURA_GOOGLE_BOOKS_API_KEY: ${AURA_GOOGLE_BOOKS_API_KEY:-}
       AUDIOBOOK_CORS_ORIGINS: ${AUDIOBOOK_CORS_ORIGINS:-}
       AUDIOBOOK_LOG_LEVEL: ${AUDIOBOOK_LOG_LEVEL:-INFO}
+      AURA_GIT_SHA: ${AURA_GIT_SHA:-}
     # Exposed on its own subdomain so listener auth (cookie + CSRF) never
     # shares an origin with the public portal or the private app console.
     labels:

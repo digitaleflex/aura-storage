@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 
 from fastapi import Request
 
@@ -11,7 +12,11 @@ def register_health_routes(app):
     # ------------------------------------------------------------------
     @app.get("/health/live")
     def health_live() -> dict:
-        return {"status": "ok"}
+        payload = {"status": "ok"}
+        sha = os.environ.get("AURA_GIT_SHA", "")
+        if sha:
+            payload["commit"] = sha
+        return payload
 
     @app.get("/health/ready")
     def health_ready(request: Request) -> dict:

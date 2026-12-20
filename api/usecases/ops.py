@@ -35,8 +35,15 @@ def reset_ready_cache() -> None:
         _READY_CACHE.ready = False
 
 
+import os
+
+
 def live_status() -> dict:
-    return {"status": "live"}
+    payload = {"status": "live"}
+    sha = os.environ.get("AURA_GIT_SHA", "")
+    if sha:
+        payload["commit"] = sha
+    return payload
 
 
 def ready_status(check_storage: Callable[[], None], *, now: float | None = None) -> tuple[bool, dict]:
