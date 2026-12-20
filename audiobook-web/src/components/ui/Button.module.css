@@ -1,0 +1,88 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--aura-space-2);
+  font-family: var(--aura-font-ui);
+  font-weight: var(--aura-font-weight-semibold);
+  line-height: 1;
+  border: 1px solid transparent;
+  border-radius: var(--aura-radius-button);
+  cursor: pointer;
+  transition: background-color var(--aura-transition-base),
+    color var(--aura-transition-base),
+    border-color var(--aura-transition-base),
+    transform var(--aura-transition-fast),
+    box-shadow var(--aura-transition-base);
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 var(--aura-space-4);
+  user-select: none;
+  text-decoration: none;
+}
+
+.button:focus-visible {
+  outline: none;
+  box-shadow: var(--aura-focus-ring);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Sizes */
+.sm {
+  font-size: var(--aura-text-sm);
+  min-height: 44px;
+  padding: 0 var(--aura-space-3);
+}
+.md {
+  font-size: var(--aura-text-base);
+  min-height: 44px;
+  padding: 0 var(--aura-space-5);
+}
+.lg {
+  font-size: var(--aura-text-lg);
+  min-height: 52px;
+  padding: 0 var(--aura-space-6);
+}
+
+/* Variants */
+.primary {
+  background-color: var(--aura-accent);
+  color: var(--aura-accent-contrast);
+  border-color: var(--aura-accent);
+}
+.primary:hover:not(:disabled) {
+  background-color: var(--aura-accent-strong);
+  border-color: var(--aura-accent-strong);
+  transform: translateY(-1px);
+}
+.primary:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.secondary {
+  background-color: var(--aura-surface-2);
+  color: var(--aura-text-primary);
+  border-color: var(--aura-border);
+}
+.secondary:hover:not(:disabled) {
+  background-color: var(--aura-surface-elevated);
+  border-color: var(--aura-border-strong);
+}
+
+.ghost {
+  background-color: transparent;
+  color: var(--aura-text-primary);
+  border-color: transparent;
+}
+.ghost:hover:not(:disabled) {
+  background-color: var(--aura-accent-soft);
+  color: var(--aura-accent);
+}
+
+.fullWidth {
+  width: 100%;
+}

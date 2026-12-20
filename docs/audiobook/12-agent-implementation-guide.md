@@ -162,7 +162,7 @@ Les points suivants sont bloquants pour le scaffold du frontend et ne doivent pa
 
 | Décision | Statut |
 |---|---|
-| Framework frontend (React/Vite, Next.js ou autre) | À valider |
+| Framework frontend (React/Vite, Next.js ou autre) | **Validé : React + Vite (SPA)** — ADR-0011 |
 | Dossier frontend dédié et stratégie monorepo | À valider |
 | Domaine public du frontend et séparation des origines API | À valider |
 | Stratégie CORS, cookies, CSRF et redirections OIDC | À valider |

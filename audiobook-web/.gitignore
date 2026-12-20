@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+# TypeScript build info
+*.tsbuildinfo
+
+# Vite generated types
+vite.config.d.ts

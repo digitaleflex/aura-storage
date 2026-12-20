@@ -1,0 +1,45 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--aura-space-1);
+  font-family: var(--aura-font-ui);
+  font-size: var(--aura-text-xs);
+  font-weight: var(--aura-font-weight-semibold);
+  line-height: 1;
+  padding: var(--aura-space-1) var(--aura-space-3);
+  border-radius: var(--aura-radius-full);
+  border: 1px solid var(--aura-border);
+  background-color: var(--aura-surface-2);
+  color: var(--aura-text-secondary);
+  white-space: nowrap;
+}
+
+.accent {
+  background-color: var(--aura-accent-soft);
+  color: var(--aura-accent);
+  border-color: transparent;
+}
+
+.success {
+  background-color: rgba(84, 214, 181, 0.16);
+  color: #54D6B5;
+  border-color: transparent;
+}
+
+.warning {
+  background-color: rgba(255, 181, 71, 0.16);
+  color: #FFB547;
+  border-color: transparent;
+}
+
+.danger {
+  background-color: rgba(255, 107, 107, 0.16);
+  color: #FF6B6B;
+  border-color: transparent;
+}
+
+.outline {
+  background-color: transparent;
+  color: var(--aura-text-primary);
+  border-color: var(--aura-border-strong);
+}

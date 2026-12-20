@@ -1,0 +1,285 @@
+/* Tokens de design AURA Audiobooks — EPIC UX-01 (issue #650)
+   Thème (clair/sombre/système) et ambiance (Discover/Learn/Relax/Night) sont
+   deux réglages indépendants. Les tokens sont des propriétés CSS sur :root et
+   sur les sélecteurs [data-aura-ambiance] / [data-theme]. */
+
+:root {
+  /* ---- Thème d'affichage par défaut : sombre ---- */
+  color-scheme: dark;
+
+  /* ---- Ambiance par défaut : Discover (violet) ---- */
+  --aura-accent: #B66AFF;
+  --aura-accent-soft: rgba(182, 106, 255, 0.16);
+  --aura-accent-strong: #C98AFF;
+  --aura-accent-contrast: #1A0F2E;
+
+  /* ---- Surfaces & fonds (thème sombre) ---- */
+  --aura-bg: #170D28;
+  --aura-bg-elevated: #1D1233;
+  --aura-surface: #241638;
+  --aura-surface-2: #2E1D46;
+  --aura-surface-elevated: #33214F;
+  --aura-surface-overlay: rgba(10, 6, 20, 0.72);
+
+  /* ---- Texte ---- */
+  --aura-text-primary: #F5F0FA;
+  --aura-text-secondary: #B8A8CC;
+  --aura-text-muted: #8A7AA3;
+  --aura-text-on-accent: var(--aura-accent-contrast);
+
+  /* ---- Bordures ---- */
+  --aura-border: #3A2A52;
+  --aura-border-strong: #5A4478;
+  --aura-border-subtle: #2A1D3D;
+
+  /* ---- Focus ---- */
+  --aura-focus-ring: 0 0 0 3px var(--aura-accent-soft);
+  --aura-focus-outline: 2px solid var(--aura-accent);
+
+  /* ---- Rayons ---- */
+  --aura-radius-xs: 6px;
+  --aura-radius-sm: 8px;
+  --aura-radius-button: 12px;
+  --aura-radius-md: 14px;
+  --aura-radius-card: 18px;
+  --aura-radius-lg: 20px;
+  --aura-radius-panel: 22px;
+  --aura-radius-xl: 24px;
+  --aura-radius-full: 9999px;
+
+  /* ---- Espacement (grille 4px, priorité multiples de 8) ---- */
+  --aura-space-1: 4px;
+  --aura-space-2: 8px;
+  --aura-space-3: 12px;
+  --aura-space-4: 16px;
+  --aura-space-5: 20px;
+  --aura-space-6: 24px;
+  --aura-space-7: 32px;
+  --aura-space-8: 40px;
+  --aura-space-9: 48px;
+  --aura-space-10: 64px;
+
+  /* ---- Typographie ---- */
+  --aura-font-ui: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --aura-font-editorial: 'DM Serif Display', Georgia, 'Times New Roman', serif;
+
+  --aura-text-xs: 0.75rem;   /* 12px */
+  --aura-text-sm: 0.875rem;  /* 14px */
+  --aura-text-base: 1rem;    /* 16px */
+  --aura-text-lg: 1.125rem;  /* 18px */
+  --aura-text-xl: 1.25rem;   /* 20px */
+  --aura-text-2xl: 1.5rem;   /* 24px */
+  --aura-text-3xl: 1.875rem; /* 30px */
+  --aura-text-4xl: 2.25rem;  /* 36px */
+
+  --aura-font-weight-regular: 400;
+  --aura-font-weight-medium: 500;
+  --aura-font-weight-semibold: 600;
+  --aura-font-weight-bold: 700;
+
+  --aura-line-height-tight: 1.2;
+  --aura-line-height-normal: 1.5;
+  --aura-line-height-relaxed: 1.7;
+
+  --aura-letter-spacing-tight: -0.01em;
+  --aura-letter-spacing-normal: 0;
+  --aura-letter-spacing-wide: 0.04em;
+
+  /* ---- Ombres ---- */
+  --aura-shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --aura-shadow-sm: 0 2px 6px rgba(0, 0, 0, 0.28);
+  --aura-shadow-md: 0 6px 16px rgba(0, 0, 0, 0.32);
+  --aura-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.4);
+  --aura-shadow-xl: 0 24px 60px rgba(0, 0, 0, 0.5);
+  --aura-shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  /* ---- Motion ---- */
+  --aura-duration-instant: 0ms;
+  --aura-duration-fast: 150ms;
+  --aura-duration-base: 250ms;
+  --aura-duration-slow: 350ms;
+  --aura-easing-standard: cubic-bezier(0.2, 0, 0.2, 1);
+  --aura-easing-emphasized: cubic-bezier(0.3, 0, 0, 1);
+  --aura-easing-decelerate: cubic-bezier(0, 0, 0.2, 1);
+  --aura-transition-fast: var(--aura-duration-fast) var(--aura-easing-standard);
+  --aura-transition-base: var(--aura-duration-base) var(--aura-easing-standard);
+  --aura-transition-slow: var(--aura-duration-slow) var(--aura-easing-standard);
+}
+
+/* =====================================================================
+   Ambiances — surcharge de l'accent (et des fonds en thème sombre)
+   ===================================================================== */
+
+/* Discover : violet (défaut, déjà défini) */
+[data-aura-ambiance="discover"] {
+  --aura-accent: #B66AFF;
+  --aura-accent-soft: rgba(182, 106, 255, 0.16);
+  --aura-accent-strong: #C98AFF;
+  --aura-accent-contrast: #1A0F2E;
+}
+
+/* Learn : ambre */
+[data-aura-ambiance="learn"] {
+  --aura-accent: #FFB547;
+  --aura-accent-soft: rgba(255, 181, 71, 0.16);
+  --aura-accent-strong: #FFC570;
+  --aura-accent-contrast: #2A1A00;
+  --aura-bg: #21150B;
+  --aura-bg-elevated: #2A1B10;
+  --aura-surface: #302113;
+  --aura-surface-2: #3D2A1A;
+  --aura-surface-elevated: #47321F;
+  --aura-border: #5A3F24;
+  --aura-border-strong: #7A5A36;
+  --aura-border-subtle: #3A2818;
+  --aura-text-primary: #FBF3E6;
+  --aura-text-secondary: #D9C4A0;
+  --aura-text-muted: #A88F6A;
+}
+
+/* Relax : turquoise */
+[data-aura-ambiance="relax"] {
+  --aura-accent: #54D6B5;
+  --aura-accent-soft: rgba(84, 214, 181, 0.16);
+  --aura-accent-strong: #7AE2C9;
+  --aura-accent-contrast: #0A2A22;
+  --aura-bg: #0B2425;
+  --aura-bg-elevated: #102E2F;
+  --aura-surface: #153536;
+  --aura-surface-2: #1D4344;
+  --aura-surface-elevated: #245051;
+  --aura-border: #2F5E5F;
+  --aura-border-strong: #4A8586;
+  --aura-border-subtle: #1A3A3B;
+  --aura-text-primary: #EAF7F4;
+  --aura-text-secondary: #A8D6CC;
+  --aura-text-muted: #7BB3A8;
+}
+
+/* Night : bleu */
+[data-aura-ambiance="night"] {
+  --aura-accent: #78A9FF;
+  --aura-accent-soft: rgba(120, 169, 255, 0.16);
+  --aura-accent-strong: #9ABFFF;
+  --aura-accent-contrast: #0A1430;
+  --aura-bg: #080F20;
+  --aura-bg-elevated: #0E172C;
+  --aura-surface: #111D35;
+  --aura-surface-2: #1A2948;
+  --aura-surface-elevated: #203154;
+  --aura-border: #2A3D66;
+  --aura-border-strong: #4A6A9F;
+  --aura-border-subtle: #162544;
+  --aura-text-primary: #EEF3FC;
+  --aura-text-secondary: #AFC3E8;
+  --aura-text-muted: #7E96C4;
+}
+
+/* Discover fonds explicites (cohérence avec les autres ambiances) */
+[data-aura-ambiance="discover"] {
+  --aura-bg: #170D28;
+  --aura-bg-elevated: #1D1233;
+  --aura-surface: #241638;
+  --aura-surface-2: #2E1D46;
+  --aura-surface-elevated: #33214F;
+  --aura-border: #3A2A52;
+  --aura-border-strong: #5A4478;
+  --aura-border-subtle: #2A1D3D;
+  --aura-text-primary: #F5F0FA;
+  --aura-text-secondary: #B8A8CC;
+  --aura-text-muted: #8A7AA3;
+}
+
+/* =====================================================================
+   Thème clair — surcharge des surfaces/texte/bordures/ombres
+   (l'accent reste piloté par l'ambiance)
+   ===================================================================== */
+[data-theme="light"] {
+  color-scheme: light;
+  --aura-bg: #F6F2FA;
+  --aura-bg-elevated: #FFFFFF;
+  --aura-surface: #FFFFFF;
+  --aura-surface-2: #F0EAF6;
+  --aura-surface-elevated: #FFFFFF;
+  --aura-surface-overlay: rgba(20, 10, 40, 0.4);
+  --aura-text-primary: #1A0F2E;
+  --aura-text-secondary: #4A3A66;
+  --aura-text-muted: #7A6A96;
+  --aura-border: #D9CFE6;
+  --aura-border-strong: #B8A8CC;
+  --aura-border-subtle: #EAE2F2;
+  --aura-shadow-xs: 0 1px 2px rgba(20, 10, 40, 0.08);
+  --aura-shadow-sm: 0 2px 6px rgba(20, 10, 40, 0.1);
+  --aura-shadow-md: 0 6px 16px rgba(20, 10, 40, 0.12);
+  --aura-shadow-lg: 0 12px 32px rgba(20, 10, 40, 0.16);
+  --aura-shadow-xl: 0 24px 60px rgba(20, 10, 40, 0.2);
+  --aura-shadow-inset: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+/* Variantes claires teintées par ambiance (fond légèrement teinté) */
+[data-theme="light"][data-aura-ambiance="learn"] {
+  --aura-bg: #FBF5EA;
+  --aura-surface-2: #F5ECD9;
+  --aura-border: #E8D9B8;
+  --aura-border-strong: #D6C090;
+  --aura-text-primary: #2A1A00;
+  --aura-text-secondary: #5A3F10;
+  --aura-text-muted: #8A6F3A;
+}
+[data-theme="light"][data-aura-ambiance="relax"] {
+  --aura-bg: #ECF8F5;
+  --aura-surface-2: #DEF2ED;
+  --aura-border: #BFE3D9;
+  --aura-border-strong: #9DD1C3;
+  --aura-text-primary: #0A2A22;
+  --aura-text-secondary: #1F5A4A;
+  --aura-text-muted: #4A8575;
+}
+[data-theme="light"][data-aura-ambiance="night"] {
+  --aura-bg: #EEF3FC;
+  --aura-surface-2: #DFE7F6;
+  --aura-border: #C6D4EE;
+  --aura-border-strong: #A3B8E0;
+  --aura-text-primary: #0A1430;
+  --aura-text-secondary: #2A3F6B;
+  --aura-text-muted: #5A72A0;
+}
+[data-theme="light"][data-aura-ambiance="discover"] {
+  --aura-bg: #F6F2FA;
+}
+
+/* Thème système : suit prefers-color-scheme */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --aura-bg: #F6F2FA;
+    --aura-bg-elevated: #FFFFFF;
+    --aura-surface: #FFFFFF;
+    --aura-surface-2: #F0EAF6;
+    --aura-surface-elevated: #FFFFFF;
+    --aura-surface-overlay: rgba(20, 10, 40, 0.4);
+    --aura-text-primary: #1A0F2E;
+    --aura-text-secondary: #4A3A66;
+    --aura-text-muted: #7A6A96;
+    --aura-border: #D9CFE6;
+    --aura-border-strong: #B8A8CC;
+    --aura-border-subtle: #EAE2F2;
+    --aura-shadow-xs: 0 1px 2px rgba(20, 10, 40, 0.08);
+    --aura-shadow-sm: 0 2px 6px rgba(20, 10, 40, 0.1);
+    --aura-shadow-md: 0 6px 16px rgba(20, 10, 40, 0.12);
+    --aura-shadow-lg: 0 12px 32px rgba(20, 10, 40, 0.16);
+    --aura-shadow-xl: 0 24px 60px rgba(20, 10, 40, 0.2);
+  }
+}
+
+/* Respect de prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --aura-duration-fast: 0ms;
+    --aura-duration-base: 0ms;
+    --aura-duration-slow: 0ms;
+    --aura-transition-fast: 0ms;
+    --aura-transition-base: 0ms;
+    --aura-transition-slow: 0ms;
+  }
+}
