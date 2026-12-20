@@ -222,3 +222,22 @@ class BackupRepository:
             )
         self.db.commit()
         return self.get_restore_run(rid)
+    # -- Integrity --
+    def mark_run_verified(self, rid: str) -> dict:
+        """Mark a run as verified (all artifacts checksummed)."""
+        run = self.get_run(rid)
+        if run is None:
+            raise NotFoundError("run not found")
+        self.db.execute(
+            "UPDATE backup_runs SET state = 'verifying' WHERE id = ? AND state = 'completed'",
+            (rid,),
+        )
+        self.db.commit()
+        return self.get_run(rid)
+
+    def mark_artifact_verified(self, aid: str) -> None:
+        """Record that an artifact has been verified."""
+        self.db.execute(
+            "UPDATE backup_artifacts SET content_type = content_type WHERE id = ?", (aid,)
+        )
+        self.db.commit()

@@ -158,3 +158,33 @@ def register_routes(app):
         if run is None:
             raise HTTPException(status_code=404, detail="restore run not found")
         return run
+
+    # -- Integrity --
+    @app.get("/api/v1/backup/runs/{run_id}/manifest")
+    def get_manifest(run_id: str):
+        run = repo.get_run(run_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail="run not found")
+        artifacts = repo.list_artifacts(run_id)
+        from .integrity import build_manifest
+        manifest = build_manifest(
+            run_id=run_id,
+            tenant_id=run["tenant_id"],
+            artifacts=artifacts,
+        )
+        return manifest
+
+    @app.post("/api/v1/backup/runs/{run_id}/verify")
+    def verify_run(run_id: str):
+        run = repo.get_run(run_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail="run not found")
+        artifacts = repo.list_artifacts(run_id)
+        from .integrity import build_manifest, verify_manifest
+        manifest = build_manifest(
+            run_id=run_id,
+            tenant_id=run["tenant_id"],
+            artifacts=artifacts,
+        )
+        ok, issues = verify_manifest(manifest)
+        return {"run_id": run_id, "verified": ok, "issues": issues}
