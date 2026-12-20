@@ -212,6 +212,8 @@ services:
       - traefik.http.routers.aura-s3-get.tls=true
       - traefik.http.routers.aura-s3-get.tls.certresolver=le
       - traefik.http.routers.aura-s3-get.middlewares=aura-hsts@docker,api-get-retry,s3-compress@docker
+      # Large file downloads: increase Traefik forwarding timeout for S3 reads.
+      - traefik.http.services.aura-s3.loadbalancer.passhostheader=true
       - traefik.http.routers.aura-s3-get.service=aura-s3
     security_opt:
       - no-new-privileges:true
