@@ -169,8 +169,8 @@ services:
       # requests. 0 disables. The reader cache is a *blocking* global memory
       # budget for all S3 reads: at 128 MB (~6 streams of 20 MiB) commit rehash,
       # verifier, scrubber and downloads queue behind each other, so it is 512.
-      - -s3.cacheCapacityMB=${SEAWEEDFS_S3_CACHE_MB:-256}
-      - -s3.readerCacheSizeMB=${SEAWEEDFS_S3_READER_CACHE_MB:-512}
+      - -s3.cacheCapacityMB=${SEAWEEDFS_S3_CACHE_MB:-512}
+      - -s3.readerCacheSizeMB=${SEAWEEDFS_S3_READER_CACHE_MB:-1024}
     environment:
       TZ: ${TZ:-Africa/Porto-Novo}
       # SeaweedFS SSE-S3 envelope-encryption key. Keep identical across all S3 gateways.
@@ -211,7 +211,7 @@ services:
       - traefik.http.routers.aura-s3-get.entrypoints=websecure
       - traefik.http.routers.aura-s3-get.tls=true
       - traefik.http.routers.aura-s3-get.tls.certresolver=le
-      - traefik.http.routers.aura-s3-get.middlewares=aura-hsts@docker,api-get-retry
+      - traefik.http.routers.aura-s3-get.middlewares=aura-hsts@docker,api-get-retry,s3-compress@docker
       - traefik.http.routers.aura-s3-get.service=aura-s3
     security_opt:
       - no-new-privileges:true
@@ -684,6 +684,11 @@ services:
       # ~90 KB and portal.css ~95 KB uncompressed). Restricted to text types so
       # audio, covers and Range responses are never touched.
       - traefik.http.middlewares.public-compress.compress.includedContentTypes=text/html,text/css,text/javascript,application/javascript,application/json,application/xml,text/xml,text/plain,image/svg+xml,application/manifest+json
+      # `s3-compress`: gzip for text-based S3 objects (JSON manifests, VTT subtitles).
+      # Binary files (audio, video, images) are not compressed (would waste CPU).
+      - traefik.http.middlewares.s3-compress.compress=true
+      - traefik.http.middlewares.s3-compress.compress.includedContentTypes=text/plain,text/xml,application/xml,application/json,text/vtt,text/csv
+      - traefik.http.middlewares.s3-compress.compress.minResponseBodyBytes=256
       # `api-docs-allowlist`: restriction choix utilisateur (2026-10-16) — docs internes
       # derrière firewall/VPN. Plages privées par défaut; ajoute ton IP publique opérateur
       # via `SWAGGER_ADMIN_IP` dans .env (ex: 203.0.113.10/32) avant go-live si accès distant.
