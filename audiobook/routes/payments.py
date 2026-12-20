@@ -43,6 +43,28 @@ def register_payment_routes(app):
             principal.listener_id
         )
 
+    @app.post("/api/v1/subscriptions/{subscription_id}/cancel")
+    def cancel_subscription(
+        subscription_id: UUID,
+        request: Request,
+        principal=Depends(get_principal),
+    ) -> dict:
+        return request.app.state.service.cancel_subscription(
+            listener_id=principal.listener_id,
+            subscription_id=subscription_id,
+        )
+
+    @app.get("/api/v1/subscriptions/{subscription_id}")
+    def get_subscription(
+        subscription_id: UUID,
+        request: Request,
+        principal=Depends(get_principal),
+    ) -> dict:
+        return request.app.state.service.get_subscription(
+            listener_id=principal.listener_id,
+            subscription_id=subscription_id,
+        )
+
     @app.get("/api/v1/payments/orders/{order_id}")
     def payment_order(
         order_id: UUID,
@@ -78,3 +100,11 @@ def register_payment_routes(app):
     ) -> dict:
         del admin
         return request.app.state.service.list_admin_orders(limit=limit)
+
+    @app.post("/api/v1/admin/subscriptions/expire")
+    def admin_expire_subscriptions(
+        request: Request,
+        admin: dict = Depends(get_admin),
+    ) -> dict:
+        del admin
+        return request.app.state.service.expire_subscriptions()

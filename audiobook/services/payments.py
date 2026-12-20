@@ -167,6 +167,50 @@ class PaymentsService(BaseService):
         return {"items": self.repo.list_all_payment_orders(limit=limit)}
 
     # ------------------------------------------------------------------
+    # Subscription lifecycle
+    # ------------------------------------------------------------------
+    def expire_subscriptions(self) -> dict:
+        count = self.repo.expire_subscriptions()
+        self.repo.record_audit(
+            actor_type="system",
+            actor_id="scheduler",
+            action="subscription.expired",
+            target_type="subscription",
+            target_id="batch",
+            outcome="success",
+            reason=f"expired {count} subscriptions",
+        )
+        return {"expired_count": count}
+
+    def cancel_subscription(self, *, listener_id: UUID, subscription_id: UUID,
+                           reason: str = "") -> dict:
+        sub = self.repo.get_subscription(subscription_id)
+        if sub is None or str(sub["listener_id"]) != str(listener_id):
+            raise NotFoundError("subscription not found", code="SUBSCRIPTION_NOT_FOUND")
+        result = self.repo.cancel_subscription(subscription_id, reason=reason)
+        if result is None:
+            raise ConflictError(
+                "subscription cannot be canceled in its current state",
+                code="SUBSCRIPTION_NOT_CANCELABLE",
+            )
+        self.repo.record_audit(
+            actor_type="listener",
+            actor_id=str(listener_id),
+            action="subscription.canceled",
+            target_type="subscription",
+            target_id=str(subscription_id),
+            outcome="success",
+            reason=reason,
+        )
+        return result
+
+    def get_subscription(self, *, listener_id: UUID, subscription_id: UUID) -> dict:
+        sub = self.repo.get_subscription(subscription_id)
+        if sub is None or str(sub["listener_id"]) != str(listener_id):
+            raise NotFoundError("subscription not found", code="SUBSCRIPTION_NOT_FOUND")
+        return sub
+
+    # ------------------------------------------------------------------
     # KKiaPay webhook
     # ------------------------------------------------------------------
     def handle_kkiapay_webhook(

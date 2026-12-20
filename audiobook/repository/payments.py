@@ -441,3 +441,88 @@ class PaymentsRepository(BaseRepository):
                 (listener_id,),
             )
             return list(cur.fetchall())
+
+    def expire_subscriptions(self) -> int:
+        """Mark subscriptions as expired when current_period_end has passed.
+
+        Returns the number of subscriptions expired.
+        """
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE subscriptions
+                SET status = 'expired', updated_at = now()
+                WHERE status = 'active'
+                  AND current_period_end <= now()
+                """
+            )
+            count = cur.rowcount
+            # Also revoke entitlements for expired subscriptions
+            cur.execute(
+                """
+                UPDATE entitlements
+                SET status = 'expired', updated_at = now()
+                WHERE source_type = 'subscription'
+                  AND status = 'active'
+                  AND valid_until IS NOT NULL
+                  AND valid_until <= now()
+                """
+            )
+            conn.commit()
+            return count
+
+    def cancel_subscription(self, subscription_id: UUID, *, reason: str = "") -> dict | None:
+        """Cancel an active subscription.
+
+        Sets status to 'canceled' and revokes associated entitlements.
+        """
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                f"""
+                UPDATE subscriptions
+                SET status = 'canceled', updated_at = now()
+                WHERE id = %s AND status IN ('active', 'past_due')
+                RETURNING {SUBSCRIPTIONS_COLUMNS}
+                """,
+                (subscription_id,),
+            )
+            sub = cur.fetchone()
+            if sub is None:
+                return None
+            # Revoke entitlements
+            cur.execute(
+                """
+                UPDATE entitlements
+                SET status = 'revoked', updated_at = now()
+                WHERE source_type = 'subscription'
+                  AND source_id = %s
+                  AND status = 'active'
+                """,
+                (str(subscription_id),),
+            )
+            conn.commit()
+            return sub
+
+    def mark_past_due(self, subscription_id: UUID) -> dict | None:
+        """Mark a subscription as past_due (payment failed)."""
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                f"""
+                UPDATE subscriptions
+                SET status = 'past_due', updated_at = now()
+                WHERE id = %s AND status = 'active'
+                RETURNING {SUBSCRIPTIONS_COLUMNS}
+                """,
+                (subscription_id,),
+            )
+            sub = cur.fetchone()
+            conn.commit()
+            return sub
+
+    def get_subscription(self, subscription_id: UUID) -> dict | None:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                f"SELECT {SUBSCRIPTIONS_COLUMNS} FROM subscriptions WHERE id = %s",
+                (subscription_id,),
+            )
+            return cur.fetchone()
