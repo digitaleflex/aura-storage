@@ -1,0 +1,37 @@
+=== DONNEES VPS AURA ===
+
+1. BUCKET S3 (aura)
+   Endpoint : https://aura-storage.eurinhash.com
+   Bucket   : aura
+   Objets   : 2749 (audio: 624, dont 151 livres audio tagués)
+   Emplacement disque : /srv/aura-storage/volume, /srv/aura-storage/filer
+
+2. LIVRES AUDIO (telecharges)
+   Dossier : /home/aura-admin/aura-storage/Livres_audios
+   Nombre  : 151 fichiers
+   Taille  : 18 Go
+   Liste   : /home/aura-admin/aura-storage/liste_livres_audio.txt
+
+3. BASE DE DONNEES (PostgreSQL)
+   Conteneur : aura-001-postgres
+   Port      : 5432
+   Base      : aura
+   Schemas   : public (Vault), audiobook (Audiobooks)
+   Tables audiobook : works, editions, assets, tracks, chapters, listeners, entitlements, audit_events, ...
+
+4. LOGS D'AUDIT
+   Fichier brut  : /home/aura-admin/aura-storage/aura-audit.jsonl (5797 entrees)
+   Fichier trie  : /home/aura-admin/aura-storage/aura-audit.sorted.jsonl
+
+5. CONFIGURATION
+   .env          : /home/aura-admin/aura-storage/.env
+   S3 config     : /srv/aura-storage/config (s3.json)
+   Compose       : /home/aura-admin/aura-storage/docker-compose.yml
+
+6. FRONTEND
+   web/          : /home/aura-admin/aura-storage/web (AURA Vault)
+   audiobook-web/: /home/aura-admin/aura-storage/audiobook-web
+
+7. BACKEND
+   api/          : /home/aura-admin/aura-storage/api (AURA Storage)
+   audiobook/    : /home/aura-admin/aura-storage/audiobook (Audiobooks)
