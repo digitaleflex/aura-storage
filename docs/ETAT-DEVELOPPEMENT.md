@@ -43,8 +43,8 @@
 | Chiffrement au repos (SSE-S3) | ✅ Complet | AES256 exigé et vérifié |
 | Antivirus (optionnel) | ✅ Complet | Hook AURA_AV_SCAN_CMD |
 | Multipart (désactivé par défaut) | ✅ Complet | AURA_MULTIPART_ENABLED=0 |
-| Révisions de contenu | 🔧 Partiel | Schéma DB + repository, aucune route API |
-| Import jobs | 🔧 Partiel | Création/liste/annulation, aucun worker |
+| Révisions de contenu | ✅ Complet | Routes + use-cases + tests (17 tests passent) |
+| Import jobs | ✅ Complet | Routes + worker (claim/lease/cancel) + tests |
 
 ### 1.3 Partage, publication et médias
 
@@ -119,15 +119,16 @@
 | Bibliothèque personnelle | ✅ Complet | Favoris, collections personnelles |
 | Contrôle d'accès (droits, territoires, entitlements) | ✅ Complet | Lot 2 — résolveur, historique, refus |
 | Progression événementielle | ✅ Complet | Append-only, idempotent, multi-appareils |
-| Statistiques personnelles | ✅ Complet | Base implémentée, enrichissement à poursuivre |
+| Statistiques personnelles | ✅ Complet | Base implémentée |
 | Paiements KKiaPay | ✅ Complet | #579–#584 — commandes, webhooks, widget, renouvellement, frais |
 | Abonnements et entitlements | ✅ Complet | #570 — expire, cancel, past_due, audit |
 | Quotas de téléchargement | ✅ Complet | #571 — atomic, idempotent, anti-dépassement |
 | Codes promo | ✅ Complet | #606 — migration, repository, service, routes, checkout |
 | Métadonnées (Google Books, OpenLibrary, iTunes) | ✅ Complet | Adaptateurs, provenance |
 | Ingestion de contenu | ✅ Complet | Staging, validation, import |
-| Recommandations | 🔧 Partiel | Moteur existant, intégration à poursuivre |
-| Playlists privées | 📋 Planifié | Chantier identifié |
+| Recommandations | ✅ Complet | Moteur + tests (6 passent) |
+| Playlists privées | ✅ Complet | personal_collections (CRUD, items, tests passent) |
+| Console admin abonnés | 🔧 Partiel | list_admin_orders, expire, promo CRUD. UI et actions avancées manquantes |
 | Assistant AURA (Companion) | 📋 Planifié | Différenciation à long terme |
 | Read Along (texte synchronisé) | 📋 Planifié | Nécessite droits textuels |
 
@@ -243,13 +244,13 @@
 
 | Catégorie | Complet | Partiel | Planifié |
 |---|---|---|---|
-| Vault (stockage) | 45+ | 2 | 3 |
-| Audiobook (backend) | 18 | 2 | 3 |
+| Vault (stockage) | 47+ | 0 | 3 |
+| Audiobook (backend) | 20 | 1 | 2 |
 | Audiobook (frontend) | 12 | 0 | 0 |
 | Backup | 8 | 1 | 5 |
 | Infrastructure | 15 | 0 | 0 |
 | Documentation | 10 | 0 | 0 |
-| **Total** | **108+** | **5** | **11** |
+| **Total** | **112+** | **2** | **10** |
 
 ### Tests
 | Suite | Tests | Statut |
