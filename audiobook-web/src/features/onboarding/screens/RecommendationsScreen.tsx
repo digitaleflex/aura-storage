@@ -58,7 +58,7 @@ export const RecommendationsScreen: React.FC = () => {
   };
 
   return (
-    <main className={styles.screen}>
+    <main id="main-content" className={styles.screen}>
       <h1 className={styles.title}>3 recommandations pour vous</h1>
       <p className={styles.subtitle}>Choisissez un livre pour en écouter un aperçu.</p>
       {recommendations.length === 0 ? (

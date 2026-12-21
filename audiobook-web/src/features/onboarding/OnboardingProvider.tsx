@@ -76,68 +76,72 @@ const OnboardingContext = React.createContext<OnboardingContextValue | undefined
 export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = React.useState<OnboardingState>(() => readState());
 
-  const update = React.useCallback((next: OnboardingState) => {
-    setState(next);
-    writeState(next);
+  const update = React.useCallback((updater: (prev: OnboardingState) => OnboardingState) => {
+    setState((prev) => {
+      const next = updater(prev);
+      writeState(next);
+      return next;
+    });
   }, []);
 
   const setStep = React.useCallback(
-    (step: OnboardingStep) => update({ ...state, step }),
-    [state, update],
+    (step: OnboardingStep) => update((prev) => ({ ...prev, step })),
+    [update],
   );
 
   const setIntention = React.useCallback(
-    (intention: Intention | null) => update({ ...state, intention }),
-    [state, update],
+    (intention: Intention | null) => update((prev) => ({ ...prev, intention })),
+    [update],
   );
 
   const setInterests = React.useCallback(
-    (interests: string[]) => update({ ...state, interests }),
-    [state, update],
+    (interests: string[]) => update((prev) => ({ ...prev, interests })),
+    [update],
   );
 
   const toggleInterest = React.useCallback(
     (interest: string) => {
-      const exists = state.interests.includes(interest);
-      let next: string[];
-      if (exists) {
-        next = state.interests.filter((i) => i !== interest);
-      } else {
-        if (state.interests.length >= 5) return;
-        next = [...state.interests, interest];
-      }
-      update({ ...state, interests: next });
+      update((prev) => {
+        const exists = prev.interests.includes(interest);
+        if (exists) {
+          return { ...prev, interests: prev.interests.filter((i) => i !== interest) };
+        }
+        if (prev.interests.length >= 5) return prev;
+        return { ...prev, interests: [...prev.interests, interest] };
+      });
     },
-    [state, update],
+    [update],
   );
 
   const setSelectedBook = React.useCallback(
-    (id: string | null) => update({ ...state, selectedBookId: id }),
-    [state, update],
+    (id: string | null) => update((prev) => ({ ...prev, selectedBookId: id })),
+    [update],
   );
 
   const saveItem = React.useCallback(
     (item: Omit<SavedItem, 'savedAt'>) => {
-      if (state.savedItems.some((s) => s.id === item.id)) return;
-      const next: SavedItem = { ...item, savedAt: new Date().toISOString() };
-      update({ ...state, savedItems: [...state.savedItems, next] });
+      update((prev) => {
+        if (prev.savedItems.some((s) => s.id === item.id)) return prev;
+        const next: SavedItem = { ...item, savedAt: new Date().toISOString() };
+        return { ...prev, savedItems: [...prev.savedItems, next] };
+      });
     },
-    [state, update],
+    [update],
   );
 
   const removeItem = React.useCallback(
     (id: string) => {
-      update({ ...state, savedItems: state.savedItems.filter((s) => s.id !== id) });
+      update((prev) => ({ ...prev, savedItems: prev.savedItems.filter((s) => s.id !== id) }));
     },
-    [state, update],
+    [update],
   );
 
   const complete = React.useCallback(() => {
-    update({ ...state, completed: true, step: 'done' });
-  }, [state, update]);
+    update((prev) => ({ ...prev, completed: true, step: 'done' }));
+  }, [update]);
 
   const reset = React.useCallback(() => {
-    update({ ...DEFAULT_STATE });
+    update(() => ({ ...DEFAULT_STATE }));
   }, [update]);
 
   const migrateToAccount = React.useCallback(async () => {

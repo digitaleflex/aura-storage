@@ -15,17 +15,20 @@ export const HomeScreen: React.FC = () => {
   const { state } = useOnboarding();
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  const timerRef = React.useRef<number | null>(null);
 
   const load = React.useCallback(() => {
     setLoading(true);
     setError(null);
-    const t = window.setTimeout(() => setLoading(false), 500);
-    return () => window.clearTimeout(t);
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => setLoading(false), 500);
   }, []);
 
   React.useEffect(() => {
-    const cleanup = load();
-    return cleanup;
+    load();
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    };
   }, [load]);
 
   // PLACEHOLDER: resume state is mocked; in production it comes from the backend.
@@ -35,14 +38,14 @@ export const HomeScreen: React.FC = () => {
 
   if (error) {
     return (
-      <main className={styles.screen}>
+      <main id="main-content" className={styles.screen}>
         <ErrorState onRetry={retry} />
       </main>
     );
   }
 
   return (
-    <main className={styles.screen}>
+    <main id="main-content" className={styles.screen}>
       <header className={styles.hero}>
         <h1 className={styles.heroTitle}>AURA — Découvrir, écouter, évoluer</h1>
         <p className={styles.heroSubtitle}>

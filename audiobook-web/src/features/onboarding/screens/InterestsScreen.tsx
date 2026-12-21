@@ -25,7 +25,7 @@ export const InterestsScreen: React.FC = () => {
   };
 
   return (
-    <main className={styles.screen}>
+    <main id="main-content" className={styles.screen}>
       <h1 className={styles.title}>Vos centres d’intérêt</h1>
       <p className={styles.subtitle}>Choisissez jusqu’à 5 thèmes (optionnel).</p>
       <div className={styles.tags}>

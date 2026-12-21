@@ -34,7 +34,7 @@ export const PreviewScreen: React.FC = () => {
   };
 
   return (
-    <main className={styles.screen}>
+    <main id="main-content" className={styles.screen}>
       <h1 className={styles.title}>Aperçu audio</h1>
       <p className={styles.subtitle}>{book.title} — {book.author}</p>
       <PreviewPlayer title={book.title} />

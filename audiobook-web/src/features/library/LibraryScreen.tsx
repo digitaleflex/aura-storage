@@ -39,7 +39,7 @@ export const LibraryScreen: React.FC = () => {
   ];
 
   return (
-    <main className={styles.screen}>
+    <main id="main-content" className={styles.screen}>
       <h1 className={styles.title}>Ma bibliothèque</h1>
       <Tabs tabs={tabs} value={tab} onChange={setTab} ariaLabel="Bibliothèque" />
     </main>

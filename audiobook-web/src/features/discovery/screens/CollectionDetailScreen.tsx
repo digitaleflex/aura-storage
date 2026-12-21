@@ -11,7 +11,7 @@ export const CollectionDetailScreen: React.FC = () => {
 
   if (!collection) {
     return (
-      <main className={styles.screen}>
+      <main id="main-content" className={styles.screen}>
         <ErrorState title="Collection introuvable" description="Cette collection n'existe pas." />
         <Link to="/"><Button variant="ghost">Retour à l’accueil</Button></Link>
       </main>
@@ -23,7 +23,7 @@ export const CollectionDetailScreen: React.FC = () => {
     .filter(Boolean) as typeof MOCK_BOOKS;
 
   return (
-    <main className={styles.screen}>
+    <main id="main-content" className={styles.screen}>
       <Link to="/" className={styles.back}>← Accueil</Link>
       <header className={styles.header}>
         {collection.coverImage && <img className={styles.cover} src={collection.coverImage} alt={collection.title} />}

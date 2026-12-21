@@ -19,7 +19,7 @@ export const WelcomeScreen: React.FC = () => {
   };
 
   return (
-    <main className={styles.screen}>
+    <main id="main-content" className={styles.screen}>
       <div className={styles.hero}>
         <h1 className={styles.promise}>Votre bibliothèque. Votre rythme. Votre univers.</h1>
         <p className={styles.subtitle}>

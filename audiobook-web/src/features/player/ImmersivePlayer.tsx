@@ -71,7 +71,7 @@ export const ImmersivePlayer: React.FC = () => {
 
   if (loading) {
     return (
-      <main className={styles.screen} aria-busy="true">
+      <main id="main-content" className={styles.screen} aria-busy="true">
         <p>Chargement du lecteur…</p>
       </main>
     );
@@ -79,7 +79,7 @@ export const ImmersivePlayer: React.FC = () => {
 
   if (error || !player.book) {
     return (
-      <main className={styles.screen}>
+      <main id="main-content" className={styles.screen}>
         <h1>Erreur</h1>
         <p>{error ?? 'Aucun livre sélectionné.'}</p>
         <button type="button" onClick={() => navigate('/bibliotheque')}>Retour à la bibliothèque</button>
@@ -102,7 +102,7 @@ export const ImmersivePlayer: React.FC = () => {
   };
 
   return (
-    <main className={styles.screen}>
+    <main id="main-content" className={styles.screen}>
       <button type="button" className={styles.back} onClick={() => navigate(-1)} aria-label="Fermer le lecteur">
         ← Retour
       </button>

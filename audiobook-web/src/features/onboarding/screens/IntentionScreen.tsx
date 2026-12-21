@@ -29,7 +29,7 @@ export const IntentionScreen: React.FC = () => {
   };
 
   return (
-    <main className={styles.screen}>
+    <main id="main-content" className={styles.screen}>
       <h1 className={styles.title}>Quelle est votre intention ?</h1>
       <p className={styles.subtitle}>Optionnel — vous pouvez passer cette étape.</p>
       <div className={styles.grid}>

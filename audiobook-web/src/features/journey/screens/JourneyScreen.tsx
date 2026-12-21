@@ -7,7 +7,7 @@ import styles from './JourneyScreen.module.css';
 
 export const JourneyScreen: React.FC = () => {
   return (
-    <main className={styles.screen}>
+    <main id="main-content" className={styles.screen}>
       <header className={styles.header}>
         <Link to="/" className={styles.back}>← Accueil</Link>
         <h1 className={styles.title}>AURA Journey</h1>

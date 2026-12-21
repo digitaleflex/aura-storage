@@ -11,7 +11,7 @@ export const JourneyDetailScreen: React.FC = () => {
 
   if (!base) {
     return (
-      <main className={styles.screen}>
+      <main id="main-content" className={styles.screen}>
         <ErrorState title="Parcours introuvable" description="Ce parcours n'existe pas." />
         <Link to="/parcours"><Button variant="ghost">Retour aux parcours</Button></Link>
       </main>
@@ -26,7 +26,7 @@ export const JourneyDetailScreen: React.FC = () => {
   };
 
   return (
-    <main className={styles.screen}>
+    <main id="main-content" className={styles.screen}>
       <Link to="/parcours" className={styles.back}>← Parcours</Link>
       <header className={styles.header}>
         <h1 className={styles.title}>{base.title}</h1>

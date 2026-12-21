@@ -88,8 +88,10 @@ export function announceToScreenReader(
   region.setAttribute('aria-live', politeness);
   // Forcer la ré-annonce en vidant puis remplissant la région.
   region.textContent = '';
-  window.setTimeout(() => {
+  if ((region as any)._timer) clearTimeout((region as any)._timer);
+  (region as any)._timer = window.setTimeout(() => {
     if (region) region.textContent = message;
+    (region as any)._timer = null;
   }, 50);
 }
 

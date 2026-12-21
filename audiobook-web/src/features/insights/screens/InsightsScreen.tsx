@@ -19,7 +19,7 @@ export const InsightsScreen: React.FC = () => {
   const maxCat = Math.max(1, ...m.topCategories.map((c) => c.minutes));
 
   return (
-    <main className={styles.screen}>
+    <main id="main-content" className={styles.screen}>
       <header className={styles.header}>
         <Link to="/" className={styles.back}>← Accueil</Link>
         <h1 className={styles.title}>AURA Insights</h1>
