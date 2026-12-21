@@ -51,3 +51,40 @@ class AuditRepository(BaseRepository):
                 (max(1, min(limit, 500)),),
             )
             return list(cur.fetchall())
+
+    def lookup_admin_identity(self, token: str) -> dict | None:
+        import hashlib
+
+        digest = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, role, active, step_up_required FROM admin_identities "
+                "WHERE token_hash=%s AND active=true AND revoked_at IS NULL",
+                (digest,),
+            )
+            row = cur.fetchone()
+            return dict(row) if row else None
+
+    def list_pending_outbox(self, *, limit: int = 10) -> list[dict]:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, aggregate_type, aggregate_id, event_type, payload, attempts "
+                "FROM outbox_events WHERE status='pending' AND available_at <= now() "
+                "ORDER BY id LIMIT %s FOR UPDATE SKIP LOCKED",
+                (limit,),
+            )
+            return [dict(r) for r in cur.fetchall()]
+
+    def mark_outbox_processed(self, event_id: int) -> None:
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            cur.execute(
+                "UPDATE outbox_events SET status='processed', processed_at=now() WHERE id=%s",
+                (event_id,),
+            )
+
+    def mark_outbox_failed(self, event_id: int, error: str) -> None:
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            cur.execute(
+                "UPDATE outbox_events SET status='failed', last_error=%s, attempts=attempts+1 WHERE id=%s",
+                (error[:500], event_id),
+            )

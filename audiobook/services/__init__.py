@@ -10,10 +10,12 @@ from .admin_catalog import AdminCatalogService
 from .analytics import AnalyticsService
 from .auth import AuthService
 from .catalog import CatalogService
+from .downloads import DownloadsService
 from .entitlements import EntitlementsService
 from .ingestion import IngestService
 from .library import LibraryService
 from .metadata import MetadataService
+from .notifications import NotificationService
 from .payments import PaymentsService
 from .personal_collections import PersonalCollectionsService
 from .playback import PlaybackService
@@ -24,6 +26,7 @@ from .serialization import SerializationService
 class AudiobookService(
     AuthService,
     CatalogService,
+    DownloadsService,
     LibraryService,
     PlaybackService,
     EntitlementsService,
@@ -33,6 +36,7 @@ class AudiobookService(
     AdminCatalogService,
     AnalyticsService,
     MetadataService,
+    NotificationService,
     PaymentsService,
     RecommendationsService,
     SerializationService,

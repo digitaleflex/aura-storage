@@ -59,3 +59,14 @@ class AnalyticsService(BaseService):
         return self.repo.list_contracts()
 
     # ------------------------------------------------------------------
+
+    def record_access_fact(self, *, day, reason_code: str, allowed: bool) -> None:
+        self.repo.record_access_fact(day, reason_code, allowed=allowed)
+
+    def record_catalog_view(self, *, edition_id, day) -> None:
+        from uuid import UUID
+
+        self.repo.record_catalog_view(UUID(str(edition_id)), day)
+
+    def list_access_facts(self, *, limit: int = 100) -> list[dict]:
+        return self.repo.list_access_facts(limit=limit)

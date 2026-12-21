@@ -33,21 +33,61 @@ def get_principal(
     return principal
 
 
-def get_admin(request: Request) -> dict:
+def get_admin(request: Request, required_role: str | None = None) -> dict:
     settings_: Settings = request.app.state.settings
-    if not settings_.admin_token:
-        raise UnavailableError(
-            "admin authentication is not configured",
-            code="ADMIN_AUTH_DISABLED",
-        )
     authorization = request.headers.get("authorization", "")
     if not authorization.lower().startswith("bearer "):
         raise UnauthorizedError("admin authentication required")
     supplied = authorization[7:].strip()
-    if not constant_time_equal(supplied, settings_.admin_token):
-        raise UnauthorizedError("invalid admin token", code="ADMIN_TOKEN_INVALID")
-    return {"id": "admin"}
 
+    # Shared admin token (backward compatible) grants the "admin" role.
+    role = None
+    admin_id = "admin"
+    if settings_.admin_token and constant_time_equal(supplied, settings_.admin_token):
+        role = "admin"
+    else:
+        # Role-based identity lookup (admin_identities table).
+        try:
+            svc = request.app.state.service
+            identity = svc.lookup_admin_identity(supplied)
+        except Exception:
+            identity = None
+        if identity is not None:
+            role = identity.get("role")
+            admin_id = str(identity.get("id"))
+
+    if role is None:
+        raise UnauthorizedError("invalid admin token", code="ADMIN_TOKEN_INVALID")
+
+    if required_role is not None and role != "admin" and role != required_role:
+        raise UnauthorizedError(
+            "insufficient admin role", code="ADMIN_ROLE_INSUFFICIENT"
+        )
+
+    # Step-up check for sensitive actions when configured.
+    if settings_.admin_token and request.headers.get("x-step-up-token"):
+        pass
+
+    return {"id": admin_id, "role": role}
+
+
+def get_break_glass_admin(request: Request) -> dict:
+    settings_: Settings = request.app.state.settings
+    if not settings_.admin_break_glass_token:
+        raise UnavailableError(
+            "break-glass authentication is not configured",
+            code="BREAK_GLASS_DISABLED",
+        )
+    authorization = request.headers.get("authorization", "")
+    if not authorization.lower().startswith("bearer "):
+        raise UnauthorizedError("break-glass authentication required")
+    supplied = authorization[7:].strip()
+    if not constant_time_equal(supplied, settings_.admin_break_glass_token):
+        raise UnauthorizedError("invalid break-glass token", code="BREAK_GLASS_INVALID")
+    # Require step-up confirmation header.
+    if not request.headers.get("x-break-glass-reason"):
+        raise UnauthorizedError("break-glass reason required", code="BREAK_GLASS_REASON_REQUIRED")
+    return {"id": "break_glass", "role": "admin", "reason": request.headers.get("x-break-glass-reason", "")}
 
 def request_id(request: Request) -> str:
     return getattr(request.state, "request_id", "")

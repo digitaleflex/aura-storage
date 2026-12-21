@@ -184,19 +184,25 @@ def create_app(
 
     from .routes.admin import register_admin_routes
     from .routes.auth import register_auth_routes
+    from .routes.break_glass import register_break_glass_routes
     from .routes.catalog_library import register_catalog_library_routes
+    from .routes.downloads import register_download_routes
     from .routes.commercial_ui import register_commercial_ui_routes
     from .routes.health import register_health_routes
     from .routes.listener import register_listener_routes
+    from .routes.notifications import register_notification_routes
     from .routes.payments import register_payment_routes
     from .routes.playback import register_playback_routes
 
     register_health_routes(app)
     register_auth_routes(app)
+    register_break_glass_routes(app)
     register_listener_routes(app)
     register_catalog_library_routes(app)
+    register_download_routes(app)
     register_playback_routes(app)
     register_payment_routes(app)
+    register_notification_routes(app)
     register_commercial_ui_routes(app)
     register_admin_routes(app)
 
