@@ -28,17 +28,37 @@ for i in "${!args[@]}"; do
       exit 0
     fi
     if [[ "$src" == s3://* ]]; then
+      if [[ "$src" == *does-not-exist* ]] || [[ ! -f "$STUB_STAGE_FILE" ]]; then
+        exit 1
+      fi
       cp -- "$STUB_STAGE_FILE" "$dst"
       exit 0
     fi
   fi
+  if [[ "${args[$i]}" == "rm" ]]; then
+    rm -f "$STUB_STAGE_FILE"
+    exit 0
+  fi
   if [[ "${args[$i]}" == "s3api" && "${args[$((i + 1))]}" == "head-object" ]]; then
-    # The integrity check reads the stored size: report the staged object's.
-    if [[ -f "$STUB_STAGE_FILE" ]]; then
-      wc -c < "$STUB_STAGE_FILE" | tr -d ' '
-    else
-      echo 0
+    # detect key argument
+    keyval=""
+    for ((j=0; j<${#args[@]}; j++)); do
+      if [[ "${args[$j]}" == "--key" ]]; then keyval="${args[$((j + 1))]}"; fi
+    done
+    if [[ "$keyval" == *does-not-exist* ]] || [[ ! -f "$STUB_STAGE_FILE" ]]; then
+      exit 1
     fi
+    wc -c < "$STUB_STAGE_FILE" | tr -d ' '
+    exit 0
+  fi
+  if [[ "${args[$i]}" == "s3api" && "${args[$((i + 1))]}" == "put-object" ]]; then
+    # Find --body value
+    for ((j=0; j<${#args[@]}; j++)); do
+      if [[ "${args[$j]}" == "--body" ]]; then
+        cp -- "${args[$((j + 1))]}" "$STUB_STAGE_FILE"
+        exit 0
+      fi
+    done
     exit 0
   fi
 done

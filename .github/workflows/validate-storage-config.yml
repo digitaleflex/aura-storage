@@ -24,6 +24,8 @@ jobs:
           bash -n tests/sse-s3-smoke-test.sh
           bash -n tests/s3-smoke-test.sh
           bash -n tests/test-s3-smoke-validation.sh
+          bash -n tests/s3-smoke-test-mock.sh
+          bash -n tests/test-s3-smoke-mock.sh
           bash -n scripts/host-preflight.sh
           bash -n scripts/install-admin-key.sh
           bash -n tests/test-landing-routing.sh
@@ -34,6 +36,7 @@ jobs:
       - name: Run offline regression tests
         run: |
           bash tests/test-s3-smoke-validation.sh
+          bash tests/test-s3-smoke-mock.sh
           bash tests/test-landing-routing.sh
           bash tests/test-upload-health.sh
       - name: Run offline backup script checks
