@@ -67,6 +67,7 @@ class Settings:
     deletion_grace_days: int = 30
     dev_auth: bool = False
     admin_token: str = ""
+    admin_break_glass_token: str = ""
     aura_api_base_url: str = ""
     aura_service_token: str = ""
     aura_subscription_sync_secret: str = ""
@@ -211,6 +212,7 @@ class Settings:
             deletion_grace_days=_int("AUDIOBOOK_DELETION_GRACE_DAYS", 30),
             dev_auth=_bool("AUDIOBOOK_DEV_AUTH", False),
             admin_token=_env("AUDIOBOOK_ADMIN_TOKEN"),
+            admin_break_glass_token=_env("AUDIOBOOK_ADMIN_BREAK_GLASS_TOKEN"),
             aura_api_base_url=_env("AURA_API_BASE_URL").rstrip("/"),
             aura_service_token=_env("AURA_SERVICE_TOKEN"),
             aura_subscription_sync_secret=_env("AURA_SUBSCRIPTION_SYNC_SECRET"),

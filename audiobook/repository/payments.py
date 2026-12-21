@@ -122,6 +122,24 @@ class PaymentsRepository(BaseRepository):
             )
             return list(cur.fetchall())
 
+    def list_pending_payment_orders(self, *, limit: int = 100) -> list[dict]:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders "
+                "WHERE status='pending' AND expires_at > now() "
+                "ORDER BY created_at LIMIT %s",
+                (max(1, min(limit, 500)),),
+            )
+            return list(cur.fetchall())
+
+    def expire_pending_payment_orders(self) -> int:
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            cur.execute(
+                "UPDATE payment_orders SET status='expired', updated_at=now() "
+                "WHERE status='pending' AND expires_at <= now()"
+            )
+            return cur.rowcount
+
     # ------------------------------------------------------------------
     # Provider events (webhook inbox)
     # ------------------------------------------------------------------
@@ -449,16 +467,19 @@ class PaymentsRepository(BaseRepository):
 
         Returns the number of subscriptions expired.
         """
-        with self.db.connect() as conn, conn.cursor() as cur:
+        with self.db.transaction() as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 UPDATE subscriptions
                 SET status = 'expired', updated_at = now()
                 WHERE status = 'active'
                   AND current_period_end <= now()
+                RETURNING listener_id
                 """
             )
-            count = cur.rowcount
+            rows = cur.fetchall()
+            listener_ids = [str(r["listener_id"]) for r in rows]
+            count = len(listener_ids)
             # Also revoke entitlements for expired subscriptions
             cur.execute(
                 """
@@ -470,8 +491,7 @@ class PaymentsRepository(BaseRepository):
                   AND valid_until <= now()
                 """
             )
-            conn.commit()
-            return count
+            return listener_ids if listener_ids else count
 
     def cancel_subscription(self, subscription_id: UUID, *, reason: str = "") -> dict | None:
         """Cancel an active subscription.

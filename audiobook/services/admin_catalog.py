@@ -7,6 +7,9 @@ from .base import BaseService
 
 
 class AdminCatalogService(BaseService):
+    def lookup_admin_identity(self, token: str) -> dict | None:
+        return self.repo.lookup_admin_identity(token)
+
     # ------------------------------------------------------------------
     # Admin/catalog completion (Lot 1)
     # ------------------------------------------------------------------

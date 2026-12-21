@@ -224,6 +224,7 @@ class AccessFacts:
     entitlements: tuple[EntitlementFact, ...] = ()
     asset_ready: bool = False
     device_authorized: bool | None = None
+    offline_enabled: bool = False
     decision_ttl_seconds: int = 60
     policy_version: str = "lot1-2026-11"
 
@@ -325,9 +326,8 @@ def decide_access(facts: AccessFacts) -> AccessDecision:
         return deny("EDITION_NOT_PUBLISHED")
     if facts.access_model not in ACCESS_MODELS:
         return deny("ACCESS_MODEL_UNSUPPORTED")
-    if facts.action == "download":
-        # D-06 (offline grants) is not part of Lot 1. Refuse rather than leak a
-        # long-lived URL through a generic "stream" path.
+    if facts.action == "download" and not facts.offline_enabled:
+        # Offline grants not enabled for this listener/edition.
         return deny("DOWNLOAD_NOT_ENABLED")
     candidates = _candidate_rights(
         facts.rights, action=facts.action, now=facts.now

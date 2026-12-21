@@ -56,6 +56,9 @@ class StoragePort(Protocol):
     def presigned_playback_url(self, asset: dict) -> PlaybackUrl:
         """Return a short-lived URL for one ready audio asset."""
 
+    def presigned_download_url(self, asset: dict) -> PlaybackUrl:
+        """Return a longer-lived URL for downloading one ready audio asset."""
+
     def create_upload_intent(
         self,
         *,
@@ -88,6 +91,15 @@ class FakeStoragePort:
         expires = datetime.fromtimestamp(int(time.time()) + 60, tz=UTC)
         return PlaybackUrl(
             url=f"{self.base_url}/{quote(object_id)}?signature=fake",
+            expires_at=expires,
+            content_type=str(asset.get("content_type") or ""),
+        )
+
+    def presigned_download_url(self, asset: dict) -> PlaybackUrl:
+        object_id = str(asset["storage_object_id"])
+        expires = datetime.fromtimestamp(int(time.time()) + 3600, tz=UTC)
+        return PlaybackUrl(
+            url=f"{self.base_url}/{quote(object_id)}?signature=fake&download=1",
             expires_at=expires,
             content_type=str(asset.get("content_type") or ""),
         )
@@ -196,6 +208,28 @@ class AuraStoragePort:
             )
         return PlaybackUrl(
             url=str(payload["preview_url"]),
+            expires_at=expiry,
+            content_type=str(payload.get("content_type") or asset.get("content_type") or ""),
+        )
+
+    def presigned_download_url(self, asset: dict) -> PlaybackUrl:
+        object_id = str(asset["storage_object_id"])
+        payload = self._post_json(f"/api/v1/objects/{quote(object_id)}/download-intent")
+        url = payload.get("download_url") or payload.get("preview_url")
+        if not isinstance(payload, dict) or not url:
+            raise UnavailableError(
+                "media backend returned an invalid response",
+                code="STORAGE_INVALID_RESPONSE",
+            )
+        expires_at = payload.get("expires_at")
+        if isinstance(expires_at, (int, float)):
+            expiry = datetime.fromtimestamp(float(expires_at), tz=UTC)
+        else:
+            expiry = datetime.fromtimestamp(
+                int(time.time()) + self.fallback_ttl_seconds, tz=UTC
+            )
+        return PlaybackUrl(
+            url=str(url),
             expires_at=expiry,
             content_type=str(payload.get("content_type") or asset.get("content_type") or ""),
         )

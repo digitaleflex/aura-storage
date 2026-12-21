@@ -214,8 +214,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
     location.pathname === "/" || location.pathname === "";
   const isTransfersPage = location.pathname === "/transfers";
   const isDiagPage = location.pathname === "/diagnostic";
-  const isAdminCoversPage = location.pathname === "/admin/covers";
-  const isAudioClassificationPage = location.pathname === "/audio-classifications";
   const isOnboardingPage = location.pathname === "/onboarding";
 
   // Rediriger vers l'onboarding si l'utilisateur ne l'a pas encore vu
@@ -229,29 +227,52 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   // Source unique de la navigation : le menu latéral et le tiroir mobile
   // rendent la même liste (ajouter une page = une ligne ici).
-  const navItems: NavItem[] = [
-    { to: "/", label: "Fichiers", icon: "folder", active: isFilesPage },
+  const navGroups: { title: string; items: NavItem[] }[] = [
     {
-      to: "/transfers",
-      label: "Transferts",
-      icon: "transfer",
-      active: isTransfersPage,
-      // Compteur purement décoratif (aria-hidden) : le nom du lien suffit.
-      badge: transfers.queue.items.length,
+      title: "Stockage",
+      items: [
+        { to: "/", label: "Fichiers", icon: "folder", active: isFilesPage },
+        {
+          to: "/transfers",
+          label: "Transferts",
+          icon: "transfer",
+          active: isTransfersPage,
+          // Compteur purement décoratif (aria-hidden) : le nom du lien suffit.
+          badge: transfers.queue.items.length,
+        },
+        { to: "/trash", label: "Corbeille", icon: "trash", active: location.pathname === "/trash" },
+      ],
     },
-    { to: "/audio-classifications", label: "Bac à sable audio", icon: "search", active: isAudioClassificationPage },
-    { to: "/dashboard", label: "Tableau de bord", icon: "dashboard", active: location.pathname === "/dashboard" },
-    { to: "/shares", label: "Partages", icon: "share", active: location.pathname === "/shares" },
-    { to: "/trash", label: "Corbeille", icon: "trash", active: location.pathname === "/trash" },
-    { to: "/diagnostic", label: "Diagnostic réseau", icon: "pulse", active: isDiagPage },
-    ...(canAdmin
-      ? [
-          { to: "/admin", label: "Administration", icon: "shield" as const, active: location.pathname === "/admin" },
-          { to: "/admin/covers", label: "Couvertures", icon: "shield" as const, active: isAdminCoversPage },
-        ]
-      : []),
-    { to: "/settings", label: "Paramètres", icon: "settings", active: location.pathname === "/settings" },
-    { to: "/help", label: "Aide", icon: "help", active: location.pathname === "/help" },
+    {
+      title: "Vue d'ensemble",
+      items: [
+        { to: "/dashboard", label: "Tableau de bord", icon: "dashboard", active: location.pathname === "/dashboard" },
+      ],
+    },
+    {
+      title: "Collaboration",
+      items: [
+        { to: "/shares", label: "Partages", icon: "share", active: location.pathname === "/shares" },
+      ],
+    },
+    {
+      title: "Outils",
+      items: [
+        { to: "/diagnostic", label: "Diagnostic réseau", icon: "pulse", active: isDiagPage },
+      ],
+    },
+    {
+      title: "Système",
+      items: [
+        { to: "/settings", label: "Paramètres", icon: "settings", active: location.pathname === "/settings" },
+        { to: "/help", label: "Aide", icon: "help", active: location.pathname === "/help" },
+        ...(canAdmin
+          ? [
+              { to: "/admin", label: "Administration", icon: "shield" as const, active: location.pathname === "/admin" },
+            ]
+          : []),
+      ],
+    },
   ];
 
   const renderNavLink = (item: NavItem, onNavigate: () => void) => (
@@ -296,7 +317,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
         {/* Navigation principale */}
         <nav className="nav" aria-label="Navigation principale">
-          {navItems.map((item) => renderNavLink(item, () => toggleSidebar(false)))}
+          {navGroups.map((group) => (
+            <div key={group.title} className="sidebar-section">
+              <h3 className="section-title">{group.title}</h3>
+              {group.items.map((item) => renderNavLink(item, () => toggleSidebar(false)))}
+            </div>
+          ))}
         </nav>
 
         {/* Indicateur de stockage réel (capacité admin uniquement). */}
@@ -349,7 +375,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
               </button>
             </div>
             <nav className="mobile-drawer-nav" aria-label="Navigation mobile">
-              {navItems.map((item) => renderNavLink(item, () => closeMobile(false)))}
+              {navGroups.map((group) => (
+                <div key={group.title} className="sidebar-section">
+                  <h3 className="section-title">{group.title}</h3>
+                  {group.items.map((item) => renderNavLink(item, () => closeMobile(false)))}
+                </div>
+              ))}
             </nav>
             <StorageUsage
               usage={usageQuery.data}

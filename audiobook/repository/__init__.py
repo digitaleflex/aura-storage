@@ -5,13 +5,16 @@ playback, audit) while preserving ``Repository`` as the single public entrypoint
 """
 from __future__ import annotations
 
+from .analytics import AnalyticsRepository
 from .audit import AuditRepository
 from .base import _jsonable
 from .catalog import CatalogRepository
+from .downloads import DownloadsRepository
 from .identity import IdentityRepository
 from .ingestion import IngestRepository
 from .library import LibraryRepository
 from .metadata import MetadataRepository
+from .notifications import NotificationsRepository
 from .payments import PaymentsRepository
 from .playback import PlaybackRepository
 from .recommendations import RecommendationsRepository
@@ -20,11 +23,14 @@ from .recommendations import RecommendationsRepository
 class Repository(
     IdentityRepository,
     CatalogRepository,
+    DownloadsRepository,
     IngestRepository,
     LibraryRepository,
     MetadataRepository,
+    NotificationsRepository,
     PaymentsRepository,
     PlaybackRepository,
+    AnalyticsRepository,
     AuditRepository,
     RecommendationsRepository,
 ):
