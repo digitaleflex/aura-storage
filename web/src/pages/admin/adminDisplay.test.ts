@@ -105,7 +105,7 @@ describe("formatBytes", () => {
   it("formats zero and small sizes without a unit change", () => {
     expect(formatBytes(0)).toBe("0 o");
     expect(formatBytes(512)).toBe("512 o");
-    expect(formatBytes(99.5)).toBe("99.5 o");
+    expect(formatBytes(99.5)).toBe("100 o");
   });
 
   it("scales through the binary units and caps at the last unit", () => {
@@ -113,7 +113,7 @@ describe("formatBytes", () => {
     expect(formatBytes(1536)).toBe("1.5 Ko");
     expect(formatBytes(GIB)).toBe("1.0 Go");
     expect(formatBytes(GIB * 1024)).toBe("1.0 To");
-    expect(formatBytes(GIB * 1024 * 1024)).toBe("1024 To");
+    expect(formatBytes(GIB * 1024 * 1024)).toBe("1024.0 To");
   });
 });
 

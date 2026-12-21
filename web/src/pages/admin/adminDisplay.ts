@@ -6,6 +6,8 @@ import type {
   PartnerSite,
 } from "../../lib/api";
 
+export { formatBytes } from "../../lib/format";
+
 export const DATE_FMT = new Intl.DateTimeFormat("fr-FR", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -117,23 +119,6 @@ export const OBJECT_STATUS_LABELS: Record<string, string> = {
   failed: "Échec",
 };
 
-/** Human byte counts for the consumption section (measured values only). */
-export function formatBytes(size: number): string {
-  if (!Number.isFinite(size) || size < 0) {
-    return "-";
-  }
-  if (size === 0) {
-    return "0 o";
-  }
-  const units = ["o", "Ko", "Mo", "Go", "To"];
-  let value = size;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value >= 100 ? Math.round(value) : value.toFixed(1)} ${units[unit]}`;
-}
 
 /** The reverify route reports a checksum mismatch as a structured HTTP 409. */
 export function isObjectReverifyResult(value: unknown): value is ObjectReverifyResult {

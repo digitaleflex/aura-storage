@@ -12,6 +12,7 @@ import { SearchBar } from "./SearchBar";
 import { ErrorBoundary } from "./ErrorBoundary";
 import { PageError } from "./PageError";
 import { Icon, type IconName } from "./Icon";
+import { formatBytes } from "../lib/format";
 
 interface NavItem {
   to: string;
@@ -19,16 +20,6 @@ interface NavItem {
   icon: IconName;
   active: boolean;
   badge?: number;
-}
-
-/** Local copy of formatBytes to avoid circular import with ObjectsPage. */
-function formatBytes(size: number): string {
-  if (!Number.isFinite(size) || size < 0) return "taille inconnue";
-  if (size === 0) return "0 o";
-  const units = ["o", "Ko", "Mo", "Go", "To"];
-  const index = Math.min(Math.floor(Math.log(size) / Math.log(1024)), units.length - 1);
-  const value = size / 1024 ** index;
-  return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
 }
 
 /** Human label for a session role (the API stays authoritative on access). */

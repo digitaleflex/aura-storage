@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ObjectItem } from "../../lib/api";
+import { formatBytes } from "../../lib/format";
 import {
   CONTENT_TYPE_SUGGESTIONS,
   KIND_PILLS,
@@ -9,7 +10,6 @@ import {
   STATUS_OPTIONS,
   dateToEpoch,
   fileKind,
-  formatBytes,
   formatDateTime,
   formatDuration,
   isDeletable,
@@ -78,10 +78,10 @@ describe("page constants", () => {
 // differs from lib/format.ts (invalid size, rounding, hour format), so the
 // tests below pin the copied behaviour instead of the lib behaviour.
 describe("formatBytes (ObjectsPage copy)", () => {
-  it("renders unknown sizes as 'taille inconnue'", () => {
-    expect(formatBytes(-1)).toBe("taille inconnue");
-    expect(formatBytes(Number.NaN)).toBe("taille inconnue");
-    expect(formatBytes(Number.POSITIVE_INFINITY)).toBe("taille inconnue");
+  it("renders unknown sizes as '-'", () => {
+    expect(formatBytes(-1)).toBe("-");
+    expect(formatBytes(Number.NaN)).toBe("-");
+    expect(formatBytes(Number.POSITIVE_INFINITY)).toBe("-");
   });
   it("formats zero and binary units with one decimal", () => {
     expect(formatBytes(0)).toBe("0 o");

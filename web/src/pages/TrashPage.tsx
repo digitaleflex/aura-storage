@@ -1,3 +1,4 @@
+import { formatBytes } from "../lib/format";
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useAuth, useSession } from "../lib/auth";
@@ -259,12 +260,4 @@ export function TrashPage() {
       </div>
     </div>
   );
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes === 0) return "0 o";
-  const k = 1024;
-  const sizes = ["o", "Ko", "Mo", "Go", "To"];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
 }

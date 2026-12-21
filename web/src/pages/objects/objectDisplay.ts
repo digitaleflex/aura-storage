@@ -95,18 +95,6 @@ export const CONTENT_TYPE_SUGGESTIONS = [
   "video/mp4",
 ];
 
-export function formatBytes(size: number): string {
-  if (!Number.isFinite(size) || size < 0) {
-    return "taille inconnue";
-  }
-  if (size === 0) {
-    return "0 o";
-  }
-  const units = ["o", "Ko", "Mo", "Go", "To"];
-  const index = Math.min(Math.floor(Math.log(size) / Math.log(1024)), units.length - 1);
-  const value = size / 1024 ** index;
-  return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
-}
 
 /** Seconds -> "m:ss" / "h:mm:ss" for media duration badges. */
 export function formatDuration(seconds: number): string {

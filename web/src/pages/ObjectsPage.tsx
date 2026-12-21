@@ -1,3 +1,4 @@
+import { formatBytes } from "../lib/format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
@@ -162,19 +163,6 @@ const CONTENT_TYPE_SUGGESTIONS = [
   "audio/mpeg",
   "video/mp4",
 ];
-
-function formatBytes(size: number): string {
-  if (!Number.isFinite(size) || size < 0) {
-    return "taille inconnue";
-  }
-  if (size === 0) {
-    return "0 o";
-  }
-  const units = ["o", "Ko", "Mo", "Go", "To"];
-  const index = Math.min(Math.floor(Math.log(size) / Math.log(1024)), units.length - 1);
-  const value = size / 1024 ** index;
-  return `${value.toFixed(index === 0 ? 0 : 1)} ${units[index]}`;
-}
 
 /** Seconds -> "m:ss" / "h:mm:ss" for media duration badges. */
 function formatDuration(seconds: number): string {
