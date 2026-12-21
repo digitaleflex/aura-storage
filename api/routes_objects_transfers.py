@@ -16,6 +16,7 @@ from .s3 import (
     SSE_HEADER,
 )
 from .store import repo
+from .ids import canonical_id as _canonical_id, object_scope as _object_scope
 from .transfer import (
     AVAILABLE,
     PENDING,
@@ -93,8 +94,8 @@ def create_replace_intent(
     current head is archived as a content revision and the target adopts the new
     bytes. This is the archive-on-replace path (no in-place overwrite).
     """
-    target_id = _m()._canonical_id(oid, "object id")
-    target = repo.get_object(target_id, **_m()._object_scope(principal))
+    target_id = _canonical_id(oid, "object id")
+    target = repo.get_object(target_id, **_object_scope(principal))
     if target is None:
         raise HTTPException(status_code=404, detail="object not found")
     target = _as_dict(target)
@@ -199,8 +200,8 @@ def _multipart_http_error(exc: Exception) -> HTTPException:
 @router.get("/api/v1/objects/{oid}/multipart")
 def multipart_status(oid: str, principal: dict = Depends(authorize(OBJECTS_WRITE))):
     """Plan and parts already held: a resumed upload sends only the rest."""
-    oid = _m()._canonical_id(oid, "object id")
-    scope = _m()._object_scope(principal)
+    oid = _canonical_id(oid, "object id")
+    scope = _object_scope(principal)
     try:
         return ot_uc.get_multipart_status(
             repo, s3clients.s3ops, oid,
@@ -216,8 +217,8 @@ def multipart_part_urls(
     oid: str, body: PartUrlsIn, principal: dict = Depends(authorize(OBJECTS_WRITE)),
 ):
     """Short-lived presigned PUTs for the requested part numbers (max 100)."""
-    oid = _m()._canonical_id(oid, "object id")
-    scope = _m()._object_scope(principal)
+    oid = _canonical_id(oid, "object id")
+    scope = _object_scope(principal)
     try:
         return ot_uc.build_multipart_part_urls(
             repo, s3clients.s3ops, s3clients.s3, oid,
@@ -238,7 +239,7 @@ def commit_object(
     oid: str, response: Response, request: Request,
     principal: dict = Depends(authorize(OBJECTS_WRITE)),
 ):
-    oid = _m()._canonical_id(oid, "object id")
+    oid = _canonical_id(oid, "object id")
     idem = request.headers.get("idempotency-key")
     ck = _cache_key("commit", oid, idem, principal["id"])
     cached = _cache_get(ck)
@@ -247,7 +248,7 @@ def commit_object(
         response.status_code = status
         return body
 
-    scope = _m()._object_scope(principal)
+    scope = _object_scope(principal)
     try:
         result = oc_uc.commit_object(
             repo, s3clients.s3ops,
@@ -301,8 +302,8 @@ def abort_object(oid: str, principal: dict = Depends(authorize(OBJECTS_WRITE))):
     be aborted — that would be a delete, not a transfer cancellation — so it is
     refused with 409. Only the caller's own space/scope is visible (404 else).
     """
-    oid = _m()._canonical_id(oid, "object id")
-    scope = _m()._object_scope(principal)
+    oid = _canonical_id(oid, "object id")
+    scope = _object_scope(principal)
     try:
         result, changed = ot_uc.abort_upload_intent(
             repo, s3clients.s3ops, oid,
@@ -354,7 +355,7 @@ def duplicate_scan(
 ):
     # Normalize exactly like the browser planner, then collapse duplicates: one
     # authoritative listing per destination path, whatever the item count.
-    scope = _m()._object_scope(principal)
+    scope = _object_scope(principal)
     result = ot_uc.scan_duplicates(
         repo,
         owner_id=principal["id"],
