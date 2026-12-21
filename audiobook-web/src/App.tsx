@@ -28,6 +28,7 @@ import { MomentsScreen } from './features/moments/screens/MomentsScreen';
 import { InsightsScreen } from './features/insights/screens/InsightsScreen';
 import { JourneyScreen } from './features/journey/screens/JourneyScreen';
 import { JourneyDetailScreen } from './features/journey/screens/JourneyDetailScreen';
+import { AdminScreen } from './features/admin/screens/AdminScreen';
 import { WelcomeScreen } from './features/onboarding/screens/WelcomeScreen';
 import { IntentionScreen } from './features/onboarding/screens/IntentionScreen';
 import { HomeScreen } from './features/discovery/screens/HomeScreen';
@@ -356,6 +357,7 @@ function AppShell() {
         <Route path="/activite" element={<InsightsScreen />} />
         <Route path="/parcours" element={<JourneyScreen />} />
         <Route path="/parcours/:slug" element={<JourneyDetailScreen />} />
+        <Route path="/admin" element={<AdminScreen />} />
       </Routes>
       {!hideMini && <MiniPlayer />}
     </>
