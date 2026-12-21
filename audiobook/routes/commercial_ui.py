@@ -74,15 +74,18 @@ def _optional_principal(request: Request):
 
 
 def _login_block(settings) -> str:
-    if settings.google_configured:
-        return (
-            '<p><a class="cta" style="display:inline-block;padding:12px 18px" '
-            'href="/api/v1/auth/google">Se connecter avec Google</a></p>'
-        )
-    return (
-        '<div class="notice"><strong>Connexion indisponible.</strong> '
-        "La connexion Google n'est pas configurée sur ce service.</div>"
+    """One primary entry point: the AURA portal. Google stays a quiet fallback."""
+    block = (
+        '<p><a class="cta" style="display:inline-block;padding:12px 18px" '
+        'href="/api/v1/auth/sso/start?return_to=/abonnement">'
+        "Se connecter avec AURA</a></p>"
     )
+    if settings.google_configured:
+        block += (
+            '<p class="muted"><a href="/api/v1/auth/google">Autre compte</a> '
+            "(connexion Google)</p>"
+        )
+    return block
 
 
 def _plan_cards(*, authenticated: bool, payments_ready: bool) -> str:
@@ -124,6 +127,10 @@ def _page(
     script_tag = (
         f'<script nonce="{_esc(nonce)}">{script}</script>' if script else ""
     )
+    portal_link = (
+        f'<a href="{_esc(settings.aura_public_url.rstrip("/"))}/profil">Mon profil</a> '
+        if settings.aura_public_url else ""
+    )
     document = (
         "<!doctype html><html lang=\"fr\"><head>"
         '<meta charset="utf-8">'
@@ -131,7 +138,7 @@ def _page(
         f"<title>{_esc(title)}</title><style>{_CSS}</style></head><body>"
         f'<header><div><h1>{_esc(title)}</h1>'
         '<p class="muted">Livres audio AURA</p></div>'
-        '<p class="muted"><a href="/abonnement">Abonnement</a></p></header>'
+        f'<p class="muted">{portal_link}<a href="/abonnement">Abonnement</a></p></header>'
         f"<main>{content}</main>"
         "<footer>Les prix sont en FCFA. Les frais éventuels du prestataire "
         "sont affichés par KKiaPay avant validation.</footer>"

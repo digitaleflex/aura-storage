@@ -56,6 +56,20 @@ The API container reads its own settings from Compose/environment (see `docker-c
 
 These are technical safety limits, not billing or subscription policy. API authorization, provisioning, rotation and revocation are documented in `docs/AUTHORIZATION-MATRIX.md`.
 
+## Cross-origin SSO and subscription mirror (portal ↔ audiobook)
+
+The public portal and the audiobook service are separate origins and share no cookie. Sign-in is delegated to the portal through a one-time code exchanged server-to-server; the paid subscription stays authoritative in the audiobook service and is mirrored to the portal by a signed event. Architecture: `docs/PUBLIC-PORTAL.md` and `docs/audiobook/README.md`. Deployment: `docs/runbooks/subscription-sso.md`.
+
+- `AURA_PUBLIC_URL` (audiobook service): origin of the public portal, e.g. `https://<PUBLIC_DOMAIN>`. The SSO start route redirects there. Empty disables SSO on the audiobook side.
+- `AURA_SSO_SECRET` (both services, **identical value**): HMAC key for the SSO code exchange. Generate with `openssl rand -hex 32`; never reuse another secret. Empty disables SSO.
+- `AURA_SSO_CLIENTS` (portal only): exact allow-list of `client=redirect_uri` pairs separated by commas, e.g. `audiobook=https://<AUDIOBOOK_DOMAIN>/api/v1/auth/sso/callback`. The URI is compared byte for byte (scheme, host, path); no wildcard or prefix match.
+- `AURA_SSO_SKEW` (portal only, default `300` seconds): accepted clock difference for the `X-AURA-Timestamp` header of the token exchange. The signature is HMAC-SHA256 over `timestamp + "." + body`, compared in constant time (`X-AURA-Signature`).
+- `AURA_SUBSCRIPTION_SYNC_SECRET` (both services, **identical value**): HMAC key for the subscription mirror pushed by the audiobook outbox worker to `POST /api/v1/internal/subscription-entitlements`. Must differ from `AURA_SSO_SECRET`; empty disables both the worker and the route.
+- `AURA_SUBSCRIPTION_SYNC_SKEW` (portal only, default `300` seconds): accepted clock difference for the mirror's `X-AURA-Timestamp`.
+- `AURA_PUBLIC_SUBSCRIPTION_URL` (portal only, optional): explicit URL of the audiobook subscription space. Empty falls back to `https://<AUDIOBOOK_DOMAIN>/abonnement`; if neither is set, the portal shows no subscription link.
+- `AUDIOBOOK_DOMAIN` (portal, and Traefik routing): hostname of the audiobook service, also the default subscription URL.
+- `AUDIOBOOK_PUBLIC_BASE_URL` (audiobook service): must be `https://<AUDIOBOOK_DOMAIN>` so the SSO callback URI (`<base>/api/v1/auth/sso/callback`) matches `AURA_SSO_CLIENTS` exactly.
+
 ## Audiobook payments (KKiaPay)
 
 The audiobook service reads these variables from the environment (see `audiobook/config.py` and `docker-compose.audiobook.yml`). The official grid lives in `audiobook/commercial.py`; no price is configured here.

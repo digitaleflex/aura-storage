@@ -204,6 +204,7 @@ def public_profile(request: Request):
             dashboard=dashboard,
             tracks=_player_tracks(dashboard),
             premium=str(principal.get("plan") or "free").lower() == "premium",
+            subscription_url=settings.public_subscription_url,
         ),
         headers=headers,
     )

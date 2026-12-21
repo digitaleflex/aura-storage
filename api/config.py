@@ -300,6 +300,18 @@ class Settings:
     # derived from a client-supplied Host header: it builds the OAuth redirect
     # URI and guards the HTML root. Empty = portal disabled (routes answer 503).
     public_domain: str = os.environ.get("PUBLIC_DOMAIN", "").strip().lower()
+    # Where a visitor manages the paid subscription: the audiobook service owns
+    # billing, so the portal only links to it. An explicit
+    # AURA_PUBLIC_SUBSCRIPTION_URL wins; otherwise derive it from
+    # AUDIOBOOK_DOMAIN; empty means no link is shown.
+    public_subscription_url: str = (
+        os.environ.get("AURA_PUBLIC_SUBSCRIPTION_URL", "").strip().rstrip("/")
+        or (
+            f"https://{os.environ['AUDIOBOOK_DOMAIN'].strip().rstrip('/')}/abonnement"
+            if os.environ.get("AUDIOBOOK_DOMAIN", "").strip()
+            else ""
+        )
+    )
     # Separate cookie from the admin console: host-only on the public domain,
     # SameSite=Lax is required for the redirect back from Google (Strict would
     # drop the cookie on a cross-site top-level navigation).
@@ -416,6 +428,17 @@ class Settings:
     email_link_ttl: int = _int("AURA_EMAIL_LINK_TTL", 900)
     # Google OAuth 2.0 Authorization Code + PKCE. No secret is hard-coded; both
     # values come from .env and are passed to the API container explicitly.
+    # SSO with the audiobook service: shared secret and exact allow-list of
+    # "client=redirect_uri" pairs, e.g.
+    # AURA_SSO_CLIENTS=audiobook=https://audiobook.example/api/v1/auth/sso/callback
+    sso_secret: str = os.environ.get("AURA_SSO_SECRET", "")
+    sso_clients: str = os.environ.get("AURA_SSO_CLIENTS", "")
+    sso_skew: int = _int("AURA_SSO_SKEW", 300)
+    # Subscription mirror pushed by the audiobook service. A dedicated HMAC
+    # secret (never the SSO one) so a leak of one channel cannot sign the other.
+    subscription_sync_secret: str = os.environ.get(
+        "AURA_SUBSCRIPTION_SYNC_SECRET", "")
+    subscription_sync_skew: int = _int("AURA_SUBSCRIPTION_SYNC_SKEW", 300)
     google_client_id: str = os.environ.get("GOOGLE_CLIENT_ID", "")
     google_client_secret: str = os.environ.get("GOOGLE_CLIENT_SECRET", "")
     google_allowed_email_domains: tuple[str, ...] = tuple(

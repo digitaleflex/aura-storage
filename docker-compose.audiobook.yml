@@ -19,7 +19,7 @@ services:
       TZ: ${TZ:-Africa/Porto-Novo}
       AUDIOBOOK_DSN: ${AUDIOBOOK_DSN:-postgresql://${POSTGRES_USER:-aura}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-aura}}
       AUDIOBOOK_SCHEMA: ${AUDIOBOOK_SCHEMA:-audiobook}
-      AUDIOBOOK_PUBLIC_BASE_URL: ${AUDIOBOOK_PUBLIC_BASE_URL:-https://${APP_DOMAIN:?Set APP_DOMAIN in .env}}
+      AUDIOBOOK_PUBLIC_BASE_URL: ${AUDIOBOOK_PUBLIC_BASE_URL:-https://${AUDIOBOOK_DOMAIN}}
       AUDIOBOOK_POST_LOGIN_REDIRECT: ${AUDIOBOOK_POST_LOGIN_REDIRECT:-/}
       AUDIOBOOK_COOKIE_SECURE: ${AUDIOBOOK_COOKIE_SECURE:-1}
       AUDIOBOOK_COOKIE_DOMAIN: ${AUDIOBOOK_COOKIE_DOMAIN:-}
@@ -43,15 +43,18 @@ services:
       AUDIOBOOK_PAYMENT_ORDER_TTL_SECONDS: ${AUDIOBOOK_PAYMENT_ORDER_TTL_SECONDS:-1800}
       AURA_API_BASE_URL: ${AURA_API_BASE_URL:-http://api:8000}
       AURA_SERVICE_TOKEN: ${AURA_SERVICE_TOKEN:-}
-      # Mirrors the paid period to the public portal (premium capability).
-      # Empty disables the mirror; the portal then stays on its own plan.
+      # Sign-in goes through the public portal (SSO): its origin and the shared
+      # secret used for the server-to-server code exchange.
+      AURA_PUBLIC_URL: ${AURA_PUBLIC_URL:-}
+      AURA_SSO_SECRET: ${AURA_SSO_SECRET:-}
+      # Subscription mirror pushed by this service's outbox worker. The skew is
+      # enforced by the receiving AURA API, not here.
       AURA_SUBSCRIPTION_SYNC_SECRET: ${AURA_SUBSCRIPTION_SYNC_SECRET:-}
       # Optional Google Books key (same as the API service) for cover/metadata
       # lookups; the public endpoint works without it but is rate limited.
       AURA_GOOGLE_BOOKS_API_KEY: ${AURA_GOOGLE_BOOKS_API_KEY:-}
       AUDIOBOOK_CORS_ORIGINS: ${AUDIOBOOK_CORS_ORIGINS:-}
       AUDIOBOOK_LOG_LEVEL: ${AUDIOBOOK_LOG_LEVEL:-INFO}
-      AURA_GIT_SHA: ${AURA_GIT_SHA:-}
     # Exposed on its own subdomain so listener auth (cookie + CSRF) never
     # shares an origin with the public portal or the private app console.
     labels:
@@ -84,48 +87,3 @@ services:
     # Routed by Traefik on AUDIOBOOK_DOMAIN (default audiobook.<APP_DOMAIN>).
     # Keep `/m/{slug}` retired for paid content: the service decides access and
     # asks AURA for a short /a/<token> grant instead.
-
-  # Frontend Audiobooks (React + Vite SPA, served by nginx).
-  # Same origin as audiobook-api: Traefik routes /api/* to the backend,
-  # everything else to this container.
-  audiobook-web:
-    profiles: ["audiobook"]
-    build:
-      context: ./audiobook-web
-      dockerfile: Dockerfile
-    image: aura-audiobook-web:local
-    container_name: ${AURA_INSTANCE_ID:-aura-001}-audiobook-web
-    restart: unless-stopped
-    networks:
-      - edge
-    read_only: true
-    tmpfs:
-      - /tmp:size=32m
-      - /var/cache/nginx:size=16m
-      - /var/run:size=4m
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    mem_limit: 128m
-    cpus: 0.5
-    labels:
-      - traefik.enable=true
-      # API takes priority on /api path
-      - traefik.http.routers.aura-audiobook-api.rule=Host(`${AUDIOBOOK_DOMAIN:-audiobook.${APP_DOMAIN:?Set APP_DOMAIN in .env}}`) && PathPrefix(`/api`)
-      - traefik.http.routers.aura-audiobook-api.priority=300
-      - traefik.http.routers.aura-audiobook-api.entrypoints=websecure
-      - traefik.http.routers.aura-audiobook-api.tls=true
-      - traefik.http.routers.aura-audiobook-api.tls.certresolver=le
-      - traefik.http.routers.aura-audiobook-api.middlewares=api-ratelimit,api-secure-headers
-      - traefik.http.routers.aura-audiobook-api.service=aura-audiobook
-      - traefik.http.services.aura-audiobook.loadbalancer.server.port=8080
-      # Frontend catches everything else on the same domain
-      - traefik.http.routers.aura-audiobook-web.rule=Host(`${AUDIOBOOK_DOMAIN:-audiobook.${APP_DOMAIN:?Set APP_DOMAIN in .env}}`)
-      - traefik.http.routers.aura-audiobook-web.priority=100
-      - traefik.http.routers.aura-audiobook-web.entrypoints=websecure
-      - traefik.http.routers.aura-audiobook-web.tls=true
-      - traefik.http.routers.aura-audiobook-web.tls.certresolver=le
-      - traefik.http.routers.aura-audiobook-web.middlewares=api-secure-headers
-      - traefik.http.routers.aura-audiobook-web.service=aura-audiobook-web
-      - traefik.http.services.aura-audiobook-web.loadbalancer.server.port=80

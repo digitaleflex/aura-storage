@@ -4,37 +4,9 @@ import contextlib
 import threading
 import time
 from pathlib import Path
-from typing import Any, cast
 
 from . import ids, listen_events
 from .auth import new_token, session_key
-from .db_base import BaseRepository
-from .db_columns import (
-    APPLICATIONS_COLUMNS,
-    AUDIO_CLASSIFICATION_JOBS_COLUMNS,
-    BUCKETS_COLUMNS,
-    COLLECTIONS_COLUMNS,
-    FOLDER_SHARES_COLUMNS,
-    FOLDERS_COLUMNS,
-    IMPORT_JOBS_COLUMNS,
-    LISTEN_PLAYLISTS_COLUMNS,
-    MEDIA_JOBS_COLUMNS,
-    OBJECT_REVISIONS_COLUMNS,
-    OBJECT_SHARES_COLUMNS,
-    OBJECT_USAGE_MONTHLY_COLUMNS,
-    OBJECTS_COLUMNS,
-    PAYMENT_EVENTS_COLUMNS,
-    PAYMENT_ORDERS_COLUMNS,
-    PUBLIC_ACCESS_GRANTS_COLUMNS,
-    SERVICE_IDENTITIES_COLUMNS,
-    SESSIONS_COLUMNS,
-    SPACE_QUOTAS_COLUMNS,
-    SPACE_USAGE_MONTHLY_COLUMNS,
-    SPACES_COLUMNS,
-    SUBSCRIPTIONS_COLUMNS,
-    TRANSFER_RECORDS_COLUMNS,
-    USERS_COLUMNS,
-)
 from .dblock import synchronized
 from .migrations import (
     DEFAULT_APPLICATION_NAME,
@@ -42,9 +14,7 @@ from .migrations import (
     DEFAULT_SPACE_NAME,
     apply_migrations,
 )
-from .object_query import build_object_where, cursor_predicate, order_clause, sort_expression
-from .pagination_cursor import decode_cursor
-from .subscription_plans import next_period, payment_precheck
+from .object_query import build_object_where, order_clause
 from .transfer import (
     TRANSFER_RECORD_STATUSES,
     build_transfer_where,
@@ -59,9 +29,8 @@ def _as_dict(row):
 
 
 @synchronized
-class Repository(BaseRepository):
+class Repository:
     dialect = "sqlite"
-    ph = "?"
 
     def __init__(self, path: str):
         self.path = path
@@ -93,42 +62,25 @@ class Repository(BaseRepository):
     def new_id(self) -> str:
         return ids.new_id()
 
-    # -- execution primitives for BaseRepository (SQLite) ------------------
-    @contextlib.contextmanager
-    def _locked(self):
-        with self._lock:
-            yield
-
-    def _all(self, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
-        return cast("list[dict[str, Any]]", self.conn.execute(sql, params).fetchall())
-
-    def _one(self, sql: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
-        return cast("dict[str, Any] | None", self.conn.execute(sql, params).fetchone())
-
-    def _run(self, sql: str, params: tuple[Any, ...] = ()) -> int:
-        cur = self.conn.execute(sql, params)
-        self.conn.commit()
-        return cur.rowcount
-
     # -- users ------------------------------------------------------------
     def get_user_by_name(self, username: str) -> sqlite3.Row | None:
         return self.conn.execute(
-            f"SELECT {USERS_COLUMNS} FROM users WHERE username = ?", (username,)
+            "SELECT * FROM users WHERE username = ?", (username,)
         ).fetchone()
 
     def get_user(self, uid: str) -> sqlite3.Row | None:
-        return self.conn.execute(f"SELECT {USERS_COLUMNS} FROM users WHERE id = ?", (uid,)).fetchone()
+        return self.conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
 
     def get_user_by_oauth(self, provider: str, subject: str) -> sqlite3.Row | None:
         return self.conn.execute(
-            f"SELECT {USERS_COLUMNS} FROM users WHERE oauth_provider = ? AND oauth_sub = ?",
+            "SELECT * FROM users WHERE oauth_provider = ? AND oauth_sub = ?",
             (provider, subject),
         ).fetchone()
 
     def get_public_user_by_email(self, email: str) -> sqlite3.Row | None:
         """The oldest public-portal account using this (lower-cased) address."""
         return self.conn.execute(
-            f"SELECT {USERS_COLUMNS} FROM users WHERE role = 'public' AND lower(email) = ? "
+            "SELECT * FROM users WHERE role = 'public' AND lower(email) = ? "
             "ORDER BY created_at LIMIT 1", (email.lower(),),
         ).fetchone()
 
@@ -161,6 +113,41 @@ class Repository(BaseRepository):
             "SELECT email FROM login_links WHERE token_hash = ?", (token_hash,),
         ).fetchone()
         return row["email"] if row else None
+
+    # -- cross-origin SSO codes -------------------------------------------
+    def create_sso_code(
+        self, code_hash: str, user_id: str, client_id: str,
+        redirect_uri: str, now: int, expires_at: int,
+    ) -> None:
+        self.conn.execute("DELETE FROM sso_codes WHERE expires_at < ?", (now,))
+        self.conn.execute(
+            "INSERT INTO sso_codes (code_hash, user_id, client_id, redirect_uri, "
+            "created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (code_hash, user_id, client_id, redirect_uri, now, expires_at),
+        )
+        self.conn.commit()
+
+    def consume_sso_code(
+        self, code_hash: str, client_id: str, redirect_uri: str, now: int,
+    ):
+        """Use a code once: returns its row, or None if unknown, used or expired.
+
+        Read and update happen under the repository lock, so two requests can
+        never both redeem the same code.
+        """
+        row = self.conn.execute(
+            "SELECT * FROM sso_codes WHERE code_hash = ? AND client_id = ? "
+            "AND redirect_uri = ? AND used_at IS NULL AND expires_at > ?",
+            (code_hash, client_id, redirect_uri, now),
+        ).fetchone()
+        if row is None:
+            return None
+        self.conn.execute(
+            "UPDATE sso_codes SET used_at = ? WHERE code_hash = ? AND used_at IS NULL",
+            (now, code_hash),
+        )
+        self.conn.commit()
+        return row
 
     def create_oauth_user(
         self, username: str, pass_hash: str, provider: str, subject: str,
@@ -272,7 +259,7 @@ class Repository(BaseRepository):
     def get_default_space(self, application_id: str) -> dict | None:
         """The seeded default space of ``application_id`` (name + environment)."""
         return _as_dict(self.conn.execute(
-            f"SELECT {SPACES_COLUMNS} FROM spaces WHERE application_id = ? AND name = ? "
+            "SELECT * FROM spaces WHERE application_id = ? AND name = ? "
             "AND environment = ? ORDER BY created_at LIMIT 1",
             (application_id, DEFAULT_SPACE_NAME, DEFAULT_ENVIRONMENT),
         ).fetchone())
@@ -317,7 +304,7 @@ class Repository(BaseRepository):
     def get_session(self, token: str) -> sqlite3.Row | None:
         """Look a session up by its cookie token (hashed before the query)."""
         return self.conn.execute(
-            f"SELECT {SESSIONS_COLUMNS} FROM sessions WHERE id = ? AND expires_at > ?",
+            "SELECT * FROM sessions WHERE id = ? AND expires_at > ?",
             (session_key(token), self.now()),
         ).fetchone()
 
@@ -400,24 +387,6 @@ class Repository(BaseRepository):
         ).fetchall()
         return [str(r["object_id"]) for r in rows]
 
-    def public_listening_proof(self, since_ts: int, top_limit: int = 8) -> dict:
-        """Aggregate, non-identifying listening proof for the public landing page."""
-        row = self.conn.execute(
-            "SELECT COUNT(DISTINCT user_id) AS listeners, "
-            "COALESCE(SUM(delta_seconds), 0) AS listened_seconds, "
-            "COALESCE(SUM(CASE WHEN kind = 'start' THEN 1 ELSE 0 END), 0) AS starts, "
-            "COALESCE(SUM(CASE WHEN kind = 'end' THEN 1 ELSE 0 END), 0) AS completions "
-            "FROM listen_events WHERE created_at >= ?",
-            (int(since_ts),),
-        ).fetchone()
-        return {
-            "listeners": int(row["listeners"] or 0),
-            "listened_seconds": int(float(row["listened_seconds"] or 0.0)),
-            "starts": int(row["starts"] or 0),
-            "completions": int(row["completions"] or 0),
-            "top_ids": self.top_listened_objects(since_ts, top_limit),
-        }
-
     def listening_seconds_by_hour(self, user_id: str, since_ts: int) -> list[tuple[int, float]]:
         """Measured seconds per UTC hour: one bounded read for the dashboard."""
         rows = self.conn.execute(
@@ -446,12 +415,9 @@ class Repository(BaseRepository):
         return [(int(r["created_at"]), float(r["delta_seconds"] or 0.0)) for r in rows]
 
     def listening_totals(self, user_id: str, now: int, retention_seconds: int) -> dict:
-        """Project one visitor's measured totals within the retention window.
-
-        Read-only (#464): expired events are removed by the scheduled purge
-        (``prune_listen_events_batch``), never on a profile read.
-        """
+        """Prune expired events, then project one visitor's measured totals."""
         cutoff = int(now) - max(0, int(retention_seconds))
+        self.conn.execute("DELETE FROM listen_events WHERE created_at < ?", (cutoff,))
         row = self.conn.execute(
             "SELECT COALESCE(SUM(delta_seconds), 0) AS listened, "
             "COALESCE(SUM(CASE WHEN kind = 'start' THEN 1 ELSE 0 END), 0) AS starts, "
@@ -460,6 +426,7 @@ class Repository(BaseRepository):
             "FROM listen_events WHERE user_id = ? AND created_at >= ?",
             (user_id, cutoff),
         ).fetchone()
+        self.conn.commit()
         return {
             "listened_seconds": int(float(row["listened"])),
             "starts": int(row["starts"]),
@@ -468,20 +435,6 @@ class Repository(BaseRepository):
             "last_event_at": int(row["last_at"]),
         }
 
-
-    def prune_listen_events_batch(self, cutoff: int, batch: int = 5000) -> int:
-        """Delete at most ``batch`` events older than ``cutoff`` (#464).
-
-        One short write per call so a large purge never holds the catalogue
-        lock for long; the caller loops until fewer than ``batch`` rows go.
-        """
-        cur = self.conn.execute(
-            "DELETE FROM listen_events WHERE rowid IN ("
-            "SELECT rowid FROM listen_events WHERE created_at < ? LIMIT ?)",
-            (int(cutoff), max(1, int(batch))),
-        )
-        self.conn.commit()
-        return int(cur.rowcount or 0)
     def portal_stats(self, period: str, available: str) -> dict:
         """Aggregate portal figures per published book: no visitor is identifiable."""
         books = [dict(r) for r in self.conn.execute(
@@ -499,6 +452,70 @@ class Repository(BaseRepository):
         accounts = self.conn.execute(
             "SELECT COUNT(*) AS n FROM users WHERE role = 'public'").fetchone()["n"]
         return {"books": books, "accounts": accounts}
+
+    # -- public portal bookmarks -------------------------------------------
+    def list_bookmarks(self, user_id: str, object_id: str) -> list:
+        return [dict(r) for r in self.conn.execute(
+            "SELECT id, position_seconds, note, created_at FROM listen_bookmarks "
+            "WHERE user_id = ? AND object_id = ? ORDER BY position_seconds, created_at",
+            (user_id, object_id),
+        ).fetchall()]
+
+    def list_all_bookmarks(self, user_id: str, limit: int = 500) -> list:
+        """Every bookmark of one visitor, newest first, joined with its book (#446)."""
+        rows = self.conn.execute(
+            "SELECT b.id, b.object_id, b.position_seconds, b.note, b.created_at, "
+            "o.display_name, o.duration_seconds, o.public_slug AS slug, o.cover_key "
+            "FROM listen_bookmarks b JOIN objects o ON o.id = b.object_id "
+            "WHERE b.user_id = ? AND o.published_at IS NOT NULL AND o.status = 'available' "
+            "ORDER BY b.created_at DESC, b.position_seconds LIMIT ?",
+            (user_id, int(limit)),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+    def update_bookmark_note(self, user_id: str, bookmark_id: str, note: str) -> dict | None:
+        self.conn.execute(
+            "UPDATE listen_bookmarks SET note = ? WHERE id = ? AND user_id = ?",
+            (note, bookmark_id, user_id),
+        )
+        self.conn.commit()
+        row = self.conn.execute(
+            "SELECT id, object_id, position_seconds, note, created_at FROM listen_bookmarks "
+            "WHERE id = ? AND user_id = ?",
+            (bookmark_id, user_id),
+        ).fetchone()
+        return dict(row) if row else None
+
+    def count_bookmarks(self, user_id: str) -> int:
+        row = self.conn.execute(
+            "SELECT COUNT(*) AS n FROM listen_bookmarks WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+        return int(row["n"]) if row else 0
+
+    def add_bookmark(self, user_id: str, object_id: str, position: float, note: str,
+                     now: int, limit: int) -> dict | None:
+        """Store a bookmark; None when the visitor already has ``limit`` on this book."""
+        count = self.conn.execute(
+            "SELECT COUNT(*) AS n FROM listen_bookmarks WHERE user_id = ? AND object_id = ?",
+            (user_id, object_id),
+        ).fetchone()["n"]
+        if count >= limit:
+            return None
+        bid = self.new_id()
+        self.conn.execute(
+            "INSERT INTO listen_bookmarks (id, user_id, object_id, position_seconds, note, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)", (bid, user_id, object_id, position, note, now),
+        )
+        self.conn.commit()
+        return {"id": bid, "position_seconds": position, "note": note, "created_at": now}
+
+    def delete_bookmark(self, user_id: str, bookmark_id: str) -> bool:
+        cur = self.conn.execute(
+            "DELETE FROM listen_bookmarks WHERE id = ? AND user_id = ?", (bookmark_id, user_id),
+        )
+        self.conn.commit()
+        return cur.rowcount == 1
 
     # -- private playlists (issue #302) ------------------------------------
     def list_listen_playlists(self, user_id: str) -> list:
@@ -541,7 +558,7 @@ class Repository(BaseRepository):
 
     def get_listen_playlist(self, user_id: str, pid: str):
         row = self.conn.execute(
-            f"SELECT {LISTEN_PLAYLISTS_COLUMNS} FROM listen_playlists WHERE id = ? AND user_id = ?", (pid, user_id),
+            "SELECT * FROM listen_playlists WHERE id = ? AND user_id = ?", (pid, user_id),
         ).fetchone()
         return _as_dict(row) if row else None
 
@@ -799,17 +816,17 @@ class Repository(BaseRepository):
 
     def get_application(self, aid: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {APPLICATIONS_COLUMNS} FROM applications WHERE id = ?", (aid,)
+            "SELECT * FROM applications WHERE id = ?", (aid,)
         ).fetchone())
 
     def get_application_by_name(self, name: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {APPLICATIONS_COLUMNS} FROM applications WHERE name = ?", (name,)
+            "SELECT * FROM applications WHERE name = ?", (name,)
         ).fetchone())
 
     def list_applications(self) -> list:
         return [_as_dict(r) for r in self.conn.execute(
-            f"SELECT {APPLICATIONS_COLUMNS} FROM applications ORDER BY created_at"
+            "SELECT * FROM applications ORDER BY created_at"
         ).fetchall()]
 
     def application_name_exists(self, name: str, exclude_id: str | None = None) -> bool:
@@ -856,18 +873,18 @@ class Repository(BaseRepository):
 
     def get_space(self, sid: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {SPACES_COLUMNS} FROM spaces WHERE id = ?", (sid,)
+            "SELECT * FROM spaces WHERE id = ?", (sid,)
         ).fetchone())
 
     def list_spaces(self, application_id: str | None = None) -> list:
         if application_id:
             rows = self.conn.execute(
-                f"SELECT {SPACES_COLUMNS} FROM spaces WHERE application_id = ? ORDER BY created_at",
+                "SELECT * FROM spaces WHERE application_id = ? ORDER BY created_at",
                 (application_id,),
             ).fetchall()
         else:
             rows = self.conn.execute(
-                f"SELECT {SPACES_COLUMNS} FROM spaces ORDER BY created_at"
+                "SELECT * FROM spaces ORDER BY created_at"
             ).fetchall()
         return [_as_dict(r) for r in rows]
 
@@ -930,7 +947,7 @@ class Repository(BaseRepository):
 
     def get_bucket_for_space(self, space_id: str, name: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {BUCKETS_COLUMNS} FROM buckets WHERE space_id = ? AND name = ?", (space_id, name)
+            "SELECT * FROM buckets WHERE space_id = ? AND name = ?", (space_id, name)
         ).fetchone())
 
     def get_default_bucket(self, space_id: str) -> dict | None:
@@ -938,24 +955,24 @@ class Repository(BaseRepository):
         # so upload-intents without an explicit registered bucket fail with 409
         # instead of silently falling back to a non-default bucket.
         return _as_dict(self.conn.execute(
-            f"SELECT {BUCKETS_COLUMNS} FROM buckets WHERE space_id = ? AND is_default = 1 "
+            "SELECT * FROM buckets WHERE space_id = ? AND is_default = 1 "
             "ORDER BY created_at ASC LIMIT 1",
             (space_id,),
         ).fetchone())
 
     def get_bucket_by_name(self, name: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {BUCKETS_COLUMNS} FROM buckets WHERE name = ?", (name,)
+            "SELECT * FROM buckets WHERE name = ?", (name,)
         ).fetchone())
 
     def get_bucket(self, bid: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {BUCKETS_COLUMNS} FROM buckets WHERE id = ?", (bid,)
+            "SELECT * FROM buckets WHERE id = ?", (bid,)
         ).fetchone())
 
     def list_buckets(self, space_id: str) -> list:
         return [_as_dict(r) for r in self.conn.execute(
-            f"SELECT {BUCKETS_COLUMNS} FROM buckets WHERE space_id = ? ORDER BY created_at", (space_id,)
+            "SELECT * FROM buckets WHERE space_id = ? ORDER BY created_at", (space_id,)
         ).fetchall()]
 
     def has_object(self, bucket: str, object_key: str) -> bool:
@@ -969,7 +986,7 @@ class Repository(BaseRepository):
         # Every registered bucket, oldest first; the API joins space/application
         # names so a bucket is never shown without its attachment (#M04).
         return [_as_dict(r) for r in self.conn.execute(
-            f"SELECT {BUCKETS_COLUMNS} FROM buckets ORDER BY created_at, name"
+            "SELECT * FROM buckets ORDER BY created_at, name"
         ).fetchall()]
 
     def set_default_bucket(self, space_id: str, bid: str, is_default: bool = True) -> None:
@@ -1005,18 +1022,18 @@ class Repository(BaseRepository):
 
     def get_identity(self, iid: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {SERVICE_IDENTITIES_COLUMNS} FROM service_identities WHERE id = ?", (iid,)
+            "SELECT * FROM service_identities WHERE id = ?", (iid,)
         ).fetchone())
 
     def list_identities(self, space_id: str | None = None) -> list:
         if space_id:
             rows = self.conn.execute(
-                f"SELECT {SERVICE_IDENTITIES_COLUMNS} FROM service_identities WHERE space_id = ? ORDER BY created_at",
+                "SELECT * FROM service_identities WHERE space_id = ? ORDER BY created_at",
                 (space_id,),
             ).fetchall()
         else:
             rows = self.conn.execute(
-                f"SELECT {SERVICE_IDENTITIES_COLUMNS} FROM service_identities ORDER BY created_at"
+                "SELECT * FROM service_identities ORDER BY created_at"
             ).fetchall()
         return [_as_dict(r) for r in rows]
 
@@ -1109,17 +1126,17 @@ class Repository(BaseRepository):
 
     def get_share(self, sid: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {OBJECT_SHARES_COLUMNS} FROM object_shares WHERE id = ?", (sid,)
+            "SELECT * FROM object_shares WHERE id = ?", (sid,)
         ).fetchone())
 
     def get_share_by_token_hash(self, token_hash: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {OBJECT_SHARES_COLUMNS} FROM object_shares WHERE token_hash = ?", (token_hash,)
+            "SELECT * FROM object_shares WHERE token_hash = ?", (token_hash,)
         ).fetchone())
 
     def list_shares(self, object_id: str) -> list:
         rows = self.conn.execute(
-            f"SELECT {OBJECT_SHARES_COLUMNS} FROM object_shares WHERE object_id = ? "
+            "SELECT * FROM object_shares WHERE object_id = ? "
             "ORDER BY created_at DESC, id",
             (object_id,),
         ).fetchall()
@@ -1151,7 +1168,7 @@ class Repository(BaseRepository):
 
     def list_revisions(self, object_id: str) -> list:
         rows = self.conn.execute(
-            f"SELECT {OBJECT_REVISIONS_COLUMNS} FROM object_revisions WHERE object_id = ? "
+            "SELECT * FROM object_revisions WHERE object_id = ? "
             "ORDER BY revision_number DESC",
             (object_id,),
         ).fetchall()
@@ -1180,7 +1197,7 @@ class Repository(BaseRepository):
 
     def get_revision(self, object_id: str, revision_id: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {OBJECT_REVISIONS_COLUMNS} FROM object_revisions WHERE object_id = ? AND id = ?",
+            "SELECT * FROM object_revisions WHERE object_id = ? AND id = ?",
             (object_id, revision_id),
         ).fetchone())
 
@@ -1260,17 +1277,17 @@ class Repository(BaseRepository):
 
     def get_folder_share(self, sid: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {FOLDER_SHARES_COLUMNS} FROM folder_shares WHERE id = ?", (sid,)
+            "SELECT * FROM folder_shares WHERE id = ?", (sid,)
         ).fetchone())
 
     def get_folder_share_by_token_hash(self, token_hash: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {FOLDER_SHARES_COLUMNS} FROM folder_shares WHERE token_hash = ?", (token_hash,)
+            "SELECT * FROM folder_shares WHERE token_hash = ?", (token_hash,)
         ).fetchone())
 
     def list_folder_shares(self, folder_id: str) -> list:
         rows = self.conn.execute(
-            f"SELECT {FOLDER_SHARES_COLUMNS} FROM folder_shares WHERE folder_id = ? "
+            "SELECT * FROM folder_shares WHERE folder_id = ? "
             "ORDER BY created_at DESC, id",
             (folder_id,),
         ).fetchall()
@@ -1353,7 +1370,7 @@ class Repository(BaseRepository):
         if status not in TRANSFER_RECORD_STATUSES:
             return None
         row = self.conn.execute(
-            f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE id = ?", (oid,)
+            "SELECT * FROM objects WHERE id = ?", (oid,)
         ).fetchone()
         if row is None:
             return None
@@ -1404,7 +1421,7 @@ class Repository(BaseRepository):
         )
         params += [limit, offset]
         return self.conn.execute(
-            f"SELECT {TRANSFER_RECORDS_COLUMNS} FROM transfer_records WHERE {where} "
+            f"SELECT * FROM transfer_records WHERE {where} "
             "ORDER BY terminal_at DESC, id ASC LIMIT ? OFFSET ?",
             params,
         ).fetchall()
@@ -1412,7 +1429,7 @@ class Repository(BaseRepository):
     def get_transfer_record(
         self, rid: str, *, space_id: str, owner_id: str | None = None,
     ):
-        sql = f"SELECT {TRANSFER_RECORDS_COLUMNS} FROM transfer_records WHERE id = ? AND space_id = ?"
+        sql = "SELECT * FROM transfer_records WHERE id = ? AND space_id = ?"
         params = [rid, space_id]
         if owner_id is not None:
             sql += " AND owner_id = ?"
@@ -1441,10 +1458,10 @@ class Repository(BaseRepository):
         (a published slug) or that verify publication explicitly, as the public
         progress route does. Never use this for ordinary data-plane reads.
         """
-        return self.conn.execute(f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE id = ?", (oid,)).fetchone()
+        return self.conn.execute("SELECT * FROM objects WHERE id = ?", (oid,)).fetchone()
 
     def get_object(self, oid: str, *, space_id: str, owner_id: str | None = None):
-        sql = f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE id = ? AND space_id = ?"
+        sql = "SELECT * FROM objects WHERE id = ? AND space_id = ?"
         params = [oid, space_id]
         if owner_id is not None:
             sql += " AND owner_id = ?"
@@ -1453,7 +1470,7 @@ class Repository(BaseRepository):
 
     def get_object_by_slug(self, slug: str):
         return self.conn.execute(
-            f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE public_slug = ?", (slug,)
+            "SELECT * FROM objects WHERE public_slug = ?", (slug,)
         ).fetchone()
 
     def get_portal_settings(self) -> dict:
@@ -1513,15 +1530,6 @@ class Repository(BaseRepository):
             "UPDATE objects SET cover_key = ? WHERE id = ?", (cover_key, oid)
         )
         self.conn.commit()
-
-    def set_object_cover_if_empty(self, oid: str, cover_key: str) -> bool:
-        """Claim the cover slot only if it is still empty (single writer wins)."""
-        cur = self.conn.execute(
-            "UPDATE objects SET cover_key = ? WHERE id = ? AND cover_key IS NULL",
-            (cover_key, oid),
-        )
-        self.conn.commit()
-        return cur.rowcount == 1
 
     def set_object_emblematic(self, oid: str, emblematic: bool) -> None:
         """Curate real cover art for one book (0/1 for portability)."""
@@ -1616,7 +1624,7 @@ class Repository(BaseRepository):
         min_size: int | None = None, max_size: int | None = None,
         created_after: int | None = None, created_before: int | None = None,
         sort: str = "created_at", order: str = "desc",
-        limit: int = 50, offset: int = 0, cursor: str | None = None,
+        limit: int = 50, offset: int = 0,
     ):
         # Filters and sort are built by api/object_query.py so this stays in
         # lockstep with the PostgreSQL repository (M02). Every argument is
@@ -1631,31 +1639,11 @@ class Repository(BaseRepository):
             max_size=max_size, created_after=created_after,
             created_before=created_before,
         )
-        if cursor is None:
-            sql = (
-                f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE {where} "
-                f"{order_clause(sort=sort, order=order)} LIMIT ? OFFSET ?"
-            )
-            params += [limit, offset]
-            return self.conn.execute(sql, params).fetchall()
-        # Cursor mode (C5): "" is the first page, anything else must decode
-        # and match the requested sort/order. The caller passes limit+1 so
-        # an extra row signals has_more without a COUNT query.
-        predicate = ""
-        pred_params: list[Any] = []
-        if cursor != "":
-            value, oid, cursor_sort, cursor_order = decode_cursor(cursor)
-            if cursor_sort != sort or cursor_order != order:
-                raise ValueError("cursor does not match sort/order")
-            predicate, pred_params = cursor_predicate(sort, order, "?", value, oid)
-        clauses = [clause for clause in (where, predicate) if clause]
-        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-        expr = sort_expression(sort)
         sql = (
-            f"SELECT {OBJECTS_COLUMNS}, {expr} AS _cursor_sort FROM objects {where_sql} "
-            f"{order_clause(sort=sort, order=order)} LIMIT ?"
+            f"SELECT * FROM objects WHERE {where} "
+            f"{order_clause(sort=sort, order=order)} LIMIT ? OFFSET ?"
         )
-        params += pred_params + [limit]
+        params += [limit, offset]
         return self.conn.execute(sql, params).fetchall()
 
     def count_pending(
@@ -1706,7 +1694,7 @@ class Repository(BaseRepository):
         another caller's (or another space's) intent. Returns the newest match.
         """
         return self.conn.execute(
-            f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE status = 'pending' AND actor_id = ? "
+            "SELECT * FROM objects WHERE status = 'pending' AND actor_id = ? "
             "AND idempotency_key = ? AND space_id = ? ORDER BY created_at DESC LIMIT 1",
             (actor_id, idempotency_key, space_id),
         ).fetchone()
@@ -1747,7 +1735,7 @@ class Repository(BaseRepository):
         self.conn.commit()
         if cur.rowcount != 1:
             return None
-        return self.conn.execute(f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE id = ?", (row["id"],)).fetchone()
+        return self.conn.execute("SELECT * FROM objects WHERE id = ?", (row["id"],)).fetchone()
 
     def extend_verification(self, oid: str, lease_until: int) -> None:
         """Push the lease (heartbeat while hashing, or a retry delay)."""
@@ -1762,7 +1750,7 @@ class Repository(BaseRepository):
     ):
         """Newest object of any status for an ``Idempotency-Key`` + actor."""
         return self.conn.execute(
-            f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE actor_id = ? AND idempotency_key = ? "
+            "SELECT * FROM objects WHERE actor_id = ? AND idempotency_key = ? "
             "AND space_id = ? ORDER BY created_at DESC LIMIT 1",
             (actor_id, idempotency_key, space_id),
         ).fetchone()
@@ -1822,7 +1810,7 @@ class Repository(BaseRepository):
         self.conn.commit()
         if cur.rowcount != 1:
             return None
-        return self.conn.execute(f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE id = ?", (row["id"],)).fetchone()
+        return self.conn.execute("SELECT * FROM objects WHERE id = ?", (row["id"],)).fetchone()
 
     def record_scrub(self, oid: str, result: str, at: int) -> None:
         self.conn.execute(
@@ -1961,7 +1949,7 @@ class Repository(BaseRepository):
         # stale once its own expiry has passed, whatever its creation time.
         mp_cut = multipart_expired_before if multipart_expired_before is not None else cutoff
         return self.conn.execute(
-            f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE status = 'pending' AND created_at < ? "
+            "SELECT * FROM objects WHERE status = 'pending' AND created_at < ? "
             "AND (multipart_upload_id IS NULL OR intent_expires_at < ?) "
             "ORDER BY created_at ASC LIMIT ?",
             (cutoff, mp_cut, limit),
@@ -1970,7 +1958,7 @@ class Repository(BaseRepository):
     def list_available(self, limit: int = 500):
         """Available rows oldest-first, bounded (M07 orphan scan)."""
         return self.conn.execute(
-            f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE status = 'available' "
+            "SELECT * FROM objects WHERE status = 'available' "
             "ORDER BY updated_at ASC LIMIT ?",
             (limit,),
         ).fetchall()
@@ -2026,7 +2014,7 @@ class Repository(BaseRepository):
     def list_status_before(self, status: str, cutoff: int, limit: int = 500):
         """Rows in ``status`` not updated since ``cutoff``, oldest first."""
         return self.conn.execute(
-            f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE status = ? AND updated_at < ? "
+            "SELECT * FROM objects WHERE status = ? AND updated_at < ? "
             "ORDER BY updated_at ASC LIMIT ?",
             (status, cutoff, limit),
         ).fetchall()
@@ -2050,7 +2038,7 @@ class Repository(BaseRepository):
 
     def get_folder(self, fid: str, *, owner_id: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {FOLDERS_COLUMNS} FROM folders WHERE id = ? AND owner_id = ?", (fid, owner_id)
+            "SELECT * FROM folders WHERE id = ? AND owner_id = ?", (fid, owner_id)
         ).fetchone())
 
     def get_folder_size(self, *, folder_id: str, owner_id: str) -> int:
@@ -2077,13 +2065,13 @@ class Repository(BaseRepository):
         # parent_id=None lists the root level (parent_id IS NULL).
         if parent_id is None:
             rows = self.conn.execute(
-                f"SELECT {FOLDERS_COLUMNS} FROM folders WHERE owner_id = ? AND parent_id IS NULL "
+                "SELECT * FROM folders WHERE owner_id = ? AND parent_id IS NULL "
                 "ORDER BY name",
                 (owner_id,),
             ).fetchall()
         else:
             rows = self.conn.execute(
-                f"SELECT {FOLDERS_COLUMNS} FROM folders WHERE owner_id = ? AND parent_id = ? ORDER BY name",
+                "SELECT * FROM folders WHERE owner_id = ? AND parent_id = ? ORDER BY name",
                 (owner_id, parent_id),
             ).fetchall()
         return [_as_dict(r) for r in rows]
@@ -2093,7 +2081,7 @@ class Repository(BaseRepository):
         # Ordered by name for a deterministic payload; the client rebuilds the
         # hierarchy from parent_id. Owner-scoped, so no cross-user leak.
         rows = self.conn.execute(
-            f"SELECT {FOLDERS_COLUMNS} FROM folders WHERE owner_id = ? ORDER BY name, id", (owner_id,)
+            "SELECT * FROM folders WHERE owner_id = ? ORDER BY name, id", (owner_id,)
         ).fetchall()
         return [_as_dict(r) for r in rows]
 
@@ -2224,7 +2212,7 @@ class Repository(BaseRepository):
 
     def get_space_quotas(self, sid: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {SPACE_QUOTAS_COLUMNS} FROM space_quotas WHERE space_id = ?", (sid,)
+            "SELECT * FROM space_quotas WHERE space_id = ?", (sid,)
         ).fetchone())
 
     def set_space_quotas(
@@ -2244,7 +2232,7 @@ class Repository(BaseRepository):
 
     def get_space_usage_monthly(self, sid: str, period: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {SPACE_USAGE_MONTHLY_COLUMNS} FROM space_usage_monthly WHERE space_id = ? AND period = ?",
+            "SELECT * FROM space_usage_monthly WHERE space_id = ? AND period = ?",
             (sid, period),
         ).fetchone())
 
@@ -2386,7 +2374,7 @@ class Repository(BaseRepository):
 
     def get_public_access_grant(self, token_hash: str):
         return self.conn.execute(
-            f"SELECT {PUBLIC_ACCESS_GRANTS_COLUMNS} FROM public_access_grants WHERE token_hash = ?", (token_hash,)
+            "SELECT * FROM public_access_grants WHERE token_hash = ?", (token_hash,)
         ).fetchone()
 
     def revoke_public_access_grant(self, token_hash: str, at: int) -> int:
@@ -2464,12 +2452,12 @@ class Repository(BaseRepository):
 
     def get_collection(self, cid: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {COLLECTIONS_COLUMNS} FROM collections WHERE id = ?", (cid,)
+            "SELECT * FROM collections WHERE id = ?", (cid,)
         ).fetchone())
 
     def get_collection_by_slug(self, slug: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {COLLECTIONS_COLUMNS} FROM collections WHERE slug = ?", (slug,)
+            "SELECT * FROM collections WHERE slug = ?", (slug,)
         ).fetchone())
 
     def update_collection(
@@ -2530,7 +2518,7 @@ class Repository(BaseRepository):
 
     def get_object_usage(self, oid: str, period: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {OBJECT_USAGE_MONTHLY_COLUMNS} FROM object_usage_monthly WHERE object_id = ? AND period = ?",
+            "SELECT * FROM object_usage_monthly WHERE object_id = ? AND period = ?",
             (oid, period),
         ).fetchone())
 
@@ -2548,7 +2536,7 @@ class Repository(BaseRepository):
 
     # -- media jobs / HLS ------------------------------------------------
     def get_object_global(self, oid: str):
-        return self.conn.execute(f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE id = ?", (oid,)).fetchone()
+        return self.conn.execute("SELECT * FROM objects WHERE id = ?", (oid,)).fetchone()
 
     def enqueue_media_job(self, jid: str, oid: str, kind: str) -> str:
         row = self.conn.execute(
@@ -2569,7 +2557,7 @@ class Repository(BaseRepository):
     def claim_media_job(self, lease_until: int):
         now = self.now()
         row = self.conn.execute(
-            f"SELECT {MEDIA_JOBS_COLUMNS} FROM media_jobs WHERE status = 'queued' "
+            "SELECT * FROM media_jobs WHERE status = 'queued' "
             "ORDER BY created_at LIMIT 1"
         ).fetchone()
         if row is None:
@@ -2591,7 +2579,7 @@ class Repository(BaseRepository):
 
     def get_media_job(self, oid: str, kind: str):
         return _as_dict(self.conn.execute(
-            f"SELECT {MEDIA_JOBS_COLUMNS} FROM media_jobs WHERE object_id = ? AND kind = ? "
+            "SELECT * FROM media_jobs WHERE object_id = ? AND kind = ? "
             "ORDER BY created_at DESC LIMIT 1", (oid, kind),
         ).fetchone())
 
@@ -2631,7 +2619,7 @@ class Repository(BaseRepository):
     def claim_audio_classification_job(self, lease_until: int, max_attempts: int = 5):
         now = self.now()
         row = self.conn.execute(
-            f"SELECT {AUDIO_CLASSIFICATION_JOBS_COLUMNS} FROM audio_classification_jobs "
+            "SELECT * FROM audio_classification_jobs "
             "WHERE status = 'queued' AND attempts < ? "
             "ORDER BY created_at LIMIT 1",
             (max_attempts,),
@@ -2676,12 +2664,12 @@ class Repository(BaseRepository):
 
     def get_audio_classification_job(self, jid: str):
         return _as_dict(self.conn.execute(
-            f"SELECT {AUDIO_CLASSIFICATION_JOBS_COLUMNS} FROM audio_classification_jobs WHERE id = ?", (jid,),
+            "SELECT * FROM audio_classification_jobs WHERE id = ?", (jid,),
         ).fetchone())
 
     def get_latest_audio_classification_job(self, oid: str):
         return _as_dict(self.conn.execute(
-            f"SELECT {AUDIO_CLASSIFICATION_JOBS_COLUMNS} FROM audio_classification_jobs WHERE object_id = ? "
+            "SELECT * FROM audio_classification_jobs WHERE object_id = ? "
             "ORDER BY created_at DESC LIMIT 1", (oid,),
         ).fetchone())
 
@@ -2779,7 +2767,7 @@ class Repository(BaseRepository):
 
     def get_import_job(self, jid: str, *, space_id: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {IMPORT_JOBS_COLUMNS} FROM import_jobs WHERE id = ? AND space_id = ?",
+            "SELECT * FROM import_jobs WHERE id = ? AND space_id = ?",
             (jid, space_id),
         ).fetchone())
 
@@ -2789,13 +2777,13 @@ class Repository(BaseRepository):
     ) -> list:
         if status is None:
             rows = self.conn.execute(
-                f"SELECT {IMPORT_JOBS_COLUMNS} FROM import_jobs WHERE space_id = ? "
+                "SELECT * FROM import_jobs WHERE space_id = ? "
                 "ORDER BY created_at DESC LIMIT ?",
                 (space_id, limit),
             ).fetchall()
         else:
             rows = self.conn.execute(
-                f"SELECT {IMPORT_JOBS_COLUMNS} FROM import_jobs WHERE space_id = ? AND status = ? "
+                "SELECT * FROM import_jobs WHERE space_id = ? AND status = ? "
                 "ORDER BY created_at DESC LIMIT ?",
                 (space_id, status, limit),
             ).fetchall()
@@ -2883,7 +2871,7 @@ class Repository(BaseRepository):
         if cur.rowcount != 1:
             return None
         return _as_dict(self.conn.execute(
-            f"SELECT {IMPORT_JOBS_COLUMNS} FROM import_jobs WHERE id = ?", (row["id"],),
+            "SELECT * FROM import_jobs WHERE id = ?", (row["id"],),
         ).fetchone())
 
     def renew_import_job_lease(self, jid: str, lease_until: int) -> bool:
@@ -2897,192 +2885,45 @@ class Repository(BaseRepository):
 
     def get_import_job_by_id(self, jid: str) -> dict | None:
         return _as_dict(self.conn.execute(
-            f"SELECT {IMPORT_JOBS_COLUMNS} FROM import_jobs WHERE id = ?", (jid,),
+            "SELECT * FROM import_jobs WHERE id = ?", (jid,),
         ).fetchone())
 
-    # -- portal subscriptions (KKiaPay) -----------------------------------
-    def create_payment_order(
-        self, user_id: str, *, plan_code: str, plan_version: str,
-        period_months: int, amount_xof: int, currency: str,
-        idempotency_key: str, expires_at: int,
-    ) -> dict:
-        """Create a pending order once per ``(user_id, idempotency_key)``.
-
-        A retried checkout with the same key returns the existing order.
-        """
-        now = self.now()
-        self.conn.execute(
-            "INSERT INTO payment_orders (id, user_id, provider, plan_code, "
-            "plan_version, period_months, currency, amount_xof, idempotency_key, "
-            "expires_at, created_at, updated_at) "
-            "VALUES (?, ?, 'kkiapay', ?, ?, ?, ?, ?, ?, ?, ?, ?) "
-            "ON CONFLICT (user_id, idempotency_key) DO NOTHING",
-            (self.new_id(), user_id, plan_code, plan_version, period_months,
-             currency, amount_xof, idempotency_key, expires_at, now, now),
-        )
-        self.conn.commit()
-        return _as_dict(self.conn.execute(
-            f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders WHERE user_id = ? AND idempotency_key = ?",
-            (user_id, idempotency_key),
-        ).fetchone())
-
-    def get_payment_order(self, order_id: str) -> dict | None:
-        return _as_dict(self.conn.execute(
-            f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders WHERE id = ?", (order_id,),
-        ).fetchone())
-
-    def get_payment_order_for_user(self, order_id: str, user_id: str) -> dict | None:
-        return _as_dict(self.conn.execute(
-            f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders WHERE id = ? AND user_id = ?",
-            (order_id, user_id),
-        ).fetchone())
-
-    def list_payment_orders(self, user_id: str, limit: int = 20) -> list[dict]:
-        rows = self.conn.execute(
-            f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders WHERE user_id = ? "
-            "ORDER BY created_at DESC LIMIT ?",
-            (user_id, max(1, min(int(limit), 100))),
-        ).fetchall()
-        return [dict(r) for r in rows]
-
-    def record_payment_event(
-        self, *, provider: str, event_type: str, transaction_id: str,
-        payload: str, order_id: str | None = None,
-    ) -> tuple[dict, bool]:
-        """Insert a provider event once. Returns ``(row, created)``."""
-        cur = self.conn.execute(
-            "INSERT INTO payment_events (id, provider, event_type, transaction_id, "
-            "order_id, payload, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) "
-            "ON CONFLICT (provider, transaction_id, event_type) DO NOTHING",
-            (self.new_id(), provider, event_type, transaction_id, order_id,
-             payload, self.now()),
-        )
-        self.conn.commit()
-        row = self.conn.execute(
-            f"SELECT {PAYMENT_EVENTS_COLUMNS} FROM payment_events WHERE provider = ? AND transaction_id = ? "
-            "AND event_type = ?", (provider, transaction_id, event_type),
-        ).fetchone()
-        return dict(row), cur.rowcount == 1
-
-    def set_payment_event_outcome(
-        self, event_id: str, outcome: str, order_id: str | None = None,
-    ) -> None:
-        self.conn.execute(
-            "UPDATE payment_events SET outcome = ?, order_id = COALESCE(?, order_id), "
-            "processed_at = ? WHERE id = ?",
-            (outcome, order_id, self.now(), event_id),
-        )
-        self.conn.commit()
-
-    def mark_payment_order_failed(
-        self, order_id: str, *, failure_code: str = "", failure_message: str = "",
+    # -- subscription mirror (pushed by the audiobook service) ------------
+    def upsert_subscription_entitlement(
+        self, user_id: str, email: str, plan_code: str, status: str,
+        period_end: int, event_id: str, now: int,
     ) -> bool:
-        """Fail a pending order. Returns False when it was not pending."""
+        """Store the latest subscription state for an AURA account.
+
+        Returns ``False`` when nothing changed: either ``event_id`` was already
+        applied for this account (idempotence), or the incoming event is older
+        than the stored one (``period_end`` would move backwards), so a stale
+        event can never overwrite a fresher state.
+        """
+        seen = self.conn.execute(
+            "SELECT 1 FROM subscription_entitlements WHERE user_id = ? AND event_id = ?",
+            (user_id, event_id),
+        ).fetchone()
+        if seen is not None:
+            return False
         cur = self.conn.execute(
-            "UPDATE payment_orders SET status = 'failed', failure_code = ?, "
-            "failure_message = ?, updated_at = ? WHERE id = ? AND status = 'pending'",
-            (failure_code[:120], failure_message[:500], self.now(), order_id),
+            "INSERT INTO subscription_entitlements "
+            "(user_id, email, plan_code, status, period_end, event_id, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(user_id) DO UPDATE SET "
+            "email = excluded.email, plan_code = excluded.plan_code, "
+            "status = excluded.status, period_end = excluded.period_end, "
+            "event_id = excluded.event_id, updated_at = excluded.updated_at "
+            "WHERE excluded.period_end >= subscription_entitlements.period_end",
+            (user_id, email, plan_code, status, period_end, event_id, now),
         )
         self.conn.commit()
         return cur.rowcount == 1
 
-    def apply_successful_payment(
-        self, order_id: str, *, transaction_id: str, payment_method: str = "",
-        fees_xof: int = 0,
-    ) -> dict:
-        """Atomically mark the order paid and extend the subscription.
-
-        Returns ``{"outcome": ...}``: ``applied``, ``replay`` (same transaction
-        already applied), ``conflict`` (another transaction, or this transaction
-        already paid another order), ``not_payable`` or ``not_found``. The
-        repository lock serializes this read-modify-write for SQLite.
-        """
-        try:
-            result = self._apply_successful_payment(
-                order_id, transaction_id, payment_method, fees_xof,
-            )
-        except BaseException:
-            self.conn.rollback()
-            raise
-        self.conn.commit()
-        return result
-
-    def _apply_successful_payment(
-        self, order_id, transaction_id, payment_method, fees_xof,
-    ) -> dict:
-        order = _as_dict(self.conn.execute(
-            f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders WHERE id = ?", (order_id,),
-        ).fetchone())
-        precheck = payment_precheck(order, transaction_id)
-        if precheck is not None:
-            if precheck["outcome"] == "replay":
-                precheck["subscription"] = self.get_subscription(precheck["order"]["subscription_id"])
-            return precheck
-        reused = self.conn.execute(
-            "SELECT 1 FROM payment_orders WHERE provider = ? "
-            "AND provider_transaction_id = ? AND id <> ?",
-            (order["provider"], transaction_id, order_id),
+    def get_active_subscription_entitlement(self, user_id: str, now: int):
+        """The active, unexpired entitlement of an account, or ``None``."""
+        return self.conn.execute(
+            "SELECT * FROM subscription_entitlements "
+            "WHERE user_id = ? AND status = 'active' AND period_end > ?",
+            (user_id, now),
         ).fetchone()
-        if reused is not None:
-            return {"outcome": "conflict", "order": order}
-        now = self.now()
-        paid_until = self.get_paid_until(order["user_id"])
-        start, end = next_period(now, int(order["period_months"]), paid_until)
-        sub = self.conn.execute(
-            "SELECT id FROM subscriptions WHERE user_id = ? AND plan_code = ? "
-            "AND status = 'active' ORDER BY current_period_end DESC LIMIT 1",
-            (order["user_id"], order["plan_code"]),
-        ).fetchone()
-        if sub is None:
-            sub_id = self.new_id()
-            self.conn.execute(
-                "INSERT INTO subscriptions (id, user_id, plan_code, plan_version, "
-                "status, provider, current_period_start, current_period_end, "
-                "created_at, updated_at) VALUES (?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)",
-                (sub_id, order["user_id"], order["plan_code"], order["plan_version"],
-                 order["provider"], start, end, now, now),
-            )
-        else:
-            sub_id = sub["id"]
-            self.conn.execute(
-                "UPDATE subscriptions SET current_period_end = ?, "
-                "plan_version = ?, updated_at = ? WHERE id = ?",
-                (end, order["plan_version"], now, sub_id),
-            )
-        self.conn.execute(
-            "UPDATE payment_orders SET status = 'paid', provider_transaction_id = ?, "
-            "payment_method = ?, fees_xof = ?, paid_at = ?, subscription_id = ?, "
-            "updated_at = ? WHERE id = ?",
-            (transaction_id, payment_method[:60], int(fees_xof), now, sub_id, now,
-             order_id),
-        )
-        return {
-            "outcome": "applied",
-            "order": self.get_payment_order(order_id),
-            "subscription": self.get_subscription(sub_id),
-        }
-
-    def get_subscription(self, subscription_id: str | None) -> dict | None:
-        if not subscription_id:
-            return None
-        return _as_dict(self.conn.execute(
-            f"SELECT {SUBSCRIPTIONS_COLUMNS} FROM subscriptions WHERE id = ?", (subscription_id,),
-        ).fetchone())
-
-    def get_active_subscription(self, user_id: str, now: int | None = None) -> dict | None:
-        """The subscription that currently grants premium, if any."""
-        at = self.now() if now is None else int(now)
-        return _as_dict(self.conn.execute(
-            f"SELECT {SUBSCRIPTIONS_COLUMNS} FROM subscriptions WHERE user_id = ? AND status = 'active' "
-            "AND current_period_start <= ? AND current_period_end > ? "
-            "ORDER BY current_period_end DESC LIMIT 1",
-            (user_id, at, at),
-        ).fetchone())
-
-    def get_paid_until(self, user_id: str) -> int | None:
-        """End of the last paid period (including periods not yet started)."""
-        row = self.conn.execute(
-            "SELECT MAX(current_period_end) AS m FROM subscriptions "
-            "WHERE user_id = ? AND status = 'active'", (user_id,),
-        ).fetchone()
-        return int(row["m"]) if row and row["m"] is not None else None

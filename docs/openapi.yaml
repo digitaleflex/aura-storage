@@ -80,8 +80,6 @@ tags:
       Support measurements of the real path from the browser to Aura: bare
       round-trips, an incompressible download stream and an upload body that is
       counted and discarded. Nothing is stored and no payload is ever logged.
-  - name: internal
-    description: Server-to-server endpoints (not browser-facing).
 paths:
   /health/live:
     get:
@@ -227,15 +225,6 @@ paths:
           schema: { type: integer, minimum: 0, default: 0 }
           description: Negative values are clamped to 0 (never 422)
         - in: query
-          name: cursor
-          schema: { type: string, maxLength: 512 }
-          description: >-
-            Opt-in keyset pagination (C5). Absent = offset mode (historical
-            response shape). Empty string = first cursor page; otherwise pass
-            back the previous response's `next_cursor` verbatim. A cursor
-            minted for another sort/order, or a malformed one, is refused
-            with 422. Ignores `offset`.
-        - in: query
           name: folder_id
           schema: { type: string }
           description: >-
@@ -330,16 +319,6 @@ paths:
                   items:
                     type: array
                     items: { $ref: "#/components/schemas/ObjectSummary" }
-                  next_cursor:
-                    type: string
-                    nullable: true
-                    description: >-
-                      Cursor mode only - pass back as `cursor` for the next
-                      page; null when no page remains. Absent in offset mode.
-                  has_more:
-                    type: boolean
-                    description: >-
-                      Cursor mode only - whether another page exists.
               examples:
                 page:
                   summary: One committed object, unfiled (root)
@@ -358,7 +337,7 @@ paths:
                         updated_at: 1761129650
         "401": { description: Authentication required }
         "403": { description: Access denied }
-        "422": { description: "Malformed folder_id, an unsupported status/sort/order value, or an invalid/mismatched cursor" }
+        "422": { description: "Malformed folder_id, or an unsupported status/sort/order value" }
   /api/v1/objects/duplicate-scan:
     post:
       summary: Authoritative destination objects for a duplicate preflight
@@ -771,10 +750,7 @@ paths:
       description: >-
         Same capability as the delete it reverses. Only a committed object can
         come back: a soft-deleted pending intent never received its bytes and is
-        refused. The stored bytes are checked first (HEAD on the storage key):
-        a missing key or a size that no longer matches the catalogue keeps the
-        object in the trash (409), and a storage backend that cannot answer
-        changes nothing (502). Refusals are audited.
+        refused.
       parameters:
         - $ref: "#/components/parameters/ObjectId"
       responses:
@@ -784,11 +760,9 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/ObjectSummary" }
         "401": { description: Authentication required }
-        "403": { description: Not authorised }
         "404": { description: Object not found or not visible }
-        "409": { description: "Object is not in the trash, was never uploaded, its bytes are missing from storage, or their size no longer matches the catalogue" }
+        "409": { description: "Object is not in the trash, or was never uploaded" }
         "422": { description: Identifier is not a canonical UUID v4 }
-        "502": { description: Storage could not be checked; the object stays in the trash }
   /api/v1/objects/{oid}/share:
     post:
       summary: Mint a public read-only share link (objects:read, human only)
@@ -1471,36 +1445,15 @@ paths:
         "422": { description: Subtitle is not a .vtt file }
   /api/v1/objects/{oid}/purge:
     post:
-      summary: Permanently delete a trashed object (objects:purge, human only)
+      summary: Permanently delete an object (objects:purge, operator/admin)
       tags: [objects]
-      description: >-
-        Guarded like bulk-purge: a human session with objects:purge is required,
-        and only an object already in the trash (status deleted, or purging
-        after an interrupted purge) can be purged. Outside master mode the body
-        must repeat the object id as a confirmation; in master mode it may be
-        omitted. Refusals and failures are audited.
       parameters:
         - $ref: "#/components/parameters/ObjectId"
-      requestBody:
-        required: false
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              properties:
-                confirm:
-                  type: string
-                  maxLength: 64
-                  description: The object id, repeated (required outside master mode)
       responses:
         "200": { description: Object purged }
         "401": { description: Authentication required }
-        "403": { description: "Not authorised (missing objects:purge, or a machine identity)" }
+        "403": { description: Not authorised }
         "404": { description: Object not found or not visible }
-        "409": { description: "Object is not in the trash, or purge is blocked by keep-forever revisions" }
-        "422": { description: Identifier is not a canonical UUID v4 }
-        "428": { description: Confirmation missing or does not repeat the object id (outside master mode) }
         "502": { description: Storage delete failed; the catalogue reference is kept }
   /api/v1/folders:
     get:
@@ -1745,28 +1698,6 @@ paths:
         "401": { description: Authentication required }
         "403": { description: Not authorised or missing CSRF }
         "404": { description: "Book not present in the review" }
-  /api/v1/admin/covers/generated:
-    post:
-      summary: Publish a browser-rendered typographic cover (admin:write)
-      tags: [administration]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [object_id, image_png]
-              properties:
-                object_id: { type: string, minLength: 1, maxLength: 64 }
-                image_png: { type: string, minLength: 1, maxLength: 4500000, description: "Base64 PNG (data URL accepted), signed PNG required" }
-                template_id: { type: string, nullable: true, maxLength: 64 }
-      responses:
-        "200": { description: "Published cover key and updated review book" }
-        "400": { description: "Invalid image, missing PNG signature or too large" }
-        "401": { description: Authentication required }
-        "403": { description: Not authorised or missing CSRF }
-        "404": { description: "Book not in review or object not found" }
   /api/v1/admin/covers/apply:
     post:
       summary: Publish selected cover candidates (admin:write)
@@ -2711,6 +2642,18 @@ paths:
         "200": { description: "Trash emptied; per-object outcome" }
         "401": { description: "Authentication required" }
         "403": { description: "Not authorised" }
+  /api/v1/objects/{oid}/restore:
+    post:
+      summary: "Restore a soft-deleted object from the trash (objects:delete)"
+      tags: [objects]
+      parameters:
+        - $ref: "#/components/parameters/ObjectId"
+      responses:
+        "200": { description: "Object restored" }
+        "401": { description: "Authentication required" }
+        "403": { description: "Not authorised" }
+        "404": { description: "Object not found or not visible" }
+        "409": { description: "Object is not in the trash" }
   /api/v1/objects/{oid}/public-access:
     post:
       summary: Mint a short revocable public media URL (objects:write)
@@ -2974,17 +2917,97 @@ paths:
         "200": { description: "Counts: free, premium, ratio, categories_without_free" }
         "401": { description: Authentication required }
         "403": { description: Not authorised }
+  /api/v1/internal/sso/token:
+    post:
+      summary: Exchange a signed one-time SSO code for the account it represents
+      description: >-
+        Server-to-server call from the audiobook service. The exact raw body is
+        signed with the shared SSO secret; the timestamp is part of the
+        signature and must be close to the clock. The code is single-use and
+        bound to one client and one exact redirect URI.
+      tags: [auth]
+      security:
+        - serviceSignature: []
+      parameters:
+        - in: header
+          name: X-AURA-Timestamp
+          required: true
+          schema: { type: string }
+          description: Unix time in seconds, signed as part of the message.
+        - in: header
+          name: X-AURA-Signature
+          required: true
+          schema: { type: string }
+          description: Hex HMAC-SHA256 of `<X-AURA-Timestamp>.<raw body>`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, client, redirect_uri]
+              properties:
+                code: { type: string }
+                client: { type: string }
+                redirect_uri: { type: string, format: uri }
+      responses:
+        "200":
+          description: The account represented by the code
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [user_id, email, display_name]
+                properties:
+                  user_id: { type: string }
+                  email: { type: string }
+                  display_name: { type: string }
+        "400": { description: Invalid payload }
+        "401": { description: "Invalid signature, code or account" }
+        "503": { description: SSO disabled (no shared secret configured) }
   /api/v1/internal/subscription-entitlements:
     post:
-      summary: Mirror a paid audiobook subscription period (server-to-server)
-      tags: [internal]
-      security: []
+      summary: Mirror the latest subscription state of an AURA account
+      description: >-
+        Server-to-server call from the audiobook service, signed with the
+        dedicated subscription-sync secret. Keyed by `users.id`; a replayed
+        event id or an event older than the stored one changes nothing.
+      tags: [administration]
+      security:
+        - serviceSignature: []
+      parameters:
+        - in: header
+          name: X-AURA-Timestamp
+          required: true
+          schema: { type: string }
+          description: Unix time in seconds, signed as part of the message.
+        - in: header
+          name: X-AURA-Signature
+          required: true
+          schema: { type: string }
+          description: Hex HMAC-SHA256 of `<X-AURA-Timestamp>.<raw body>`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [aura_user_id, plan_code, status, period_end, event_id]
+              properties:
+                aura_user_id: { type: string }
+                email: { type: string }
+                plan_code: { type: string, enum: [essentiel, plus, premium] }
+                status: { type: string, enum: [active, inactive] }
+                period_end:
+                  type: integer
+                  minimum: 1
+                  description: Unix time in seconds, at most ten years ahead.
+                event_id: { type: string }
       responses:
-        "204": { description: "Entitlement mirrored" }
-        "400": { description: "Invalid payload" }
-        "401": { description: "Invalid signature" }
-        "503": { description: "Subscription sync disabled" }
-
+        "204": { description: "Entitlement accepted, or unknown account acknowledged" }
+        "400": { description: Invalid payload }
+        "401": { description: Invalid signature }
+        "503": { description: Subscription sync disabled (no shared secret configured) }
 components:
   schemas:
     Uuid4:
@@ -3332,6 +3355,15 @@ components:
       required: true
       schema: { $ref: "#/components/schemas/Uuid4" }
   securitySchemes:
+    serviceSignature:
+      type: apiKey
+      in: header
+      name: X-AURA-Signature
+      description: >-
+        Internal service-to-service HMAC: hex HMAC-SHA256 of
+        `<X-AURA-Timestamp>.<raw body>` keyed by the shared secret of the
+        channel (SSO or subscription sync). The timestamp must be within the
+        tolerated clock skew.
     cookieAuth:
       type: apiKey
       in: cookie

@@ -4,6 +4,8 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
+from psycopg import errors as pg_errors
+
 from ..errors import ConflictError, NotFoundError
 from ..ids import new_id, normalize_email
 from .base import BaseRepository
@@ -69,6 +71,43 @@ class IdentityRepository(BaseRepository):
                     """,
                 (provider, subject),
             )
+            return cur.fetchone()
+
+    def get_listener_by_aura_user_id(self, aura_user_id: str) -> dict | None:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT * FROM listeners WHERE aura_user_id = %s", (aura_user_id,)
+            )
+            return cur.fetchone()
+
+    def link_listener_aura_user(self, listener_id: UUID, aura_user_id: str) -> dict:
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            cur.execute(
+                "SELECT aura_user_id FROM listeners WHERE id = %s FOR UPDATE",
+                (listener_id,),
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise NotFoundError("listener not found", code="LISTENER_NOT_FOUND")
+            if row["aura_user_id"] not in (None, aura_user_id):
+                raise ConflictError(
+                    "listener already linked to another AURA account",
+                    code="LISTENER_ALREADY_LINKED",
+                )
+            try:
+                cur.execute(
+                    "UPDATE listeners SET aura_user_id = %s, updated_at = now() "
+                    "WHERE id = %s RETURNING *",
+                    (aura_user_id, listener_id),
+                )
+            except pg_errors.UniqueViolation as exc:
+                # uq_listeners_aura_user: the AURA account is already attached
+                # to a different listener. A 409 with a clear message beats the
+                # raw 500 a constraint violation would produce.
+                raise ConflictError(
+                    "this AURA account is already linked to another listener",
+                    code="AURA_ACCOUNT_ALREADY_LINKED",
+                ) from exc
             return cur.fetchone()
 
     def create_identity(self, listener_id: UUID, provider: str, subject: str) -> None:

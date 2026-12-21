@@ -113,12 +113,6 @@ services:
       - storage
     security_opt:
       - no-new-privileges:true
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:9333/cluster/status || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
 
   seaweed-volume:
     image: ${SEAWEEDFS_IMAGE:?Set SEAWEEDFS_IMAGE in .env}
@@ -138,15 +132,9 @@ services:
       - storage
     depends_on:
       seaweed-master:
-        condition: service_healthy
+        condition: service_started
     security_opt:
       - no-new-privileges:true
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/status || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
 
   seaweed-filer:
     image: ${SEAWEEDFS_IMAGE:?Set SEAWEEDFS_IMAGE in .env}
@@ -169,8 +157,8 @@ services:
       # requests. 0 disables. The reader cache is a *blocking* global memory
       # budget for all S3 reads: at 128 MB (~6 streams of 20 MiB) commit rehash,
       # verifier, scrubber and downloads queue behind each other, so it is 512.
-      - -s3.cacheCapacityMB=${SEAWEEDFS_S3_CACHE_MB:-512}
-      - -s3.readerCacheSizeMB=${SEAWEEDFS_S3_READER_CACHE_MB:-1024}
+      - -s3.cacheCapacityMB=${SEAWEEDFS_S3_CACHE_MB:-256}
+      - -s3.readerCacheSizeMB=${SEAWEEDFS_S3_READER_CACHE_MB:-512}
     environment:
       TZ: ${TZ:-Africa/Porto-Novo}
       # SeaweedFS SSE-S3 envelope-encryption key. Keep identical across all S3 gateways.
@@ -183,15 +171,9 @@ services:
       - edge
     depends_on:
       seaweed-master:
-        condition: service_healthy
+        condition: service_started
       seaweed-volume:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8888/ || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
+        condition: service_started
     labels:
       - traefik.enable=true
       - traefik.docker.network=aura-edge
@@ -211,9 +193,7 @@ services:
       - traefik.http.routers.aura-s3-get.entrypoints=websecure
       - traefik.http.routers.aura-s3-get.tls=true
       - traefik.http.routers.aura-s3-get.tls.certresolver=le
-      - traefik.http.routers.aura-s3-get.middlewares=aura-hsts@docker,api-get-retry,s3-compress@docker
-      # Large file downloads: increase Traefik forwarding timeout for S3 reads.
-      - traefik.http.services.aura-s3.loadbalancer.passhostheader=true
+      - traefik.http.routers.aura-s3-get.middlewares=aura-hsts@docker,api-get-retry
       - traefik.http.routers.aura-s3-get.service=aura-s3
     security_opt:
       - no-new-privileges:true
@@ -278,17 +258,25 @@ services:
       AURA_DB_POOL_MAX: ${AURA_DB_POOL_MAX:-10}
       AURA_DB_POOL_TIMEOUT: ${AURA_DB_POOL_TIMEOUT:-5}
       AURA_COOKIE_SECURE: "1"
-      AURA_GIT_SHA: ${AURA_GIT_SHA:-}
       # Public portal on its own subdomain. The domain is configuration (never
       # a client Host header): it builds the OAuth redirect URI and guards the
       # HTML root. Google credentials are passed explicitly, never via env_file.
       PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?Set PUBLIC_DOMAIN in .env}
-      # Subscription page of the audiobook service, linked from "Mon abonnement".
-      # Optional: when empty the profile card stays purely informative.
-      AUDIOBOOK_DOMAIN: ${AUDIOBOOK_DOMAIN:-}
-      AURA_PUBLIC_SUBSCRIPTION_URL: ${AURA_PUBLIC_SUBSCRIPTION_URL:-}
-      # Shared secret of the signed subscription mirror (audiobook -> portal).
+      # Cross-origin SSO with the audiobook service: shared secret and the exact
+      # "client=redirect_uri" allow-list (see docs/runbooks/subscription-sso.md).
+      AURA_SSO_SECRET: ${AURA_SSO_SECRET:-}
+      AURA_SSO_CLIENTS: ${AURA_SSO_CLIENTS:-}
+      # Tolerated clock skew (seconds) for signed SSO and subscription-mirror
+      # requests; 0 disables the window check.
+      AURA_SSO_SKEW: ${AURA_SSO_SKEW:-300}
+      # Subscription mirror written by the audiobook service. Empty disables
+      # /api/v1/internal/subscription-entitlements.
       AURA_SUBSCRIPTION_SYNC_SECRET: ${AURA_SUBSCRIPTION_SYNC_SECRET:-}
+      AURA_SUBSCRIPTION_SYNC_SKEW: ${AURA_SUBSCRIPTION_SYNC_SKEW:-300}
+      # Subscription space of the audiobook service (billing lives there). The
+      # explicit URL wins; otherwise the portal derives it from AUDIOBOOK_DOMAIN.
+      AURA_PUBLIC_SUBSCRIPTION_URL: ${AURA_PUBLIC_SUBSCRIPTION_URL:-}
+      AUDIOBOOK_DOMAIN: ${AUDIOBOOK_DOMAIN:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       AURA_PUBLIC_SESSION_TTL: ${AURA_PUBLIC_SESSION_TTL:-604800}
@@ -319,16 +307,6 @@ services:
       # is set to 0 in .env (which only disabled the old full-file restriction).
       AURA_PUBLIC_DOWNLOAD_REQUIRE_PREMIUM: ${AURA_PUBLIC_DOWNLOAD_REQUIRE_PREMIUM:-1}
       AURA_PREMIUM_EMAILS: "${AURA_PREMIUM_EMAILS:-}"
-      # Portal subscriptions (KKiaPay). Paid premium is derived from an active
-      # subscription with an end date; checkout stays off until the keys are set.
-      KKIAPAY_PUBLIC_KEY: ${KKIAPAY_PUBLIC_KEY:-}
-      KKIAPAY_PRIVATE_KEY: ${KKIAPAY_PRIVATE_KEY:-}
-      KKIAPAY_SECRET_KEY: ${KKIAPAY_SECRET_KEY:-}
-      KKIAPAY_WEBHOOK_SECRET: ${KKIAPAY_WEBHOOK_SECRET:-}
-      KKIAPAY_SANDBOX: ${KKIAPAY_SANDBOX:-1}
-      KKIAPAY_CALLBACK_URL: ${KKIAPAY_CALLBACK_URL:-}
-      KKIAPAY_TIMEOUT_SECONDS: ${KKIAPAY_TIMEOUT_SECONDS:-10}
-      AURA_PAYMENT_ORDER_TTL_SECONDS: ${AURA_PAYMENT_ORDER_TTL_SECONDS:-1800}
       # D-08 guard: slugs excluded from the permanent public media URL.
       AURA_PUBLIC_MEDIA_RESTRICTED_SLUGS: "${AURA_PUBLIC_MEDIA_RESTRICTED_SLUGS:-}"
       # Operator cover review: mounted read-write so the admin UI can validate
@@ -350,12 +328,6 @@ services:
       AURA_ANTHROPIC_MODEL: ${AURA_ANTHROPIC_MODEL:-claude-sonnet-4-6}
       AURA_OPENROUTER_API_KEY: ${AURA_OPENROUTER_API_KEY:-}
       AURA_OPENROUTER_MODEL: ${AURA_OPENROUTER_MODEL:-nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free}
-      AURA_ASR_ENABLED: ${AURA_ASR_ENABLED:-0}
-      AURA_ASR_MODEL: ${AURA_ASR_MODEL:-small}
-      AURA_ASR_DEVICE: ${AURA_ASR_DEVICE:-cpu}
-      AURA_ASR_COMPUTE_TYPE: ${AURA_ASR_COMPUTE_TYPE:-int8}
-      HF_HOME: /var/cache/huggingface
-      HF_HUB_DISABLE_XET: "1"
       AURA_AI_CONFIDENCE_THRESHOLD: ${AURA_AI_CONFIDENCE_THRESHOLD:-0.80}
       AURA_AI_TIMEOUT_S: ${AURA_AI_TIMEOUT_S:-120}
       GOOGLE_ALLOWED_EMAIL_DOMAINS: ${GOOGLE_ALLOWED_EMAIL_DOMAINS:-}
@@ -375,10 +347,9 @@ services:
       # Audit trail on a named volume: it must survive image rebuilds and
       # container recreation (the default path is inside the container).
       AURA_AUDIT_LOG: /var/lib/aura/audit/aura-audit.jsonl
-      # Multipart upload (#72): on by default since the compatibility gate in
-      # docs/MULTIPART-UPLOAD-PLAN.md closed for items 1-6 on the pinned
-      # SeaweedFS 4.48 image; set AURA_MULTIPART_ENABLED=0 to disable.
-      AURA_MULTIPART_ENABLED: ${AURA_MULTIPART_ENABLED:-1}
+      # Multipart upload (#72): off until the compatibility gate in
+      # docs/MULTIPART-UPLOAD-PLAN.md passes on the pinned SeaweedFS image.
+      AURA_MULTIPART_ENABLED: ${AURA_MULTIPART_ENABLED:-0}
       AURA_MULTIPART_THRESHOLD_BYTES: ${AURA_MULTIPART_THRESHOLD_BYTES:-104857600}
       AURA_MULTIPART_PART_BYTES: ${AURA_MULTIPART_PART_BYTES:-16777216}
       AURA_MULTIPART_MAX_OBJECT_BYTES: ${AURA_MULTIPART_MAX_OBJECT_BYTES:-1099511627776}
@@ -464,7 +435,6 @@ services:
     volumes:
       - audit-log:/var/lib/aura/audit
       - ${AURA_DATA_DIR:-./data}/cover-review:/var/lib/aura/cover-review
-      - ${AURA_DATA_DIR:-./data}/hf-cache:/var/cache/huggingface
     networks:
       - storage
       # `docs` is a dedicated internal network shared with Traefik only. It lets
@@ -559,7 +529,7 @@ services:
       postgres:
         condition: service_healthy
       seaweed-filer:
-        condition: service_healthy
+        condition: service_started
     healthcheck:
       test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live')\""]
       interval: 30s
@@ -606,7 +576,7 @@ services:
         # same-origin, so an unhealthy API means every action would 5xx.
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -686,11 +656,6 @@ services:
       # ~90 KB and portal.css ~95 KB uncompressed). Restricted to text types so
       # audio, covers and Range responses are never touched.
       - traefik.http.middlewares.public-compress.compress.includedContentTypes=text/html,text/css,text/javascript,application/javascript,application/json,application/xml,text/xml,text/plain,image/svg+xml,application/manifest+json
-      # `s3-compress`: gzip for text-based S3 objects (JSON manifests, VTT subtitles).
-      # Binary files (audio, video, images) are not compressed (would waste CPU).
-      - traefik.http.middlewares.s3-compress.compress=true
-      - traefik.http.middlewares.s3-compress.compress.includedContentTypes=text/plain,text/xml,application/xml,application/json,text/vtt,text/csv
-      - traefik.http.middlewares.s3-compress.compress.minResponseBodyBytes=256
       # `api-docs-allowlist`: restriction choix utilisateur (2026-10-16) — docs internes
       # derrière firewall/VPN. Plages privées par défaut; ajoute ton IP publique opérateur
       # via `SWAGGER_ADMIN_IP` dans .env (ex: 203.0.113.10/32) avant go-live si accès distant.
@@ -728,7 +693,7 @@ services:
     networks:
       - edge
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
       interval: 30s
       timeout: 5s
       retries: 3

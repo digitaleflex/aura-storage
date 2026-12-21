@@ -15,7 +15,6 @@ reveals whether an object exists.
 """
 import secrets
 import time
-from typing import cast
 
 from fastapi import Header, HTTPException, Request
 
@@ -147,7 +146,7 @@ def authenticate(request: Request) -> dict:
         # Defence in depth: a public portal principal must never authenticate
         # on the private API, even if a cookie were presented on that host.
         raise HTTPException(status_code=401, detail="authentication required")
-    user_space = repo.get_space(user["space_id"]) if user["space_id"] else None
+    space = repo.get_space(user["space_id"]) if user["space_id"] else None
     return {
         "kind": "user",
         "id": user["id"],
@@ -156,8 +155,8 @@ def authenticate(request: Request) -> dict:
         "scopes": set(),
         "space_id": user["space_id"],
         "application_id": user["application_id"],
-        "environment": user_space.get("environment") if user_space else None,
-        "space_status": user_space.get("status") if user_space else None,
+        "environment": space.get("environment") if space else None,
+        "space_status": space.get("status") if space else None,
         "session_id": session["id"],
         "csrf": session["csrf"],
         "master_until": _row_get(session, "master_until"),
@@ -175,7 +174,7 @@ def _row_get(row, key: str):
 def master_mode_active(principal: dict, now: float | None = None) -> bool:
     """True while the caller's session holds a password-confirmed elevation."""
     until = principal.get("master_until")
-    return bool(until) and int(cast("int | float | str", until)) > int(now if now is not None else time.time())
+    return bool(until) and int(until) > int(now if now is not None else time.time())
 
 
 def require_master(principal: dict) -> None:
@@ -184,30 +183,16 @@ def require_master(principal: dict) -> None:
         raise HTTPException(status_code=403, detail="master mode required")
 
 
-def effective_scopes(principal: dict) -> frozenset[str]:
+def effective_scopes(principal: dict) -> frozenset:
     if principal["kind"] == "user":
         return ROLE_SCOPES.get(principal["role"], frozenset())
     # Service identities can never exercise an admin capability, even if one is
     # stored on the row (defence in depth; creation already refuses them).
-    return cast("frozenset[str]", frozenset(principal["scopes"]) & SERVICE_SCOPES)
+    return frozenset(principal["scopes"]) & SERVICE_SCOPES
 
 
 def has_scope(principal: dict, scope: str) -> bool:
     return scope in effective_scopes(principal)
-
-
-def object_scope(principal: dict) -> dict:
-    """Catalogue filter for the caller: space always, owner for plain users.
-
-    Operators and administrators are space-wide on purpose: objects created by
-    a machine identity have ``owner_id = NULL`` and would otherwise be invisible
-    (and unpurgeable) to every human once the machine token is revoked, which is
-    a retention/governance dead end. A plain user still only sees their own.
-    """
-    owner_id = principal["id"] if principal["kind"] == "user" else None
-    if principal["kind"] == "user" and effective_scopes(principal) & {ADMIN_READ, ADMIN_WRITE}:
-        owner_id = None
-    return {"space_id": principal["space_id"], "owner_id": owner_id}
 
 
 def authorize(scope: str | None = None, human: bool = False):
@@ -247,6 +232,25 @@ def authorize(scope: str | None = None, human: bool = False):
     return dependency
 
 
+def _effective_public_plan(user) -> str:
+    """Product plan of a public principal.
+
+    A manually granted ``premium`` row is never downgraded. Otherwise an active,
+    unexpired subscription mirror entry (keyed by the AURA account id) upgrades
+    the account to premium; an inactive or expired one leaves it on its stored
+    plan.
+    """
+    stored = str(_row_get(user, "plan") or "free").lower()
+    if stored == "premium":
+        return "premium"
+    user_id = _row_get(user, "id")
+    if user_id and repo.get_active_subscription_entitlement(
+        str(user_id), int(time.time())
+    ) is not None:
+        return "premium"
+    return stored or "free"
+
+
 def authenticate_public(request: Request) -> dict:
     """Authenticate a public-portal session cookie (never the admin cookie).
 
@@ -263,11 +267,7 @@ def authenticate_public(request: Request) -> dict:
     space_id = _row_get(user, "space_id")
     space = repo.get_space(space_id) if space_id else None
     from .usecases import listener_preferences
-    from .usecases.subscriptions import plan_for_user
 
-    plan, premium_until = plan_for_user(
-        repo, user["id"], _row_get(user, "plan"), int(time.time()),
-    )
     principal = {
         "kind": "user",
         "id": user["id"],
@@ -281,11 +281,10 @@ def authenticate_public(request: Request) -> dict:
         "email": _row_get(user, "email"),
         "display_name": _row_get(user, "display_name") or "",
         # Product plan, not a capability: routes that grant full-file access
-        # check this explicitly in addition to the public session. Premium is
-        # derived from an active paid subscription (with its end date) or from
-        # an operator grant stored on the account.
-        "plan": plan,
-        "premium_until": premium_until,
+        # check this explicitly in addition to the public session. The active
+        # subscription mirror (keyed by account id) can upgrade it, never
+        # downgrade a manual premium grant.
+        "plan": _effective_public_plan(user),
         # Voluntary taste/habit preferences: only used to personalise suggestions.
         "preferences": listener_preferences.from_row({
             "pref_languages": _row_get(user, "pref_languages"),
@@ -313,7 +312,7 @@ async def require_public(
     """
     principal = authenticate_public(request)
     if request.method not in SAFE_METHODS:
-        supplied: object = x_csrf_token
+        supplied = x_csrf_token
         if not supplied and request.headers.get("content-type", "").startswith(
             "application/x-www-form-urlencoded"
         ):

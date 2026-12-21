@@ -1,4 +1,3 @@
-import logging
 """PostgreSQL catalogue implementing the same Repository interface as db.py (#19)."""
 import os
 import threading
@@ -12,16 +11,13 @@ from psycopg_pool import ConnectionPool
 
 from . import ids, listen_events
 from .auth import new_token, session_key
-from .db_base import BaseRepository
 from .migrations import (
     DEFAULT_APPLICATION_NAME,
     DEFAULT_ENVIRONMENT,
     DEFAULT_SPACE_NAME,
     apply_migrations,
 )
-from .object_query import build_object_where, cursor_predicate, order_clause, sort_expression
-from .pagination_cursor import decode_cursor
-from .subscription_plans import next_period, payment_precheck
+from .object_query import build_object_where, order_clause
 from .transfer import (
     TRANSFER_RECORD_STATUSES,
     build_transfer_where,
@@ -31,7 +27,7 @@ from .transfer import (
 SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
 
 
-class Repository(BaseRepository):
+class Repository:
     """PostgreSQL catalogue backed by a bounded, shared connection pool (#325).
 
     The old implementation held one connection per process and serialized every
@@ -43,7 +39,6 @@ class Repository(BaseRepository):
     """
 
     dialect = "postgres"
-    ph = "%s"
 
     def __init__(
         self, dsn: str, pool_min: int | None = None,
@@ -108,7 +103,7 @@ class Repository(BaseRepository):
             try:
                 conn.close()
             except Exception:
-                logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
+                pass
             self.pool.putconn(conn)
             raise
         else:
@@ -215,6 +210,39 @@ class Repository(BaseRepository):
             (now, token_hash, now),
         )
         return row["email"] if row else None
+
+    # -- cross-origin SSO codes -------------------------------------------
+    def create_sso_code(
+        self, code_hash: str, user_id: str, client_id: str,
+        redirect_uri: str, now: int, expires_at: int,
+    ) -> None:
+        with self._transaction():
+            self._run("DELETE FROM sso_codes WHERE expires_at < %s", (now,))
+            self._run(
+                "INSERT INTO sso_codes (code_hash, user_id, client_id, redirect_uri, "
+                "created_at, expires_at) VALUES (%s, %s, %s, %s, %s, %s)",
+                (code_hash, user_id, client_id, redirect_uri, now, expires_at),
+            )
+
+    def consume_sso_code(
+        self, code_hash: str, client_id: str, redirect_uri: str, now: int,
+    ) -> dict | None:
+        """Use a code once, atomically: the row is locked until it is marked used."""
+        with self._transaction():
+            row = self._one(
+                "SELECT * FROM sso_codes WHERE code_hash = %s AND client_id = %s "
+                "AND redirect_uri = %s AND used_at IS NULL AND expires_at > %s "
+                "FOR UPDATE",
+                (code_hash, client_id, redirect_uri, now),
+            )
+            if row is None:
+                return None
+            self._run(
+                "UPDATE sso_codes SET used_at = %s "
+                "WHERE code_hash = %s AND used_at IS NULL",
+                (now, code_hash),
+            )
+            return row
 
     def create_oauth_user(
         self, username: str, pass_hash: str, provider: str, subject: str,
@@ -466,12 +494,9 @@ class Repository(BaseRepository):
         return [(int(r["created_at"]), float(r["delta_seconds"] or 0.0)) for r in rows]
 
     def listening_totals(self, user_id: str, now: int, retention_seconds: int) -> dict:
-        """Project one visitor's measured totals within the retention window.
-
-        Read-only (#464): expired events are removed by the scheduled purge
-        (``prune_listen_events_batch``), never on a profile read.
-        """
+        """Prune expired events, then project one visitor's measured totals."""
         cutoff = int(now) - max(0, int(retention_seconds))
+        self._run("DELETE FROM listen_events WHERE created_at < %s", (cutoff,))
         row = self._one(
             "SELECT COALESCE(SUM(delta_seconds), 0) AS listened, "
             "COALESCE(SUM(CASE WHEN kind = 'start' THEN 1 ELSE 0 END), 0) AS starts, "
@@ -488,20 +513,6 @@ class Repository(BaseRepository):
             "last_event_at": int(row["last_at"]),
         }
 
-
-    def prune_listen_events_batch(self, cutoff: int, batch: int = 5000) -> int:
-        """Delete at most ``batch`` events older than ``cutoff`` (#464).
-
-        Each call is its own short transaction (autocommit). ``SKIP LOCKED``
-        lets two API replicas purge at the same time without blocking each
-        other or deleting the same row twice.
-        """
-        return int(self._run(
-            "DELETE FROM listen_events WHERE event_id IN ("
-            "SELECT event_id FROM listen_events WHERE created_at < %s "
-            "ORDER BY created_at LIMIT %s FOR UPDATE SKIP LOCKED)",
-            (int(cutoff), max(1, int(batch))),
-        ) or 0)
     def portal_stats(self, period: str, available: str) -> dict:
         """Aggregate portal figures per published book: no visitor is identifiable."""
         books = self._all(
@@ -518,6 +529,64 @@ class Repository(BaseRepository):
         )
         accounts = self._one("SELECT COUNT(*) AS n FROM users WHERE role = 'public'")["n"]
         return {"books": [dict(b) for b in books], "accounts": accounts}
+
+    # -- public portal bookmarks -------------------------------------------
+    def list_bookmarks(self, user_id: str, object_id: str) -> list:
+        return [dict(r) for r in self._all(
+            "SELECT id, position_seconds, note, created_at FROM listen_bookmarks "
+            "WHERE user_id = %s AND object_id = %s ORDER BY position_seconds, created_at",
+            (user_id, object_id),
+        )]
+
+    def list_all_bookmarks(self, user_id: str, limit: int = 500) -> list:
+        """Every bookmark of one visitor, newest first, joined with its book (#446)."""
+        rows = self._all(
+            "SELECT b.id, b.object_id, b.position_seconds, b.note, b.created_at, "
+            "o.display_name, o.duration_seconds, o.public_slug AS slug, o.cover_key "
+            "FROM listen_bookmarks b JOIN objects o ON o.id = b.object_id "
+            "WHERE b.user_id = %s AND o.published_at IS NOT NULL AND o.status = 'available' "
+            "ORDER BY b.created_at DESC, b.position_seconds LIMIT %s",
+            (user_id, int(limit)),
+        )
+        return [dict(row) for row in rows]
+
+    def update_bookmark_note(self, user_id: str, bookmark_id: str, note: str) -> dict | None:
+        self._run(
+            "UPDATE listen_bookmarks SET note = %s WHERE id = %s AND user_id = %s",
+            (note, bookmark_id, user_id),
+        )
+
+        row = self._one(
+            "SELECT id, object_id, position_seconds, note, created_at FROM listen_bookmarks "
+            "WHERE id = %s AND user_id = %s",
+            (bookmark_id, user_id),
+        )
+        return dict(row) if row else None
+
+    def count_bookmarks(self, user_id: str) -> int:
+        row = self._one("SELECT COUNT(*) AS n FROM listen_bookmarks WHERE user_id = %s", (user_id,))
+        return int(row["n"]) if row else 0
+
+    def add_bookmark(self, user_id: str, object_id: str, position: float, note: str,
+                     now: int, limit: int) -> dict | None:
+        """Store a bookmark; None when the visitor already has ``limit`` on this book."""
+        count = self._one(
+            "SELECT COUNT(*) AS n FROM listen_bookmarks WHERE user_id = %s AND object_id = %s",
+            (user_id, object_id),
+        )["n"]
+        if count >= limit:
+            return None
+        bid = self.new_id()
+        self._run(
+            "INSERT INTO listen_bookmarks (id, user_id, object_id, position_seconds, note, created_at) "
+            "VALUES (%s, %s, %s, %s, %s, %s)", (bid, user_id, object_id, position, note, now),
+        )
+        return {"id": bid, "position_seconds": position, "note": note, "created_at": now}
+
+    def delete_bookmark(self, user_id: str, bookmark_id: str) -> bool:
+        return self._run(
+            "DELETE FROM listen_bookmarks WHERE id = %s AND user_id = %s", (bookmark_id, user_id),
+        ) == 1
 
     # -- private playlists (issue #302) ------------------------------------
     def list_listen_playlists(self, user_id: str) -> list:
@@ -1460,7 +1529,7 @@ class Repository(BaseRepository):
         min_size: int | None = None, max_size: int | None = None,
         created_after: int | None = None, created_before: int | None = None,
         sort: str = "created_at", order: str = "desc",
-        limit: int = 50, offset: int = 0, cursor: str | None = None,
+        limit: int = 50, offset: int = 0,
     ):
         # Filters and sort are built by api/object_query.py so this stays in
         # lockstep with the SQLite repository (M02).
@@ -1473,30 +1542,11 @@ class Repository(BaseRepository):
             max_size=max_size, created_after=created_after,
             created_before=created_before,
         )
-        if cursor is None:
-            sql = (
-                f"SELECT * FROM objects WHERE {where} "
-                f"{order_clause(sort=sort, order=order)} LIMIT %s OFFSET %s"
-            )
-            params += [limit, offset]
-            return self._all(sql, tuple(params))
-        # Cursor mode (C5): "" is the first page, anything else must decode
-        # and match the requested sort/order. The caller passes limit+1 so
-        # an extra row signals has_more without a COUNT query.
-        predicate, pred_params = "", []
-        if cursor != "":
-            value, oid, cursor_sort, cursor_order = decode_cursor(cursor)
-            if cursor_sort != sort or cursor_order != order:
-                raise ValueError("cursor does not match sort/order")
-            predicate, pred_params = cursor_predicate(sort, order, "%s", value, oid)
-        clauses = [clause for clause in (where, predicate) if clause]
-        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-        expr = sort_expression(sort)
         sql = (
-            f"SELECT *, {expr} AS _cursor_sort FROM objects {where_sql} "
-            f"{order_clause(sort=sort, order=order)} LIMIT %s"
+            f"SELECT * FROM objects WHERE {where} "
+            f"{order_clause(sort=sort, order=order)} LIMIT %s OFFSET %s"
         )
-        params += pred_params + [limit]
+        params += [limit, offset]
         return self._all(sql, tuple(params))
 
     def count_pending(
@@ -2590,173 +2640,42 @@ class Repository(BaseRepository):
     def get_import_job_by_id(self, jid: str) -> dict | None:
         return self._one("SELECT * FROM import_jobs WHERE id = %s", (jid,))
 
-    # -- portal subscriptions (KKiaPay) -----------------------------------
-    def create_payment_order(
-        self, user_id: str, *, plan_code: str, plan_version: str,
-        period_months: int, amount_xof: int, currency: str,
-        idempotency_key: str, expires_at: int,
-    ) -> dict:
-        """PostgreSQL mirror of ``Repository.create_payment_order``."""
-        now = self.now()
-        self._run(
-            "INSERT INTO payment_orders (id, user_id, provider, plan_code, "
-            "plan_version, period_months, currency, amount_xof, idempotency_key, "
-            "expires_at, created_at, updated_at) "
-            "VALUES (%s, %s, 'kkiapay', %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-            "ON CONFLICT (user_id, idempotency_key) DO NOTHING",
-            (self.new_id(), user_id, plan_code, plan_version, period_months,
-             currency, amount_xof, idempotency_key, expires_at, now, now),
-        )
-        row = self._one(
-            "SELECT * FROM payment_orders WHERE user_id = %s AND idempotency_key = %s",
-            (user_id, idempotency_key),
-        )
-        assert row is not None  # the unique key guarantees a row
-        return row
-
-    def get_payment_order(self, order_id: str) -> dict | None:
-        return self._one("SELECT * FROM payment_orders WHERE id = %s", (order_id,))
-
-    def get_payment_order_for_user(self, order_id: str, user_id: str) -> dict | None:
-        return self._one(
-            "SELECT * FROM payment_orders WHERE id = %s AND user_id = %s",
-            (order_id, user_id),
-        )
-
-    def list_payment_orders(self, user_id: str, limit: int = 20) -> list[dict]:
-        return list(self._all(
-            "SELECT * FROM payment_orders WHERE user_id = %s "
-            "ORDER BY created_at DESC LIMIT %s",
-            (user_id, max(1, min(int(limit), 100))),
-        ))
-
-    def record_payment_event(
-        self, *, provider: str, event_type: str, transaction_id: str,
-        payload: str, order_id: str | None = None,
-    ) -> tuple[dict, bool]:
-        """PostgreSQL mirror of ``Repository.record_payment_event``."""
-        created = self._run(
-            "INSERT INTO payment_events (id, provider, event_type, transaction_id, "
-            "order_id, payload, created_at) VALUES (%s, %s, %s, %s, %s, %s, %s) "
-            "ON CONFLICT (provider, transaction_id, event_type) DO NOTHING",
-            (self.new_id(), provider, event_type, transaction_id, order_id,
-             payload, self.now()),
-        )
-        row = self._one(
-            "SELECT * FROM payment_events WHERE provider = %s AND transaction_id = %s "
-            "AND event_type = %s", (provider, transaction_id, event_type),
-        )
-        assert row is not None  # the unique key guarantees a row
-        return row, created == 1
-
-    def set_payment_event_outcome(
-        self, event_id: str, outcome: str, order_id: str | None = None,
-    ) -> None:
-        self._run(
-            "UPDATE payment_events SET outcome = %s, order_id = COALESCE(%s, order_id), "
-            "processed_at = %s WHERE id = %s",
-            (outcome, order_id, self.now(), event_id),
-        )
-
-    def mark_payment_order_failed(
-        self, order_id: str, *, failure_code: str = "", failure_message: str = "",
+    # -- subscription mirror (pushed by the audiobook service) ------------
+    def upsert_subscription_entitlement(
+        self, user_id: str, email: str, plan_code: str, status: str,
+        period_end: int, event_id: str, now: int,
     ) -> bool:
-        return self._run(
-            "UPDATE payment_orders SET status = 'failed', failure_code = %s, "
-            "failure_message = %s, updated_at = %s WHERE id = %s AND status = 'pending'",
-            (failure_code[:120], failure_message[:500], self.now(), order_id),
-        ) == 1
+        """PostgreSQL mirror of ``Repository.upsert_subscription_entitlement``.
 
-    def apply_successful_payment(
-        self, order_id: str, *, transaction_id: str, payment_method: str = "",
-        fees_xof: int = 0,
-    ) -> dict:
-        """PostgreSQL mirror of ``Repository.apply_successful_payment``.
-
-        One transaction: the order row is locked (FOR UPDATE) and the listener's
-        subscriptions are serialized with a transaction-scoped advisory lock, so
-        two payments of the same listener never compute the same period.
+        ``False`` when the event was already applied for this account or is
+        older than the stored one; a stale event never overwrites a fresher
+        state.
         """
         with self._transaction():
-            return self._apply_successful_payment(
-                order_id, transaction_id, payment_method, fees_xof,
+            seen = self._one(
+                "SELECT 1 AS ok FROM subscription_entitlements "
+                "WHERE user_id = %s AND event_id = %s",
+                (user_id, event_id),
             )
-
-    def _apply_successful_payment(
-        self, order_id, transaction_id, payment_method, fees_xof,
-    ) -> dict:
-        order = self._one(
-            "SELECT * FROM payment_orders WHERE id = %s FOR UPDATE", (order_id,),
-        )
-        precheck = payment_precheck(order, transaction_id)
-        if precheck is not None:
-            if precheck["outcome"] == "replay":
-                precheck["subscription"] = self.get_subscription(precheck["order"]["subscription_id"])
-            return precheck
-        assert order is not None  # payment_precheck answers a missing order
-        self._one("SELECT pg_advisory_xact_lock(hashtext(%s))", (order["user_id"],))
-        reused = self._one(
-            "SELECT 1 FROM payment_orders WHERE provider = %s "
-            "AND provider_transaction_id = %s AND id <> %s",
-            (order["provider"], transaction_id, order_id),
-        )
-        if reused is not None:
-            return {"outcome": "conflict", "order": order}
-        now = self.now()
-        paid_until = self.get_paid_until(order["user_id"])
-        start, end = next_period(now, int(order["period_months"]), paid_until)
-        sub = self._one(
-            "SELECT id FROM subscriptions WHERE user_id = %s AND plan_code = %s "
-            "AND status = 'active' ORDER BY current_period_end DESC LIMIT 1 FOR UPDATE",
-            (order["user_id"], order["plan_code"]),
-        )
-        if sub is None:
-            sub_id = self.new_id()
-            self._run(
-                "INSERT INTO subscriptions (id, user_id, plan_code, plan_version, "
-                "status, provider, current_period_start, current_period_end, "
-                "created_at, updated_at) "
-                "VALUES (%s, %s, %s, %s, 'active', %s, %s, %s, %s, %s)",
-                (sub_id, order["user_id"], order["plan_code"], order["plan_version"],
-                 order["provider"], start, end, now, now),
+            if seen is not None:
+                return False
+            updated = self._run(
+                "INSERT INTO subscription_entitlements "
+                "(user_id, email, plan_code, status, period_end, event_id, updated_at) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s) "
+                "ON CONFLICT (user_id) DO UPDATE SET "
+                "email = EXCLUDED.email, plan_code = EXCLUDED.plan_code, "
+                "status = EXCLUDED.status, period_end = EXCLUDED.period_end, "
+                "event_id = EXCLUDED.event_id, updated_at = EXCLUDED.updated_at "
+                "WHERE EXCLUDED.period_end >= subscription_entitlements.period_end",
+                (user_id, email, plan_code, status, period_end, event_id, now),
             )
-        else:
-            sub_id = sub["id"]
-            self._run(
-                "UPDATE subscriptions SET current_period_end = %s, "
-                "plan_version = %s, updated_at = %s WHERE id = %s",
-                (end, order["plan_version"], now, sub_id),
-            )
-        self._run(
-            "UPDATE payment_orders SET status = 'paid', provider_transaction_id = %s, "
-            "payment_method = %s, fees_xof = %s, paid_at = %s, subscription_id = %s, "
-            "updated_at = %s WHERE id = %s",
-            (transaction_id, payment_method[:60], int(fees_xof), now, sub_id, now,
-             order_id),
-        )
-        return {
-            "outcome": "applied",
-            "order": self.get_payment_order(order_id),
-            "subscription": self.get_subscription(sub_id),
-        }
+            return updated == 1
 
-    def get_subscription(self, subscription_id: str | None) -> dict | None:
-        if not subscription_id:
-            return None
-        return self._one("SELECT * FROM subscriptions WHERE id = %s", (subscription_id,))
-
-    def get_active_subscription(self, user_id: str, now: int | None = None) -> dict | None:
-        at = self.now() if now is None else int(now)
+    def get_active_subscription_entitlement(self, user_id: str, now: int) -> dict | None:
+        """PostgreSQL mirror of ``Repository.get_active_subscription_entitlement``."""
         return self._one(
-            "SELECT * FROM subscriptions WHERE user_id = %s AND status = 'active' "
-            "AND current_period_start <= %s AND current_period_end > %s "
-            "ORDER BY current_period_end DESC LIMIT 1",
-            (user_id, at, at),
+            "SELECT * FROM subscription_entitlements "
+            "WHERE user_id = %s AND status = 'active' AND period_end > %s",
+            (user_id, now),
         )
-
-    def get_paid_until(self, user_id: str) -> int | None:
-        row = self._one(
-            "SELECT MAX(current_period_end) AS m FROM subscriptions "
-            "WHERE user_id = %s AND status = 'active'", (user_id,),
-        )
-        return int(row["m"]) if row and row["m"] is not None else None

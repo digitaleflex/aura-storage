@@ -438,8 +438,6 @@ CREATE INDEX IF NOT EXISTS idx_listen_events_user_time
   ON listen_events(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_listen_events_object_time
   ON listen_events(object_id, created_at);
-CREATE INDEX IF NOT EXISTS idx_listen_events_created
-  ON listen_events(created_at);
 
 -- Public portal bookmarks: a named position in a book, private to the visitor.
 CREATE TABLE IF NOT EXISTS listen_bookmarks (
@@ -463,6 +461,20 @@ CREATE TABLE IF NOT EXISTS login_links (
   used_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_login_links_expiry ON login_links(expires_at);
+
+-- Cross-origin SSO: one-time codes exchanged server-to-server. Only the
+-- SHA-256 of the code is stored; a code is bound to one client and one exact
+-- redirect URI, expires in 60 s and is consumed once.
+CREATE TABLE IF NOT EXISTS sso_codes (
+  code_hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  client_id TEXT NOT NULL,
+  redirect_uri TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_sso_codes_expiry ON sso_codes(expires_at);
 
 -- Public portal favourites: a heart on a book, private to the visitor.
 CREATE TABLE IF NOT EXISTS listen_favorites (
@@ -501,82 +513,19 @@ CREATE TABLE IF NOT EXISTS audio_chapters (
 CREATE INDEX IF NOT EXISTS idx_audio_chapters_object
   ON audio_chapters(object_id, chapter_index);
 
--- Portal subscriptions paid with KKiaPay (ported from the audiobook service).
--- An order freezes the plan, period and amount at checkout; the provider
--- transaction is only evidence and is verified server-side before any right.
--- No foreign key to users: payment records are accounting evidence and must
--- survive the deletion of the listener's account.
-CREATE TABLE IF NOT EXISTS payment_orders (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL,
-  provider TEXT NOT NULL DEFAULT 'kkiapay',
-  plan_code TEXT NOT NULL,
-  plan_version TEXT NOT NULL,
-  period_months INTEGER NOT NULL,
-  currency TEXT NOT NULL DEFAULT 'XOF',
-  amount_xof INTEGER NOT NULL,
-  idempotency_key TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'pending',
-  provider_transaction_id TEXT,
-  payment_method TEXT NOT NULL DEFAULT '',
-  fees_xof INTEGER NOT NULL DEFAULT 0,
-  failure_code TEXT NOT NULL DEFAULT '',
-  failure_message TEXT NOT NULL DEFAULT '',
-  subscription_id TEXT,
-  expires_at INTEGER NOT NULL,
-  paid_at INTEGER,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL,
-  UNIQUE (user_id, idempotency_key)
-);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_orders_transaction
-  ON payment_orders(provider, provider_transaction_id)
-  WHERE provider_transaction_id IS NOT NULL;
-CREATE INDEX IF NOT EXISTS idx_payment_orders_user
-  ON payment_orders(user_id, created_at);
-
--- Webhook inbox: one row per (provider, transaction, event) so a retried
--- delivery is recognised instead of being applied twice.
-CREATE TABLE IF NOT EXISTS payment_events (
-  id TEXT PRIMARY KEY,
-  provider TEXT NOT NULL,
-  event_type TEXT NOT NULL,
-  transaction_id TEXT NOT NULL,
-  order_id TEXT,
-  payload TEXT NOT NULL DEFAULT '{}',
-  outcome TEXT NOT NULL DEFAULT 'received',
-  created_at INTEGER NOT NULL,
-  processed_at INTEGER,
-  UNIQUE (provider, transaction_id, event_type)
-);
-
--- Paid access with an end date. The portal plan is "premium" only while a
--- row is active and current_period_end is in the future.
-CREATE TABLE IF NOT EXISTS subscriptions (
-  id TEXT PRIMARY KEY,
-  user_id TEXT NOT NULL,
-  plan_code TEXT NOT NULL,
-  plan_version TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'active',
-  provider TEXT NOT NULL DEFAULT 'kkiapay',
-  current_period_start INTEGER NOT NULL,
-  current_period_end INTEGER NOT NULL,
-  created_at INTEGER NOT NULL,
-  updated_at INTEGER NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_subscriptions_user
-  ON subscriptions(user_id, status, current_period_end);
-
--- Mirror of paid audiobook subscriptions (email entitlement pushed by the
--- audiobook service, signed). No payment data: plan, status and period end.
--- Expiry is derived from period_end, so no expiry event is needed.
+-- Subscription mirror pushed by the audiobook service, keyed by the AURA
+-- account (users.id) rather than an e-mail: one person, one entitlement, even
+-- after an address change. Only the commercial state is stored: no payment
+-- method, provider transaction or amount. event_id makes a replayed portal
+-- event idempotent; a row is never deleted, only overwritten or expired.
 CREATE TABLE IF NOT EXISTS subscription_entitlements (
-  email TEXT PRIMARY KEY,
+  user_id TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
   plan_code TEXT NOT NULL,
   status TEXT NOT NULL,
   period_end INTEGER NOT NULL,
-  event_id TEXT,
+  event_id TEXT NOT NULL,
   updated_at INTEGER NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_subscription_entitlements_active
+CREATE INDEX IF NOT EXISTS idx_subscription_entitlements_period
   ON subscription_entitlements(status, period_end);

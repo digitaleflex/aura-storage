@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import urllib.request
 from dataclasses import replace
 
 import pytest
@@ -242,6 +243,41 @@ def test_successful_webhook_verifies_and_grants_subscription_once(
     ).json()
     assert me_after["subscription"]["current_period_end"] == period_end
     assert len(me_after["entitlements"]) == 1
+
+
+def test_successful_payment_is_delivered_only_through_the_outbox(
+    payments_client, paid_listener, fake_provider, monkeypatch
+):
+    """The paid webhook queues one event and never calls the portal inline.
+
+    Requires PostgreSQL: the ``db`` fixture (and therefore
+    ``payments_client``) is skipped when ``AUDIOBOOK_TEST_DSN`` is not set.
+    """
+    network_calls = []
+
+    def forbidden_urlopen(*args, **kwargs):
+        network_calls.append((args, kwargs))
+        raise AssertionError("the payment path must not call the network")
+
+    monkeypatch.setattr(urllib.request, "urlopen", forbidden_urlopen)
+    # The synchronous mirror was a no-op without a configured portal, so
+    # arm it: a regression would now actually try to reach the network.
+    settings = payments_client.app.state.settings
+    object.__setattr__(settings, "aura_api_base_url", "https://portal.test")
+    object.__setattr__(settings, "aura_subscription_sync_secret", "sync-secret")
+
+    order_id = _checkout(payments_client, paid_listener).json()["order"]["id"]
+    fake_provider.transactions["tx-1"] = _verified(order_id)
+
+    response = _send_webhook(payments_client, _webhook_payload(order_id))
+    assert response.status_code == 200, response.text
+    assert response.json()["status"] == "processed"
+
+    events = payments_client.app.state.repo.list_outbox_events()
+    assert [event["event_type"] for event in events] == ["subscription.activated"]
+    assert events[0]["payload"]["order_id"] == order_id
+    assert events[0]["status"] == "pending"
+    assert network_calls == []
 
 
 def test_webhook_amount_mismatch_grants_nothing(

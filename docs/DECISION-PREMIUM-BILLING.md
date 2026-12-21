@@ -50,10 +50,17 @@ Le portail public reconnaît aujourd'hui un plan `free`/`premium` dans le catalo
 
 Le DRM/outillage hors-ligne renforcé (Lots 4-5) reste différé après l'abonnement initial : les fichiers téléchargés ne sont pas chiffrés côté client dans cette version, ce qui doit être explicité dans les CGV. La reprise de l'issue #323 nécessitera une nouvelle décision si le modèle à l'unité ou un DRM est retenu.
 
-## Mise en œuvre constatée (2026-12)
+## Identité unique et abonnement unique (2026-12)
 
-Le service audiobook expose déjà une page publique `/abonnement` sur `AUDIOBOOK_DOMAIN`, avec paiement **KKiaPay** et la grille `PLANS_V1` de `audiobook/commercial.py` : Découverte 0 FCFA, Essentiel 1 500 FCFA/mois, Plus 8 000 FCFA/6 mois, Premium 15 000 FCFA/12 mois. Le portail public ne vend rien : sa carte « Mon abonnement » est informative et renvoie vers cette page quand `AURA_PUBLIC_SUBSCRIPTION_URL` (ou `AUDIOBOOK_DOMAIN`) est configuré.
+Section ajoutée le 2026-12-11. Elle précise la décision ci-dessus sans la remplacer : la revue juridique et l'intégration fiscale restent ouvertes.
 
-Cette mise en œuvre ne remplace pas la décision ci-dessus : Stripe + Stripe Tax reste la cible documentée pour la facturation et la TVA, et la revue juridique reste bloquante.
+- **Compte canonique :** la ligne `users` du portail public (`role = 'public'`) est l'identité AURA de référence. Le service audiobook rattache son auditeur à ce compte (`listeners.aura_user_id`, unique) en créant l'auditeur local si nécessaire.
+- **SSO par code à usage unique :** le visiteur se connecte une seule fois sur le portail. Le portail émet un code opaque, à usage unique, de durée de vie 60 s, lié au client `audiobook` et à l'URI de retour exacte ; le service audiobook l'échange **serveur à serveur** (requête signée HMAC) contre l'identité du compte, puis ouvre sa propre session locale. Aucun cookie n'est partagé entre les deux origines.
+- **Droit rattaché au `user_id` :** l'abonnement payé reste décidé par le service audiobook, mais le miroir du portail (`subscription_entitlements`) est clé par `users.id`. L'e-mail n'est qu'une information d'audit et un repli de migration.
+- **Livraison par outbox avec rejeu :** chaque changement d'abonnement écrit un événement dans `outbox_events` dans la même transaction que la décision métier. Un worker le pousse au portail avec backoff exponentiel, rejeu et mise en quarantaine (`dead_letter`) au-delà du plafond de tentatives. `scripts/reconcile_subscriptions.py` réenfile les abonnements actifs, de façon idempotente par `event_id`.
+- **Aucune donnée de paiement côté portail :** le portail ne reçoit qu'un plan, un statut et une date de fin de période. Les données de carte et l'historique de facturation restent chez le prestataire du service audiobook.
+- **Expiration :** le droit du portail expire naturellement à `period_end` ; une promotion manuelle `premium` n'est jamais rétrogradée par cette expiration.
 
-Le plan `premium` du portail (téléchargement) est désormais alimenté par un **miroir signé** de la période payée : après un paiement vérifié, le service audiobook pousse `{e-mail, code du plan, statut, fin de période, identifiant d'événement}` vers `POST /api/v1/internal/subscription-entitlements` (HMAC-SHA256, secret partagé `AURA_SUBSCRIPTION_SYNC_SECRET`). Le portail accorde le premium tant que la période couvre l'instant courant, sans stocker aucune donnée de paiement ; à l'expiration, il repasse en gratuit, sauf promotion manuelle ou allow-list. Un abonnement souscrit avant le déploiement du miroir n'est reconnu qu'au prochain paiement. Le pont de droits courts pour la lecture (`/a/<token>`) reste inchangé.
+**Ce qui n'est pas fait :** la revue juridique/conformité et l'intégration de Stripe Tax décrites plus haut restent à réaliser. Le service audiobook encaisse aujourd'hui via KKiaPay (`KKIAPAY_SANDBOX=1` par défaut) ; la cible Stripe + Stripe Tax n'est pas intégrée.
+
+Procédure d'exploitation : [runbooks/subscription-sso.md](runbooks/subscription-sso.md).

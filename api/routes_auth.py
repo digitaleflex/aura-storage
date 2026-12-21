@@ -4,11 +4,11 @@ from __future__ import annotations
 import hashlib
 import secrets
 import time
-from urllib.parse import urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
-from . import google_oauth, magic_link, public_book
+from . import google_oauth, magic_link, public_book, sso
 from .audit import audit_event
 from .auth import hash_password, new_token
 from .authz import OBJECTS_PURGE, PUBLIC_ROLE, _row_get, authorize, effective_scopes, master_mode_active
@@ -70,6 +70,7 @@ def _public_auth_failed(request: Request, reason: str) -> JSONResponse:
 
 def _public_login_response(
     user_id: str, request: Request, event: str, clear_oauth_cookie: bool = False,
+    next_path: str = "/",
 ) -> RedirectResponse:
     from .request_limits import _client_ip, _public_login_clear
     """Open a public session for ``user_id`` and redirect to the catalogue."""
@@ -79,7 +80,7 @@ def _public_login_response(
     )
     _public_login_clear(_client_ip(request))
     audit_event(event, user_id, "success", {"user_id": user_id})
-    out = RedirectResponse("/", status_code=302, headers={
+    out = RedirectResponse(next_path, status_code=302, headers={
         "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
         "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex, nofollow",
     })
@@ -210,7 +211,7 @@ def master_mode_off(principal: dict = Depends(authorize(human=True))):
 
 
 @router.get("/api/public/auth/google")
-def public_auth_google(request: Request):
+def public_auth_google(request: Request, next: str = ""):
     """Start Google sign-in with a one-time state and PKCE verifier."""
     from .request_limits import _client_ip, _public_login_blocked
     if not google_oauth.is_configured():
@@ -228,13 +229,16 @@ def public_auth_google(request: Request):
         audit_event("landing-ab", None, "click", {"variant": ab_variant, "cta": cta})
     state = new_token(32)
     verifier, challenge = google_oauth.new_pkce()
+    # Only a local absolute path survives: it is the page to return to after
+    # sign-in (e.g. the SSO page). It travels inside the HttpOnly OAuth cookie.
+    target = sso.safe_next(next)
     out = RedirectResponse(
         google_oauth.authorization_url(state, challenge), status_code=302,
         headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
                  "X-Content-Type-Options": "nosniff"},
     )
     out.set_cookie(
-        _PUBLIC_OAUTH_COOKIE, f"{state}.{verifier}", httponly=True,
+        _PUBLIC_OAUTH_COOKIE, f"{state}.{verifier}.{quote(target, safe='')}", httponly=True,
         secure=settings.cookie_secure, samesite="lax", max_age=600,
         path="/api/public/auth",
     )
@@ -259,8 +263,13 @@ def public_auth_callback(
             headers={"Retry-After": str(settings.login_rate_window)},
         )
     raw = request.cookies.get(_PUBLIC_OAUTH_COOKIE, "")
-    expected_state, sep, verifier = raw.partition(".")
-    if not sep or not state or not secrets.compare_digest(str(state), str(expected_state)):
+    # ``state.verifier[.quoted-next]``: a cookie minted before the target was
+    # stored has only two parts and keeps redirecting to the catalogue.
+    parts = raw.split(".", 2)
+    expected_state = parts[0]
+    verifier = parts[1] if len(parts) > 1 else ""
+    target = unquote(parts[2]) if len(parts) > 2 else ""
+    if len(parts) < 2 or not state or not secrets.compare_digest(str(state), str(expected_state)):
         return _public_auth_failed(request, "bad_state")
     if error or not code or len(code) > 512:
         return _public_auth_failed(request, "provider_error")
@@ -301,7 +310,10 @@ def public_auth_callback(
         if plan == "premium" and str(_row_get(user, "plan") or "free").lower() != "premium":
             repo.set_user_plan(user_id, "premium")
 
-    return _public_login_response(user_id, request, "google-login", clear_oauth_cookie=True)
+    return _public_login_response(
+        user_id, request, "google-login", clear_oauth_cookie=True,
+        next_path=sso.safe_next(target),
+    )
 
 
 @router.post("/api/public/auth/email", response_class=HTMLResponse)

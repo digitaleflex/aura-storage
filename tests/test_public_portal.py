@@ -4,7 +4,7 @@ Offline: Google is mocked, no network call and no real S3 endpoint.
 """
 import os
 import uuid
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 
@@ -96,8 +96,11 @@ def _sign_in(c):
     assert "accounts.google.com" in start.headers["location"]
     stored = c.cookies.get("aura_public_oauth")
     assert stored
-    expected_state, separator, expected_verifier = stored.partition(".")
+    expected_state, separator, rest = stored.partition(".")
     assert separator
+    # The cookie is ``state.verifier[.quoted-next]``: the verifier stops at the
+    # next dot so an optional post-login target cannot confuse PKCE.
+    expected_verifier = rest.split(".", 1)[0]
     state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
     assert state == expected_state
     callback = c.get(
@@ -585,6 +588,56 @@ def test_callback_rejects_bad_state_and_wrong_domain(monkeypatch):
     )
     assert callback.status_code == 401
     assert c.cookies.get("aura_public_session") is None
+
+
+def _stored_target(c) -> str:
+    stored = c.cookies.get("aura_public_oauth", "")
+    parts = stored.split(".", 2)
+    return unquote(parts[2]) if len(parts) > 2 else ""
+
+
+def test_google_login_returns_to_a_safe_next_path():
+    c = TestClient(main.app, follow_redirects=False)
+    r = c.get("/api/public/auth/google", params={"next": "/connexion/sso?client=audiobook"})
+    assert r.status_code == 302, r.text
+    assert "accounts.google.com" in r.headers["location"]
+    # The target rides in the HttpOnly OAuth cookie, never in a readable one.
+    assert _stored_target(c) == "/connexion/sso?client=audiobook"
+
+
+def test_google_login_ignores_an_external_next():
+    c = TestClient(main.app, follow_redirects=False)
+    r = c.get("/api/public/auth/google", params={"next": "https://evil.test/"})
+    assert r.status_code == 302, r.text
+    stored = c.cookies.get("aura_public_oauth", "")
+    assert "evil.test" not in stored
+    assert _stored_target(c) == "/"
+
+
+def test_google_callback_returns_to_the_stored_next_path():
+    c = TestClient(main.app, follow_redirects=False)
+    start = c.get(
+        "/api/public/auth/google",
+        params={"next": "/connexion/sso?client=audiobook"},
+    )
+    state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+    callback = c.get(
+        f"/api/public/auth/callback?code=abc&state={state}", follow_redirects=False
+    )
+    assert callback.status_code == 302, callback.text
+    assert callback.headers["location"] == "/connexion/sso?client=audiobook"
+    assert c.cookies.get("aura_public_session")
+
+
+def test_google_callback_without_next_returns_to_the_catalogue():
+    c = TestClient(main.app, follow_redirects=False)
+    start = c.get("/api/public/auth/google", follow_redirects=False)
+    state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+    callback = c.get(
+        f"/api/public/auth/callback?code=abc&state={state}", follow_redirects=False
+    )
+    assert callback.status_code == 302, callback.text
+    assert callback.headers["location"] == "/"
 
 
 def test_anonymous_and_admin_cookies_cannot_enter_the_portal():

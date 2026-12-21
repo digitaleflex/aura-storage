@@ -1,78 +1,95 @@
-"""Contract of the audiobook -> portal subscription mirror.
+"""Subscription mirror client used by the outbox worker.
 
-The portal verifies HMAC-SHA256 over ``timestamp.body``; this test pins the
-scheme and the request shape without a database or a real portal.
+These tests run a throwaway ``http.server`` and need no database.
 """
-import hashlib
-import hmac
-import http.server
+from __future__ import annotations
+
 import json
 import threading
-import time
+from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from audiobook.subscription_sync import AuraSubscriptionSync, sign
+from audiobook.service_auth import sign
+from audiobook.subscription_sync import (
+    SUBSCRIPTION_ENTITLEMENTS_PATH,
+    AuraSubscriptionSync,
+)
+
+EVENT = {
+    "aura_user_id": "aura-user-1",
+    "email": "camille@example.com",
+    "plan_code": "plus",
+    "status": "active",
+    "period_end": 1_800_000_000,
+    "event_id": "evt-1",
+}
 
 
-class _Handler(http.server.BaseHTTPRequestHandler):
+class _MirrorHandler(BaseHTTPRequestHandler):
     received: dict = {}
-    status = 204
+    status: int = 204
 
-    def do_POST(self):  # noqa: N802 - http.server API
-        length = int(self.headers.get("content-length") or 0)
+    def do_POST(self) -> None:  # noqa: N802 - http.server API
+        length = int(self.headers.get("content-length", "0"))
         body = self.rfile.read(length)
         type(self).received = {
             "path": self.path,
-            "headers": {k.lower(): v for k, v in self.headers.items()},
+            "timestamp": self.headers.get("X-AURA-Timestamp", ""),
+            "signature": self.headers.get("X-AURA-Signature", ""),
             "body": body,
         }
-        self.send_response(type(self).status)
+        payload = b"" if self.status == 204 else b'{"detail":"boom"}'
+        self.send_response(self.status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(payload)))
         self.end_headers()
+        self.wfile.write(payload)
 
-    def log_message(self, *args):  # keep the test output quiet
-        pass
-
-
-def test_signing_scheme_is_timestamp_dot_body():
-    body = b'{"a":1}'
-    expected = hmac.new(
-        b"s3cret", b"1700000000." + body, hashlib.sha256
-    ).hexdigest()
-
-    assert sign("s3cret", "1700000000", body) == expected
+    def log_message(self, *args) -> None:
+        return
 
 
-def test_push_is_disabled_without_url_or_secret():
-    sync = AuraSubscriptionSync("https://portal.example.test", "")
-
-    assert not sync.enabled
-    assert not sync.push(
-        email="a@b.c", plan_code="plus", status="active",
-        period_end=int(time.time()) + 60, event_id="e1",
-    )
-
-
-def test_push_sends_a_signed_event_to_the_portal():
-    server = http.server.HTTPServer(("127.0.0.1", 0), _Handler)
-    thread = threading.Thread(target=server.serve_forever, daemon=True)
+def _serve(status: int = 204):
+    handler = type("_Handler", (_MirrorHandler,), {"received": {}, "status": status})
+    server = HTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.handle_request, daemon=True)
     thread.start()
+    return server, thread, handler
+
+
+def test_push_signs_the_request_and_sends_the_complete_payload() -> None:
+    server, thread, handler = _serve()
     try:
-        sync = AuraSubscriptionSync(f"http://127.0.0.1:{server.server_port}", "s3cret")
-        assert sync.push(
-            email="camille@example.com", plan_code="plus", status="active",
-            period_end=1700000060, event_id="sub-1:1700000060",
-        )
-        received = _Handler.received
-        assert received["path"] == "/api/v1/internal/subscription-entitlements"
-        stamp = received["headers"]["x-aura-timestamp"]
-        assert received["headers"]["x-aura-signature"] == sign(
-            "s3cret", stamp, received["body"]
-        )
-        payload = json.loads(received["body"])
-        assert payload == {
-            "email": "camille@example.com", "plan_code": "plus",
-            "status": "active", "period_end": 1700000060,
-            "event_id": "sub-1:1700000060",
-        }
+        base_url = f"http://127.0.0.1:{server.server_port}"
+        assert AuraSubscriptionSync(base_url, "sync-secret").push(**EVENT) is True
+        thread.join(timeout=5)
     finally:
-        server.shutdown()
         server.server_close()
+
+    received = handler.received
+    assert received["path"] == SUBSCRIPTION_ENTITLEMENTS_PATH
+    assert received["signature"] == sign(
+        "sync-secret", received["timestamp"], received["body"]
+    )
+    payload = json.loads(received["body"])
+    assert payload == EVENT
+    assert payload["aura_user_id"] == "aura-user-1"
+
+
+def test_push_returns_false_on_http_error() -> None:
+    server, thread, _handler = _serve(status=500)
+    try:
+        base_url = f"http://127.0.0.1:{server.server_port}"
+        sender = AuraSubscriptionSync(base_url, "sync-secret")
+        assert sender.push(**EVENT) is False
+        thread.join(timeout=5)
+    finally:
+        server.server_close()
+    # The worker stores this in last_error, so the cause stays diagnosable.
+    assert "HTTP 500" in sender.last_error
+    assert "SSO_EXCHANGE_FAILED" in sender.last_error
+
+
+def test_push_returns_false_when_not_configured() -> None:
+    sender = AuraSubscriptionSync("", "")
+    assert sender.push(**EVENT) is False
+    assert "not configured" in sender.last_error
