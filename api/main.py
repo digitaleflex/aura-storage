@@ -861,8 +861,10 @@ from .routes_subscriptions import router as subscriptions_router  # noqa: E402
 app.include_router(subscriptions_router)
 from .routes_subscription_sync import router as subscription_sync_router  # noqa: E402
 app.include_router(subscription_sync_router)
-from .routes_admin import router as admin_router  # noqa: E402
+from .routes_admin import router as admin_router
+from .routes_admin_integrity import router as admin_integrity_router  # noqa: E402
 app.include_router(admin_router)
+app.include_router(admin_integrity_router)
 from .routes_access import router as access_router  # noqa: E402
 app.include_router(access_router)
 from .routes_objects import router as objects_router  # noqa: E402
