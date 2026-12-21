@@ -1,3 +1,4 @@
+import logging
 """Client-address resolution behind the trusted proxy chain (#35/#38).
 
 The Management API is never exposed directly: it listens only on the internal
@@ -55,7 +56,7 @@ class TrustedProxies:
                     self._literals.add(ipaddress.ip_address(value))
                 continue
             except ValueError:
-                pass
+                logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
             # Not an IP: keep the raw token (e.g. the TestClient's "testclient").
             self._literals.add(value)
 

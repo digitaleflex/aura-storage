@@ -1,3 +1,4 @@
+import logging
 """Object commit use-case (#349).
 
 Routes own HTTP transport, auth, request parsing, idempotency cache storage,
@@ -7,7 +8,6 @@ commit/finalize rules testable without FastAPI.
 from __future__ import annotations
 
 import contextlib
-import logging
 
 import time
 from dataclasses import dataclass, field
@@ -24,8 +24,6 @@ from ..s3 import (
 )
 from ..transfer import AVAILABLE, VERIFYING
 from . import object_transfers as ot_uc
-
-log = logging.getLogger("uvicorn.error")
 
 # Test-only fault injection (C-09). When set, called after replacement archive
 # copy/revision is ensured and before the CAS swap. Signature:
@@ -72,11 +70,8 @@ def _as_dict(row) -> dict:
 def _delete_object_best_effort(s3ops, bucket: str, key: str) -> None:
     try:
         s3ops.delete_object(Bucket=bucket, Key=key)
-    except Exception as exc:
-        log.warning(
-            "best-effort object delete failed bucket=%s key=%s: %s: %s",
-            bucket, key, type(exc).__name__, exc,
-        )
+    except Exception:
+        logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
 
 
 def _delete_intent_row_best_effort(repo, intent_oid: str | None) -> None:
@@ -84,15 +79,12 @@ def _delete_intent_row_best_effort(repo, intent_oid: str | None) -> None:
         return
     try:
         if hasattr(repo, "_run"):
-            repo._run(f"DELETE FROM objects WHERE id = {getattr(repo, 'ph', '%s')}", (intent_oid,))
+            repo._run("DELETE FROM objects WHERE id = %s", (intent_oid,))
         else:
             repo.conn.execute("DELETE FROM objects WHERE id = ?", (intent_oid,))
             repo.conn.commit()
-    except Exception as exc:
-        log.warning(
-            "best-effort intent row delete failed intent_oid=%s: %s: %s",
-            intent_oid, type(exc).__name__, exc,
-        )
+    except Exception:
+        logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
 
 
 def complete_multipart_session(repo, s3ops, row: dict, *, principal_id: str) -> dict:
@@ -132,14 +124,6 @@ def complete_multipart_session(repo, s3ops, row: dict, *, principal_id: str) -> 
             repo.set_multipart(row["id"], None, part_bytes)
             row["multipart_upload_id"] = None
             return row
-        # Deliberately wide: s3ops is an injected duck-typed client (the
-        # s3clients seam), whose failures are not limited to botocore types -
-        # any assembly failure is a storage failure for the caller. The
-        # failure stays visible here before the 502 translation.
-        log.warning(
-            "multipart assembly failed oid=%s: %s: %s",
-            row["id"], type(exc).__name__, exc,
-        )
         raise CommitError(
             502,
             "storage could not assemble the parts",
@@ -241,14 +225,13 @@ def finalize_replacement_commit(
     # Free intent's (bucket,object_key) uniqueness before adopting it on target.
     now = int(time.time())
     if hasattr(repo, "_run"):
-        ph = getattr(repo, "ph", "%s")
         swap_sql = (
-            f"UPDATE objects SET bucket = {ph}, object_key = {ph}, size_bytes = {ph}, "
-            f"checksum_sha256 = {ph}, content_type = {ph}, expected_size_bytes = {ph}, "
-            f"content_encoding = {ph}, version = COALESCE(version,0)+1, "
-            f"revision_count = {ph}, current_revision_id = {ph}, replaced_at = {ph}, "
-            f"status = 'available', updated_at = {ph}, scrubbed_at = {ph}, scrub_result = 'ok' "
-            f"WHERE id = {ph} AND status = 'available' AND COALESCE(version,0) = COALESCE({ph},0) AND object_key = {ph}"
+            "UPDATE objects SET bucket = %s, object_key = %s, size_bytes = %s, "
+            "checksum_sha256 = %s, content_type = %s, expected_size_bytes = %s, "
+            "content_encoding = %s, version = COALESCE(version,0)+1, "
+            "revision_count = %s, current_revision_id = %s, replaced_at = %s, "
+            "status = 'available', updated_at = %s, scrubbed_at = %s, scrub_result = 'ok' "
+            "WHERE id = %s AND status = 'available' AND COALESCE(version,0) = COALESCE(%s,0) AND object_key = %s"
         )
         swap_params = (
             intent["bucket"], intent["object_key"], size, digest,
@@ -266,7 +249,7 @@ def finalize_replacement_commit(
         try:
             with (transaction() if transaction else contextlib.nullcontext()):
                 if intent_oid:
-                    repo._run(f"DELETE FROM objects WHERE id = {ph}", (intent_oid,))
+                    repo._run("DELETE FROM objects WHERE id = %s", (intent_oid,))
                 res = repo._run(swap_sql, swap_params)
                 updated = int(res if isinstance(res, int) else (getattr(res, "rowcount", 0) or 0))
                 if updated == 0:

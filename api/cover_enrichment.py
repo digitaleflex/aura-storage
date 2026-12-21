@@ -1,3 +1,4 @@
+import logging
 """Cover enrichment helpers for published audiobooks.
 
 Everything that needs ffmpeg/ffprobe or the catalogue lives here so the small
@@ -448,7 +449,7 @@ def read_review() -> dict:
             if isinstance(data, dict) and isinstance(data.get("books"), list):
                 return data
         except (OSError, ValueError):
-            pass
+            logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
     return {"generated_at": None, "books": []}
 
 

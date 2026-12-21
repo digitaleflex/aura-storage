@@ -1,11 +1,10 @@
-"""PostgreSQL catalogue implementing the same Repository interface as db.py (#19)."""
 import logging
+"""PostgreSQL catalogue implementing the same Repository interface as db.py (#19)."""
 import os
 import threading
 import time
 from contextlib import contextmanager, suppress
 from pathlib import Path
-from typing import Any
 
 import psycopg
 from psycopg.rows import dict_row
@@ -14,32 +13,6 @@ from psycopg_pool import ConnectionPool
 from . import ids, listen_events
 from .auth import new_token, session_key
 from .db_base import BaseRepository
-from .db_columns import (
-    APPLICATIONS_COLUMNS,
-    AUDIO_CLASSIFICATION_JOBS_COLUMNS,
-    BUCKETS_COLUMNS,
-    COLLECTIONS_COLUMNS,
-    FOLDER_SHARES_COLUMNS,
-    FOLDERS_COLUMNS,
-    IMPORT_JOBS_COLUMNS,
-    LISTEN_PLAYLISTS_COLUMNS,
-    MEDIA_JOBS_COLUMNS,
-    OBJECT_REVISIONS_COLUMNS,
-    OBJECT_SHARES_COLUMNS,
-    OBJECT_USAGE_MONTHLY_COLUMNS,
-    OBJECTS_COLUMNS,
-    PAYMENT_EVENTS_COLUMNS,
-    PAYMENT_ORDERS_COLUMNS,
-    PUBLIC_ACCESS_GRANTS_COLUMNS,
-    SERVICE_IDENTITIES_COLUMNS,
-    SESSIONS_COLUMNS,
-    SPACE_QUOTAS_COLUMNS,
-    SPACE_USAGE_MONTHLY_COLUMNS,
-    SPACES_COLUMNS,
-    SUBSCRIPTIONS_COLUMNS,
-    TRANSFER_RECORDS_COLUMNS,
-    USERS_COLUMNS,
-)
 from .migrations import (
     DEFAULT_APPLICATION_NAME,
     DEFAULT_ENVIRONMENT,
@@ -54,8 +27,6 @@ from .transfer import (
     build_transfer_where,
     sanitize_transfer_error,
 )
-
-log = logging.getLogger("uvicorn.error")
 
 SCHEMA = Path(__file__).with_name("schema.sql").read_text(encoding="utf-8")
 
@@ -136,11 +107,8 @@ class Repository(BaseRepository):
         except BaseException:
             try:
                 conn.close()
-            except Exception as exc:
-                log.warning(
-                    "failed to close pool connection after error: %s: %s",
-                    type(exc).__name__, exc,
-                )
+            except Exception:
+                logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
             self.pool.putconn(conn)
             raise
         else:
@@ -187,17 +155,17 @@ class Repository(BaseRepository):
     def new_id(self) -> str:
         return ids.new_id()
 
-    def _one(self, sql: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
+    def _one(self, sql: str, params: tuple = ()) -> dict | None:
         with self._connection() as conn, conn.cursor() as cur:
             cur.execute(sql, params)
             return cur.fetchone()
 
-    def _all(self, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
+    def _all(self, sql: str, params: tuple = ()) -> list:
         with self._connection() as conn, conn.cursor() as cur:
             cur.execute(sql, params)
             return cur.fetchall()
 
-    def _run(self, sql: str, params: tuple[Any, ...] = ()) -> int:
+    def _run(self, sql: str, params: tuple = ()) -> int:
         with self._connection() as conn, conn.cursor() as cur:
             cur.execute(sql, params)
             return cur.rowcount
@@ -208,21 +176,21 @@ class Repository(BaseRepository):
 
     # -- users ------------------------------------------------------------
     def get_user_by_name(self, username: str) -> dict | None:
-        return self._one(f"SELECT {USERS_COLUMNS} FROM users WHERE username = %s", (username,))
+        return self._one("SELECT * FROM users WHERE username = %s", (username,))
 
     def get_user(self, uid: str) -> dict | None:
-        return self._one(f"SELECT {USERS_COLUMNS} FROM users WHERE id = %s", (uid,))
+        return self._one("SELECT * FROM users WHERE id = %s", (uid,))
 
     def get_user_by_oauth(self, provider: str, subject: str) -> dict | None:
         return self._one(
-            f"SELECT {USERS_COLUMNS} FROM users WHERE oauth_provider = %s AND oauth_sub = %s",
+            "SELECT * FROM users WHERE oauth_provider = %s AND oauth_sub = %s",
             (provider, subject),
         )
 
     def get_public_user_by_email(self, email: str) -> dict | None:
         """The oldest public-portal account using this (lower-cased) address."""
         return self._one(
-            f"SELECT {USERS_COLUMNS} FROM users WHERE role = 'public' AND lower(email) = %s "
+            "SELECT * FROM users WHERE role = 'public' AND lower(email) = %s "
             "ORDER BY created_at LIMIT 1", (email.lower(),),
         )
 
@@ -345,7 +313,7 @@ class Repository(BaseRepository):
     def get_default_space(self, application_id: str) -> dict | None:
         """The seeded default space of ``application_id`` (name + environment)."""
         return self._one(
-            f"SELECT {SPACES_COLUMNS} FROM spaces WHERE application_id = %s AND name = %s "
+            "SELECT * FROM spaces WHERE application_id = %s AND name = %s "
             "AND environment = %s ORDER BY created_at LIMIT 1",
             (application_id, DEFAULT_SPACE_NAME, DEFAULT_ENVIRONMENT),
         )
@@ -388,7 +356,7 @@ class Repository(BaseRepository):
     def get_session(self, token: str) -> dict | None:
         """Look a session up by its cookie token (hashed before the query)."""
         return self._one(
-            f"SELECT {SESSIONS_COLUMNS} FROM sessions WHERE id = %s AND expires_at > %s",
+            "SELECT * FROM sessions WHERE id = %s AND expires_at > %s",
             (session_key(token), self.now()),
         )
 
@@ -443,7 +411,7 @@ class Repository(BaseRepository):
         ) == 1
 
     def last_listen_event_at(self, user_id: str, object_id: str) -> int:
-        row = self._one_required(
+        row = self._one(
             "SELECT COALESCE(MAX(created_at), 0) AS t FROM listen_events "
             "WHERE user_id = %s AND object_id = %s", (user_id, object_id),
         )
@@ -469,24 +437,6 @@ class Repository(BaseRepository):
             (int(since_ts), int(limit)),
         )
         return [str(r["object_id"]) for r in rows]
-
-    def public_listening_proof(self, since_ts: int, top_limit: int = 8) -> dict:
-        """Aggregate, non-identifying listening proof for the public landing page."""
-        row = self._one(
-            "SELECT COUNT(DISTINCT user_id) AS listeners, "
-            "COALESCE(SUM(delta_seconds), 0) AS listened_seconds, "
-            "COALESCE(SUM(CASE WHEN kind = 'start' THEN 1 ELSE 0 END), 0) AS starts, "
-            "COALESCE(SUM(CASE WHEN kind = 'end' THEN 1 ELSE 0 END), 0) AS completions "
-            "FROM listen_events WHERE created_at >= %s",
-            (int(since_ts),),
-        )
-        return {
-            "listeners": int(row["listeners"] or 0),
-            "listened_seconds": int(float(row["listened_seconds"] or 0.0)),
-            "starts": int(row["starts"] or 0),
-            "completions": int(row["completions"] or 0),
-            "top_ids": self.top_listened_objects(since_ts, top_limit),
-        }
 
     def listening_seconds_by_hour(self, user_id: str, since_ts: int) -> list[tuple[int, float]]:
         """Measured seconds per UTC hour: one bounded read for the dashboard."""
@@ -522,7 +472,7 @@ class Repository(BaseRepository):
         (``prune_listen_events_batch``), never on a profile read.
         """
         cutoff = int(now) - max(0, int(retention_seconds))
-        row = self._one_required(
+        row = self._one(
             "SELECT COALESCE(SUM(delta_seconds), 0) AS listened, "
             "COALESCE(SUM(CASE WHEN kind = 'start' THEN 1 ELSE 0 END), 0) AS starts, "
             "COALESCE(SUM(CASE WHEN kind = 'end' THEN 1 ELSE 0 END), 0) AS ends, "
@@ -566,7 +516,7 @@ class Repository(BaseRepository):
             "FROM objects o WHERE o.published_at IS NOT NULL AND o.status = %s",
             (period, available),
         )
-        accounts = self._one_required("SELECT COUNT(*) AS n FROM users WHERE role = 'public'")["n"]
+        accounts = self._one("SELECT COUNT(*) AS n FROM users WHERE role = 'public'")["n"]
         return {"books": [dict(b) for b in books], "accounts": accounts}
 
     # -- private playlists (issue #302) ------------------------------------
@@ -604,7 +554,7 @@ class Repository(BaseRepository):
 
     def get_listen_playlist(self, user_id: str, pid: str):
         return self._one(
-            f"SELECT {LISTEN_PLAYLISTS_COLUMNS} FROM listen_playlists WHERE id = %s AND user_id = %s", (pid, user_id),
+            "SELECT * FROM listen_playlists WHERE id = %s AND user_id = %s", (pid, user_id),
         )
 
     def list_listen_playlist_items(self, pid: str) -> list:
@@ -827,13 +777,13 @@ class Repository(BaseRepository):
         return aid
 
     def get_application(self, aid: str) -> dict | None:
-        return self._one(f"SELECT {APPLICATIONS_COLUMNS} FROM applications WHERE id = %s", (aid,))
+        return self._one("SELECT * FROM applications WHERE id = %s", (aid,))
 
     def get_application_by_name(self, name: str) -> dict | None:
-        return self._one(f"SELECT {APPLICATIONS_COLUMNS} FROM applications WHERE name = %s", (name,))
+        return self._one("SELECT * FROM applications WHERE name = %s", (name,))
 
     def list_applications(self) -> list:
-        return self._all(f"SELECT {APPLICATIONS_COLUMNS} FROM applications ORDER BY created_at")
+        return self._all("SELECT * FROM applications ORDER BY created_at")
 
     def application_name_exists(self, name: str, exclude_id: str | None = None) -> bool:
         sql = "SELECT 1 AS x FROM applications WHERE name = %s"
@@ -860,7 +810,7 @@ class Repository(BaseRepository):
         self._run(f"UPDATE applications SET {', '.join(sets)} WHERE id = %s", tuple(params))
 
     def count_spaces_for_application(self, aid: str) -> int:
-        return int(self._one_required(
+        return int(self._one(
             "SELECT COUNT(*) AS n FROM spaces WHERE application_id = %s", (aid,)
         )["n"])
 
@@ -874,15 +824,15 @@ class Repository(BaseRepository):
         return sid
 
     def get_space(self, sid: str) -> dict | None:
-        return self._one(f"SELECT {SPACES_COLUMNS} FROM spaces WHERE id = %s", (sid,))
+        return self._one("SELECT * FROM spaces WHERE id = %s", (sid,))
 
     def list_spaces(self, application_id: str | None = None) -> list:
         if application_id:
             return self._all(
-                f"SELECT {SPACES_COLUMNS} FROM spaces WHERE application_id = %s ORDER BY created_at",
+                "SELECT * FROM spaces WHERE application_id = %s ORDER BY created_at",
                 (application_id,),
             )
-        return self._all(f"SELECT {SPACES_COLUMNS} FROM spaces ORDER BY created_at")
+        return self._all("SELECT * FROM spaces ORDER BY created_at")
 
     def space_exists(
         self, application_id: str, name: str, environment: str,
@@ -920,7 +870,7 @@ class Repository(BaseRepository):
 
     def space_counts(self, sid: str) -> dict:
         def count(sql: str) -> int:
-            return int(self._one_required(sql, (sid,))["n"])
+            return int(self._one(sql, (sid,))["n"])
 
         return {
             "buckets": count("SELECT COUNT(*) AS n FROM buckets WHERE space_id = %s"),
@@ -941,26 +891,26 @@ class Repository(BaseRepository):
 
     def get_bucket_for_space(self, space_id: str, name: str) -> dict | None:
         return self._one(
-            f"SELECT {BUCKETS_COLUMNS} FROM buckets WHERE space_id = %s AND name = %s", (space_id, name)
+            "SELECT * FROM buckets WHERE space_id = %s AND name = %s", (space_id, name)
         )
 
     def get_default_bucket(self, space_id: str) -> dict | None:
         # Strict default only (M06): see api/db.py.
         return self._one(
-            f"SELECT {BUCKETS_COLUMNS} FROM buckets WHERE space_id = %s AND is_default = 1 "
+            "SELECT * FROM buckets WHERE space_id = %s AND is_default = 1 "
             "ORDER BY created_at ASC LIMIT 1",
             (space_id,),
         )
 
     def get_bucket_by_name(self, name: str) -> dict | None:
-        return self._one(f"SELECT {BUCKETS_COLUMNS} FROM buckets WHERE name = %s", (name,))
+        return self._one("SELECT * FROM buckets WHERE name = %s", (name,))
 
     def get_bucket(self, bid: str) -> dict | None:
-        return self._one(f"SELECT {BUCKETS_COLUMNS} FROM buckets WHERE id = %s", (bid,))
+        return self._one("SELECT * FROM buckets WHERE id = %s", (bid,))
 
     def list_buckets(self, space_id: str) -> list:
         return self._all(
-            f"SELECT {BUCKETS_COLUMNS} FROM buckets WHERE space_id = %s ORDER BY created_at", (space_id,)
+            "SELECT * FROM buckets WHERE space_id = %s ORDER BY created_at", (space_id,)
         )
 
     def has_object(self, bucket: str, object_key: str) -> bool:
@@ -973,7 +923,7 @@ class Repository(BaseRepository):
     def list_all_buckets(self) -> list:
         # Every registered bucket, oldest first; the API joins space/application
         # names so a bucket is never shown without its attachment (#M04).
-        return self._all(f"SELECT {BUCKETS_COLUMNS} FROM buckets ORDER BY created_at, name")
+        return self._all("SELECT * FROM buckets ORDER BY created_at, name")
 
     def set_default_bucket(self, space_id: str, bid: str, is_default: bool = True) -> None:
         # Exactly one default per space: clear the flag on the space's other
@@ -1003,15 +953,15 @@ class Repository(BaseRepository):
         return iid
 
     def get_identity(self, iid: str) -> dict | None:
-        return self._one(f"SELECT {SERVICE_IDENTITIES_COLUMNS} FROM service_identities WHERE id = %s", (iid,))
+        return self._one("SELECT * FROM service_identities WHERE id = %s", (iid,))
 
     def list_identities(self, space_id: str | None = None) -> list:
         if space_id:
             return self._all(
-                f"SELECT {SERVICE_IDENTITIES_COLUMNS} FROM service_identities WHERE space_id = %s ORDER BY created_at",
+                "SELECT * FROM service_identities WHERE space_id = %s ORDER BY created_at",
                 (space_id,),
             )
-        return self._all(f"SELECT {SERVICE_IDENTITIES_COLUMNS} FROM service_identities ORDER BY created_at")
+        return self._all("SELECT * FROM service_identities ORDER BY created_at")
 
     def update_identity_secret(self, iid: str, secret_hash: str) -> None:
         self._run(
@@ -1089,16 +1039,16 @@ class Repository(BaseRepository):
         return sid
 
     def get_share(self, sid: str) -> dict | None:
-        return self._one(f"SELECT {OBJECT_SHARES_COLUMNS} FROM object_shares WHERE id = %s", (sid,))
+        return self._one("SELECT * FROM object_shares WHERE id = %s", (sid,))
 
     def get_share_by_token_hash(self, token_hash: str) -> dict | None:
         return self._one(
-            f"SELECT {OBJECT_SHARES_COLUMNS} FROM object_shares WHERE token_hash = %s", (token_hash,)
+            "SELECT * FROM object_shares WHERE token_hash = %s", (token_hash,)
         )
 
     def list_shares(self, object_id: str) -> list:
         return self._all(
-            f"SELECT {OBJECT_SHARES_COLUMNS} FROM object_shares WHERE object_id = %s "
+            "SELECT * FROM object_shares WHERE object_id = %s "
             "ORDER BY created_at DESC, id",
             (object_id,),
         )
@@ -1126,7 +1076,7 @@ class Repository(BaseRepository):
 
     def list_revisions(self, object_id: str) -> list:
         return self._all(
-            f"SELECT {OBJECT_REVISIONS_COLUMNS} FROM object_revisions WHERE object_id = %s "
+            "SELECT * FROM object_revisions WHERE object_id = %s "
             "ORDER BY revision_number DESC",
             (object_id,),
         )
@@ -1148,7 +1098,7 @@ class Repository(BaseRepository):
 
     def get_revision(self, object_id: str, revision_id: str) -> dict | None:
         return self._one(
-            f"SELECT {OBJECT_REVISIONS_COLUMNS} FROM object_revisions WHERE object_id = %s AND id = %s",
+            "SELECT * FROM object_revisions WHERE object_id = %s AND id = %s",
             (object_id, revision_id),
         )
 
@@ -1212,16 +1162,16 @@ class Repository(BaseRepository):
         return sid
 
     def get_folder_share(self, sid: str) -> dict | None:
-        return self._one(f"SELECT {FOLDER_SHARES_COLUMNS} FROM folder_shares WHERE id = %s", (sid,))
+        return self._one("SELECT * FROM folder_shares WHERE id = %s", (sid,))
 
     def get_folder_share_by_token_hash(self, token_hash: str) -> dict | None:
         return self._one(
-            f"SELECT {FOLDER_SHARES_COLUMNS} FROM folder_shares WHERE token_hash = %s", (token_hash,)
+            "SELECT * FROM folder_shares WHERE token_hash = %s", (token_hash,)
         )
 
     def list_folder_shares(self, folder_id: str) -> list:
         return self._all(
-            f"SELECT {FOLDER_SHARES_COLUMNS} FROM folder_shares WHERE folder_id = %s "
+            "SELECT * FROM folder_shares WHERE folder_id = %s "
             "ORDER BY created_at DESC, id",
             (folder_id,),
         )
@@ -1292,7 +1242,7 @@ class Repository(BaseRepository):
         """PostgreSQL twin of ``SqliteRepository.record_transfer_record``."""
         if status not in TRANSFER_RECORD_STATUSES:
             return None
-        row = self._one(f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE id = %s", (oid,))
+        row = self._one("SELECT * FROM objects WHERE id = %s", (oid,))
         if row is None:
             return None
         existing = self._one(
@@ -1341,7 +1291,7 @@ class Repository(BaseRepository):
         )
         params += [limit, offset]
         return self._all(
-            f"SELECT {TRANSFER_RECORDS_COLUMNS} FROM transfer_records WHERE {where} "
+            f"SELECT * FROM transfer_records WHERE {where} "
             "ORDER BY terminal_at DESC, id ASC LIMIT %s OFFSET %s",
             tuple(params),
         )
@@ -1349,7 +1299,7 @@ class Repository(BaseRepository):
     def get_transfer_record(
         self, rid: str, *, space_id: str, owner_id: str | None = None,
     ):
-        sql = f"SELECT {TRANSFER_RECORDS_COLUMNS} FROM transfer_records WHERE id = %s AND space_id = %s"
+        sql = "SELECT * FROM transfer_records WHERE id = %s AND space_id = %s"
         params = [rid, space_id]
         if owner_id is not None:
             sql += " AND owner_id = %s"
@@ -1367,10 +1317,10 @@ class Repository(BaseRepository):
 
     def get_object_unscoped(self, oid: str) -> dict | None:
         """PostgreSQL twin of the unscoped lookup used by public progress."""
-        return self._one(f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE id = %s", (oid,))
+        return self._one("SELECT * FROM objects WHERE id = %s", (oid,))
 
     def get_object(self, oid: str, *, space_id: str, owner_id: str | None = None):
-        sql = f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE id = %s AND space_id = %s"
+        sql = "SELECT * FROM objects WHERE id = %s AND space_id = %s"
         params = [oid, space_id]
         if owner_id is not None:
             sql += " AND owner_id = %s"
@@ -1379,7 +1329,7 @@ class Repository(BaseRepository):
 
     def get_object_by_slug(self, slug: str):
         return self._one(
-            f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE public_slug = %s", (slug,)
+            "SELECT * FROM objects WHERE public_slug = %s", (slug,)
         )
 
     def get_portal_settings(self) -> dict:
@@ -1430,13 +1380,6 @@ class Repository(BaseRepository):
 
     def set_object_cover(self, oid: str, cover_key: str | None) -> None:
         self._run("UPDATE objects SET cover_key = %s WHERE id = %s", (cover_key, oid))
-
-    def set_object_cover_if_empty(self, oid: str, cover_key: str) -> bool:
-        """Claim the cover slot only if it is still empty (single writer wins)."""
-        return self._run(
-            "UPDATE objects SET cover_key = %s WHERE id = %s AND cover_key IS NULL",
-            (cover_key, oid),
-        ) == 1
 
     def set_object_emblematic(self, oid: str, emblematic: bool) -> None:
         """Curate real cover art for one book (0/1 for portability)."""
@@ -1532,7 +1475,7 @@ class Repository(BaseRepository):
         )
         if cursor is None:
             sql = (
-                f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE {where} "
+                f"SELECT * FROM objects WHERE {where} "
                 f"{order_clause(sort=sort, order=order)} LIMIT %s OFFSET %s"
             )
             params += [limit, offset]
@@ -1540,8 +1483,7 @@ class Repository(BaseRepository):
         # Cursor mode (C5): "" is the first page, anything else must decode
         # and match the requested sort/order. The caller passes limit+1 so
         # an extra row signals has_more without a COUNT query.
-        predicate = ""
-        pred_params: list[Any] = []
+        predicate, pred_params = "", []
         if cursor != "":
             value, oid, cursor_sort, cursor_order = decode_cursor(cursor)
             if cursor_sort != sort or cursor_order != order:
@@ -1551,7 +1493,7 @@ class Repository(BaseRepository):
         where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         expr = sort_expression(sort)
         sql = (
-            f"SELECT {OBJECTS_COLUMNS}, {expr} AS _cursor_sort FROM objects {where_sql} "
+            f"SELECT *, {expr} AS _cursor_sort FROM objects {where_sql} "
             f"{order_clause(sort=sort, order=order)} LIMIT %s"
         )
         params += pred_params + [limit]
@@ -1571,7 +1513,7 @@ class Repository(BaseRepository):
             # bytes: they must not count against the live-intent cap.
             sql += " AND (intent_expires_at IS NULL OR intent_expires_at >= %s)"
             params.append(min_expires_at)
-        row = self._one_required(sql, tuple(params))
+        row = self._one(sql, tuple(params))
         return int(row["n"])
 
     def reserved_bytes_for(self, *, space_id: str,
@@ -1591,7 +1533,7 @@ class Repository(BaseRepository):
         if min_expires_at is not None:
             sql += " AND (intent_expires_at IS NULL OR intent_expires_at >= %s)"
             params.append(min_expires_at)
-        row = self._one_required(sql, tuple(params))
+        row = self._one(sql, tuple(params))
         return int(row["n"])
 
     def get_pending_by_idempotency(
@@ -1599,7 +1541,7 @@ class Repository(BaseRepository):
     ):
         """The live pending intent for an ``Idempotency-Key`` + actor, if any."""
         return self._one(
-            f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE status = 'pending' AND actor_id = %s "
+            "SELECT * FROM objects WHERE status = 'pending' AND actor_id = %s "
             "AND idempotency_key = %s AND space_id = %s ORDER BY created_at DESC LIMIT 1",
             (actor_id, idempotency_key, space_id),
         )
@@ -1627,7 +1569,7 @@ class Repository(BaseRepository):
             "WHERE id = (SELECT id FROM objects WHERE status = 'verifying' "
             "AND (verify_lease_until IS NULL OR verify_lease_until < %s) "
             "ORDER BY updated_at ASC LIMIT 1 FOR UPDATE SKIP LOCKED) "
-            f"RETURNING {OBJECTS_COLUMNS}",
+            "RETURNING *",
             (lease_until, now),
         )
 
@@ -1643,7 +1585,7 @@ class Repository(BaseRepository):
     ):
         """Newest object of any status for an ``Idempotency-Key`` + actor."""
         return self._one(
-            f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE actor_id = %s AND idempotency_key = %s "
+            "SELECT * FROM objects WHERE actor_id = %s AND idempotency_key = %s "
             "AND space_id = %s ORDER BY created_at DESC LIMIT 1",
             (actor_id, idempotency_key, space_id),
         )
@@ -1655,7 +1597,7 @@ class Repository(BaseRepository):
         progress). ``reserved``: declared sizes of uploads not yet verified
         (pending, verifying) — counted from the moment the intent is issued.
         """
-        row = self._one_required(
+        row = self._one(
             "SELECT "
             "COALESCE(SUM(CASE WHEN status IN ('available', 'deleted', 'purging') "
             "AND size_bytes > 0 THEN size_bytes ELSE 0 END), 0) AS stored, "
@@ -1688,7 +1630,7 @@ class Repository(BaseRepository):
             "AND (scrubbed_at IS NULL OR scrubbed_at < %s) "
             "AND (scrub_lease_until IS NULL OR scrub_lease_until < %s) "
             "ORDER BY COALESCE(scrubbed_at, 0) ASC, created_at ASC LIMIT 1 "
-            f"FOR UPDATE SKIP LOCKED) RETURNING {OBJECTS_COLUMNS}",
+            "FOR UPDATE SKIP LOCKED) RETURNING *",
             (lease_until, checked_before, now),
         )
 
@@ -1813,7 +1755,7 @@ class Repository(BaseRepository):
         # stale once its own expiry has passed, whatever its creation time.
         mp_cut = multipart_expired_before if multipart_expired_before is not None else cutoff
         return self._all(
-            f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE status = 'pending' AND created_at < %s "
+            "SELECT * FROM objects WHERE status = 'pending' AND created_at < %s "
             "AND (multipart_upload_id IS NULL OR intent_expires_at < %s) "
             "ORDER BY created_at ASC LIMIT %s",
             (cutoff, mp_cut, limit),
@@ -1822,7 +1764,7 @@ class Repository(BaseRepository):
     def list_available(self, limit: int = 500):
         """Available rows oldest-first, bounded (M07 orphan scan)."""
         return self._all(
-            f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE status = 'available' "
+            "SELECT * FROM objects WHERE status = 'available' "
             "ORDER BY updated_at ASC LIMIT %s",
             (limit,),
         )
@@ -1856,7 +1798,7 @@ class Repository(BaseRepository):
             clauses.append("terminal_since = COALESCE(terminal_since, %s)")
             params.insert(1, self.now())
         sql = "UPDATE objects SET " + ", ".join(clauses) + " WHERE " + " AND ".join(where)
-        n = self._run(sql, tuple(params + params2))
+        n = self._run(sql, params + params2)
         if n and status in TRANSFER_RECORD_STATUSES and status != "available":
             with suppress(Exception):
                 self.record_transfer_record(
@@ -1868,7 +1810,7 @@ class Repository(BaseRepository):
     def list_status_before(self, status: str, cutoff: int, limit: int = 500):
         """Rows in ``status`` not updated since ``cutoff``, oldest first."""
         return self._all(
-            f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE status = %s AND updated_at < %s "
+            "SELECT * FROM objects WHERE status = %s AND updated_at < %s "
             "ORDER BY updated_at ASC LIMIT %s",
             (status, cutoff, limit),
         )
@@ -1890,13 +1832,13 @@ class Repository(BaseRepository):
 
     def get_folder(self, fid: str, *, owner_id: str) -> dict | None:
         return self._one(
-            f"SELECT {FOLDERS_COLUMNS} FROM folders WHERE id = %s AND owner_id = %s", (fid, owner_id)
+            "SELECT * FROM folders WHERE id = %s AND owner_id = %s", (fid, owner_id)
         )
 
     def get_folder_size(self, *, folder_id: str, owner_id: str) -> int:
         """Taille totale (octets) d'un dossier : objets disponibles directement
         + taille récursive des sous-dossiers (CTE récursive)."""
-        row = self._one_required(
+        row = self._one(
             """
             WITH RECURSIVE folder_tree AS (
                 SELECT id FROM folders WHERE id = %s AND owner_id = %s
@@ -1918,12 +1860,12 @@ class Repository(BaseRepository):
         # parent_id=None lists the root level (parent_id IS NULL).
         if parent_id is None:
             return self._all(
-                f"SELECT {FOLDERS_COLUMNS} FROM folders WHERE owner_id = %s AND parent_id IS NULL "
+                "SELECT * FROM folders WHERE owner_id = %s AND parent_id IS NULL "
                 'ORDER BY name COLLATE "C"',
                 (owner_id,),
             )
         return self._all(
-            f"SELECT {FOLDERS_COLUMNS} FROM folders WHERE owner_id = %s AND parent_id = %s "
+            "SELECT * FROM folders WHERE owner_id = %s AND parent_id = %s "
             'ORDER BY name COLLATE "C"',
             (owner_id, parent_id),
         )
@@ -1935,7 +1877,7 @@ class Repository(BaseRepository):
         # COLLATE "C": byte order, same as SQLite, whatever the database locale
         # (an en_US.utf8 cluster would put "d10-x" before "d1-x").
         return self._all(
-            f'SELECT {FOLDERS_COLUMNS} FROM folders WHERE owner_id = %s ORDER BY name COLLATE "C", id',
+            'SELECT * FROM folders WHERE owner_id = %s ORDER BY name COLLATE "C", id',
             (owner_id,),
         )
 
@@ -1977,7 +1919,7 @@ class Repository(BaseRepository):
         )
 
     def folder_child_count(self, fid: str, *, owner_id: str) -> int:
-        return int(self._one_required(
+        return int(self._one(
             "SELECT COUNT(*) AS n FROM folders WHERE parent_id = %s AND owner_id = %s",
             (fid, owner_id),
         )["n"])
@@ -1991,7 +1933,7 @@ class Repository(BaseRepository):
         # from the listings (api/object_query.py) but still carrying a
         # ``folder_id``: counting it would refuse the DELETE of a folder the
         # user already sees as empty, forever.
-        return int(self._one_required(
+        return int(self._one(
             "SELECT COUNT(*) AS n FROM objects WHERE folder_id = %s AND owner_id = %s "
             "AND status IN ('available', 'pending', 'verifying')",
             (fid, owner_id),
@@ -2022,7 +1964,7 @@ class Repository(BaseRepository):
 
     def stored_bytes(self) -> int:
         """Verified bytes currently held: available objects only (M07)."""
-        row = self._one_required(
+        row = self._one(
             "SELECT COALESCE(SUM(size_bytes), 0) AS n FROM objects "
             "WHERE status = 'available'"
         )
@@ -2037,12 +1979,12 @@ class Repository(BaseRepository):
                 "WHERE space_id = %s GROUP BY status", (sid,)
             )
         }
-        row = self._one_required(
+        row = self._one(
             "SELECT COUNT(*) AS n, COALESCE(SUM(size_bytes), 0) AS bytes "
             "FROM objects WHERE space_id = %s AND status = 'available'",
             (sid,),
         )
-        pending = int(self._one_required(
+        pending = int(self._one(
             "SELECT COUNT(*) AS n FROM objects "
             "WHERE space_id = %s AND status = 'pending'", (sid,),
         )["n"])
@@ -2054,7 +1996,7 @@ class Repository(BaseRepository):
         }
 
     def get_space_quotas(self, sid: str) -> dict | None:
-        return self._one(f"SELECT {SPACE_QUOTAS_COLUMNS} FROM space_quotas WHERE space_id = %s", (sid,))
+        return self._one("SELECT * FROM space_quotas WHERE space_id = %s", (sid,))
 
     def set_space_quotas(
         self, sid: str, storage_bytes: int | None,
@@ -2072,7 +2014,7 @@ class Repository(BaseRepository):
 
     def get_space_usage_monthly(self, sid: str, period: str) -> dict | None:
         return self._one(
-            f"SELECT {SPACE_USAGE_MONTHLY_COLUMNS} FROM space_usage_monthly WHERE space_id = %s AND period = %s",
+            "SELECT * FROM space_usage_monthly WHERE space_id = %s AND period = %s",
             (sid, period),
         )
 
@@ -2191,7 +2133,7 @@ class Repository(BaseRepository):
 
     def get_public_access_grant(self, token_hash: str):
         return self._one(
-            f"SELECT {PUBLIC_ACCESS_GRANTS_COLUMNS} FROM public_access_grants WHERE token_hash = %s", (token_hash,)
+            "SELECT * FROM public_access_grants WHERE token_hash = %s", (token_hash,)
         )
 
     def revoke_public_access_grant(self, token_hash: str, at: int) -> int:
@@ -2261,10 +2203,10 @@ class Repository(BaseRepository):
         )
 
     def get_collection(self, cid: str):
-        return self._one(f"SELECT {COLLECTIONS_COLUMNS} FROM collections WHERE id = %s", (cid,))
+        return self._one("SELECT * FROM collections WHERE id = %s", (cid,))
 
     def get_collection_by_slug(self, slug: str):
-        return self._one(f"SELECT {COLLECTIONS_COLUMNS} FROM collections WHERE slug = %s", (slug,))
+        return self._one("SELECT * FROM collections WHERE slug = %s", (slug,))
 
     def update_collection(self, cid: str, title: str, description: str, published_at) -> None:
         self._run(
@@ -2320,7 +2262,7 @@ class Repository(BaseRepository):
 
     def get_object_usage(self, oid: str, period: str):
         return self._one(
-            f"SELECT {OBJECT_USAGE_MONTHLY_COLUMNS} FROM object_usage_monthly WHERE object_id = %s AND period = %s",
+            "SELECT * FROM object_usage_monthly WHERE object_id = %s AND period = %s",
             (oid, period),
         )
 
@@ -2338,7 +2280,7 @@ class Repository(BaseRepository):
 
     # -- media jobs / HLS ------------------------------------------------
     def get_object_global(self, oid: str):
-        return self._one(f"SELECT {OBJECTS_COLUMNS} FROM objects WHERE id = %s", (oid,))
+        return self._one("SELECT * FROM objects WHERE id = %s", (oid,))
 
     def enqueue_media_job(self, jid: str, oid: str, kind: str) -> str:
         row = self._one(
@@ -2358,7 +2300,7 @@ class Repository(BaseRepository):
     def claim_media_job(self, lease_until: int):
         now = self.now()
         row = self._one(
-            f"SELECT {MEDIA_JOBS_COLUMNS} FROM media_jobs WHERE status = 'queued' "
+            "SELECT * FROM media_jobs WHERE status = 'queued' "
             "ORDER BY created_at LIMIT 1"
         )
         if row is None:
@@ -2378,7 +2320,7 @@ class Repository(BaseRepository):
 
     def get_media_job(self, oid: str, kind: str):
         return self._one(
-            f"SELECT {MEDIA_JOBS_COLUMNS} FROM media_jobs WHERE object_id = %s AND kind = %s "
+            "SELECT * FROM media_jobs WHERE object_id = %s AND kind = %s "
             "ORDER BY created_at DESC LIMIT 1", (oid, kind),
         )
 
@@ -2415,7 +2357,7 @@ class Repository(BaseRepository):
     def claim_audio_classification_job(self, lease_until: int, max_attempts: int = 5):
         now = self.now()
         row = self._one(
-            f"SELECT {AUDIO_CLASSIFICATION_JOBS_COLUMNS} FROM audio_classification_jobs "
+            "SELECT * FROM audio_classification_jobs "
             "WHERE status = 'queued' AND attempts < %s "
             "ORDER BY created_at LIMIT 1",
             (max_attempts,),
@@ -2456,11 +2398,11 @@ class Repository(BaseRepository):
         )
 
     def get_audio_classification_job(self, jid: str):
-        return self._one(f"SELECT {AUDIO_CLASSIFICATION_JOBS_COLUMNS} FROM audio_classification_jobs WHERE id = %s", (jid,))
+        return self._one("SELECT * FROM audio_classification_jobs WHERE id = %s", (jid,))
 
     def get_latest_audio_classification_job(self, oid: str):
         return self._one(
-            f"SELECT {AUDIO_CLASSIFICATION_JOBS_COLUMNS} FROM audio_classification_jobs WHERE object_id = %s "
+            "SELECT * FROM audio_classification_jobs WHERE object_id = %s "
             "ORDER BY created_at DESC LIMIT 1", (oid,),
         )
 
@@ -2529,7 +2471,7 @@ class Repository(BaseRepository):
         }
         stats = {"objects_by_status": objects}
         for key, sql in counts.items():
-            stats[key] = self._one_required(sql)["n"]
+            stats[key] = self._one(sql)["n"]
         return stats
 
     # -- import jobs ------------------------------------------------------
@@ -2548,7 +2490,7 @@ class Repository(BaseRepository):
 
     def get_import_job(self, jid: str, *, space_id: str) -> dict | None:
         return self._one(
-            f"SELECT {IMPORT_JOBS_COLUMNS} FROM import_jobs WHERE id = %s AND space_id = %s",
+            "SELECT * FROM import_jobs WHERE id = %s AND space_id = %s",
             (jid, space_id),
         )
 
@@ -2558,13 +2500,13 @@ class Repository(BaseRepository):
     ) -> list:
         if status is None:
             rows = self._all(
-                f"SELECT {IMPORT_JOBS_COLUMNS} FROM import_jobs WHERE space_id = %s "
+                "SELECT * FROM import_jobs WHERE space_id = %s "
                 "ORDER BY created_at DESC LIMIT %s",
                 (space_id, limit),
             )
         else:
             rows = self._all(
-                f"SELECT {IMPORT_JOBS_COLUMNS} FROM import_jobs WHERE space_id = %s AND status = %s "
+                "SELECT * FROM import_jobs WHERE space_id = %s AND status = %s "
                 "ORDER BY created_at DESC LIMIT %s",
                 (space_id, status, limit),
             )
@@ -2633,7 +2575,7 @@ class Repository(BaseRepository):
             "status = 'queued' OR (status = 'running' AND "
             "(lease_until IS NULL OR lease_until < %s)) "
             "ORDER BY created_at ASC LIMIT 1 FOR UPDATE SKIP LOCKED) "
-            f"RETURNING {IMPORT_JOBS_COLUMNS}",
+            "RETURNING *",
             (now, lease_until, now, now),
         )
 
@@ -2646,7 +2588,7 @@ class Repository(BaseRepository):
         return updated == 1
 
     def get_import_job_by_id(self, jid: str) -> dict | None:
-        return self._one(f"SELECT {IMPORT_JOBS_COLUMNS} FROM import_jobs WHERE id = %s", (jid,))
+        return self._one("SELECT * FROM import_jobs WHERE id = %s", (jid,))
 
     # -- portal subscriptions (KKiaPay) -----------------------------------
     def create_payment_order(
@@ -2666,24 +2608,24 @@ class Repository(BaseRepository):
              currency, amount_xof, idempotency_key, expires_at, now, now),
         )
         row = self._one(
-            f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders WHERE user_id = %s AND idempotency_key = %s",
+            "SELECT * FROM payment_orders WHERE user_id = %s AND idempotency_key = %s",
             (user_id, idempotency_key),
         )
         assert row is not None  # the unique key guarantees a row
         return row
 
     def get_payment_order(self, order_id: str) -> dict | None:
-        return self._one(f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders WHERE id = %s", (order_id,))
+        return self._one("SELECT * FROM payment_orders WHERE id = %s", (order_id,))
 
     def get_payment_order_for_user(self, order_id: str, user_id: str) -> dict | None:
         return self._one(
-            f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders WHERE id = %s AND user_id = %s",
+            "SELECT * FROM payment_orders WHERE id = %s AND user_id = %s",
             (order_id, user_id),
         )
 
     def list_payment_orders(self, user_id: str, limit: int = 20) -> list[dict]:
         return list(self._all(
-            f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders WHERE user_id = %s "
+            "SELECT * FROM payment_orders WHERE user_id = %s "
             "ORDER BY created_at DESC LIMIT %s",
             (user_id, max(1, min(int(limit), 100))),
         ))
@@ -2701,7 +2643,7 @@ class Repository(BaseRepository):
              payload, self.now()),
         )
         row = self._one(
-            f"SELECT {PAYMENT_EVENTS_COLUMNS} FROM payment_events WHERE provider = %s AND transaction_id = %s "
+            "SELECT * FROM payment_events WHERE provider = %s AND transaction_id = %s "
             "AND event_type = %s", (provider, transaction_id, event_type),
         )
         assert row is not None  # the unique key guarantees a row
@@ -2744,7 +2686,7 @@ class Repository(BaseRepository):
         self, order_id, transaction_id, payment_method, fees_xof,
     ) -> dict:
         order = self._one(
-            f"SELECT {PAYMENT_ORDERS_COLUMNS} FROM payment_orders WHERE id = %s FOR UPDATE", (order_id,),
+            "SELECT * FROM payment_orders WHERE id = %s FOR UPDATE", (order_id,),
         )
         precheck = payment_precheck(order, transaction_id)
         if precheck is not None:
@@ -2801,12 +2743,12 @@ class Repository(BaseRepository):
     def get_subscription(self, subscription_id: str | None) -> dict | None:
         if not subscription_id:
             return None
-        return self._one(f"SELECT {SUBSCRIPTIONS_COLUMNS} FROM subscriptions WHERE id = %s", (subscription_id,))
+        return self._one("SELECT * FROM subscriptions WHERE id = %s", (subscription_id,))
 
     def get_active_subscription(self, user_id: str, now: int | None = None) -> dict | None:
         at = self.now() if now is None else int(now)
         return self._one(
-            f"SELECT {SUBSCRIPTIONS_COLUMNS} FROM subscriptions WHERE user_id = %s AND status = 'active' "
+            "SELECT * FROM subscriptions WHERE user_id = %s AND status = 'active' "
             "AND current_period_start <= %s AND current_period_end > %s "
             "ORDER BY current_period_end DESC LIMIT 1",
             (user_id, at, at),

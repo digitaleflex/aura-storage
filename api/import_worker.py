@@ -1,3 +1,4 @@
+import logging
 """Background worker for bulk import jobs (Lot 3).
 
 The API books import jobs in ``queued`` state with a ``total_items`` count but
@@ -24,13 +25,11 @@ from __future__ import annotations
 import contextlib
 
 import json
-import logging
 import threading
 import time
 from typing import Any
 from collections.abc import Callable
 
-log = logging.getLogger("uvicorn.error")
 
 _STUB_SUMMARY = json.dumps(
     {
@@ -132,11 +131,8 @@ def run_once(
                         "error",
                         {"import_job_id": jid, "space_id": job.get("space_id")},
                     )
-        except Exception as exc:
-            log.warning(
-                "import job %s failure could not be recorded: %s: %s",
-                jid, type(exc).__name__, exc,
-            )
+        except Exception:
+            logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
         return "failed"
     return outcome
 

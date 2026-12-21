@@ -1,12 +1,10 @@
-"""Lifecycle: reconcile stale pending uploads, soft-delete, purge (#19 follow-up)."""
 import logging
+"""Lifecycle: reconcile stale pending uploads, soft-delete, purge (#19 follow-up)."""
 import time
 import contextlib
 
 from .s3 import is_no_such_upload
 from .transfer import PURGING
-
-log = logging.getLogger("uvicorn.error")
 
 
 def _delete_thumbnail(s3ops, row: dict) -> None:
@@ -27,11 +25,8 @@ def _delete_hls(s3ops, row: dict) -> None:
         listing = s3ops.list_objects_v2(Bucket=row["bucket"], Prefix=f"{prefix}/")
         for obj in listing.get("Contents", []) or []:
             s3ops.delete_object(Bucket=row["bucket"], Key=obj["Key"])
-    except Exception as exc:
-        log.warning(
-            "best-effort HLS cleanup failed bucket=%s prefix=%s: %s: %s",
-            row.get("bucket"), prefix, type(exc).__name__, exc,
-        )
+    except Exception:
+        logging.getLogger(__name__).debug("swallowed exception", exc_info=True)
 
 
 class StorageDeleteError(RuntimeError):
@@ -404,11 +399,10 @@ def reconcile_revisions(repo, s3ops, *, retention_days: int = 30,
     # 1) Age-based candidates.
     try:
         if hasattr(repo, "_run"):
-            ph = getattr(repo, "ph", "%s")
             rows = repo._all(
-                f"SELECT id, object_id, bucket, storage_key FROM object_revisions "
-                f"WHERE purged_at IS NULL AND keep_forever = 0 AND created_at < {ph} "
-                f"ORDER BY created_at ASC LIMIT {ph}",
+                "SELECT id, object_id, bucket, storage_key FROM object_revisions "
+                "WHERE purged_at IS NULL AND keep_forever = 0 AND created_at < %s "
+                "ORDER BY created_at ASC LIMIT %s",
                 (cutoff, limit),
             )
         else:
@@ -434,10 +428,9 @@ def reconcile_revisions(repo, s3ops, *, retention_days: int = 30,
     # 2) Count-based per-object pruning (oldest first beyond cap).
     try:
         if hasattr(repo, "_run"):
-            ph = getattr(repo, "ph", "%s")
             obj_rows = repo._all(
-                f"SELECT object_id FROM object_revisions WHERE purged_at IS NULL "
-                f"GROUP BY object_id HAVING COUNT(*) > {ph} LIMIT {ph}",
+                "SELECT object_id FROM object_revisions WHERE purged_at IS NULL "
+                "GROUP BY object_id HAVING COUNT(*) > %s LIMIT %s",
                 (max_per_object, 50),
             )
         else:
