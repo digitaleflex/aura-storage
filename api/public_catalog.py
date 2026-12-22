@@ -7,6 +7,7 @@ monkeypatching.
 from __future__ import annotations
 
 import sys
+import threading
 
 from fastapi import Request
 
@@ -117,11 +118,34 @@ def _attach_public_facets(collections: list) -> list:
     return collections
 
 
+# In-memory cache of the published catalogue, keyed by catalog_epoch so any
+# access change (which bumps the epoch) invalidates stale entries. This keeps
+# the anonymous home page from re-running the catalogue SQL on every request.
+_catalog_cache_lock = threading.Lock()
+_catalog_cache: dict[str, list] = {}
+
+
+def _catalog_epoch() -> str:
+    """Current catalog epoch (invalidation token) from portal settings."""
+    _f = _main_override("_catalog_epoch", _catalog_epoch)
+    if _f is not None:
+        return _f()
+    try:
+        return str(repo.get_portal_settings().get("catalog_epoch", "0"))
+    except Exception:
+        return "0"
+
+
 def _public_catalog() -> list:
     """Published catalogue, identical for every visitor (no listening position)."""
     _f = _main_override("_public_catalog", _public_catalog)
     if _f is not None:
         return _f()
+    epoch = _catalog_epoch()
+    with _catalog_cache_lock:
+        cached = _catalog_cache.get(epoch)
+    if cached is not None:
+        return cached
     collections = []
     for col in repo.list_published_collections():
         col = _as_dict(col)
@@ -131,7 +155,12 @@ def _public_catalog() -> list:
             "updated_at": col["updated_at"],
             "items": _library_items(col, only_published=True),
         })
-    return _attach_public_facets(listable_items(collections))
+    result = _attach_public_facets(listable_items(collections))
+    with _catalog_cache_lock:
+        # Drop stale epochs to avoid unbounded growth.
+        _catalog_cache.clear()
+        _catalog_cache[epoch] = result
+    return result
 
 
 def _public_collections(principal: dict) -> list:

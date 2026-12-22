@@ -379,6 +379,7 @@ from .public_catalog import (  # noqa: E402,F401
     _attach_public_facets as _attach_public_facets,
     _catalog_author_counts as _catalog_author_counts,
     _catalog_authors as _catalog_authors,
+    _catalog_epoch as _catalog_epoch,
     _catalog_filter_state as _catalog_filter_state,
     _filter_collections as _filter_collections,
     _folder_names as _folder_names,

@@ -184,6 +184,13 @@ def _render_home(request: Request):
             main.public_ui.login_page(with_email=magic_link.enabled(main.settings)),
             headers=main._public_profile_headers(),
         )
+    _etag = None
+    if principal is None:
+        _etag = f'"catalog-{main._catalog_epoch()}"'
+        if request.headers.get("if-none-match") == _etag:
+            _headers = main._public_profile_headers(indexable=True)
+            _headers["ETag"] = _etag
+            return Response(status_code=304, headers=_headers)
     resume = None
     others = 0
     top_ids: list = []
@@ -222,6 +229,9 @@ def _render_home(request: Request):
             launch_id = main._canonical_id(launch_id, "object id")
         except HTTPException:
             launch_id = ""
+    _headers = main._public_profile_headers(indexable=principal is None)
+    if _etag is not None:
+        _headers["ETag"] = _etag
     return HTMLResponse(
         main.public_ui.home_page(
             principal, collections,
@@ -234,7 +244,7 @@ def _render_home(request: Request):
             with_email=magic_link.enabled(main.settings),
             base_url=main._public_base_url(),
         ),
-        headers=main._public_profile_headers(indexable=principal is None),
+        headers=_headers,
     )
 
 
@@ -259,12 +269,18 @@ def _render_catalog(request: Request, base_path: str = "/"):
         author = author or intent.author
         sort = sort or intent.sort
     active_facets, duration_filters, filter_error = main._catalog_filter_state(request, intent)
+    _etag = None
     if principal is None:
         if not main.settings.public_browse:
             return HTMLResponse(
                 main.public_ui.login_page(with_email=magic_link.enabled(main.settings)),
                 headers=main._public_profile_headers(),
             )
+        _etag = f'"catalog-{main._catalog_epoch()}"'
+        if request.headers.get("if-none-match") == _etag:
+            _headers = main._public_profile_headers(indexable=True)
+            _headers["ETag"] = _etag
+            return Response(status_code=304, headers=_headers)
         catalog = main._public_catalog()
         facet_options = public_facets.catalog_facets(catalog)
         filtered = main._filter_collections(
@@ -299,6 +315,9 @@ def _render_catalog(request: Request, base_path: str = "/"):
             page = max(1, int(request.query_params.get("page", "1")))
         except ValueError:
             page = 1
+        _headers = main._public_profile_headers(indexable=not filters_active)
+        if _etag is not None:
+            _headers["ETag"] = _etag
         return HTMLResponse(
             main.public_book.landing_page(
                 filtered, query=query, search_note=search_note,
@@ -313,7 +332,7 @@ def _render_catalog(request: Request, base_path: str = "/"):
                 listening_proof=listening_proof,
                 top_ids=top_ids,
             ),
-            headers=main._public_profile_headers(indexable=not filters_active),
+            headers=_headers,
         )
     view = request.query_params.get("vue", "grille").strip().lower()
     if view not in ("liste", "grille", "immersif"):
