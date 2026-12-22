@@ -333,6 +333,11 @@ def apply_migrations(conn, dialect: str = "sqlite") -> None:
         "CREATE INDEX IF NOT EXISTS idx_listen_progress_user "
         "ON listen_progress(user_id, updated_at)"
     )
+    # Scheduled retention purge filters on updated_at alone (#464).
+    runner.exec(
+        "CREATE INDEX IF NOT EXISTS idx_listen_progress_updated "
+        "ON listen_progress(updated_at)"
+    )
     # Signed subscription mirror pushed by the audiobook service (email
     # entitlement, no payment data). Additive for existing catalogues.
     runner.exec(
