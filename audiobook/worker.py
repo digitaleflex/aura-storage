@@ -417,5 +417,27 @@ DENOISE_AUDIO = denoise_audio
 AB_COMPARE = ab_compare_audio
 
 
+# ---------------------------------------------------------------------------
+# Backfill helpers (issue #497): re-exported here for callers that look for
+# them alongside the rendition worker.
+# ---------------------------------------------------------------------------
+def backfill_existing_assets(*args, **kwargs):
+    from .backfill import backfill as _backfill
+
+    return _backfill(*args, **kwargs)
+
+
+def process_existing_assets(*args, **kwargs):
+    from .backfill import process_existing_assets as _fn
+
+    return _fn(*args, **kwargs)
+
+
+def backfill_catalog(*args, **kwargs):
+    from .backfill import backfill_catalog as _fn
+
+    return _fn(*args, **kwargs)
+
+
 if __name__ == "__main__":
     main()
