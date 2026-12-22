@@ -179,5 +179,6 @@ jobs:
             tests/test_pg_parity.py \
             tests/test_pg_pool.py \
             tests/test_repository_parity.py \
+            tests/test_repository_columns.py \
             tests/audiobook_service \
             -q --timeout=60

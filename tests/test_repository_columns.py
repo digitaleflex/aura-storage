@@ -11,6 +11,7 @@ The reference schema is built here directly with sqlite3 - ``schema.sql`` plus
 the PostgreSQL CI job (``AURA_API_BACKEND=postgres``), where the SQLite
 repository class is still the reference for the shared column order.
 """
+import os
 import sqlite3
 from pathlib import Path
 
@@ -67,3 +68,45 @@ def test_no_bare_star_projection_remains(relative):
         if "SELECT *" in line or "RETURNING *" in line
     ]
     assert not offenders, "bare star projection(s) left:\n" + "\n".join(offenders)
+
+
+def test_column_lists_match_postgres_information_schema():
+    """Shared contract: api column lists must match a freshly migrated PostgreSQL.
+
+    Runs only when ``AURA_TEST_PG_DSN`` points at a disposable database, so the
+    default hermetic suite stays green. Detects schema drift between the SQLite
+    reference (PRAGMA) and the PostgreSQL backend.
+    """
+    dsn = os.environ.get("AURA_TEST_PG_DSN", "")
+    if not dsn:
+        pytest.skip("AURA_TEST_PG_DSN is not set; skipping PostgreSQL comparison")
+    psycopg = pytest.importorskip("psycopg")
+    from api.db_pg import Repository
+
+    repo = Repository(dsn)
+    try:
+        tables = sorted(TABLE_COLUMNS)
+        with repo.conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT table_name, column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = ANY(%s)
+                ORDER BY table_name, ordinal_position
+                """,
+                (tables,),
+            )
+            actual: dict[str, list[str]] = {}
+            for row in cur.fetchall():
+                actual.setdefault(row["table_name"], []).append(row["column_name"])
+        for table in tables:
+            assert ", ".join(actual.get(table, [])) == TABLE_COLUMNS[table], table
+    finally:
+        try:
+            repo.pool.close()
+        except Exception:
+            pass
+        try:
+            repo.conn.close()
+        except Exception:
+            pass
