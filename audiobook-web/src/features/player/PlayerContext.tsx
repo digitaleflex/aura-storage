@@ -1,5 +1,7 @@
 import React from 'react';
 import type { Book } from '../../data/books';
+import { useOfflineStatus } from '../../hooks/useOfflineStatus';
+import { isDownloaded } from '../offline/offlineStorage';
 
 export type SleepTimer = 'off' | 15 | 30 | 45 | 60 | 'end-chapter';
 
@@ -11,6 +13,7 @@ export interface PlayerState {
   chapterIndex: number;
   sleepTimer: SleepTimer;
   sleepRemaining: number | null; // secondes restantes pour timer
+  offlineBlocked: boolean; // lecture refusée hors ligne faute de téléchargement
 }
 
 export interface PlayerContextValue extends PlayerState {
@@ -41,6 +44,7 @@ function chapterIndexFor(book: Book, position: number): number {
 }
 
 export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { isOnline } = useOfflineStatus();
   const [state, setState] = React.useState<PlayerState>({
     book: null,
     isPlaying: false,
@@ -49,7 +53,21 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     chapterIndex: 0,
     sleepTimer: 'off',
     sleepRemaining: null,
+    offlineBlocked: false,
   });
+
+  // Hors ligne : seuls les livres réellement téléchargés peuvent être lus.
+  React.useEffect(() => {
+    setState((prev) => {
+      if (isOnline) {
+        return prev.offlineBlocked ? { ...prev, offlineBlocked: false } : prev;
+      }
+      if (prev.book && prev.isPlaying && !isDownloaded(prev.book.id)) {
+        return { ...prev, isPlaying: false, offlineBlocked: true };
+      }
+      return prev;
+    });
+  }, [isOnline]);
 
   // Timer de lecture simulé (PLACEHOLDER: à remplacer par un vrai <audio>).
   React.useEffect(() => {
@@ -99,6 +117,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       chapterIndex: chapterIndexFor(book, pos),
       sleepTimer: 'off',
       sleepRemaining: null,
+      offlineBlocked: false,
     });
   }, []);
 
@@ -111,12 +130,35 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       chapterIndex: 0,
       sleepTimer: 'off',
       sleepRemaining: null,
+      offlineBlocked: false,
     });
   }, []);
 
-  const play = React.useCallback(() => setState((p) => ({ ...p, isPlaying: !!p.book })), []);
+  const canPlay = React.useCallback(
+    (book: Book | null): boolean => isOnline || (!!book && isDownloaded(book.id)),
+    [isOnline],
+  );
+
+  const play = React.useCallback(
+    () =>
+      setState((p) => {
+        if (!p.book) return p;
+        if (!canPlay(p.book)) return { ...p, isPlaying: false, offlineBlocked: true };
+        return { ...p, isPlaying: true, offlineBlocked: false };
+      }),
+    [canPlay],
+  );
   const pause = React.useCallback(() => setState((p) => ({ ...p, isPlaying: false })), []);
-  const toggle = React.useCallback(() => setState((p) => ({ ...p, isPlaying: p.book ? !p.isPlaying : false })), []);
+  const toggle = React.useCallback(
+    () =>
+      setState((p) => {
+        if (!p.book) return { ...p, isPlaying: false };
+        if (p.isPlaying) return { ...p, isPlaying: false };
+        if (!canPlay(p.book)) return { ...p, isPlaying: false, offlineBlocked: true };
+        return { ...p, isPlaying: true, offlineBlocked: false };
+      }),
+    [canPlay],
+  );
 
   const seek = React.useCallback((position: number) => {
     setState((p) => {

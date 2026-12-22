@@ -3,20 +3,28 @@ import { Tabs } from '../../components';
 import { EmptyState } from '../../components';
 import { LibraryItem } from './LibraryItem';
 import { MOCK_BOOKS, type Book } from '../../data/books';
+import { useOfflineDownloads } from '../../hooks/useOfflineDownloads';
 import styles from './LibraryScreen.module.css';
 
 export const LibraryScreen: React.FC = () => {
   const [books, setBooks] = React.useState<Book[]>(() => MOCK_BOOKS.map((b) => ({ ...b })));
   const [tab, setTab] = React.useState('progress');
+  const { downloads } = useOfflineDownloads();
 
   const toggleFavorite = React.useCallback((id: string) => {
     setBooks((prev) => prev.map((b) => (b.id === id ? { ...b, favorite: !b.favorite } : b)));
   }, []);
 
-  const inProgress = books.filter((b) => !b.finished && (b.progress ?? 0) > 0);
-  const favorites = books.filter((b) => b.favorite);
-  const finished = books.filter((b) => b.finished);
-  const downloaded = books.filter((b) => b.downloaded);
+  const downloadedIds = new Set(downloads.map((item) => item.bookId));
+  const withOfflineState = books.map((b) => ({
+    ...b,
+    downloaded: b.downloaded || downloadedIds.has(b.id),
+  }));
+
+  const inProgress = withOfflineState.filter((b) => !b.finished && (b.progress ?? 0) > 0);
+  const favorites = withOfflineState.filter((b) => b.favorite);
+  const finished = withOfflineState.filter((b) => b.finished);
+  const downloaded = withOfflineState.filter((b) => b.downloaded);
 
   const renderList = (list: Book[], emptyTitle: string, emptyDesc: string) => {
     if (list.length === 0) {

@@ -15,6 +15,17 @@
 .title { font-family: var(--aura-font-editorial); font-size: var(--aura-text-2xl); margin: 0; }
 .author { color: var(--aura-text-secondary); margin: var(--aura-space-1) 0 0; }
 .chapter { color: var(--aura-text-muted); font-size: var(--aura-text-sm); margin: var(--aura-space-2) 0 0; }
+.download { align-items: center; margin-top: var(--aura-space-3); }
+.offlineNotice {
+  width: 100%;
+  margin: 0;
+  padding: var(--aura-space-3) var(--aura-space-4);
+  border: 1px solid var(--aura-border);
+  border-radius: var(--aura-radius-md);
+  background: var(--aura-surface-2);
+  color: var(--aura-text-secondary);
+  font-size: var(--aura-text-sm);
+}
 .progress { width: 100%; display: flex; flex-direction: column; gap: var(--aura-space-2); }
 .seek { width: 100%; }
 .times { display: flex; justify-content: space-between; font-size: var(--aura-text-sm); color: var(--aura-text-secondary); }

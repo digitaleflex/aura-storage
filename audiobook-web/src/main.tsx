@@ -2,7 +2,16 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import { pruneExpiredDownloads, registerServiceWorker } from './features/offline';
 import './styles/global.css';
+
+// Offline support is a production enhancement. In development the service
+// worker would cache Vite's transient module graph, which is more harmful than
+// helpful.
+if (import.meta.env.PROD) {
+  void registerServiceWorker();
+  void pruneExpiredDownloads();
+}
 
 // Restauration des préférences d'ambiance/thème avant le premier rendu
 try {
