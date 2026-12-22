@@ -12,6 +12,8 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from .config import settings
+from .ids import new_id
+from .media_renditions import choose_poster_time, parse_black_intervals
 from .s3 import SSE_ALGORITHM, presigned_get
 from .store import repo
 from .transfer import AVAILABLE
@@ -70,6 +72,21 @@ def _probe_duration(url: str) -> float | None:
         return None
 
 
+def _black_intervals(url: str, duration: float) -> list[tuple[float, float]]:
+    """Bounded blackdetect probe so a black opening frame is never the poster."""
+    target = choose_poster_time(duration)
+    limit = max(30.0, min(duration or 30.0, target + 15.0))
+    try:
+        result = subprocess.run(
+            ["ffmpeg", "-v", "info", "-t", f"{limit:.2f}", "-i", url,
+             "-vf", "blackdetect=d=0.1:pix_th=0.10", "-an", "-f", "null", "-"],
+            capture_output=True, timeout=45, check=False,
+        )
+    except Exception:
+        return []
+    return parse_black_intervals((result.stderr or b"").decode("utf-8", "replace"))
+
+
 def generate_thumbnail(row: dict) -> str | None:
     """Best-effort poster/thumbnail stored next to the object.
 
@@ -90,15 +107,18 @@ def generate_thumbnail(row: dict) -> str | None:
         content_disposition="inline", content_type=row.get("content_type"),
     )
     args = ["ffmpeg", "-v", "error"]
+    duration: float | None = None
     if is_video:
-        # A frame around 10 % of the video, bounded so short clips still work.
-        duration: float | None = _probe_duration(url) or 0
-        seek = min(max(duration * 0.1, 0), 10) if duration else 1
+        # A frame around 10 % of the video, never inside a black intro.
+        duration = _probe_duration(url)
+        seek = (
+            choose_poster_time(duration, _black_intervals(url, duration))
+            if duration else 1
+        )
         args += ["-ss", f"{seek:.2f}"]
     args += ["-i", url, "-frames:v", "1", "-vf", "scale=480:-2",
              "-f", "mjpeg", "-q:v", "4", "pipe:1"]
     jpg = _run_ffmpeg(args)
-    duration = _probe_duration(url) if is_video else None
     key = f"{row['object_key']}.thumb.jpg"
     s3ops.put_object(
         Bucket=row["bucket"], Key=key, Body=jpg, ContentType="image/jpeg",
@@ -121,6 +141,20 @@ def safe_generate_thumbnail(row: dict) -> None:
             fresh = _as_dict(fresh)
             if fresh and not fresh.get("thumbnail_key") and fresh["status"] == AVAILABLE:
                 generate_thumbnail(fresh)
+            # #500: a video also gets a proper WebP poster and a hover sprite
+            # through the media worker. Both jobs dedupe while queued.
+            if (
+                fresh and fresh["status"] == AVAILABLE
+                and (fresh.get("content_type") or "").startswith("video/")
+                and shutil.which("ffmpeg")
+            ):
+                for kind in ("poster", "sprite"):
+                    if repo.get_media_rendition(fresh["id"], kind) is not None:
+                        continue
+                    previous = repo.get_media_job(fresh["id"], kind)
+                    if previous and previous.get("status") in ("queued", "processing", "failed"):
+                        continue
+                    repo.enqueue_media_job(new_id(), fresh["id"], kind)
     except Exception as exc:  # never fail a commit because a poster failed
         log.info("thumbnail generation failed oid=%s: %s", row["id"], exc)
     finally:

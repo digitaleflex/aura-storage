@@ -6,9 +6,10 @@ export interface HlsPlayerProps {
   title?: string;
   className?: string;
   onEnded?: () => void;
+  poster?: string;
 }
 
-export const HlsPlayer: React.FC<HlsPlayerProps> = ({ src, title, className, onEnded }) => {
+export const HlsPlayer: React.FC<HlsPlayerProps> = ({ src, title, className, onEnded, poster }) => {
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const hlsRef = React.useRef<Hls | null>(null);
   const [levels, setLevels] = React.useState<Array<{ index: number; label: string }>>([]);
@@ -77,6 +78,13 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({ src, title, className, onE
 
   return (
     <div className={className}>
+      {poster ? (
+        <img
+          src={poster}
+          alt={title ? `Affiche de ${title}` : 'Affiche du média'}
+          className="hls-poster poster"
+        />
+      ) : null}
       <audio ref={audioRef} controls preload="metadata" aria-label={title} />
       {levels.length > 1 ? (
         <label>

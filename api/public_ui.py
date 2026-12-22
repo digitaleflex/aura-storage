@@ -2277,6 +2277,8 @@ def _player_markup(csrf: str, offline_button: str) -> list:
     '<span class="time start" id="time-now">0:00</span>',
     '<input class="seek" id="seek" type="range" min="0" max="100" value="0" step="0.1" aria-label="Position dans le livre" aria-valuetext="0:00">',
     '<button type="button" class="time end time-toggle" id="time-total" aria-label="Afficher le temps restant" title="Afficher le temps restant">0:00</button>',
+    '</div>',
+    '<div class="seek-chapters" id="seek-chapters" role="group" aria-label="Chapitres de la piste" hidden></div>',
     '</div></div>',
     '<div class="player-actions" aria-label="Options de lecture">',
     '<div class="control-group"><label for="speed">Vitesse</label>',

@@ -2092,6 +2092,7 @@ class Repository:
         ).fetchall()
 
     def delete_object_row(self, oid: str) -> None:
+        self.conn.execute("DELETE FROM media_renditions WHERE object_id = ?", (oid,))
         self.conn.execute("DELETE FROM objects WHERE id = ?", (oid,))
         self.conn.commit()
 
@@ -2651,9 +2652,61 @@ class Repository:
 
     def get_media_job(self, oid: str, kind: str):
         return _as_dict(self.conn.execute(
-            "SELECT * FROM media_jobs WHERE object_id = ? AND kind = ? "
-            "ORDER BY created_at DESC LIMIT 1", (oid, kind),
+            "SELECT id, object_id, kind, status, attempts, error, lease_until, "
+            "created_at, updated_at FROM media_jobs "
+            "WHERE object_id = ? AND kind = ? ORDER BY created_at DESC LIMIT 1",
+            (oid, kind),
         ).fetchone())
+
+    def upsert_media_rendition(
+        self, rid: str, oid: str, kind: str, object_key: str, content_type: str,
+        *, index_key: str | None = None, width: int | None = None,
+        height: int | None = None, tile_width: int | None = None,
+        tile_height: int | None = None, tile_count: int | None = None,
+        interval_seconds: float | None = None, duration_seconds: float | None = None,
+    ) -> None:
+        now = self.now()
+        self.conn.execute(
+            "INSERT INTO media_renditions (id, object_id, kind, object_key, "
+            "content_type, index_key, width, height, tile_width, tile_height, "
+            "tile_count, interval_seconds, duration_seconds, created_at, updated_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+            "ON CONFLICT(object_id, kind) DO UPDATE SET "
+            "object_key = excluded.object_key, content_type = excluded.content_type, "
+            "index_key = excluded.index_key, width = excluded.width, "
+            "height = excluded.height, tile_width = excluded.tile_width, "
+            "tile_height = excluded.tile_height, tile_count = excluded.tile_count, "
+            "interval_seconds = excluded.interval_seconds, "
+            "duration_seconds = excluded.duration_seconds, "
+            "updated_at = excluded.updated_at",
+            (rid, oid, kind, object_key, content_type, index_key, width, height,
+             tile_width, tile_height, tile_count, interval_seconds,
+             duration_seconds, now, now),
+        )
+        self.conn.commit()
+
+    def get_media_rendition(self, oid: str, kind: str):
+        return _as_dict(self.conn.execute(
+            "SELECT id, object_id, kind, object_key, content_type, index_key, "
+            "width, height, tile_width, tile_height, tile_count, "
+            "interval_seconds, duration_seconds, created_at, updated_at "
+            "FROM media_renditions WHERE object_id = ? AND kind = ? LIMIT 1",
+            (oid, kind),
+        ).fetchone())
+
+    def list_media_renditions(self, oid: str) -> list[dict]:
+        rows = self.conn.execute(
+            "SELECT id, object_id, kind, object_key, content_type, index_key, "
+            "width, height, tile_width, tile_height, tile_count, "
+            "interval_seconds, duration_seconds, created_at, updated_at "
+            "FROM media_renditions WHERE object_id = ? ORDER BY kind",
+            (oid,),
+        ).fetchall()
+        return [_as_dict(row) for row in rows]
+
+    def delete_media_renditions(self, oid: str) -> None:
+        self.conn.execute("DELETE FROM media_renditions WHERE object_id = ?", (oid,))
+        self.conn.commit()
 
     def set_object_hls(self, oid: str, status: str, prefix: str | None) -> None:
         self.conn.execute(

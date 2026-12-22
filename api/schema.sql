@@ -301,6 +301,29 @@ CREATE TABLE IF NOT EXISTS media_jobs (
 );
 CREATE INDEX IF NOT EXISTS idx_media_jobs_status ON media_jobs(status, created_at);
 
+-- Derived media artefacts (#500): poster image and thumbnail sprite sheet with
+-- its WebVTT index. One row per (object, kind); the original object is never
+-- modified, these are additive variants stored next to it.
+CREATE TABLE IF NOT EXISTS media_renditions (
+  id TEXT PRIMARY KEY,
+  object_id TEXT NOT NULL,
+  kind TEXT NOT NULL,              -- 'poster' | 'sprite'
+  object_key TEXT NOT NULL,        -- storage key of the image (WebP)
+  content_type TEXT NOT NULL,
+  index_key TEXT,                 -- WebVTT index for 'sprite', NULL otherwise
+  width INTEGER,
+  height INTEGER,
+  tile_width INTEGER,
+  tile_height INTEGER,
+  tile_count INTEGER,
+  interval_seconds REAL,
+  duration_seconds REAL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  UNIQUE (object_id, kind)
+);
+CREATE INDEX IF NOT EXISTS idx_media_renditions_object ON media_renditions(object_id);
+
 -- Audio classification jobs (P1 bac à sable). One job per object analysis;
 -- claimed with a lease by the in-process worker. Stores AI suggestions only;
 -- no automatic move/publish is performed.

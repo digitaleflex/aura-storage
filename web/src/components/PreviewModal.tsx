@@ -134,7 +134,14 @@ export function PreviewModal({
             ) : kind === "audio" ? (
               <HlsPlayer kind="audio" className="preview-audio" src={intent.preview_url} title={item.display_name} />
             ) : kind === "video" ? (
-              <HlsPlayer kind="video" className="preview-video" src={intent.preview_url} title={`Vidéo ${item.display_name}`} />
+              <HlsPlayer
+                kind="video"
+                className="preview-video"
+                src={intent.preview_url}
+                title={`Vidéo ${item.display_name}`}
+                poster={item.thumbnail ? `/api/v1/objects/${item.id}/thumbnail` : undefined}
+                thumbnailTrack={item.thumbnail ? `/api/v1/objects/${item.id}/thumbnails.vtt` : undefined}
+              />
             ) : (
               <iframe
                 className="preview-frame"
