@@ -106,7 +106,18 @@
   }
 
   // Livre changé : recharger les marque-pages.
-  audio.addEventListener('loadstart', function () { setTimeout(function () { if (bookId() !== shown) load(); }, 0); });
+  function onPlayerLoadStart() { setTimeout(function () { if (bookId() !== shown) load(); }, 0); }
+  function bindPlayer(el) {
+    if (!el) return;
+    el.addEventListener('loadstart', onPlayerLoadStart);
+    el.addEventListener('play', hide);
+  }
+  bindPlayer(audio);
+  // Le lecteur peut échanger son élément audio pour enchaîner sans blanc (#504).
+  document.addEventListener('aura:playerchange', function (e) {
+    audio = e.detail.audio;
+    bindPlayer(audio);
+  });
   document.addEventListener('click', function (e) {
     if (e.target && e.target.id === 'chapters-toggle') setTimeout(load, 0);
   }, true);
@@ -128,6 +139,5 @@
   if (promptGo) promptGo.addEventListener('click', function () { hide(); seek(syncTarget); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) checkSync(); });
   window.addEventListener('focus', checkSync);
-  audio.addEventListener('play', hide);
   load();
 })();

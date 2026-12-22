@@ -70,7 +70,11 @@
 
   if (button) button.addEventListener('click', toggle);
   var audio = document.getElementById('player');
-  if (audio) ['loadstart', 'emptied'].forEach(function (n) { audio.addEventListener(n, paint); });
+  function bindPlayer(el) {
+    if (el) ['loadstart', 'emptied'].forEach(function (n) { el.addEventListener(n, paint); });
+  }
+  bindPlayer(audio);
+  document.addEventListener('aura:playerchange', function (e) { bindPlayer(e.detail.audio); });
   document.addEventListener('click', function () { setTimeout(paint, 50); }, true);
   refresh();
 })();

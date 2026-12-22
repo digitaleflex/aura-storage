@@ -32,6 +32,14 @@
   document.querySelectorAll('.shelf > ul').forEach(setupShelf);
 
   // Intelligent preload: when a track is active, prefetch next track metadata.
+  // No anticipatory request on a metered or very slow connection (#504).
+  function dataSaverActive() {
+    var connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (!connection) return false;
+    if (connection.saveData) return true;
+    var type = String(connection.effectiveType || '');
+    return type === '2g' || type === 'slow-2g';
+  }
   var prefetchAudio = document.createElement('audio');
   prefetchAudio.preload = 'metadata';
   prefetchAudio.style.display = 'none';
@@ -39,6 +47,7 @@
   document.body.appendChild(prefetchAudio);
   var lastPrefetch = '';
   function prefetchNext() {
+    if (dataSaverActive()) return;
     var tracks = Array.prototype.slice.call(document.querySelectorAll('[data-url]'));
     var active = document.querySelector('[data-url].playing,[data-url][aria-current="true"]');
     var idx = tracks.indexOf(active);
@@ -50,11 +59,14 @@
     prefetchAudio.load();
   }
   var player = document.getElementById('player');
-  if (player) {
+  function bindPlayer(el) {
+    if (!el) return;
     ['play', 'loadedmetadata', 'ended'].forEach(function (evt) {
-      player.addEventListener(evt, function () { setTimeout(prefetchNext, 300); });
+      el.addEventListener(evt, function () { setTimeout(prefetchNext, 300); });
     });
   }
+  bindPlayer(player);
+  document.addEventListener('aura:playerchange', function (e) { bindPlayer(e.detail.audio); });
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (t && t.closest && t.closest('[data-url]')) setTimeout(prefetchNext, 500);

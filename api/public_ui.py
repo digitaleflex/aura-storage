@@ -2286,6 +2286,8 @@ def _player_markup(csrf: str, offline_button: str) -> list:
     '<option value="1.5">1,5×</option><option value="1.75">1,75×</option>',
     '<option value="2">2×</option><option value="2.5">2,5×</option>',
     '<option value="3">3×</option></select></div>',
+    '<div class="control-group"><input id="chain-chapters" type="checkbox" checked>',
+    '<label for="chain-chapters">Enchaîner les chapitres</label></div>',
     '<div class="control-group"><label for="sleep">Sommeil</label>',
     '<select id="sleep" aria-label="Minuteur de sommeil">',
     '<option value="0">Aucun</option><option value="5">5 min</option>',
