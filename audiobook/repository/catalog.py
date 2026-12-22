@@ -182,6 +182,55 @@ class CatalogRepository(BaseRepository):
                 )
             return list(cur.fetchall())
 
+    def select_best_rendition(
+        self,
+        asset_id: UUID,
+        *,
+        formats: list[str] | None = None,
+        codecs: list[str] | None = None,
+        max_bitrate: int | None = None,
+        capabilities: dict | None = None,
+    ) -> dict | None:
+        caps = dict(capabilities or {})
+        if formats is not None:
+            caps.setdefault("formats", formats)
+        if codecs is not None:
+            caps.setdefault("codecs", codecs)
+        if max_bitrate is not None:
+            caps.setdefault("max_bitrate", max_bitrate)
+        renditions = self.list_renditions(asset_id=asset_id)
+        ready = [
+            r for r in renditions
+            if str(r.get("status")) == "ready" and r.get("storage_object_id")
+        ]
+        if not ready:
+            return None
+        fmts = [str(x).lower() for x in (caps.get("formats") or caps.get("supported_formats") or [])]
+        codecs_list = [str(x).lower() for x in (caps.get("codecs") or caps.get("supported_codecs") or [])]
+        max_br = caps.get("max_bitrate", caps.get("maxBitrate"))
+        has_caps = bool(fmts or codecs_list or max_br is not None or caps)
+        compatible = []
+        for r in ready:
+            rfmt = str(r.get("format") or "").lower()
+            if fmts or codecs_list:
+                if rfmt not in fmts and rfmt not in codecs_list:
+                    continue
+            if max_br is not None and r.get("bitrate") is not None:
+                try:
+                    if int(r["bitrate"]) > int(max_br):
+                        continue
+                except (TypeError, ValueError):
+                    pass
+            compatible.append(r)
+        if not compatible:
+            if not has_caps:
+                compatible = ready
+            else:
+                return None
+        if not compatible:
+            return None
+        return max(compatible, key=lambda r: (int(r.get("bitrate") or 0), str(r.get("id") or "")))
+
     def mark_rendition_status(
         self, rendition_id: UUID, *, status: str, storage_object_id: str | None = None
     ) -> dict:
