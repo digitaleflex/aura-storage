@@ -2,7 +2,7 @@
   "name": "aura-frontend",
   "private": true,
   "version": "0.1.0",
-  "description": "AURA Vault console \u2014 charte \u00ab Nuit & Aurore \u00bb, feuille de style unique src/styles.css.",
+  "description": "AURA Vault console — charte « Nuit & Aurore », feuille de style unique src/styles.css.",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -16,6 +16,7 @@
   "dependencies": {
     "@tanstack/react-query": "^5.108.8",
     "@tanstack/react-router": "^1.171.0",
+    "hls.js": "^1.7.5",
     "jszip": "^3.10.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
