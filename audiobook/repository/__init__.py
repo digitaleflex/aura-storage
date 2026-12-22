@@ -19,6 +19,7 @@ from .notifications import NotificationsRepository
 from .payments import PaymentsRepository
 from .playback import PlaybackRepository
 from .recommendations import RecommendationsRepository
+from .shelves import ShelvesRepository
 
 
 class Repository(
@@ -35,6 +36,7 @@ class Repository(
     AnnouncementsRepository,
     AuditRepository,
     RecommendationsRepository,
+    ShelvesRepository,
 ):
     """Facade repository composing all audiobook persistence concerns."""
 

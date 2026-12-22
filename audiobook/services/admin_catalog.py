@@ -222,3 +222,117 @@ class AdminCatalogService(BaseService):
         return self.repo.list_active_announcements()
 
     # ------------------------------------------------------------------
+    # Shelves (vitrine configurable)
+    # ------------------------------------------------------------------
+    def create_shelf(
+        self,
+        *,
+        title: str,
+        position: int = 0,
+        visible: bool = True,
+        limit: int = 0,
+        featured_edition_ids=None,
+        status: str = "draft",
+        actor_id: str = "admin",
+        request_id: str = "",
+    ) -> dict:
+        shelf = self.repo.create_shelf(
+            title=title,
+            position=position,
+            visible=visible,
+            limit=limit,
+            featured_edition_ids=featured_edition_ids,
+            status=status,
+        )
+        self.repo.record_audit(
+            actor_type="admin",
+            actor_id=actor_id,
+            action="content.shelf.created",
+            target_type="shelf",
+            target_id=str(shelf["id"]),
+            outcome="success",
+            request_id=request_id,
+        )
+        return shelf
+
+    def list_shelves(self, *, published_only: bool = False) -> list[dict]:
+        return self.repo.list_shelves(published_only=published_only)
+
+    def get_shelf(self, shelf_id) -> dict | None:
+        from uuid import UUID
+
+        sid = shelf_id if isinstance(shelf_id, UUID) else UUID(str(shelf_id))
+        return self.repo.get_shelf(sid)
+
+    def update_shelf(
+        self,
+        shelf_id,
+        *,
+        title=None,
+        position=None,
+        visible=None,
+        limit=None,
+        featured_edition_ids=None,
+        has_featured: bool = False,
+        status=None,
+        actor_id: str = "admin",
+        request_id: str = "",
+    ) -> dict | None:
+        from uuid import UUID
+
+        sid = shelf_id if isinstance(shelf_id, UUID) else UUID(str(shelf_id))
+        shelf = self.repo.update_shelf(
+            sid,
+            title=title,
+            position=position,
+            visible=visible,
+            limit=limit,
+            featured_edition_ids=featured_edition_ids,
+            has_featured=has_featured,
+            status=status,
+        )
+        if shelf is not None:
+            self.repo.record_audit(
+                actor_type="admin",
+                actor_id=actor_id,
+                action="content.shelf.updated",
+                target_type="shelf",
+                target_id=str(sid),
+                outcome="success",
+                request_id=request_id,
+            )
+        return shelf
+
+    def delete_shelf(self, shelf_id) -> bool:
+        from uuid import UUID
+
+        sid = shelf_id if isinstance(shelf_id, UUID) else UUID(str(shelf_id))
+        ok = self.repo.delete_shelf(sid)
+        if ok:
+            self.repo.record_audit(
+                actor_type="admin",
+                actor_id="admin",
+                action="content.shelf.deleted",
+                target_type="shelf",
+                target_id=str(sid),
+                outcome="success",
+            )
+        return ok
+
+    def publish_shelf(self, shelf_id, *, actor_id: str = "admin", request_id: str = "") -> dict:
+        from uuid import UUID
+
+        sid = shelf_id if isinstance(shelf_id, UUID) else UUID(str(shelf_id))
+        shelf = self.repo.publish_shelf(sid)
+        self.repo.record_audit(
+            actor_type="admin",
+            actor_id=actor_id,
+            action="content.shelf.published",
+            target_type="shelf",
+            target_id=str(sid),
+            outcome="success",
+            request_id=request_id,
+        )
+        return shelf
+
+    # ------------------------------------------------------------------

@@ -215,6 +215,24 @@ class AnnouncementUpdateIn(BaseModel):
     clear_ends: bool = False
 
 
+class ShelfIn(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    position: int = Field(default=0, ge=0, le=100_000)
+    visible: bool = True
+    limit: int = Field(default=0, ge=0, le=100_000)
+    featured_edition_ids: list[UUID] = Field(default_factory=list)
+    status: Literal["draft", "published"] = "draft"
+
+
+class ShelfUpdateIn(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    position: int | None = Field(default=None, ge=0, le=100_000)
+    visible: bool | None = None
+    limit: int | None = Field(default=None, ge=0, le=100_000)
+    featured_edition_ids: list[UUID] | None = None
+    status: Literal["draft", "published"] | None = None
+
+
 class CheckoutIn(BaseModel):
     plan_code: str = Field(min_length=1, max_length=80)
     idempotency_key: str = Field(default="", max_length=200)
