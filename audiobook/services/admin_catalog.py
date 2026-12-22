@@ -10,6 +10,36 @@ class AdminCatalogService(BaseService):
     def lookup_admin_identity(self, token: str) -> dict | None:
         return self.repo.lookup_admin_identity(token)
 
+    def list_admin_listeners(self, *, search: str = "", limit: int = 50, offset: int = 0) -> dict:
+        items = self.repo.list_listeners(search=search, limit=limit, offset=offset)
+        return {"items": items, "count": len(items)}
+
+    def get_admin_listener(self, listener_id: str) -> dict | None:
+        from uuid import UUID
+
+        return self.repo.get_listener(UUID(listener_id))
+
+    def suspend_admin_listener(self, listener_id: str, *, reason: str = "", actor_id: str = "admin") -> dict:
+        from uuid import UUID
+
+        ok = self.repo.suspend_listener(UUID(listener_id), reason=reason)
+        self.repo.record_audit(
+            actor_type="admin", actor_id=actor_id, action="listener.suspended",
+            target_type="listener", target_id=listener_id, outcome="success" if ok else "failure",
+            reason=reason,
+        )
+        return {"suspended": ok}
+
+    def unsuspend_admin_listener(self, listener_id: str, *, actor_id: str = "admin") -> dict:
+        from uuid import UUID
+
+        ok = self.repo.unsuspend_listener(UUID(listener_id))
+        self.repo.record_audit(
+            actor_type="admin", actor_id=actor_id, action="listener.unsuspended",
+            target_type="listener", target_id=listener_id, outcome="success" if ok else "failure",
+        )
+        return {"unsuspended": ok}
+
     # ------------------------------------------------------------------
     # Admin/catalog completion (Lot 1)
     # ------------------------------------------------------------------
