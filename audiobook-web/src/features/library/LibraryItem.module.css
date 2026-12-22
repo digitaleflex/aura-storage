@@ -19,3 +19,19 @@
 .finished { margin: 0; font-size: var(--aura-text-xs); color: var(--aura-accent); font-weight: 600; }
 .fav { background: none; border: none; font-size: var(--aura-text-xl); cursor: pointer; color: var(--aura-text-secondary); }
 .favOn { color: var(--aura-accent); }
+.resumeButton {
+  align-self: flex-start;
+  margin-top: var(--aura-space-2);
+  min-height: 44px;
+  padding: var(--aura-space-2) var(--aura-space-4);
+  border-radius: var(--aura-radius-sm);
+  border: none;
+  background: var(--aura-accent);
+  color: var(--aura-surface-1);
+  font-weight: var(--aura-font-weight-semibold);
+  cursor: pointer;
+}
+.resumeButton:focus-visible {
+  outline: none;
+  box-shadow: var(--aura-focus-ring);
+}
