@@ -40,28 +40,6 @@ export const ImmersivePlayer: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book]);
 
-  // Media Session API
-  React.useEffect(() => {
-    if (!player.book || !('mediaSession' in navigator)) return;
-    const ms = navigator.mediaSession;
-    ms.metadata = new MediaMetadata({
-      title: player.book.title,
-      artist: player.book.author,
-      artwork: [{ src: player.book.coverImage, sizes: '512x512', type: 'image/jpeg' }],
-    });
-    ms.setActionHandler('play', () => player.play());
-    ms.setActionHandler('pause', () => player.pause());
-    ms.setActionHandler('seekbackward', () => player.skip(-15));
-    ms.setActionHandler('seekforward', () => player.skip(15));
-    ms.playbackState = player.isPlaying ? 'playing' : 'paused';
-    return () => {
-      ms.setActionHandler('play', null);
-      ms.setActionHandler('pause', null);
-      ms.setActionHandler('seekbackward', null);
-      ms.setActionHandler('seekforward', null);
-    };
-  }, [player.book, player.isPlaying, player]);
-
   // Sleep timer end announcement
   React.useEffect(() => {
     if (!player.isPlaying && player.sleepRemaining === 0) {

@@ -18,10 +18,10 @@ import {
   ErrorState,
   SkipLink,
 } from './components';
-import { useAmbiance } from './hooks';
+import { useAmbiance, useMediaSession } from './hooks';
 import { AnnouncementBanner } from './components/AnnouncementBanner';
 import { OnboardingProvider } from './features/onboarding/OnboardingProvider';
-import { PlayerProvider } from './features/player/PlayerContext';
+import { PlayerProvider, usePlayer } from './features/player/PlayerContext';
 import { ImmersivePlayer } from './features/player/ImmersivePlayer';
 import { MiniPlayer } from './features/player/MiniPlayer';
 import { LibraryScreen } from './features/library/LibraryScreen';
@@ -340,6 +340,8 @@ function Showcase() {
 
 function AppShell() {
   const location = useLocation();
+  const player = usePlayer();
+  useMediaSession(player);
   const hideMini = location.pathname.startsWith('/ecoute');
   return (
     <>
