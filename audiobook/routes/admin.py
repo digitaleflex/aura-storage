@@ -151,10 +151,16 @@ def register_admin_routes(app):
     def admin_publish(
         edition_id: UUID,
         request: Request,
+        confirm: bool = False,
+        confirm_duplicates: bool = False,
+        force: bool = False,
         admin: dict = Depends(get_admin),
     ) -> dict:
         return request.app.state.service.publish_edition(
-            edition_id, actor_id=admin["id"], request_id=request_id(request)
+            edition_id,
+            actor_id=admin["id"],
+            request_id=request_id(request),
+            confirm_duplicates=confirm or confirm_duplicates or force,
         )
 
     @app.post("/api/v1/admin/editions/{edition_id}/suspend")
