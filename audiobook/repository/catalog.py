@@ -413,6 +413,60 @@ class CatalogRepository(BaseRepository):
                 "rights": rights,
             }
 
+    def find_published_duplicates(self, edition_id: UUID) -> dict:
+        """Return published editions (other than ``edition_id``) sharing assets.
+
+        ``exact`` contains edition ids whose assets have an identical
+        checksum; ``near`` contains edition ids whose assets have the same
+        size (and content type) but a different checksum.
+        """
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT e.id, a.checksum_sha256, a.size_bytes, a.content_type
+                FROM editions e
+                JOIN tracks t ON t.edition_id = e.id
+                JOIN assets a ON a.id = t.asset_id
+                WHERE e.status = 'published' AND e.id <> %s
+                UNION ALL
+                SELECT e.id, a.checksum_sha256, a.size_bytes, a.content_type
+                FROM editions e
+                JOIN ebook_assets ea ON ea.edition_id = e.id
+                JOIN assets a ON a.id = ea.asset_id
+                WHERE e.status = 'published' AND e.id <> %s
+                """,
+                (edition_id, edition_id),
+            )
+            other_rows = list(cur.fetchall())
+            cur.execute(
+                """
+                SELECT a.checksum_sha256, a.size_bytes, a.content_type
+                FROM tracks t
+                JOIN assets a ON a.id = t.asset_id
+                WHERE t.edition_id = %s
+                UNION
+                SELECT a.checksum_sha256, a.size_bytes, a.content_type
+                FROM ebook_assets ea
+                JOIN assets a ON a.id = ea.asset_id
+                WHERE ea.edition_id = %s
+                """,
+                (edition_id, edition_id),
+            )
+            own_rows = list(cur.fetchall())
+
+        own_checksums = {r["checksum_sha256"] for r in own_rows if r.get("checksum_sha256")}
+        own_sizes = {(r.get("size_bytes"), r.get("content_type")) for r in own_rows}
+
+        exact: set = set()
+        near: set = set()
+        for row in other_rows:
+            if row.get("checksum_sha256") and row["checksum_sha256"] in own_checksums:
+                exact.add(row["id"])
+            elif (row.get("size_bytes"), row.get("content_type")) in own_sizes:
+                near.add(row["id"])
+        near -= exact
+        return {"exact": sorted(exact, key=str), "near": sorted(near, key=str)}
+
     def publish_edition(self, edition_id: UUID) -> dict:
         with (
             self.db.transaction() as conn,

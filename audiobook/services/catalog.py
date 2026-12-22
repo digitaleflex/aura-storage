@@ -11,7 +11,7 @@ from ..domain import (
     TrackFact,
     require_publishable,
 )
-from ..errors import NotFoundError, ValidationError
+from ..errors import ConflictError, NotFoundError, ValidationError
 from ..ids import new_id, slugify, utcnow
 from .base import BaseService
 
@@ -210,7 +210,12 @@ class CatalogService(BaseService):
         *,
         actor_id: str = "admin",
         request_id: str = "",
+        confirm_duplicates: bool = False,
+        confirm: bool = False,
+        force: bool = False,
+        allow_duplicates: bool = False,
     ) -> dict:
+        confirmed = bool(confirm_duplicates or confirm or force or allow_duplicates)
         bundle = self.repo.get_edition_bundle(edition_id)
         if bundle is None:
             raise NotFoundError("edition not found", code="EDITION_NOT_FOUND")
@@ -277,6 +282,37 @@ class CatalogService(BaseService):
                 request_id=request_id,
             )
             raise
+        duplicates = self.repo.find_published_duplicates(edition_id)
+        if duplicates.get("exact"):
+            self.repo.record_audit(
+                actor_type="admin",
+                actor_id=actor_id,
+                action="catalog.edition.publish",
+                target_type="edition",
+                target_id=str(edition_id),
+                outcome="denied",
+                reason="PUBLICATION_DUPLICATE_EXACT",
+                request_id=request_id,
+            )
+            raise ConflictError(
+                "exact duplicate publication refused",
+                code="PUBLICATION_DUPLICATE_EXACT",
+            )
+        if duplicates.get("near") and not confirmed:
+            self.repo.record_audit(
+                actor_type="admin",
+                actor_id=actor_id,
+                action="catalog.edition.publish",
+                target_type="edition",
+                target_id=str(edition_id),
+                outcome="denied",
+                reason="PUBLICATION_DUPLICATE_NEAR",
+                request_id=request_id,
+            )
+            raise ConflictError(
+                "near-duplicate publication requires confirmation",
+                code="PUBLICATION_DUPLICATE_NEAR",
+            )
         published = self.repo.publish_edition(edition_id)
         self.repo.record_audit(
             actor_type="admin",
