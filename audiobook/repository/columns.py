@@ -17,7 +17,7 @@ compares against these lists.
 LISTENERS_COLUMNS = (
     "id, email, email_normalized, display_name, status, locale, timezone, created_at, "
     "updated_at, deletion_requested_at, deleted_at, is_admin, territory_code, first_name, "
-    "last_name, avatar_url, bio, marketing_opt_in"
+    "last_name, avatar_url, bio, marketing_opt_in, aura_user_id"
 )
 
 DEVICES_COLUMNS = "id, listener_id, name, platform, status, created_at, last_seen_at, revoked_at"
@@ -127,7 +127,8 @@ PAYMENT_ORDERS_COLUMNS = (
     "id, listener_id, subscription_id, provider, plan_code, plan_version, period_months, "
     "currency, amount_xof, status, idempotency_key, provider_partner_id, "
     "provider_transaction_id, payment_method, fees_xof, failure_code, failure_message, "
-    "created_at, updated_at, expires_at, paid_at"
+    "created_at, updated_at, expires_at, paid_at, promo_code_id, discount_xof, "
+    "catalog_amount_xof"
 )
 
 DOWNLOAD_QUOTAS_COLUMNS = (
@@ -142,3 +143,5 @@ PAYMENT_EVENTS_COLUMNS = (
     "id, provider, event_type, transaction_id, order_id, signature_valid, outcome, payload, "
     "received_at, processed_at"
 )
+
+RENDITIONS_COLUMNS = "id, asset_id, format, bitrate, status, storage_object_id"

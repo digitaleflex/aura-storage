@@ -174,6 +174,10 @@ class IngestService(BaseService):
         except (UnavailableError, ValidationError) as exc:
             self._fail(item_id, exc.code, actor_id, request_id)
             raise
+        if asset_id is not None:
+            self.repo.enqueue_asset_processing(
+                asset_id=asset_id, storage_object_id=committed.object_id
+            )
         updated = self.repo.transition_ingest_item(
             item_id,
             to_state="completed",
