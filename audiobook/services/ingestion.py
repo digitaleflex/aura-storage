@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 from datetime import datetime, timedelta, UTC
 from pathlib import Path
 from typing import Any
@@ -13,6 +14,7 @@ from ..ingestion import validate_file
 from .base import BaseService
 
 _ALLOWED_SOURCES = {"manual", "shelfmark", "partner"}
+log = logging.getLogger(__name__)
 
 
 def retry_due(
@@ -186,6 +188,18 @@ class IngestService(BaseService):
             asset_id=asset_id,
             duration_ms=item.get("duration_ms"),
         )
+        content_duplicates: list[dict] = []
+        if asset_id is not None and str(item["detected_content_type"]).startswith("audio/"):
+            try:
+                fingerprint = self.compute_and_store(
+                    asset_id,
+                    staged_path,
+                    duration_ms=item.get("duration_ms"),
+                    detect=True,
+                )
+                content_duplicates = fingerprint.get("duplicates") or []
+            except Exception as exc:  # fingerprinting must never block an import
+                log.warning("audio fingerprint failed for asset %s: %s", asset_id, exc)
         self.repo.record_audit(
             actor_type="admin",
             actor_id=actor_id,
@@ -196,6 +210,8 @@ class IngestService(BaseService):
             reason=committed.object_id,
             request_id=request_id,
         )
+        if content_duplicates:
+            return {**updated, "content_duplicates": content_duplicates}
         return updated
 
     def _attach_catalogue(

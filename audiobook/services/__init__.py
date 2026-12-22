@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from .account import AccountService
 from .admin_catalog import AdminCatalogService
+from .audio_fingerprint import AudioFingerprintService
 from .audio_quality import AudioQualityService
 from .backfill import BackfillService
 from .analytics import AnalyticsService
@@ -27,6 +28,7 @@ from .serialization import SerializationService
 
 class AudiobookService(
     AuthService,
+    AudioFingerprintService,
     AudioQualityService,
     BackfillService,
     CatalogService,

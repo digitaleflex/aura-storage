@@ -313,6 +313,26 @@ class CatalogService(BaseService):
                 "near-duplicate publication requires confirmation",
                 code="PUBLICATION_DUPLICATE_NEAR",
             )
+        content_matches = (
+            self.find_content_duplicates(edition_id)
+            if hasattr(self, "find_content_duplicates")
+            else []
+        )
+        if content_matches and not confirmed:
+            self.repo.record_audit(
+                actor_type="admin",
+                actor_id=actor_id,
+                action="catalog.edition.publish",
+                target_type="edition",
+                target_id=str(edition_id),
+                outcome="denied",
+                reason="PUBLICATION_DUPLICATE_CONTENT",
+                request_id=request_id,
+            )
+            raise ConflictError(
+                "content duplicate publication requires confirmation",
+                code="PUBLICATION_DUPLICATE_CONTENT",
+            )
         published = self.repo.publish_edition(edition_id)
         self.repo.record_audit(
             actor_type="admin",

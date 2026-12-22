@@ -93,6 +93,8 @@ class Settings:
     ingest_retry_delay_seconds: int = 60
     ingest_retry_max_attempts: int = 5
     ingest_stale_import_seconds: int = 600
+    fpcalc_command: str = "fpcalc"
+    fingerprint_window_seconds: int = 120
     cookie_name: str = "audiobook_session"
     csrf_cookie_name: str = "audiobook_csrf"
     oauth_cookie_name: str = "audiobook_oauth"
@@ -246,6 +248,8 @@ class Settings:
             ingest_stale_import_seconds=_int(
                 "AUDIOBOOK_INGEST_STALE_IMPORT_SECONDS", 600
             ),
+            fpcalc_command=_env("AUDIOBOOK_FPCALC_CMD", "fpcalc").strip() or "fpcalc",
+            fingerprint_window_seconds=_int("AUDIOBOOK_FINGERPRINT_WINDOW_SECONDS", 120),
             cookie_name=_env("AUDIOBOOK_COOKIE_NAME", "audiobook_session"),
             csrf_cookie_name=_env(
                 "AUDIOBOOK_CSRF_COOKIE_NAME", "audiobook_csrf"

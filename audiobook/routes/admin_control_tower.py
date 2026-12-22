@@ -20,4 +20,9 @@ def register_admin_control_tower_routes(app):
             "kpis": {
                 "listeners": None,
             },
+            "features": {
+                "audio_fingerprint": svc.fingerprint_status()
+                if hasattr(svc, "fingerprint_status")
+                else {"available": False},
+            },
         }
