@@ -236,6 +236,30 @@ export interface HealthResponse {
   note: string;
 }
 
+export interface AccessBookItem {
+  id: string;
+  display_name: string;
+  public_slug: string | null;
+  access: "free" | "premium";
+  premium_since: number | null;
+  space_id: string;
+  status: string;
+  published_at: number | null;
+}
+
+export interface AccessBooksResponse {
+  items: AccessBookItem[];
+  total: number;
+  free: number;
+  premium: number;
+}
+
+export interface AccessSettings {
+  preview_seconds: number;
+  book_of_month: string | null;
+  grandfather_until: number | null;
+}
+
 export interface OrphanCandidate {
   id: string;
   display_name: string;
@@ -710,6 +734,44 @@ export const adminApi = {
   ): Promise<CoverApplyResult> {
     return request<CoverApplyResult>("/api/v1/admin/covers/apply", {
       method: "POST",
+      body: input,
+      csrf,
+    });
+  },
+
+  // --- Access & offers (admin console, #486) ---
+  listAccessBooks(params: { q?: string; filter?: "free" | "premium" | "all"; limit?: number; offset?: number } = {}): Promise<AccessBooksResponse> {
+    const sp = new URLSearchParams();
+    if (params.q) sp.set("q", params.q);
+    if (params.filter && params.filter !== "all") sp.set("filter", params.filter);
+    if (params.limit !== undefined) sp.set("limit", String(params.limit));
+    if (params.offset !== undefined) sp.set("offset", String(params.offset));
+    const suffix = sp.size > 0 ? `?${sp.toString()}` : "";
+    return request<AccessBooksResponse>(`/api/v1/admin/access/books${suffix}`);
+  },
+
+  patchAccessBook(id: string, access: "free" | "premium", csrf: string, force = false): Promise<{ id: string; access: string; premium_since: number | null }> {
+    return request<{ id: string; access: string; premium_since: number | null }>(
+      `/api/v1/admin/access/books/${encodeURIComponent(id)}`,
+      { method: "PATCH", body: { access, force }, csrf },
+    );
+  },
+
+  bulkAccessBooks(ids: string[], access: "free" | "premium", csrf: string, force = false): Promise<{ updated: number; access: string }> {
+    return request<{ updated: number; access: string }>("/api/v1/admin/access/books/bulk", {
+      method: "POST",
+      body: { ids, access, force },
+      csrf,
+    });
+  },
+
+  getAccessSettings(): Promise<AccessSettings> {
+    return request<AccessSettings>("/api/v1/admin/access/settings");
+  },
+
+  putAccessSettings(input: { preview_seconds?: number; book_of_month?: string | null; grandfather_until?: number | null }, csrf: string): Promise<AccessSettings> {
+    return request<AccessSettings>("/api/v1/admin/access/settings", {
+      method: "PUT",
       body: input,
       csrf,
     });
