@@ -6,6 +6,7 @@ playback, audit) while preserving ``Repository`` as the single public entrypoint
 from __future__ import annotations
 
 from .analytics import AnalyticsRepository
+from .announcements import AnnouncementsRepository
 from .audit import AuditRepository
 from .base import _jsonable
 from .catalog import CatalogRepository
@@ -31,6 +32,7 @@ class Repository(
     PaymentsRepository,
     PlaybackRepository,
     AnalyticsRepository,
+    AnnouncementsRepository,
     AuditRepository,
     RecommendationsRepository,
 ):

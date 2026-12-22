@@ -2,12 +2,12 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import Depends, Query, Request
+from fastapi import Depends, HTTPException, Query, Request
 from starlette.concurrency import run_in_threadpool
 
 from ..deps import get_admin, request_id
 from ..schemas import (
-    AssetIn, CategoryIn, ChapterIn, ContractIn, ContributorIn, EditionIn,
+    AnnouncementIn, AnnouncementUpdateIn, AssetIn, CategoryIn, ChapterIn, ContractIn, ContributorIn, EditionIn,
     EditorialCollectionIn, EditorialCollectionItemIn, EntitlementIn, EntitlementRevokeIn, EbookAssetIn, IngestRejectIn, IngestStartIn, MetadataReviewIn,
     MetadataSearchIn, RightsIn, TrackIn, WorkIn,
 )
@@ -488,3 +488,77 @@ def register_admin_routes(app):
             request_id=request_id(request),
         )
 
+
+    @app.post("/api/v1/admin/announcements")
+    def admin_create_announcement(
+        body: AnnouncementIn,
+        request: Request,
+        admin: dict = Depends(get_admin),
+    ) -> dict:
+        return request.app.state.service.create_announcement(
+            title=body.title,
+            body=body.body,
+            active=body.active,
+            starts_at=body.starts_at,
+            ends_at=body.ends_at,
+            actor_id=admin["id"],
+            request_id=request_id(request),
+        )
+
+    @app.get("/api/v1/admin/announcements")
+    def admin_list_announcements(
+        request: Request,
+        admin: dict = Depends(get_admin),
+    ) -> dict:
+        del admin
+        return {"items": request.app.state.service.list_announcements()}
+
+    @app.get("/api/v1/admin/announcements/{announcement_id}")
+    def admin_get_announcement(
+        announcement_id: UUID,
+        request: Request,
+        admin: dict = Depends(get_admin),
+    ) -> dict:
+        del admin
+        item = request.app.state.service.get_announcement(announcement_id)
+        if item is None:
+            raise HTTPException(status_code=404, detail="announcement not found")
+        return item
+
+    @app.patch("/api/v1/admin/announcements/{announcement_id}")
+    def admin_update_announcement(
+        announcement_id: UUID,
+        body: AnnouncementUpdateIn,
+        request: Request,
+        admin: dict = Depends(get_admin),
+    ) -> dict:
+        has_starts = "starts_at" in body.model_fields_set or body.clear_starts
+        has_ends = "ends_at" in body.model_fields_set or body.clear_ends
+        item = request.app.state.service.update_announcement(
+            announcement_id,
+            title=body.title,
+            body=body.body,
+            active=body.active,
+            starts_at=None if body.clear_starts else body.starts_at,
+            ends_at=None if body.clear_ends else body.ends_at,
+            has_starts=has_starts,
+            has_ends=has_ends,
+            actor_id=admin["id"],
+            request_id=request_id(request),
+        )
+        # Simpler: always apply provided fields
+        if item is None:
+            raise HTTPException(status_code=404, detail="announcement not found")
+        return item
+
+    @app.delete("/api/v1/admin/announcements/{announcement_id}")
+    def admin_delete_announcement(
+        announcement_id: UUID,
+        request: Request,
+        admin: dict = Depends(get_admin),
+    ) -> dict:
+        del admin
+        ok = request.app.state.service.delete_announcement(announcement_id)
+        if not ok:
+            raise HTTPException(status_code=404, detail="announcement not found")
+        return {"deleted": True}

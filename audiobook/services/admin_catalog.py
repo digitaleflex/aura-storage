@@ -129,4 +129,96 @@ class AdminCatalogService(BaseService):
     def list_editorial_collections(self, *, published_only: bool = False) -> list[dict]:
         return self.repo.list_editorial_collections(published_only=published_only)
 
+    def create_announcement(
+        self,
+        *,
+        title: str,
+        body: str = "",
+        active: bool = True,
+        starts_at=None,
+        ends_at=None,
+        actor_id: str = "admin",
+        request_id: str = "",
+    ) -> dict:
+        announcement = self.repo.create_announcement(
+            title=title, body=body, active=active, starts_at=starts_at, ends_at=ends_at
+        )
+        self.repo.record_audit(
+            actor_type="admin",
+            actor_id=actor_id,
+            action="content.announcement.created",
+            target_type="announcement",
+            target_id=str(announcement["id"]),
+            outcome="success",
+            request_id=request_id,
+        )
+        return announcement
+
+    def list_announcements(self) -> list[dict]:
+        return self.repo.list_announcements()
+
+    def get_announcement(self, announcement_id) -> dict | None:
+        from uuid import UUID
+
+        aid = announcement_id if isinstance(announcement_id, UUID) else UUID(str(announcement_id))
+        return self.repo.get_announcement(aid)
+
+    def update_announcement(
+        self,
+        announcement_id,
+        *,
+        title=None,
+        body=None,
+        active=None,
+        starts_at=None,
+        ends_at=None,
+        has_starts: bool = False,
+        has_ends: bool = False,
+        actor_id: str = "admin",
+        request_id: str = "",
+    ) -> dict | None:
+        from uuid import UUID
+
+        aid = announcement_id if isinstance(announcement_id, UUID) else UUID(str(announcement_id))
+        announcement = self.repo.update_announcement(
+            aid,
+            title=title,
+            body=body,
+            active=active,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            has_starts=has_starts,
+            has_ends=has_ends,
+        )
+        if announcement is not None:
+            self.repo.record_audit(
+                actor_type="admin",
+                actor_id=actor_id,
+                action="content.announcement.updated",
+                target_type="announcement",
+                target_id=str(aid),
+                outcome="success",
+                request_id=request_id,
+            )
+        return announcement
+
+    def delete_announcement(self, announcement_id) -> bool:
+        from uuid import UUID
+
+        aid = announcement_id if isinstance(announcement_id, UUID) else UUID(str(announcement_id))
+        ok = self.repo.delete_announcement(aid)
+        if ok:
+            self.repo.record_audit(
+                actor_type="admin",
+                actor_id="admin",
+                action="content.announcement.deleted",
+                target_type="announcement",
+                target_id=str(aid),
+                outcome="success",
+            )
+        return ok
+
+    def list_active_announcements(self) -> list[dict]:
+        return self.repo.list_active_announcements()
+
     # ------------------------------------------------------------------

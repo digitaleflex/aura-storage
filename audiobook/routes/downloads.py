@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from fastapi import Depends, Request
 
+from ..deps import get_principal
+
 
 def register_download_routes(app):
     @app.post("/api/v1/downloads")
