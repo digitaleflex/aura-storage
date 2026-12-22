@@ -29,6 +29,9 @@ const AdminCoversPage = lazy(() =>
 const AccessOffersPage = lazy(() =>
   import("./pages/AccessOffersPage").then((m) => ({ default: m.AccessOffersPage })),
 );
+const AdminControlTowerPage = lazy(() =>
+  import("./pages/admin/AdminControlTowerPage").then((m) => ({ default: m.AdminControlTowerPage })),
+);
 const DiagPage = lazy(() => import("./pages/DiagPage").then((m) => ({ default: m.DiagPage })));
 
 const rootRoute = createRootRoute({
@@ -99,6 +102,23 @@ const accessOffersRoute = createRoute({
           <AccessOffersPage />
         </Suspense>
       </RequireAuth>
+    </Layout>
+  ),
+});
+
+const adminControlTowerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/control-tower",
+  component: () => (
+    <Layout>
+      <RequireAuth>
+        <Suspense fallback={<Loading label="Chargement du tour de contrôle" />}>
+          <AdminControlTowerPage />
+        </Suspense>
+      </RequireAuth>
+    </Layout>
+  ),
+});
     </Layout>
   ),
 });
@@ -219,6 +239,7 @@ const routeTree = rootRoute.addChildren([
   adminRoute,
   adminCoversRoute,
   accessOffersRoute,
+  adminControlTowerRoute,
   transfersRoute,
   audioClassificationsRoute,
   dashboardRoute,
