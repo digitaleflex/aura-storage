@@ -14,5 +14,3 @@ CREATE TABLE IF NOT EXISTS shelves (
 );
 CREATE INDEX IF NOT EXISTS idx_shelves_status_position
   ON shelves (status, position);
-```<|end|><|start|>write to=assistant<|channel|>analysis <|constrain|>xml<|message|><rfl:parameter name="path">
-/home/aura-admin/aura-storage/audiobook/migrations/0019_shelves.sql
