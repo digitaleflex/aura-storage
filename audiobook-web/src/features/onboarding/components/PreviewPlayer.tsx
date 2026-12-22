@@ -1,4 +1,5 @@
 import React from 'react';
+import Hls from 'hls.js';
 import styles from './PreviewPlayer.module.css';
 
 export interface PreviewPlayerProps {
@@ -8,9 +9,12 @@ export interface PreviewPlayerProps {
 
 export const PreviewPlayer: React.FC<PreviewPlayerProps> = ({ src, title }) => {
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const hlsRef = React.useRef<Hls | null>(null);
   const [playing, setPlaying] = React.useState(false);
   const [progress, setProgress] = React.useState(0);
   const [duration, setDuration] = React.useState(0);
+  const [levels, setLevels] = React.useState<Array<{ index: number; label: string }>>([]);
+  const [currentLevel, setCurrentLevel] = React.useState<number>(-1);
 
   React.useEffect(() => {
     const audio = audioRef.current;
@@ -27,6 +31,43 @@ export const PreviewPlayer: React.FC<PreviewPlayerProps> = ({ src, title }) => {
       audio.removeEventListener('ended', onEnd);
     };
   }, []);
+
+  React.useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !src) return;
+    const isHls = /\.m3u8(\?|$)/i.test(src);
+    if (isHls && Hls.isSupported()) {
+      const hls = new Hls({ enableWorker: true });
+      hlsRef.current = hls;
+      hls.loadSource(src);
+      hls.attachMedia(audio);
+      hls.on(Hls.Events.MANIFEST_PARSED, () => {
+        const opts = [{ index: -1, label: 'Auto' }];
+        hls.levels.forEach((level, i) => {
+          const height = level.height ? `${level.height}p` : '';
+          const bitrate = level.bitrate ? `${Math.round(level.bitrate / 1000)} kbps` : '';
+          opts.push({ index: i, label: [height, bitrate].filter(Boolean).join(' · ') || `Qualité ${i + 1}` });
+        });
+        setLevels(opts);
+      });
+      return () => {
+        hls.destroy();
+        hlsRef.current = null;
+        setLevels([]);
+      };
+    }
+    audio.src = src;
+    return () => {
+      audio.removeAttribute('src');
+      audio.load();
+    };
+  }, [src]);
+
+  const changeQuality = (value: string) => {
+    const level = Number(value);
+    setCurrentLevel(level);
+    if (hlsRef.current) hlsRef.current.currentLevel = level;
+  };
 
   const toggle = () => {
     const audio = audioRef.current;
@@ -80,6 +121,15 @@ export const PreviewPlayer: React.FC<PreviewPlayerProps> = ({ src, title }) => {
           aria-label="Position de lecture"
         />
         <span className={styles.time}>{format(progress)} / {format(duration)}</span>
+        {levels.length > 1 ? (
+          <select value={currentLevel} onChange={(e) => changeQuality(e.target.value)} aria-label="Qualité">
+            {levels.map((level) => (
+              <option key={level.index} value={level.index}>
+                {level.label}
+              </option>
+            ))}
+          </select>
+        ) : null}
       </div>
       {!src && (
         <p className={styles.hint}>Aperçu audio non disponible (placeholder).</p>

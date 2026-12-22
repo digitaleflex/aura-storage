@@ -3,6 +3,7 @@ import { ApiError, api } from "../lib/api";
 import { describeError } from "../lib/errors";
 import type { ObjectItem, PreviewIntentResponse } from "../lib/api";
 import { previewKind } from "../lib/preview";
+import { HlsPlayer } from "./HlsPlayer";
 
 /**
  * Above this size the browser does real work on images/PDF/audio; warn instead
@@ -131,20 +132,9 @@ export function PreviewModal({
                 alt={`Aperçu de ${item.display_name}`}
               />
             ) : kind === "audio" ? (
-              <audio className="preview-audio" src={intent.preview_url} controls preload="metadata">
-                Votre navigateur ne peut pas lire cet audio.
-              </audio>
+              <HlsPlayer kind="audio" className="preview-audio" src={intent.preview_url} title={item.display_name} />
             ) : kind === "video" ? (
-              <video
-                className="preview-video"
-                src={intent.preview_url}
-                controls
-                preload="metadata"
-                playsInline
-                aria-label={`Vidéo ${item.display_name}`}
-              >
-                Votre navigateur ne peut pas lire cette vidéo.
-              </video>
+              <HlsPlayer kind="video" className="preview-video" src={intent.preview_url} title={`Vidéo ${item.display_name}`} />
             ) : (
               <iframe
                 className="preview-frame"
