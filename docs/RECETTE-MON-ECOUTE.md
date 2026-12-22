@@ -27,6 +27,8 @@ npx playwright test e2e/profile-sidebar.spec.ts --reporter=line
 
 # Calendrier : ouverture sur la semaine en cours, infobulle au clic
 npx playwright test e2e/mon-ecoute-calendar.spec.ts --reporter=line
+# Accessibilité (axe) Mon écoute — 1440 px / 390 px
+npx playwright test e2e/mon-ecoute-a11y.spec.ts --reporter=line
 
 # Non-régression portail + dashboard (SQLite)
 cd ..
