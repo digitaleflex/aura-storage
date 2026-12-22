@@ -7,10 +7,13 @@
   var prompt = document.getElementById('sync-prompt');
   var promptText = document.getElementById('sync-text');
   var promptGo = document.getElementById('sync-go');
+  var promptStay = document.getElementById('sync-stay');
   if (!audio || !bar || !list || !addButton) return;
   var csrf = bar.getAttribute('data-csrf') || '';
   var shown = '';       // id du livre dont les marque-pages sont affichés
-  var syncTarget = 0;
+  var syncTarget = 0;   // position enregistrée par l'autre appareil
+  var localTarget = 0;  // position connue de cet appareil
+  var SYNC_GAP = 30;    // secondes : en dessous, le bandeau serait du bruit
 
   function bookId() {
     var t = document.querySelector('.track-button.playing');
@@ -111,23 +114,51 @@
     if (e.target && e.target.id === 'chapters-toggle') setTimeout(load, 0);
   }, true);
 
-  // Reprise : au retour sur l'onglet, proposer la position la plus avancée (autre appareil).
+  // Reprise multi-appareils (#506) : à l'ouverture d'un livre, comparer la
+  // position serveur à celle gardée sur cet appareil. Bandeau role=status,
+  // jamais de modale, et seulement au-delà de 30 s d'écart.
   function hide() { if (prompt) prompt.hidden = true; }
+  function spoken(seconds) {
+    seconds = Math.max(0, Math.floor(seconds || 0));
+    var h = Math.floor(seconds / 3600);
+    var m = Math.floor((seconds % 3600) / 60);
+    var s = seconds % 60;
+    var parts = [];
+    if (h) parts.push(h + ' h');
+    if (m) parts.push((h ? ('0' + m).slice(-2) : m) + ' min');
+    if (!h) parts.push(s + ' s');
+    return parts.join(' ');
+  }
+  function localFor(id) {
+    if (window.AuraProgress && window.AuraProgress.localPosition) {
+      return window.AuraProgress.localPosition(id);
+    }
+    return Promise.resolve(0);
+  }
   function checkSync() {
     var id = bookId();
     if (!id || !audio.paused || !prompt) return hide();
-    api('GET', '/api/public/progress?object_id=' + encodeURIComponent(id)).then(function (data) {
-      var server = Number(data.position_seconds) || 0;
-      if (bookId() === id && audio.paused && server - (audio.currentTime || 0) > 20) {
-        syncTarget = server;
-        promptText.textContent = 'Vous en étiez à ' + fmt(server) + ' sur un autre appareil.';
-        prompt.hidden = false;
-      } else { hide(); }
+    localFor(id).then(function (local) {
+      return api('GET', '/api/public/progress?object_id=' + encodeURIComponent(id))
+        .then(function (data) {
+          if (bookId() !== id || !audio.paused) return hide();
+          var server = Number(data.position_seconds) || 0;
+          var device = String(data.device || '');
+          if (Math.abs(server - local) > SYNC_GAP) {
+            syncTarget = server;
+            localTarget = local;
+            promptText.textContent = 'Vous étiez à ' + spoken(server)
+              + (device ? ' sur ' + device : ' sur un autre appareil') + '.';
+            prompt.hidden = false;
+          } else { hide(); }
+        });
     }).catch(function () {});
   }
   if (promptGo) promptGo.addEventListener('click', function () { hide(); seek(syncTarget); });
+  if (promptStay) promptStay.addEventListener('click', function () { hide(); seek(localTarget); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) checkSync(); });
   window.addEventListener('focus', checkSync);
+  audio.addEventListener('loadedmetadata', function () { setTimeout(checkSync, 0); });
   audio.addEventListener('play', hide);
   load();
 })();

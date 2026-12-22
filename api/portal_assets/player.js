@@ -25,13 +25,148 @@
   try {
     chapterData = JSON.parse((document.getElementById('chapters-data') || {textContent:'{}'}).textContent || '{}');
   } catch (e) {}
-  let index = -1, lastSaved = 0, retries = 0, sleepTimer = null, endOfChapter = false, showRemaining = false;
+  let index = -1, lastSaved = 0, retries = 0, sleepTimer = null, endOfChapter = false, showRemaining = false, resumed = false;
   let lastFocused = null;
   const STORE = {speed:'aura-player-speed', volume:'aura-player-volume', remaining:'aura-player-remaining'};
   const PLAY_ICON = '<svg class="player-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 9 6-9 6V6Z" fill="currentColor" stroke="none"/></svg>';
   const PAUSE_ICON = '<svg class="player-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg>';
   function storeGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function storeSet(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+
+  // Reprise multi-appareils (#506) : chaque position est horodatée côté
+  // client, gardée sur l'appareil, et rejouée si l'envoi échoue.
+  var PROGRESS_DB = 'aura-progress';
+  var PENDING = 'pending';
+  var LOCAL_POSITIONS = 'positions';
+  var memoryPending = {};
+  var memoryPositions = {};
+  var flushing = false;
+
+  function deviceFamily(){
+    var ua = navigator.userAgent || '';
+    var os = /Android/i.test(ua) ? 'Android'
+      : /iPhone|iPod/i.test(ua) ? 'iPhone'
+      : /iPad/i.test(ua) ? 'iPad'
+      : /Windows/i.test(ua) ? 'Windows'
+      : /Macintosh|Mac OS X/i.test(ua) ? 'macOS'
+      : /Linux/i.test(ua) ? 'Linux' : 'Appareil';
+    var browser = /Edg\//i.test(ua) ? 'Edge'
+      : /OPR\//i.test(ua) ? 'Opera'
+      : /Firefox\//i.test(ua) ? 'Firefox'
+      : /Chrome\//i.test(ua) ? 'Chrome'
+      : /Safari\//i.test(ua) ? 'Safari' : 'Navigateur';
+    return (os + ' · ' + browser).slice(0, 60);
+  }
+  var device = deviceFamily();
+
+  function openProgressDb(){
+    return new Promise(function(resolve){
+      if(typeof indexedDB === 'undefined'){ resolve(null); return; }
+      var request;
+      try { request = indexedDB.open(PROGRESS_DB, 1); } catch(e){ resolve(null); return; }
+      request.onupgradeneeded = function(){
+        var db = request.result;
+        if(!db.objectStoreNames.contains(PENDING)) db.createObjectStore(PENDING, {keyPath: 'object_id'});
+        if(!db.objectStoreNames.contains(LOCAL_POSITIONS)) db.createObjectStore(LOCAL_POSITIONS, {keyPath: 'object_id'});
+      };
+      request.onsuccess = function(){ resolve(request.result); };
+      request.onerror = function(){ resolve(null); };
+      request.onblocked = function(){ resolve(null); };
+    });
+  }
+  function progressStore(name, mode, body){
+    return openProgressDb().then(function(db){
+      if(!db) return undefined;
+      return new Promise(function(resolve){
+        try {
+          var tx = db.transaction(name, mode);
+          var request = body(tx.objectStore(name));
+          tx.oncomplete = function(){ db.close(); resolve(request ? request.result : undefined); };
+          tx.onerror = function(){ db.close(); resolve(undefined); };
+          tx.onabort = function(){ db.close(); resolve(undefined); };
+        } catch(e){ db.close(); resolve(undefined); }
+      });
+    });
+  }
+  function rememberPosition(payload){
+    memoryPositions[payload.object_id] = payload;
+    return progressStore(LOCAL_POSITIONS, 'readwrite', function(store){ return store.put(payload); });
+  }
+  function localPosition(objectId){
+    return progressStore(LOCAL_POSITIONS, 'readonly', function(store){ return store.get(objectId); })
+      .then(function(row){ return row || memoryPositions[objectId] || null; });
+  }
+  function requestBackgroundSync(){
+    if(!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.ready.then(function(registration){
+      if(registration.sync && registration.sync.register){
+        return registration.sync.register('aura-progress');
+      }
+    }).catch(function(){});
+  }
+  function enqueueProgress(payload){
+    memoryPending[payload.object_id] = payload;
+    return progressStore(PENDING, 'readwrite', function(store){ return store.put(payload); })
+      .then(requestBackgroundSync);
+  }
+  function pendingProgress(){
+    return progressStore(PENDING, 'readonly', function(store){ return store.getAll(); })
+      .then(function(rows){
+        if(rows) return rows;
+        return Object.keys(memoryPending).map(function(key){ return memoryPending[key]; });
+      });
+  }
+  function dropProgress(payload){
+    return progressStore(PENDING, 'readonly', function(store){ return store.get(payload.object_id); })
+      .then(function(row){
+        var stored = row || memoryPending[payload.object_id];
+        if(stored && Number(stored.client_ts) > Number(payload.client_ts)) return;
+        delete memoryPending[payload.object_id];
+        return progressStore(PENDING, 'readwrite', function(store){ return store.delete(payload.object_id); });
+      });
+  }
+  function postProgress(payload, token){
+    if(!navigator.onLine) return Promise.resolve({retry: true});
+    var body = {
+      object_id: payload.object_id,
+      position_seconds: payload.position_seconds,
+      kind: payload.kind || 'position',
+      client_ts: payload.client_ts,
+      device: payload.device || device,
+      client_event_id: payload.client_event_id || ''
+    };
+    return fetch('/api/public/progress', {
+      method: 'POST',
+      keepalive: true,
+      headers: {'Content-Type': 'application/json', 'X-CSRF-Token': token || payload.csrf || ''},
+      body: JSON.stringify(body)
+    }).then(function(response){
+      if(response.ok) return {ok: true};
+      if([401, 403, 404, 422].indexOf(response.status) >= 0) return {drop: true, status: response.status};
+      return {retry: true, status: response.status};
+    }).catch(function(){ return {retry: true}; });
+  }
+  function sendProgress(payload, token){
+    return postProgress(payload, token).then(function(result){
+      if(result.ok || result.drop) return dropProgress(payload).then(function(){ return result; });
+      return enqueueProgress(payload).then(function(){ return result; });
+    });
+  }
+  function flushProgress(){
+    if(flushing) return Promise.resolve();
+    flushing = true;
+    return pendingProgress().then(function(items){
+      items.sort(function(a, b){ return Number(a.client_ts) - Number(b.client_ts); });
+      var chain = Promise.resolve();
+      items.forEach(function(item){
+        chain = chain.then(function(){
+          if(!navigator.onLine) return null;
+          return sendProgress(item, csrf);
+        });
+      });
+      return chain;
+    }).then(function(){ flushing = false; }, function(){ flushing = false; });
+  }
 
   function fmt(value){
     if(!isFinite(value) || value < 0) value = 0;
@@ -91,21 +226,27 @@
     nowChapter.textContent = cur && cur.item ? ('Chapitre · ' + (cur.item.title || ('Chapitre ' + (cur.i + 1)))) : '';
   }
   function saveProgress(kind){
-    if(index < 0) return;
+    // Before loadedmetadata the position is still 0: saving it would erase
+    // the resume point the server sent us (#506).
+    if(index < 0 || !resumed) return;
     const track = tracks[index];
-    fetch('/api/public/progress', {
-      method: 'POST',
-      keepalive: true,
-      headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrf},
-      body: JSON.stringify({
-        object_id: track.dataset.objectId,
-        position_seconds: Math.floor(audio.currentTime || 0),
-        kind: kind || 'position'
-      })
-    }).then(function(response){
-      if(!response.ok && statusLine) statusLine.textContent = 'Progression non enregistrée — réessayez.';
-    }).catch(function(){
-      if(statusLine) statusLine.textContent = 'Progression non enregistrée — réessayez.';
+    const position = Math.floor(audio.currentTime || 0);
+    const stamp = Math.floor(Date.now() / 1000);
+    const payload = {
+      object_id: track.dataset.objectId,
+      position_seconds: position,
+      kind: kind || 'position',
+      client_ts: stamp,
+      device: device,
+      csrf: csrf,
+      client_event_id: 'progress-' + track.dataset.objectId + '-' + stamp + '-' + position
+    };
+    rememberPosition(payload);
+    sendProgress(payload, csrf).then(function(result){
+      if(result.ok || !statusLine) return;
+      statusLine.textContent = result.retry && !navigator.onLine
+        ? 'Progression gardée sur cet appareil, synchronisation au retour du réseau.'
+        : 'Progression non enregistrée — réessayez.';
     });
   }
   function updateProgressUI(force, kind){
@@ -225,6 +366,7 @@
       if(isFinite(start) && start > 0 && start < (audio.duration || Infinity)){
         audio.currentTime = start;
       }
+      resumed = true;
       updateProgressUI(false);
     }, {once:true});
   }
@@ -347,7 +489,7 @@
   }
   function selectTrack(i, autoplay){
     if(i < 0 || i >= tracks.length) return;
-    index = i; retries = 0; lastSaved = 0; endOfChapter = false;
+    index = i; retries = 0; lastSaved = 0; endOfChapter = false; resumed = false;
     if(statusLine) statusLine.textContent = '';
     const track = tracks[i];
     syncTrackVisual(i);
@@ -721,4 +863,18 @@
       navigator.mediaSession.setActionHandler('nexttrack', function(){ play(index+1); });
     } catch(e){}
   }
+
+  // Shared with bookmarks.js (resume banner) and retried when the network is
+  // back, on this page or through the service worker's Background Sync.
+  window.AuraProgress = {
+    localPosition: function(objectId){
+      return localPosition(objectId).then(function(row){
+        return row ? Number(row.position_seconds) || 0 : 0;
+      });
+    },
+    device: device,
+    flush: flushProgress
+  };
+  window.addEventListener('online', function(){ flushProgress(); });
+  if(navigator.onLine) setTimeout(flushProgress, 0);
 })();

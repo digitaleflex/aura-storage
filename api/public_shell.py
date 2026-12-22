@@ -497,6 +497,8 @@ def _track_html(item: dict) -> str:
         f' data-author="{ESC(author)}"',
         f' data-duration="{duration:.0f}"',
         f' data-progress="{progress:.0f}"',
+        f' data-device="{ESC(item.get("progress_device") or item.get("device") or "")}"',
+        f' data-updated-at="{int(item.get("progress_updated_at") or item.get("updated_at") or 0)}"',
         f' style="--cover-h:{hue}">',
         f'<span class="cover" aria-hidden="true">{cover_inner}{real_cover_img(item)}</span>',
         badge,
@@ -619,5 +621,7 @@ def _player_markup(csrf: str, offline_button: str) -> list:
     '<button type="button" class="pill-button" id="bookmark-add" disabled>+ Ici</button></div>'
     '<div id="bookmarks-list" class="panel-list"></div></div></aside>',
     '<p class="sync-prompt" id="sync-prompt" role="status" hidden>'
-    '<span id="sync-text"></span> <button type="button" class="text-button" id="sync-go">Reprendre</button></p>',
+    '<span id="sync-text"></span> '
+    '<button type="button" class="text-button" id="sync-go">Reprendre</button>'
+    '<button type="button" class="text-button sync-stay" id="sync-stay">Rester ici</button></p>',
     ]

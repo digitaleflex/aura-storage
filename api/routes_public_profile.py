@@ -133,6 +133,8 @@ def _player_tracks(dashboard: dict, limit: int = 6) -> list:
             "duration_seconds": float(entry.get("duration_seconds") or 0),
             "url": f"/m/{slug}",
             "progress_seconds": float(entry.get("position_seconds") or 0),
+            "progress_device": str(entry.get("device") or ""),
+            "progress_updated_at": int(entry.get("updated_at") or 0),
         })
     if tracks:
         chapters = repo.get_audio_chapters_map([t["id"] for t in tracks])

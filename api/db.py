@@ -320,6 +320,23 @@ class Repository:
         ).fetchall()
         return {r["object_id"]: float(r["position_seconds"]) for r in rows}
 
+    def get_progress_meta_map(self, user_id: str, object_ids: list) -> dict:
+        """Listening position plus the device and time that wrote it (#506).
+
+        Kept apart from :meth:`get_progress_map` so existing callers still get
+        plain floats, while the player can show where the resume point came
+        from without one query per book.
+        """
+        if not object_ids:
+            return {}
+        marks = ",".join("?" for _ in object_ids)
+        rows = self.conn.execute(
+            f"SELECT object_id, position_seconds, updated_at, device "
+            f"FROM listen_progress WHERE user_id = ? AND object_id IN ({marks})",
+            (user_id, *object_ids),
+        ).fetchall()
+        return {r["object_id"]: dict(r) for r in rows}
+
     def list_listen_favorites(self, user_id: str, limit: int = 100) -> list:
         return [dict(r) for r in self.conn.execute(
             "SELECT f.object_id, f.created_at, o.display_name, o.duration_seconds, "
