@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
 from ..errors import ConflictError, NotFoundError, ValidationError
@@ -270,6 +271,39 @@ class CatalogRepository(BaseRepository):
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(f"SELECT {ASSETS_COLUMNS} FROM assets WHERE id = %s", (asset_id,))
             return cur.fetchone()
+
+    def list_assets(self, *, kind: str | None = None, status: str | None = None, limit: int | None = None) -> list[dict]:
+        conditions: list[str] = []
+        params: list[Any] = []
+        if kind is not None:
+            conditions.append("kind = %s")
+            params.append(kind)
+        if status is not None:
+            conditions.append("status = %s")
+            params.append(status)
+        where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+        sql = f"SELECT {ASSETS_COLUMNS} FROM assets{where} ORDER BY created_at, id"
+        if limit is not None:
+            sql += " LIMIT %s"
+            params.append(int(limit))
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(sql, tuple(params))
+            return list(cur.fetchall())
+
+    def count_assets(self, *, kind: str | None = None, status: str | None = None) -> int:
+        conditions: list[str] = []
+        params: list[Any] = []
+        if kind is not None:
+            conditions.append("kind = %s")
+            params.append(kind)
+        if status is not None:
+            conditions.append("status = %s")
+            params.append(status)
+        where = (" WHERE " + " AND ".join(conditions)) if conditions else ""
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(f"SELECT count(*) AS n FROM assets{where}", tuple(params))
+            row = cur.fetchone()
+            return int((row or {}).get("n") or 0)
 
     def link_ebook_asset(
         self, edition_id: UUID, *, asset_id: UUID, format: str
