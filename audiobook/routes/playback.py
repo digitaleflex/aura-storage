@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Literal
 from uuid import UUID
 
-from fastapi import Depends, Header, Query, Request
+from fastapi import Body, Depends, Header, Query, Request
 
 from .. import auth
 from ..deps import decision_payload, get_principal, request_id
@@ -110,7 +110,58 @@ def register_playback_routes(app):
         principal: auth.Principal = Depends(get_principal),
         territory: str | None = Header(default=None, alias="X-Territory", max_length=32),
         device_id: UUID | None = Header(default=None, alias="X-Device-Id"),
+        formats: list[str] | None = Query(default=None, alias="format"),
+        codec: list[str] | None = Query(default=None),
+        max_bitrate: int | None = Query(default=None, alias="max_bitrate"),
+        preferred_bitrate: int | None = Query(default=None, alias="preferred_bitrate"),
+        capabilities_query: str | None = Query(default=None, alias="capabilities"),
+        x_client_formats: str | None = Header(default=None, alias="X-Client-Formats"),
+        x_client_codecs: str | None = Header(default=None, alias="X-Client-Codecs"),
+        x_max_bitrate: str | None = Header(default=None, alias="X-Max-Bitrate"),
+        x_client_capabilities: str | None = Header(default=None, alias="X-Client-Capabilities"),
+        body: dict | None = Body(default=None),
     ) -> dict:
+        import json as _json
+        caps: dict = {}
+        if capabilities_query:
+            try:
+                parsed = _json.loads(capabilities_query)
+                if isinstance(parsed, dict):
+                    caps.update(parsed)
+                else:
+                    caps.setdefault("formats", [str(x) for x in parsed])
+            except Exception:
+                caps.setdefault("formats", [part.strip() for part in capabilities_query.split(",") if part.strip()])
+        if x_client_capabilities:
+            try:
+                parsed = _json.loads(x_client_capabilities)
+                if isinstance(parsed, dict):
+                    caps.update(parsed)
+            except Exception:
+                pass
+        if x_client_formats:
+            caps.setdefault("formats", [part.strip() for part in x_client_formats.split(",") if part.strip()])
+        if x_client_codecs:
+            caps.setdefault("codecs", [part.strip() for part in x_client_codecs.split(",") if part.strip()])
+        if x_max_bitrate:
+            try:
+                caps.setdefault("max_bitrate", int(x_max_bitrate))
+            except ValueError:
+                pass
+        if formats:
+            caps.setdefault("formats", list(formats))
+        if codec:
+            caps.setdefault("codecs", list(codec))
+        if max_bitrate is not None:
+            caps["max_bitrate"] = max_bitrate
+        if preferred_bitrate is not None:
+            caps["preferred_bitrate"] = preferred_bitrate
+        if isinstance(body, dict):
+            if "capabilities" in body and isinstance(body["capabilities"], dict):
+                caps.update(body["capabilities"])
+            for key in ("formats", "codecs", "max_bitrate", "preferred_bitrate"):
+                if key in body and body[key] is not None:
+                    caps[key] = body[key]
         result = request.app.state.service.authorize_track(
             principal,
             edition_id,
@@ -118,6 +169,7 @@ def register_playback_routes(app):
             territory_code=territory,
             device_id=device_id,
             request_id=request_id(request),
+            capabilities=caps,
         )
         result["decision"] = decision_payload(result["decision"])
         return result

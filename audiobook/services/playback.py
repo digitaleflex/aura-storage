@@ -126,6 +126,92 @@ class PlaybackService(BaseService):
         )
         return decision, bundle
 
+    @staticmethod
+    def _as_list(value):
+        if value is None:
+            return []
+        if isinstance(value, str):
+            return [part.strip() for part in value.split(",") if part.strip()]
+        if isinstance(value, (list, tuple, set)):
+            out = []
+            for item in value:
+                if isinstance(item, str):
+                    out.extend(part.strip() for part in item.split(",") if part.strip())
+                else:
+                    out.append(item)
+            return out
+        return [value]
+
+    @staticmethod
+    def _content_type_for_format(fmt: str) -> str:
+        mapping = {
+            "mp3": "audio/mpeg",
+            "mpeg": "audio/mpeg",
+            "m4a": "audio/mp4",
+            "mp4": "audio/mp4",
+            "aac": "audio/aac",
+            "ogg": "audio/ogg",
+            "oga": "audio/ogg",
+            "opus": "audio/ogg",
+            "webm": "audio/webm",
+            "flac": "audio/flac",
+            "wav": "audio/wav",
+        }
+        return mapping.get(str(fmt).lower().lstrip("."), "")
+
+    def _normalize_capabilities(self, capabilities=None, **kwargs) -> dict:
+        caps: dict = {}
+        if isinstance(capabilities, dict):
+            caps.update(capabilities)
+        elif isinstance(capabilities, (list, tuple, set)):
+            caps.setdefault("formats", list(capabilities))
+        elif isinstance(capabilities, str):
+            try:
+                import json as _json
+                parsed = _json.loads(capabilities)
+                if isinstance(parsed, dict):
+                    caps.update(parsed)
+                else:
+                    caps.setdefault("formats", self._as_list(capabilities))
+            except Exception:
+                caps.setdefault("formats", self._as_list(capabilities))
+        for key in ("client_capabilities", "clientCapabilities", "supported", "supported_formats", "supported_codecs"):
+            val = kwargs.get(key)
+            if isinstance(val, dict):
+                caps.update(val)
+            elif val is not None:
+                caps.setdefault("formats", self._as_list(val))
+        for src, dst in (
+            ("formats", "formats"),
+            ("format", "formats"),
+            ("codecs", "codecs"),
+            ("codec", "codecs"),
+            ("max_bitrate", "max_bitrate"),
+            ("maxBitrate", "max_bitrate"),
+            ("preferred_bitrate", "preferred_bitrate"),
+            ("preferredBitrate", "preferred_bitrate"),
+        ):
+            if src in kwargs and kwargs[src] is not None:
+                if dst in ("formats", "codecs"):
+                    caps[dst] = self._as_list(kwargs[src])
+                else:
+                    try:
+                        caps[dst] = int(kwargs[src])
+                    except (TypeError, ValueError):
+                        caps[dst] = kwargs[src]
+        return caps
+
+    def select_best_rendition(self, asset_id, capabilities=None, **kwargs) -> dict | None:
+        caps = self._normalize_capabilities(capabilities, **kwargs)
+        try:
+            rendition = self.repo.select_best_rendition(
+                asset_id,
+                capabilities=caps,
+            )
+        except TypeError:
+            rendition = self.repo.select_best_rendition(asset_id, capabilities=caps)
+        return rendition
+
     def authorize_track(
         self,
         principal: auth.Principal,
@@ -135,7 +221,23 @@ class PlaybackService(BaseService):
         territory_code: str | None = None,
         device_id: UUID | None = None,
         request_id: str = "",
+        capabilities=None,
+        client_capabilities=None,
+        formats=None,
+        codecs=None,
+        max_bitrate=None,
+        preferred_bitrate=None,
+        **kwargs,
     ) -> dict:
+        merged_caps = self._normalize_capabilities(
+            capabilities,
+            client_capabilities=client_capabilities,
+            formats=formats,
+            codecs=codecs,
+            max_bitrate=max_bitrate,
+            preferred_bitrate=preferred_bitrate,
+            **kwargs,
+        )
         decision, bundle = self.evaluate_access(
             principal,
             edition_id,
@@ -155,10 +257,33 @@ class PlaybackService(BaseService):
             raise NotFoundError("track not found", code="TRACK_NOT_FOUND")
         if track["status"] != "ready" or track["asset_status"] != "ready":
             raise ConflictError("track is not playable", code="TRACK_UNAVAILABLE")
-        asset = {
-            "storage_object_id": track["storage_object_id"],
-            "content_type": track["content_type"],
-        }
+
+        rendition = None
+        if merged_caps:
+            try:
+                rendition = self.select_best_rendition(track["asset_id"], merged_caps)
+            except Exception:
+                rendition = None
+
+        fallback = rendition is None
+        if rendition is not None:
+            fmt = str(rendition.get("format") or "")
+            asset = {
+                "storage_object_id": rendition["storage_object_id"],
+                "content_type": self._content_type_for_format(fmt) or track["content_type"],
+            }
+            rendition_id = rendition["id"]
+            rendition_format = fmt
+            rendition_bitrate = rendition.get("bitrate")
+        else:
+            asset = {
+                "storage_object_id": track["storage_object_id"],
+                "content_type": track["content_type"],
+            }
+            rendition_id = None
+            rendition_format = None
+            rendition_bitrate = None
+
         issued = self.storage.presigned_playback_url(asset)
         self.repo.record_audit(
             actor_type="listener",
@@ -174,8 +299,12 @@ class PlaybackService(BaseService):
             "track_id": track_id,
             "url": issued.url,
             "expires_at": issued.expires_at,
-            "content_type": issued.content_type,
+            "content_type": issued.content_type or asset["content_type"],
             "decision": decision,
+            "rendition_id": rendition_id,
+            "format": rendition_format,
+            "bitrate": rendition_bitrate,
+            "fallback": fallback,
         }
 
     def authorize_ebook(
@@ -338,6 +467,14 @@ class PlaybackService(BaseService):
             request_id=request_id,
         )
         return result
+
+
+    best_rendition = select_best_rendition
+    choose_rendition = select_best_rendition
+    resolve_rendition = select_best_rendition
+    best_variant = select_best_rendition
+    select_best_variant = select_best_rendition
+    resolve_playback_variant = select_best_rendition
 
     def get_progress(
         self, principal: auth.Principal, edition_id: UUID
