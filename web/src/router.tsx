@@ -26,6 +26,9 @@ const AdminPage = lazy(() => import("./pages/AdminPage").then((m) => ({ default:
 const AdminCoversPage = lazy(() =>
   import("./pages/admin/AdminCoversPage").then((m) => ({ default: m.AdminCoversPage })),
 );
+const AccessOffersPage = lazy(() =>
+  import("./pages/AccessOffersPage").then((m) => ({ default: m.AccessOffersPage })),
+);
 const DiagPage = lazy(() => import("./pages/DiagPage").then((m) => ({ default: m.DiagPage })));
 
 const rootRoute = createRootRoute({
@@ -80,6 +83,20 @@ const adminCoversRoute = createRoute({
       <RequireAuth>
         <Suspense fallback={<Loading label="Chargement des couvertures" />}>
           <AdminCoversPage />
+        </Suspense>
+      </RequireAuth>
+    </Layout>
+  ),
+});
+
+const accessOffersRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/access",
+  component: () => (
+    <Layout>
+      <RequireAuth>
+        <Suspense fallback={<Loading label="Chargement de l'accès et des offres" />}>
+          <AccessOffersPage />
         </Suspense>
       </RequireAuth>
     </Layout>
@@ -201,6 +218,7 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   adminRoute,
   adminCoversRoute,
+  accessOffersRoute,
   transfersRoute,
   audioClassificationsRoute,
   dashboardRoute,
