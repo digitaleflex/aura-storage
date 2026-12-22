@@ -183,6 +183,7 @@ def create_app(
     # ------------------------------------------------------------------
 
     from .routes.admin import register_admin_routes
+    from .routes.admin_listeners import register_admin_listener_routes
     from .routes.auth import register_auth_routes
     from .routes.break_glass import register_break_glass_routes
     from .routes.catalog_library import register_catalog_library_routes
@@ -205,5 +206,6 @@ def create_app(
     register_notification_routes(app)
     register_commercial_ui_routes(app)
     register_admin_routes(app)
+    register_admin_listener_routes(app)
 
     return app

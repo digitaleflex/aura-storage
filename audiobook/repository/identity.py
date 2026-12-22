@@ -52,6 +52,38 @@ class IdentityRepository(BaseRepository):
             cur.execute(f"SELECT {LISTENERS_COLUMNS} FROM listeners WHERE id = %s", (listener_id,))
             return cur.fetchone()
 
+    def list_listeners(self, *, search: str = "", limit: int = 50, offset: int = 0) -> list[dict]:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            if search:
+                cur.execute(
+                    f"SELECT {LISTENERS_COLUMNS} FROM listeners "
+                    "WHERE email ILIKE %s OR display_name ILIKE %s OR first_name ILIKE %s OR last_name ILIKE %s "
+                    "ORDER BY created_at DESC LIMIT %s OFFSET %s",
+                    (f"%{search}%", f"%{search}%", f"%{search}%", f"%{search}%", limit, offset),
+                )
+            else:
+                cur.execute(
+                    f"SELECT {LISTENERS_COLUMNS} FROM listeners ORDER BY created_at DESC LIMIT %s OFFSET %s",
+                    (limit, offset),
+                )
+            return list(cur.fetchall())
+
+    def suspend_listener(self, listener_id, *, reason: str = "") -> bool:
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            cur.execute(
+                "UPDATE listeners SET status='suspended', updated_at=now() WHERE id=%s AND status='active'",
+                (listener_id,),
+            )
+            return cur.rowcount > 0
+
+    def unsuspend_listener(self, listener_id) -> bool:
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            cur.execute(
+                "UPDATE listeners SET status='active', updated_at=now() WHERE id=%s AND status='suspended'",
+                (listener_id,),
+            )
+            return cur.rowcount > 0
+
     def get_listener_by_email(self, email: str) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
