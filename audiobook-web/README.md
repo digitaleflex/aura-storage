@@ -34,6 +34,14 @@ npm run build
 npm run preview
 ```
 
+## Écoute hors ligne
+
+- `public/sw.js` : service worker (coquille applicative + cache audio, support des requêtes `Range` pour la lecture/le seek).
+- `src/features/offline/` : stockage des téléchargements (Cache Storage + métadonnées locales), bouton de téléchargement et indicateur hors ligne.
+- `src/hooks/useOfflineStatus.ts` / `useOfflineDownloads.ts` : état réseau et téléchargements côté interface.
+
+Le service worker n'est enregistré qu'en production. Les octets audio ne sont mis en cache que pour un téléchargement explicitement autorisé par le backend ; le streaming n'est jamais mis en cache implicitement. La lecture hors ligne est refusée pour un livre non téléchargé.
+
 ## Références
 
 - ADR-0011 : `docs/adr/ADR-0011-frontend-framework-audiobooks.md`

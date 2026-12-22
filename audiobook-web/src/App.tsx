@@ -24,6 +24,7 @@ import { OnboardingProvider } from './features/onboarding/OnboardingProvider';
 import { PlayerProvider } from './features/player/PlayerContext';
 import { ImmersivePlayer } from './features/player/ImmersivePlayer';
 import { MiniPlayer } from './features/player/MiniPlayer';
+import { OfflineIndicator } from './features/offline';
 import { LibraryScreen } from './features/library/LibraryScreen';
 import { MomentsScreen } from './features/moments/screens/MomentsScreen';
 import { InsightsScreen } from './features/insights/screens/InsightsScreen';
@@ -344,6 +345,7 @@ function AppShell() {
   return (
     <>
       <SkipLink />
+      <OfflineIndicator />
       <AnnouncementBanner />
       <Routes>
         <Route path="/" element={<HomeScreen />} />

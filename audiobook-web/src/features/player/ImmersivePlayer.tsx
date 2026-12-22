@@ -4,6 +4,7 @@ import { findBookBySlug } from '../../data/books';
 import { usePlayer } from './PlayerContext';
 import { PlayerControls } from './PlayerControls';
 import { ChapterList } from './ChapterList';
+import { DownloadButton } from '../offline';
 import { announceToScreenReader } from '../../utils/a11y';
 import styles from './ImmersivePlayer.module.css';
 
@@ -113,7 +114,14 @@ export const ImmersivePlayer: React.FC = () => {
         <h1 className={styles.title}>{b.title}</h1>
         <p className={styles.author}>{b.author}</p>
         {chapter && <p className={styles.chapter}>{chapter.title}</p>}
+        <DownloadButton book={{ id: b.id, title: b.title, audioUrl: b.audioUrl }} className={styles.download} />
       </div>
+
+      {player.offlineBlocked && (
+        <p className={styles.offlineNotice} role="alert">
+          Ce livre n’est pas disponible hors ligne. Téléchargez-le ou reconnectez-vous pour l’écouter.
+        </p>
+      )}
 
       <div className={styles.progress}>
         <input

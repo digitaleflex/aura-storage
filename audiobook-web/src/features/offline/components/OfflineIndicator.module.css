@@ -1,0 +1,30 @@
+.banner {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--aura-space-2);
+  padding: var(--aura-space-2) var(--aura-space-4);
+  background: var(--aura-surface-2);
+  border-bottom: 1px solid var(--aura-border);
+  color: var(--aura-text-secondary);
+  font-size: var(--aura-text-sm);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--aura-accent);
+  flex-shrink: 0;
+}
+
+.label {
+  font-weight: var(--aura-font-weight-semibold);
+  color: var(--aura-text-primary);
+}
+
+.detail {
+  color: var(--aura-text-muted);
+}
