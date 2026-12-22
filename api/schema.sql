@@ -411,6 +411,9 @@ CREATE INDEX IF NOT EXISTS idx_listen_progress_user
 CREATE INDEX IF NOT EXISTS idx_listen_progress_updated
   ON listen_progress(updated_at);
 
+CREATE INDEX IF NOT EXISTS idx_listen_progress_object
+  ON listen_progress(object_id);
+
 -- Weekly listening goal (#442). History by week so changing the goal now does
 -- not rewrite past weeks; minutes NULL means "no goal".
 CREATE TABLE IF NOT EXISTS listen_goals (
@@ -485,6 +488,9 @@ CREATE TABLE IF NOT EXISTS listen_favorites (
   created_at INTEGER NOT NULL,
   PRIMARY KEY (user_id, object_id)
 );
+
+CREATE INDEX IF NOT EXISTS idx_listen_favorites_object
+  ON listen_favorites(object_id);
 
 -- Private listener playlists (issue #302): ordered lists of published books,
 -- owned by one public-portal visitor and removed with their account.
