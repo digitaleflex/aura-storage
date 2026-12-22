@@ -26,6 +26,9 @@ const AdminPage = lazy(() => import("./pages/AdminPage").then((m) => ({ default:
 const AdminCoversPage = lazy(() =>
   import("./pages/admin/AdminCoversPage").then((m) => ({ default: m.AdminCoversPage })),
 );
+const AdminControlTowerPage = lazy(() =>
+  import("./pages/admin/AdminControlTowerPage").then((m) => ({ default: m.AdminControlTowerPage })),
+);
 const DiagPage = lazy(() => import("./pages/DiagPage").then((m) => ({ default: m.DiagPage })));
 
 const rootRoute = createRootRoute({
@@ -80,6 +83,20 @@ const adminCoversRoute = createRoute({
       <RequireAuth>
         <Suspense fallback={<Loading label="Chargement des couvertures" />}>
           <AdminCoversPage />
+        </Suspense>
+      </RequireAuth>
+    </Layout>
+  ),
+});
+
+const adminControlTowerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/control-tower",
+  component: () => (
+    <Layout>
+      <RequireAuth>
+        <Suspense fallback={<Loading label="Chargement du tour de contrôle" />}>
+          <AdminControlTowerPage />
         </Suspense>
       </RequireAuth>
     </Layout>
@@ -201,6 +218,7 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   adminRoute,
   adminCoversRoute,
+  adminControlTowerRoute,
   transfersRoute,
   audioClassificationsRoute,
   dashboardRoute,

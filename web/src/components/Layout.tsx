@@ -268,6 +268,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         { to: "/help", label: "Aide", icon: "help", active: location.pathname === "/help" },
         ...(canAdmin
           ? [
+              { to: "/admin/control-tower", label: "Tour de contrôle", icon: "dashboard" as const, active: location.pathname === "/admin/control-tower" },
               { to: "/admin", label: "Administration", icon: "shield" as const, active: location.pathname === "/admin" },
             ]
           : []),

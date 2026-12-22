@@ -866,4 +866,9 @@ export const adminApi = {
       { method: "POST", csrf },
     );
   },
+
+  /** Read-only control tower overview (admin:read). */
+  adminControlTower(): Promise<Record<string, unknown>> {
+    return request<Record<string, unknown>>("/api/v1/admin/control-tower");
+  },
 };
