@@ -9,7 +9,7 @@ from ..deps import get_admin, request_id
 from ..schemas import (
     AnnouncementIn, AnnouncementUpdateIn, AssetIn, CategoryIn, ChapterIn, ContractIn, ContributorIn, EditionIn,
     EditorialCollectionIn, EditorialCollectionItemIn, EntitlementIn, EntitlementRevokeIn, EbookAssetIn, IngestRejectIn, IngestStartIn, MetadataReviewIn,
-    MetadataSearchIn, RightsIn, TrackIn, WorkIn,
+    MetadataSearchIn, RightsIn, ShelfIn, ShelfUpdateIn, TrackIn, WorkIn,
 )
 
 
@@ -561,4 +561,87 @@ def register_admin_routes(app):
         ok = request.app.state.service.delete_announcement(announcement_id)
         if not ok:
             raise HTTPException(status_code=404, detail="announcement not found")
+        return {"deleted": True}
+
+    @app.post("/api/v1/admin/shelves")
+    def admin_create_shelf(
+        body: ShelfIn,
+        request: Request,
+        admin: dict = Depends(get_admin),
+    ) -> dict:
+        return request.app.state.service.create_shelf(
+            title=body.title,
+            position=body.position,
+            visible=body.visible,
+            limit=body.limit,
+            featured_edition_ids=body.featured_edition_ids,
+            status=body.status,
+            actor_id=admin["id"],
+            request_id=request_id(request),
+        )
+
+    @app.get("/api/v1/admin/shelves")
+    def admin_list_shelves(
+        request: Request,
+        admin: dict = Depends(get_admin),
+    ) -> dict:
+        del admin
+        return {"items": request.app.state.service.list_shelves()}
+
+    @app.get("/api/v1/admin/shelves/{shelf_id}")
+    def admin_get_shelf(
+        shelf_id: UUID,
+        request: Request,
+        admin: dict = Depends(get_admin),
+    ) -> dict:
+        del admin
+        item = request.app.state.service.get_shelf(shelf_id)
+        if item is None:
+            raise HTTPException(status_code=404, detail="shelf not found")
+        return item
+
+    @app.patch("/api/v1/admin/shelves/{shelf_id}")
+    def admin_update_shelf(
+        shelf_id: UUID,
+        body: ShelfUpdateIn,
+        request: Request,
+        admin: dict = Depends(get_admin),
+    ) -> dict:
+        has_featured = "featured_edition_ids" in body.model_fields_set
+        item = request.app.state.service.update_shelf(
+            shelf_id,
+            title=body.title,
+            position=body.position,
+            visible=body.visible,
+            limit=body.limit,
+            featured_edition_ids=body.featured_edition_ids,
+            has_featured=has_featured,
+            status=body.status,
+            actor_id=admin["id"],
+            request_id=request_id(request),
+        )
+        if item is None:
+            raise HTTPException(status_code=404, detail="shelf not found")
+        return item
+
+    @app.post("/api/v1/admin/shelves/{shelf_id}/publish")
+    def admin_publish_shelf(
+        shelf_id: UUID,
+        request: Request,
+        admin: dict = Depends(get_admin),
+    ) -> dict:
+        return request.app.state.service.publish_shelf(
+            shelf_id, actor_id=admin["id"], request_id=request_id(request)
+        )
+
+    @app.delete("/api/v1/admin/shelves/{shelf_id}")
+    def admin_delete_shelf(
+        shelf_id: UUID,
+        request: Request,
+        admin: dict = Depends(get_admin),
+    ) -> dict:
+        del admin
+        ok = request.app.state.service.delete_shelf(shelf_id)
+        if not ok:
+            raise HTTPException(status_code=404, detail="shelf not found")
         return {"deleted": True}
