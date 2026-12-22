@@ -6,7 +6,7 @@ FastAPI. Routes handle transport, auth dependencies, and HTTP error mapping.
 from __future__ import annotations
 
 from .. import ids, serializers
-from ..authz import object_scope as _authz_object_scope
+from ..ids import object_scope as _authz_object_scope
 from ..normalizers import query_tags as normalize_query_tags
 from ..pagination_cursor import decode_cursor, encode_cursor
 

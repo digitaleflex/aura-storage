@@ -272,6 +272,15 @@ def admin_portal_stats(principal: dict = Depends(authorize(ADMIN_READ))):
     return admin_ops_uc.portal_stats(repo)
 
 
+@router.get("/api/v1/admin/search-queries")
+@router.get("/api/v1/admin/searches")
+@router.get("/api/v1/admin/search-stats")
+@router.get("/api/v1/admin/top-searches")
+def admin_search_queries(principal: dict = Depends(authorize(ADMIN_READ))):
+    """Aggregate public-portal search queries: top searches and zero-result searches (#489)."""
+    return admin_ops_uc.search_queries(repo)
+
+
 @router.get("/api/v1/admin/usage")
 def admin_usage(
     space_id: str | None = None,

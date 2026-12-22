@@ -7,7 +7,8 @@ from typing import Any, cast
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from .audit import audit_event, set_request_principal
-from .authz import OBJECTS_READ, OBJECTS_WRITE, authorize, object_scope as _object_scope
+from .authz import OBJECTS_READ, OBJECTS_WRITE, authorize
+from .ids import object_scope as _object_scope
 from .http_validation import canonical_id as _canonical_id
 from .normalizers import _PUBLIC_SLUG_RE, as_dict as _as_dict
 from .schemas.collections import CollectionIn, CollectionItemsIn, CollectionPatchIn

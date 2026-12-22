@@ -33,8 +33,8 @@ from .authz import (  # noqa: F401
     authenticate_public,
     effective_scopes,
     master_mode_active,
-    object_scope as _object_scope,
 )
+from .ids import object_scope as _object_scope
 from .config import settings
 from .http_validation import canonical_id as _canonical_id  # noqa: F401
 from .identity import fingerprint, format_token, new_secret

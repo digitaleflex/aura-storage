@@ -9,7 +9,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 
 from .audit import audit_event, set_request_principal
-from .authz import OBJECTS_READ, authorize, object_scope as _object_scope
+from .authz import OBJECTS_READ, authorize
+from .ids import object_scope as _object_scope
 from .config import settings
 from .http_validation import canonical_id as _canonical_id
 from .normalizers import as_dict as _as_dict  # noqa: F401

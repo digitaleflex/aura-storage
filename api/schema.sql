@@ -529,3 +529,18 @@ CREATE TABLE IF NOT EXISTS subscription_entitlements (
 );
 CREATE INDEX IF NOT EXISTS idx_subscription_entitlements_period
   ON subscription_entitlements(status, period_end);
+
+-- Portal search queries: aggregate log of public catalogue searches (#489).
+-- Only the query text, result count and timestamp are stored; no visitor identity.
+CREATE TABLE IF NOT EXISTS search_queries (
+  id TEXT PRIMARY KEY,
+  query TEXT NOT NULL,
+  results_count INTEGER NOT NULL DEFAULT 0,
+  result_count INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  timestamp INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_search_queries_created_at
+  ON search_queries(created_at);
+CREATE INDEX IF NOT EXISTS idx_search_queries_query
+  ON search_queries(query);

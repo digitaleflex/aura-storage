@@ -1,6 +1,7 @@
-import logging
 """Object bytes integrity invariant (S10), extracted from api.main (M1)."""
 from __future__ import annotations
+
+import logging
 
 from fastapi import HTTPException
 

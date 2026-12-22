@@ -9,7 +9,8 @@ from fastapi.responses import RedirectResponse
 
 from . import ids
 from .audit import audit_event
-from .authz import OBJECTS_PURGE, OBJECTS_READ, OBJECTS_WRITE, authorize, object_scope as _object_scope
+from .authz import OBJECTS_PURGE, OBJECTS_READ, OBJECTS_WRITE, authorize
+from .ids import object_scope as _object_scope
 from .config import settings
 from .http_validation import canonical_id as _canonical_id
 from .normalizers import as_dict as _as_dict

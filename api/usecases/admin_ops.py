@@ -340,6 +340,31 @@ def split_audio_name(display_name: str) -> tuple[str, str]:
     return "", stem.replace("_", " ").strip()
 
 
+def search_queries(repo, *, limit: int = 20) -> dict:
+    """Aggregate portal search queries: top queries and zero-result queries (#489)."""
+    raw = repo.search_query_stats(limit)
+    top = raw.get("top", [])
+    zero = raw.get("zero_results", [])
+    payload = {
+        "measured_at": int(time.time()),
+        "total_queries": int(raw.get("total_queries", 0)),
+        "top": top,
+        "top_searches": top,
+        "top_queries": top,
+        "zero_results": zero,
+        "zero_result_searches": zero,
+        "zero_result_queries": zero,
+        "queries": top + zero,
+    }
+    return payload
+
+
+# Backwards/alternative names for callers and tests.
+portal_search_queries = search_queries
+search_stats = search_queries
+top_searches = search_queries
+
+
 def portal_stats(repo, *, period: str | None = None) -> dict:
     period = period or usage_period()
     raw = repo.portal_stats(period, AVAILABLE)

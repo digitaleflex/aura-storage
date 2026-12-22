@@ -300,6 +300,13 @@ def _render_catalog(request: Request, base_path: str = "/"):
                 "duration_min", "duration_max",
             ))
         )
+        if query:
+            try:
+                main.repo.log_search_query(
+                    query, sum(len(c.get("items", [])) for c in filtered),
+                )
+            except Exception:
+                pass
         now = int(__import__("time").time())
         top_ids = main.repo.top_listened_objects(now - 7 * 86400, 8)
         listening_proof = main.repo.public_listening_proof(now - 30 * 86400)

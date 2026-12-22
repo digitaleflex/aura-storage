@@ -4,7 +4,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 
 from .audit import audit_event
-from .authz import OBJECTS_DELETE, OBJECTS_READ, OBJECTS_WRITE, authorize, object_scope as _object_scope
+from .authz import OBJECTS_DELETE, OBJECTS_READ, OBJECTS_WRITE, authorize
+from .ids import object_scope as _object_scope
 from .http_validation import canonical_id as _canonical_id
 from .schemas.objects import ObjectPatchIn
 from .store import repo

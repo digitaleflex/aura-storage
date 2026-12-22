@@ -1,4 +1,3 @@
-import logging
 """Object commit use-case (#349).
 
 Routes own HTTP transport, auth, request parsing, idempotency cache storage,
@@ -6,6 +5,8 @@ audit emission, response headers, and thumbnail scheduling. This module keeps
 commit/finalize rules testable without FastAPI.
 """
 from __future__ import annotations
+
+import logging
 
 import contextlib
 

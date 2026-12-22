@@ -177,6 +177,10 @@ def public_search_suggest(request: Request):
                 })
     candidates.sort(key=lambda option: (-cast(int, option["count"]), cast(str, option["label"]).casefold()))
 
+    try:
+        repo.log_search_query(raw, total)
+    except Exception:
+        pass
     return JSONResponse(
         {
             "query": raw, "total": total, "books": books,

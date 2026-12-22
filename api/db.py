@@ -387,6 +387,50 @@ class Repository:
         ).fetchall()
         return [str(r["object_id"]) for r in rows]
 
+    # -- portal search queries (#489) -------------------------------------
+    def log_search_query(self, query: str, results_count: int, created_at: int | None = None) -> None:
+        ts = int(created_at if created_at is not None else time.time())
+        count = int(results_count or 0)
+        self.conn.execute(
+            "INSERT INTO search_queries (id, query, results_count, result_count, "
+            "created_at, timestamp) VALUES (?, ?, ?, ?, ?, ?)",
+            (ids.new_id(), str(query or "")[:240], count, count, ts, ts),
+        )
+        self.conn.commit()
+
+    def search_query_stats(self, limit: int = 20) -> dict:
+        top_rows = self.conn.execute(
+            "SELECT query, COUNT(*) AS count, COALESCE(SUM(results_count), 0) AS total_results, "
+            "MAX(created_at) AS last_at FROM search_queries GROUP BY query "
+            "ORDER BY count DESC, query LIMIT ?", (int(limit),),
+        ).fetchall()
+        zero_rows = self.conn.execute(
+            "SELECT query, COUNT(*) AS count, MAX(created_at) AS last_at FROM search_queries "
+            "WHERE results_count = 0 GROUP BY query ORDER BY count DESC, query LIMIT ?",
+            (int(limit),),
+        ).fetchall()
+        total = self.conn.execute("SELECT COUNT(*) AS c FROM search_queries").fetchone()
+        return {
+            "top": [
+                {"query": r["query"], "count": int(r["count"]),
+                 "results_count": int(r["total_results"] or 0),
+                 "total_results": int(r["total_results"] or 0),
+                 "last_at": int(r["last_at"] or 0),
+                 "created_at": int(r["last_at"] or 0),
+                 "timestamp": int(r["last_at"] or 0)}
+                for r in top_rows
+            ],
+            "zero_results": [
+                {"query": r["query"], "count": int(r["count"]),
+                 "results_count": 0,
+                 "last_at": int(r["last_at"] or 0),
+                 "created_at": int(r["last_at"] or 0),
+                 "timestamp": int(r["last_at"] or 0)}
+                for r in zero_rows
+            ],
+            "total_queries": int(total["c"] or 0) if total else 0,
+        }
+
     def listening_seconds_by_hour(self, user_id: str, since_ts: int) -> list[tuple[int, float]]:
         """Measured seconds per UTC hour: one bounded read for the dashboard."""
         rows = self.conn.execute(
