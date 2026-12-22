@@ -1,4 +1,3 @@
-import logging
 """Client-address resolution behind the trusted proxy chain (#35/#38).
 
 The Management API is never exposed directly: it listens only on the internal
@@ -21,6 +20,7 @@ with ``AURA_TRUSTED_PROXIES`` (comma-separated IPs or CIDRs).
 """
 from __future__ import annotations
 
+import logging
 import ipaddress
 from collections.abc import Iterable
 
