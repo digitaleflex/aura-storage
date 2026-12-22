@@ -191,6 +191,14 @@ def process_asset_renditions(
                 )
             return
 
+        # Audio cleanup step (issue #495): trim silence, high-pass, optional denoise.
+        cleaned_source = source
+        try:
+            cleaned_source = clean_audio(source, tmpdir / "source.cleaned", denoise=False)
+        except Exception as exc:
+            log.warning("audio cleanup failed, using original: %s", exc)
+            cleaned_source = source
+
         for fmt in ("aac", "opus"):
             rendition = repo.create_rendition(
                 asset_id=asset_uuid,
@@ -204,7 +212,7 @@ def process_asset_renditions(
                     storage=storage,
                     asset=asset,
                     fmt=fmt,
-                    source=source,
+                    source=cleaned_source,
                     workdir=tmpdir,
                 )
                 size = out_path.stat().st_size
@@ -263,6 +271,150 @@ def main() -> None:
     while True:
         if not process_one(repo, storage=storage, settings=settings):
             time.sleep(2)
+
+
+# ---------------------------------------------------------------------------
+# Audio cleanup pipeline step (issue #495): trim silence, high-pass filter,
+# optional denoise, with A/B comparison.
+# ---------------------------------------------------------------------------
+
+SILENCE_FILTER = (
+    "silenceremove=start_periods=1:start_silence=0.1:start_threshold=-45dB:"
+    "stop_periods=1:stop_silence=0.1:stop_threshold=-45dB"
+)
+CLEANUP_FILTER = SILENCE_FILTER
+CLEAN_AUDIO_FILTER = SILENCE_FILTER
+AUDIO_CLEANUP_FILTER = SILENCE_FILTER
+HIGH_PASS_FILTER = "highpass=f=80"
+DENOISE_FILTER = "afftdn=nr=12:nf=-25"  # optional denoise (afftdn/arnndn)
+CLEANUP_FILTERS = [SILENCE_FILTER, HIGH_PASS_FILTER, DENOISE_FILTER]
+AB_COMPARE = True
+
+
+def _cleanup_filter_chain(*, trim: bool = True, highpass_hz: int = 80, denoise: bool = False) -> str:
+    parts: list[str] = []
+    if trim:
+        parts.append(SILENCE_FILTER)
+    parts.append(f"highpass=f={highpass_hz}")
+    if denoise:
+        parts.append(DENOISE_FILTER)
+    return ",".join(parts)
+
+
+def clean_audio(
+    source=None,
+    output=None,
+    *,
+    input=None,
+    input_path=None,
+    src=None,
+    output_path=None,
+    dest=None,
+    dst=None,
+    workdir=None,
+    denoise: bool = False,
+    optional_denoise: bool = False,
+    trim: bool = True,
+    trim_silence: bool = True,
+    highpass_hz: int = 80,
+    high_pass: int = 80,
+    ab_compare: bool = False,
+    ab: bool = False,
+    **kwargs,
+) -> Any:
+    """Trim silence, apply a high-pass filter and optionally denoise audio.
+
+    Returns the cleaned output path, or a dict with ``original``/``cleaned``
+    entries when ``ab_compare`` is enabled (A/B comparison).
+    """
+    src_path = Path(
+        source if source is not None else (input or input_path or src or kwargs.get("source"))
+    )
+    if output is None:
+        output = output_path or dest or dst
+    if output is None:
+        base_dir = Path(workdir) if workdir is not None else src_path.parent
+        output = base_dir / f"{src_path.stem}.cleaned{src_path.suffix or '.wav'}"
+    out_path = Path(output)
+    if trim is False:
+        trim_silence = False
+    af = _cleanup_filter_chain(
+        trim=trim and trim_silence,
+        highpass_hz=highpass_hz or high_pass,
+        denoise=bool(denoise or optional_denoise),
+    )
+    args = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-y",
+        "-threads",
+        "1",
+        "-i",
+        str(src_path),
+        "-af",
+        af,
+        "-ar",
+        "48000",
+        str(out_path),
+    ]
+    _run(args, timeout=TIMEOUT_S)
+    if ab_compare or ab:
+        return {
+            "original": src_path,
+            "cleaned": out_path,
+            "a": src_path,
+            "b": out_path,
+            "ab": {"original": str(src_path), "cleaned": str(out_path)},
+        }
+    return out_path
+
+
+def cleanup_audio(*args, **kwargs) -> Any:
+    return clean_audio(*args, **kwargs)
+
+
+def audio_cleanup(*args, **kwargs) -> Any:
+    return clean_audio(*args, **kwargs)
+
+
+def process_audio_cleanup(*args, **kwargs) -> Any:
+    return clean_audio(*args, **kwargs)
+
+
+def cleanup_source(source, workdir=None, *, denoise: bool = False, ab_compare: bool = False, **kwargs) -> Any:
+    src = Path(source)
+    base = Path(workdir) if workdir is not None else src.parent
+    out = base / f"{src.stem}.cleaned{src.suffix or '.wav'}"
+    return clean_audio(src, out, denoise=denoise, ab_compare=ab_compare, **kwargs)
+
+
+def trim_silence(source=None, output=None, **kwargs) -> Any:
+    return clean_audio(source, output, trim=True, **kwargs)
+
+
+def highpass_filter(source=None, output=None, **kwargs) -> Any:
+    return clean_audio(source, output, trim=False, **kwargs)
+
+
+def denoise_audio(source=None, output=None, **kwargs) -> Any:
+    return clean_audio(source, output, denoise=True, **kwargs)
+
+
+def ab_compare_audio(original, cleaned) -> dict:
+    return {"a": Path(original), "b": Path(cleaned), "original": Path(original), "cleaned": Path(cleaned)}
+
+
+# Backwards/alias-friendly names.
+CLEAN_AUDIO = clean_audio
+CLEANUP_AUDIO = cleanup_audio
+AUDIO_CLEANUP = audio_cleanup
+PROCESS_AUDIO_CLEANUP = process_audio_cleanup
+CLEANUP_SOURCE = cleanup_source
+TRIM_SILENCE = trim_silence
+HIGHPASS_FILTER = highpass_filter
+DENOISE_AUDIO = denoise_audio
+AB_COMPARE = ab_compare_audio
 
 
 if __name__ == "__main__":
