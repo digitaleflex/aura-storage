@@ -246,8 +246,16 @@ def public_progress(body: ProgressIn, request: Request, principal: dict = Depend
 def public_progress_get(object_id: str, principal: dict = Depends(require_public)):
     from .public_portal import _published_book_or_404
     oid = _published_book_or_404(object_id)
-    position = repo.get_progress_map(principal["id"], [oid]).get(oid, 0)
-    return {"object_id": oid, "position_seconds": position}
+    entry = repo.get_progress_entry(principal["id"], oid)
+    # Additive fields (#506): the player compares this authoritative position
+    # with the one kept on the device and names the device that wrote it.
+    return {
+        "object_id": oid,
+        "position_seconds": float((entry or {}).get("position_seconds") or 0),
+        "device": str((entry or {}).get("device") or ""),
+        "updated_at": int((entry or {}).get("updated_at") or 0),
+        "client_ts": int((entry or {}).get("client_ts") or 0),
+    }
 
 
 def _progress_action(oid: str, request: Request, principal: dict, action: str):

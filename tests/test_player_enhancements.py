@@ -3,7 +3,10 @@ from pathlib import Path
 
 from api import public_ui
 
-JS = (Path(public_ui.__file__).parent / "portal_assets/player.js").read_text(encoding="utf-8")
+ASSETS = Path(public_ui.__file__).parent / "portal_assets"
+JS = (ASSETS / "player.js").read_text(encoding="utf-8")
+BOOKMARKS = (ASSETS / "bookmarks.js").read_text(encoding="utf-8")
+SW = (ASSETS / "sw.js").read_text(encoding="utf-8")
 
 
 def test_progress_persistence_checks_the_response_and_survives_unload():
@@ -68,3 +71,22 @@ def test_other_portal_scripts_rebind_after_the_player_element_swap():
     for name in ("bookmarks.js", "offline.js", "shelf.js"):
         source = (assets / name).read_text(encoding="utf-8")
         assert "aura:playerchange" in source, name
+def test_positions_are_stamped_queued_and_replayed_after_offline_playback():
+    """#506: a failed POST is kept in IndexedDB and retried automatically."""
+    assert "indexedDB.open(PROGRESS_DB" in JS
+    assert "client_ts: stamp" in JS
+    assert "device: device" in JS
+    assert "window.addEventListener('online'" in JS
+    assert "registration.sync.register('aura-progress')" in JS
+    # The service worker can replay the queue when the page is closed.
+    assert "self.addEventListener('sync'" in SW
+    assert "aura-progress" in SW and "replayProgress" in SW
+
+
+def test_resume_banner_names_the_other_device_and_waits_for_thirty_seconds():
+    assert "SYNC_GAP = 30" in BOOKMARKS
+    assert "Math.abs(server - local) > SYNC_GAP" in BOOKMARKS
+    assert "sur ' + device" in BOOKMARKS
+    markup = "".join(public_ui._player_markup("token", ""))
+    assert 'id="sync-stay"' in markup and "Rester ici" in markup
+    assert 'role="status"' in markup

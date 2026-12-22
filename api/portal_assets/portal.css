@@ -684,9 +684,12 @@ body.has-player .library{padding-bottom:200px}
 .queue-panel .bookmark-row>button:first-child{flex:1 1 auto;width:auto;min-width:0}
 .queue-panel .bookmark-row>.bookmark-del{flex:none;width:2.5rem;text-align:center;color:var(--brume)}
 .sync-prompt{position:fixed;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:30;
+  display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;
   max-width:calc(100vw - 32px);margin:0;padding:10px 16px;border-radius:var(--r-pill);background:var(--craie);
   color:var(--nuit);font-size:14px;font-weight:600;box-shadow:var(--ombre)}
 .sync-prompt[hidden]{display:none}
+.sync-prompt .text-button{color:var(--nuit);border-bottom-color:currentColor;font-weight:700}
+.sync-prompt .sync-stay{color:var(--brume);font-weight:600}
 
 /* Lecteur plein écran : la couleur de la couverture remplit l'écran. */
 .full-player .player-bar{inset:0;z-index:40;grid-template-columns:1fr;grid-template-areas:"now" "center" "actions";

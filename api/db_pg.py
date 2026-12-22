@@ -400,6 +400,18 @@ class Repository:
         )
         return {r["object_id"]: float(r["position_seconds"]) for r in rows}
 
+    def get_progress_meta_map(self, user_id: str, object_ids: list) -> dict:
+        """Position, device and time of each book's resume point (#506)."""
+        if not object_ids:
+            return {}
+        marks = ",".join("%s" for _ in object_ids)
+        rows = self._all(
+            "SELECT object_id, position_seconds, updated_at, device "
+            "FROM listen_progress WHERE user_id = %s AND object_id IN (" + marks + ")",
+            (user_id, *object_ids),
+        )
+        return {r["object_id"]: dict(r) for r in rows}
+
     def list_listen_favorites(self, user_id: str, limit: int = 100) -> list:
         return [dict(r) for r in self._all(
             "SELECT f.object_id, f.created_at, o.display_name, o.duration_seconds, "

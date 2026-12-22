@@ -170,11 +170,25 @@ def _public_collections(principal: dict) -> list:
         return _f(principal)
     collections = _public_catalog()
     object_ids = [item["id"] for col in collections for item in col["items"]]
-    progress = repo.get_progress_map(principal["id"], object_ids)
+    meta_map = getattr(repo, "get_progress_meta_map", None)
+    if callable(meta_map):
+        meta = meta_map(principal["id"], object_ids)
+        progress = {
+            oid: float(row.get("position_seconds") or 0)
+            for oid, row in meta.items()
+        }
+    else:
+        meta = {}
+        progress = repo.get_progress_map(principal["id"], object_ids)
     favorites = repo.get_favorite_ids(principal["id"], object_ids)
     for col in collections:
         for item in col["items"]:
             item["progress_seconds"] = progress.get(item["id"], 0)
+            entry = meta.get(item["id"]) or {}
+            # Cross-device resume (#506): the player shows where the saved
+            # position came from; it never trusts these values for access.
+            item["progress_device"] = str(entry.get("device") or "")
+            item["progress_updated_at"] = int(entry.get("updated_at") or 0)
             item["favorite"] = item["id"] in favorites
     return collections
 

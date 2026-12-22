@@ -1793,7 +1793,10 @@ def test_progress_can_be_read_back_for_the_resume_prompt():
     r, hdr, oid = _reader_with_book()
     assert r.get(f"/api/public/progress?object_id={oid}").json()["position_seconds"] == 0
     r.post("/api/public/progress", headers=hdr, json={"object_id": oid, "position_seconds": 321.5})
-    assert r.get(f"/api/public/progress?object_id={oid}").json() == {"object_id": oid, "position_seconds": 321.5}
+    got = r.get(f"/api/public/progress?object_id={oid}").json()
+    assert got["object_id"] == oid and got["position_seconds"] == 321.5
+    # Additive cross-device fields (#506): device and time of the saved point.
+    assert got["device"] == "" and got["updated_at"] > 0 and got["client_ts"] > 0
     assert r.get(f"/api/public/progress?object_id={uuid.uuid4()}").status_code == 404
     assert TestClient(main.app).get(f"/api/public/progress?object_id={oid}").status_code in (401, 403)
 
@@ -2264,7 +2267,15 @@ def test_cross_device_progress_keeps_the_most_recent_client_timestamp():
         assert entry["client_ts"] <= int(main.time.time()) + 300
         dash = c.get("/api/public/me/dashboard").json()
         assert dash["resume"]["device"] == "Android · Chrome"
-        assert "sur Android · Chrome" in c.get("/profil").text
+        profile = c.get("/profil").text
+        assert "sur Android · Chrome" in profile
+        # The Reprendre page also says when the last listen happened.
+        assert "à l’instant" in profile
+        # The library hands the device to the player so the resume banner can
+        # name it without another round-trip.
+        item = c.get("/api/public/library").json()["collections"][0]["items"][0]
+        assert item["progress_device"] == "Android · Chrome"
+        assert item["progress_updated_at"] > 0
 
 
 def test_co_listening_rows_keep_only_books_past_ten_percent():

@@ -122,9 +122,20 @@ sur une page anonyme.
   caractères), liste triée par position, clic = se placer à cet endroit, × = supprimer. 50 maximum
   par livre et par visiteur ; privés, supprimés avec le compte (table `listen_bookmarks`, migration
   `0024`). API : `GET/POST /api/public/bookmarks`, `DELETE /api/public/bookmarks/{id}` (CSRF).
-- **Reprise** : au retour sur l'onglet, si le serveur connaît une position plus avancée de plus de
-  20 s (écoute faite sur un autre appareil) et que le lecteur est en pause, une bulle propose
-  « Vous en étiez à 0:40 sur un autre appareil. Reprendre ». API : `GET /api/public/progress?object_id=`.
+- **Reprise multi-appareils** : à l'ouverture d'un livre (et au retour sur l'onglet), si la
+  position du serveur diffère de plus de **30 s** de celle gardée sur cet appareil et que le
+  lecteur est en pause, un bandeau `role="status"` propose « Vous étiez à 40 min sur Android ·
+  Chrome. Reprendre / Rester ici » (jamais de modale). API :
+  `GET /api/public/progress?object_id=` renvoie la position, l'appareil et l'heure du dernier
+  enregistrement. La page « Reprendre » de Mon écoute affiche aussi l'appareil et l'heure
+  relative de la dernière écoute.
+- **Écoute hors connexion** : chaque position est horodatée côté client (`client_ts`) et
+  conservée dans IndexedDB (`aura-progress`) si l'envoi échoue : position, appareil,
+  horodatage et jeton CSRF de la page, nécessaires pour rejouer la requête. La file est rejouée
+  au retour du réseau (événement `online`) ou par Background Sync du service worker quand le
+  navigateur le permet. Côté serveur, la position la plus récente selon `client_ts` gagne : un envoi
+  tardif d'un ancien appareil n'écrase pas une position plus récente. `client_ts` est borné à
+  l'heure serveur + 5 min.
 
 ## Mon écoute (`/profil`)
 
@@ -365,7 +376,10 @@ fichier canonique inchangé.
 
 La position est enregistrée via `/api/public/progress` (table `listen_progress`,
 ajoutée par la migration cumulative `0018`, aujourd'hui `0028_listen_events`)
-et restaurée à la sélection du livre. Depuis la migration `0028`, chaque échantillon du lecteur
+et restaurée à la sélection du livre. `listen_progress` porte aussi `client_ts` et `device`
+(famille d'appareil, ex. « Android · Chrome ») pour arbitrer la reprise multi-appareils ; le
+navigateur garde en plus la dernière position et la file d'envoi dans IndexedDB
+(`aura-progress`), effacées avec les données du site. Depuis la migration `0028`, chaque échantillon du lecteur
 écrit aussi un événement append-only dans `listen_events` (`start`, `position`, `end`) : l'identifiant
 d'événement est déterministe (même échantillon dans la même minute = un seul événement) et le delta
 est plafonné par le temps réellement écoulé, donc un seek en avant n'est pas compté comme de l'écoute.

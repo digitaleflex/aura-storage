@@ -11,6 +11,9 @@ var PAGES = 'aura-pages-' + VERSION;
 var STATIC = 'aura-static-' + VERSION;
 var AUDIO = 'aura-audio';
 var OFFLINE_URL = '/hors-ligne';
+// File des positions non envoyées (#506), écrite par player.js.
+var PROGRESS_DB = 'aura-progress';
+var PROGRESS_STORE = 'pending';
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
@@ -99,6 +102,83 @@ async function media(request) {
   if (hit) return fromBlob(request, hit);
   return fetch(request);
 }
+
+// ---------------------------------------------------------------------------
+// Reprise multi-appareils (#506): replays the positions queued by player.js
+// when a POST failed. Background Sync lets this run even after the tab closed.
+// ---------------------------------------------------------------------------
+function progressDb() {
+  return new Promise(function (resolve) {
+    if (typeof indexedDB === 'undefined') { resolve(null); return; }
+    var request;
+    try { request = indexedDB.open(PROGRESS_DB, 1); } catch (e) { resolve(null); return; }
+    request.onupgradeneeded = function () {
+      var db = request.result;
+      if (!db.objectStoreNames.contains(PROGRESS_STORE)) {
+        db.createObjectStore(PROGRESS_STORE, { keyPath: 'object_id' });
+      }
+      if (!db.objectStoreNames.contains('positions')) {
+        db.createObjectStore('positions', { keyPath: 'object_id' });
+      }
+    };
+    request.onsuccess = function () { resolve(request.result); };
+    request.onerror = function () { resolve(null); };
+    request.onblocked = function () { resolve(null); };
+  });
+}
+
+function progressRun(mode, body) {
+  return progressDb().then(function (db) {
+    if (!db) return undefined;
+    return new Promise(function (resolve) {
+      try {
+        var tx = db.transaction(PROGRESS_STORE, mode);
+        var request = body(tx.objectStore(PROGRESS_STORE));
+        tx.oncomplete = function () { db.close(); resolve(request ? request.result : undefined); };
+        tx.onerror = function () { db.close(); resolve(undefined); };
+        tx.onabort = function () { db.close(); resolve(undefined); };
+      } catch (e) { db.close(); resolve(undefined); }
+    });
+  });
+}
+
+async function replayProgress() {
+  var items = (await progressRun('readonly', function (store) { return store.getAll(); })) || [];
+  items.sort(function (a, b) { return Number(a.client_ts) - Number(b.client_ts); });
+  for (var i = 0; i < items.length; i++) {
+    var item = items[i];
+    var response;
+    try {
+      response = await fetch('/api/public/progress', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': item.csrf || '' },
+        body: JSON.stringify({
+          object_id: item.object_id,
+          position_seconds: item.position_seconds,
+          kind: item.kind || 'position',
+          client_ts: item.client_ts,
+          device: item.device || '',
+          client_event_id: item.client_event_id || ''
+        })
+      });
+    } catch (e) { break; }
+    if (!(response.ok || [401, 403, 404, 422].indexOf(response.status) >= 0)) break;
+    await progressRun('readwrite', function (store) {
+      // A newer position queued meanwhile must not be deleted by this replay.
+      var get = store.get(item.object_id);
+      get.onsuccess = function () {
+        var row = get.result;
+        if (!row || Number(row.client_ts) <= Number(item.client_ts)) store.delete(item.object_id);
+      };
+    });
+  }
+}
+
+self.addEventListener('sync', function (event) {
+  if (event.tag !== 'aura-progress') return;
+  event.waitUntil(replayProgress());
+});
 
 self.addEventListener('fetch', function (event) {
   var request = event.request;
