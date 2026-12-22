@@ -1,11 +1,12 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import styles from './LibraryItem.module.css';
 import type { Book } from '../../data/books';
 
 export interface LibraryItemProps {
   book: Book;
   onToggleFavorite?: (id: string) => void;
+  onResume?: (book: Book) => void;
 }
 
 function formatDuration(s: number): string {
@@ -15,7 +16,8 @@ function formatDuration(s: number): string {
   return `${m} min`;
 }
 
-export const LibraryItem: React.FC<LibraryItemProps> = ({ book, onToggleFavorite }) => {
+export const LibraryItem: React.FC<LibraryItemProps> = ({ book, onToggleFavorite, onResume }) => {
+  const navigate = useNavigate();
   const progress = book.progress ?? 0;
   const pct = book.duration > 0 ? Math.min(100, (progress / book.duration) * 100) : 0;
   const remaining = Math.max(0, book.duration - progress);
@@ -38,6 +40,17 @@ export const LibraryItem: React.FC<LibraryItemProps> = ({ book, onToggleFavorite
               <div className={styles.progressFill} style={{ width: `${pct}%` }} />
             </div>
             <p className={styles.remaining}>Reste {formatDuration(remaining)}</p>
+            <button
+              type="button"
+              className={styles.resumeButton}
+              onClick={() => {
+                if (onResume) onResume(book);
+                else navigate(`/ecoute/${book.slug}`);
+              }}
+              aria-label={`Reprendre ${book.title}`}
+            >
+              Reprendre
+            </button>
           </>
         )}
         {book.finished && <p className={styles.finished}>Terminé</p>}
