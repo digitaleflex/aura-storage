@@ -119,9 +119,6 @@ const adminControlTowerRoute = createRoute({
     </Layout>
   ),
 });
-    </Layout>
-  ),
-});
 
 const transfersRoute = createRoute({
   getParentRoute: () => rootRoute,
