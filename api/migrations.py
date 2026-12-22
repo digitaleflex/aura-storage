@@ -338,6 +338,11 @@ def apply_migrations(conn, dialect: str = "sqlite") -> None:
         "CREATE INDEX IF NOT EXISTS idx_listen_progress_updated "
         "ON listen_progress(updated_at)"
     )
+    # portal_stats aggregates progress per published book (#465).
+    runner.exec(
+        "CREATE INDEX IF NOT EXISTS idx_listen_progress_object "
+        "ON listen_progress(object_id)"
+    )
     # Signed subscription mirror pushed by the audiobook service (email
     # entitlement, no payment data). Additive for existing catalogues.
     runner.exec(
@@ -428,6 +433,11 @@ def apply_migrations(conn, dialect: str = "sqlite") -> None:
         "created_at INTEGER NOT NULL, "
         "PRIMARY KEY (user_id, object_id))"
     )
+    # portal_stats counts favourites per published book (#465).
+    runner.exec(
+        "CREATE INDEX IF NOT EXISTS idx_listen_favorites_object "
+        "ON listen_favorites(object_id)"
+    )
     # Partial unique index: a slug is unique when set, and any number of rows
     # may have no slug. Supported by both SQLite and PostgreSQL.
     runner.exec(
@@ -440,6 +450,11 @@ def apply_migrations(conn, dialect: str = "sqlite") -> None:
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_oauth "
         "ON users(oauth_provider, oauth_sub) "
         "WHERE oauth_provider IS NOT NULL AND oauth_sub IS NOT NULL"
+    )
+    # portal_stats counts public accounts (#465).
+    runner.exec(
+        "CREATE INDEX IF NOT EXISTS idx_users_role "
+        "ON users(role)"
     )
     # Every upload intent looks up its Idempotency-Key; without this index that
     # is a scan of the whole catalogue (14.8 ms at 100k rows, growing linearly).

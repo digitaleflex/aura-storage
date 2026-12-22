@@ -503,14 +503,22 @@ class Repository:
         """Aggregate portal figures per published book: no visitor is identifiable."""
         books = [dict(r) for r in self.conn.execute(
             "SELECT o.id, o.display_name, o.duration_seconds, "
-            "(SELECT COUNT(*) FROM listen_progress p WHERE p.object_id = o.id "
-            "  AND p.position_seconds > 0) AS listeners, "
-            "(SELECT COUNT(*) FROM listen_progress p WHERE p.object_id = o.id "
-            "  AND o.duration_seconds > 0 AND p.position_seconds >= 0.9 * o.duration_seconds) AS completed, "
-            "(SELECT COUNT(*) FROM listen_favorites f WHERE f.object_id = o.id) AS favorites, "
-            "COALESCE((SELECT u.views FROM object_usage_monthly u "
-            "  WHERE u.object_id = o.id AND u.period = ?), 0) AS views_month "
-            "FROM objects o WHERE o.published_at IS NOT NULL AND o.status = ?",
+            "COALESCE(p.listeners, 0) AS listeners, "
+            "COALESCE(p.completed, 0) AS completed, "
+            "COALESCE(f.favorites, 0) AS favorites, "
+            "COALESCE(u.views, 0) AS views_month "
+            "FROM objects o "
+            "LEFT JOIN ("
+            "  SELECT p.object_id, "
+            "    SUM(CASE WHEN p.position_seconds > 0 THEN 1 ELSE 0 END) AS listeners, "
+            "    SUM(CASE WHEN o.duration_seconds > 0 AND p.position_seconds >= 0.9 * o.duration_seconds THEN 1 ELSE 0 END) AS completed "
+            "  FROM listen_progress p JOIN objects o ON o.id = p.object_id GROUP BY p.object_id"
+            ") p ON p.object_id = o.id "
+            "LEFT JOIN ("
+            "  SELECT object_id, COUNT(*) AS favorites FROM listen_favorites GROUP BY object_id"
+            ") f ON f.object_id = o.id "
+            "LEFT JOIN object_usage_monthly u ON u.object_id = o.id AND u.period = ? "
+            "WHERE o.published_at IS NOT NULL AND o.status = ?",
             (period, available),
         ).fetchall()]
         accounts = self.conn.execute(
