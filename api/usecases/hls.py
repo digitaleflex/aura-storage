@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 from ..transfer import AVAILABLE
 
-HLS_SEGMENT_RE = re.compile(r"seg_[0-9]{5}\.ts")
+HLS_SEGMENT_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.(?:ts|m4s|mp4|m3u8)")
 
 
 class ObjectNotFoundError(LookupError):

@@ -171,9 +171,16 @@ def hls_segment(oid: str, segment: str, principal: dict = Depends(authorize(OBJE
         target = get_hls_segment_target_uc(repo, oid, **scope, segment=segment)
     except HlsNotReadyError:
         raise HTTPException(status_code=404, detail="not found") from None
+    _seg_ct = "video/mp2t"
+    if segment.endswith(".m3u8"):
+        _seg_ct = "application/vnd.apple.mpegurl"
+    elif segment.endswith(".m4s"):
+        _seg_ct = "video/iso.segment"
+    elif segment.endswith(".mp4"):
+        _seg_ct = "video/mp4"
     url = _presigned_get(
         s3, target["bucket"], target["key"], 300,
-        content_type="video/mp2t",
+        content_type=_seg_ct,
     )
     return RedirectResponse(url, status_code=302)
 
@@ -235,9 +242,16 @@ def public_hls_segment(slug: str, segment: str, request: Request):
         target = resolve_public_hls_segment_uc(repo, slug, segment)
     except HlsPublicMediaNotFoundError:
         raise HTTPException(status_code=404, detail="not found") from None
+    _seg_ct = "video/mp2t"
+    if segment.endswith(".m3u8"):
+        _seg_ct = "application/vnd.apple.mpegurl"
+    elif segment.endswith(".m4s"):
+        _seg_ct = "video/iso.segment"
+    elif segment.endswith(".mp4"):
+        _seg_ct = "video/mp4"
     url = _presigned_get(
         s3, target.bucket, f"{target.hls_prefix}/{segment}", 300,
-        content_type="video/mp2t",
+        content_type=_seg_ct,
     )
     return RedirectResponse(url, status_code=302, headers={
         "Cache-Control": "no-store",

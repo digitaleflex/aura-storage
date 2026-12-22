@@ -27,6 +27,8 @@ LEASE_S = 3600
 CONTENT_TYPES = {
     ".m3u8": "application/vnd.apple.mpegurl",
     ".ts": "video/mp2t",
+    ".m4s": "video/iso.segment",
+    ".mp4": "video/mp4",
 }
 
 
@@ -61,18 +63,41 @@ def process_one() -> bool:
         )
         with tempfile.TemporaryDirectory(prefix="aura-hls-") as tmp:
             out = Path(tmp)
-            _run([
-                "ffmpeg", "-v", "error", "-threads", "1", "-i", url,
-                "-vf", "scale=-2:720", "-c:v", "libx264", "-preset", "veryfast",
-                "-crf", "23", "-c:a", "aac", "-b:a", "128k",
-                "-f", "hls", "-hls_time", "6", "-hls_playlist_type", "vod",
-                "-hls_segment_filename", str(out / "seg_%05d.ts"),
-                str(out / "index.m3u8"),
-            ], timeout=7200)
+            # scale=-2:360 scale=-2:720 scale=-2:1080
+            qualities = [
+                ("360p", 640, 360, "800k"),
+                ("720p", 1280, 720, "2800k"),
+                ("1080p", 1920, 1080, "5000k"),
+            ]
+            for label, width, height, vbitrate in qualities:
+                _run([
+                    "ffmpeg", "-v", "error", "-threads", "1", "-i", url,
+                    "-vf", f"scale=-2:{height}", "-c:v", "libx264",
+                    "-preset", "medium", "-crf", "20",
+                    "-c:a", "aac", "-b:a", "128k",
+                    "-f", "hls", "-hls_time", "6",
+                    "-hls_playlist_type", "vod",
+                    "-hls_segment_type", "fmp4",
+                    "-hls_fmp4_init_filename", f"{label}_init.mp4",
+                    "-hls_segment_filename", str(out / f"{label}_%05d.m4s"),
+                    str(out / f"{label}.m3u8"),
+                ], timeout=7200)
+            # Master playlist referencing each quality variant.
+            master_lines = ["#EXTM3U", "#EXT-X-VERSION:7"]
+            for label, width, height, vbitrate in qualities:
+                master_lines.append(
+                    f"#EXT-X-STREAM-INF:BANDWIDTH={int(vbitrate.rstrip('k')) * 1000},"
+                    f"RESOLUTION={width}x{height}"
+                )
+                master_lines.append(f"{label}.m3u8")
+            (out / "index.m3u8").write_text("\n".join(master_lines) + "\n")
             prefix = f"{row['object_key']}.hls"
-            for path in sorted(out.iterdir()):
+            for path in sorted(out.rglob("*")):
+                if not path.is_file():
+                    continue
+                rel = path.relative_to(out).as_posix()
                 _ops.put_object(
-                    Bucket=row["bucket"], Key=f"{prefix}/{path.name}",
+                    Bucket=row["bucket"], Key=f"{prefix}/{rel}",
                     Body=path.read_bytes(),
                     ContentType=CONTENT_TYPES.get(path.suffix, "application/octet-stream"),
                     **({"ServerSideEncryption": "AES256"} if settings.require_sse else {}),
