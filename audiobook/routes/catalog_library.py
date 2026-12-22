@@ -44,6 +44,10 @@ def register_catalog_library_routes(app):
             )
         }
 
+    @app.get("/api/v1/announcements")
+    def announcements(request: Request) -> dict:
+        return {"items": request.app.state.service.list_active_announcements()}
+
     # ------------------------------------------------------------------
     # Library
     # ------------------------------------------------------------------

@@ -197,6 +197,23 @@ class ContractIn(BaseModel):
 class EntitlementRevokeIn(BaseModel):
     reason: str = Field(default="revoked", max_length=500)
 
+class AnnouncementIn(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    body: str = Field(default="", max_length=10000)
+    active: bool = True
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+
+
+class AnnouncementUpdateIn(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    body: str | None = Field(default=None, max_length=10000)
+    active: bool | None = None
+    starts_at: datetime | None = None
+    ends_at: datetime | None = None
+    clear_starts: bool = False
+    clear_ends: bool = False
+
 
 class CheckoutIn(BaseModel):
     plan_code: str = Field(min_length=1, max_length=80)

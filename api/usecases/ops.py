@@ -35,7 +35,6 @@ def reset_ready_cache() -> None:
         _READY_CACHE.ready = False
 
 
-import os
 
 
 def live_status() -> dict:

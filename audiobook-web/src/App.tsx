@@ -19,6 +19,7 @@ import {
   SkipLink,
 } from './components';
 import { useAmbiance } from './hooks';
+import { AnnouncementBanner } from './components/AnnouncementBanner';
 import { OnboardingProvider } from './features/onboarding/OnboardingProvider';
 import { PlayerProvider } from './features/player/PlayerContext';
 import { ImmersivePlayer } from './features/player/ImmersivePlayer';
@@ -343,6 +344,7 @@ function AppShell() {
   return (
     <>
       <SkipLink />
+      <AnnouncementBanner />
       <Routes>
         <Route path="/" element={<HomeScreen />} />
         <Route path="/showcase" element={<Showcase />} />
