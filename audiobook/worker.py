@@ -17,6 +17,12 @@ from urllib.request import urlopen
 from .config import Settings
 from .db import Database
 from .repository import Repository
+from .audio_fingerprint import (
+    DEFAULT_WINDOW_SECONDS,
+    compute_window_fingerprints,
+    encode_fingerprint,
+    fpcalc_available,
+)
 
 log = logging.getLogger(__name__)
 
@@ -103,6 +109,37 @@ def _download_source(storage: Any, asset: dict, dest: Path) -> Path:
     with urlopen(url, timeout=60) as response, dest.open("wb") as handle:
         shutil.copyfileobj(response, handle)
     return dest
+
+
+def _fingerprint_asset(repo, asset_id, source: Path, *, settings, duration_ms=None) -> int:
+    """Compute and store Chromaprint windows unless already done.
+
+    Returns the number of stored windows. Missing ``fpcalc`` is a no-op so the
+    rest of the media pipeline keeps working on hosts without it.
+    """
+    command = getattr(settings, "fpcalc_command", "fpcalc") or "fpcalc"
+    if not fpcalc_available(command):
+        return 0
+    if repo.list_audio_fingerprints(asset_id):
+        return 0
+    computed = compute_window_fingerprints(
+        source,
+        duration_seconds=(duration_ms / 1000) if duration_ms else None,
+        command=command,
+        window_seconds=int(getattr(settings, "fingerprint_window_seconds", DEFAULT_WINDOW_SECONDS)),
+    )
+    windows = computed.get("windows") or {}
+    if not windows:
+        return 0
+    stored_duration = duration_ms or (
+        int(computed["duration_seconds"] * 1000) if computed.get("duration_seconds") else None
+    )
+    return repo.replace_audio_fingerprints(
+        asset_id,
+        {name: encode_fingerprint(values) for name, values in windows.items()},
+        duration_ms=stored_duration,
+        value_counts={name: len(values) for name, values in windows.items()},
+    )
 
 
 def generate_rendition(
@@ -193,6 +230,16 @@ def process_asset_renditions(
 
         # Audio cleanup step (issue #495): trim silence, high-pass, optional denoise.
         cleaned_source = source
+        try:
+            _fingerprint_asset(
+                repo,
+                asset_uuid,
+                source,
+                settings=settings,
+                duration_ms=asset.get("duration_ms"),
+            )
+        except Exception as exc:  # optional feature: never fail the rendition job
+            log.warning("audio fingerprint failed for asset %s: %s", asset_id, exc)
         try:
             cleaned_source = clean_audio(source, tmpdir / "source.cleaned", denoise=False)
         except Exception as exc:

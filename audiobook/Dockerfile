@@ -5,6 +5,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /srv
 
+# ffmpeg: media processing; libchromaprint-tools: fpcalc (LGPL, separate binary).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg libchromaprint-tools \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY audiobook/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 

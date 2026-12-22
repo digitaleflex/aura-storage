@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from .analytics import AnalyticsRepository
 from .announcements import AnnouncementsRepository
+from .audio_fingerprint import AudioFingerprintRepository
 from .audio_quality import AudioQualityRepository
 from .audit import AuditRepository
 from .base import _jsonable
@@ -24,6 +25,7 @@ from .shelves import ShelvesRepository
 
 
 class Repository(
+    AudioFingerprintRepository,
     AudioQualityRepository,
     IdentityRepository,
     CatalogRepository,
