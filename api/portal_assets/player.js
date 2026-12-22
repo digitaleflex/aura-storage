@@ -1,6 +1,8 @@
 (function(){
   const csrf = (document.getElementById('player-bar') || {dataset:{}}).dataset.csrf || '';
-  const audio = document.getElementById('player');
+  // The active element can be swapped for a preloaded one at a chapter change
+  // (#504), so it is reassignable while every helper reads the current value.
+  let audio = document.getElementById('player');
   const bar = document.getElementById('player-bar');
   const tracks = Array.from(document.querySelectorAll('.track-button'));
   if(!audio || !bar || !tracks.length){ return; }
@@ -27,11 +29,57 @@
   } catch (e) {}
   let index = -1, lastSaved = 0, retries = 0, sleepTimer = null, endOfChapter = false, showRemaining = false;
   let lastFocused = null;
-  const STORE = {speed:'aura-player-speed', volume:'aura-player-volume', remaining:'aura-player-remaining'};
+  // #504: one preloaded chapter ahead at most, and only when chaining is on.
+  let preloadAudio = null, preloadIndex = -1;
+  const STORE = {speed:'aura-player-speed', volume:'aura-player-volume', remaining:'aura-player-remaining', chain:'aura-player-chain'};
+  let chainChapters = storeGet(STORE.chain) !== '0';
   const PLAY_ICON = '<svg class="player-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 9 6-9 6V6Z" fill="currentColor" stroke="none"/></svg>';
   const PAUSE_ICON = '<svg class="player-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14M16 5v14"/></svg>';
   function storeGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
   function storeSet(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+
+  // #504: never prefetch on a metered or very slow connection.
+  function dataSaverActive(){
+    var connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if(!connection) return false;
+    if(connection.saveData) return true;
+    var type = String(connection.effectiveType || '');
+    return type === '2g' || type === 'slow-2g';
+  }
+  function releasePreload(){
+    if(preloadAudio){
+      preloadAudio.removeAttribute('src');
+      try { preloadAudio.load(); } catch(e){}
+    }
+    preloadAudio = null;
+    preloadIndex = -1;
+  }
+  function startPreload(i){
+    var track = tracks[i];
+    if(!track || !track.dataset.url) return;
+    releasePreload();
+    var el = new Audio();
+    el.preload = 'auto';
+    el.setAttribute('aria-hidden', 'true');
+    el.style.display = 'none';
+    el.addEventListener('error', function(){ if(preloadAudio === el) releasePreload(); });
+    // Same variant as the server chose for this track (#494).
+    el.src = track.dataset.url;
+    el.load();
+    preloadAudio = el;
+    preloadIndex = i;
+  }
+  function maybePreloadNext(){
+    if(!chainChapters || dataSaverActive()) return;
+    if(index < 0 || index + 1 >= tracks.length) return;
+    if(preloadAudio && preloadIndex === index + 1) return;
+    var duration = audio.duration;
+    if(!isFinite(duration) || duration <= 0) return;
+    // 30 s before the end, or 90 % for a track shorter than 5 min.
+    var threshold = duration < 300 ? duration * 0.9 : duration - 30;
+    if((audio.currentTime || 0) < threshold) return;
+    startPreload(index + 1);
+  }
 
   function fmt(value){
     if(!isFinite(value) || value < 0) value = 0;
@@ -348,6 +396,7 @@
   function selectTrack(i, autoplay){
     if(i < 0 || i >= tracks.length) return;
     index = i; retries = 0; lastSaved = 0; endOfChapter = false;
+    if(preloadIndex === i || preloadIndex !== i + 1) releasePreload();
     if(statusLine) statusLine.textContent = '';
     const track = tracks[i];
     syncTrackVisual(i);
@@ -373,6 +422,41 @@
     if(i === index){ toggle(); return; }
     selectTrack(i, true);
   }
+  // #504: promote the preloaded element to the active player so the next
+  // chapter starts from already buffered data instead of a fresh request.
+  function chainToNext(){
+    var next = preloadAudio;
+    var nextIndex = preloadIndex;
+    if(!next || nextIndex !== index + 1) return false;
+    var old = audio;
+    updateProgressUI(true, 'end');
+    preloadAudio = null;
+    preloadIndex = -1;
+    next.id = 'player';
+    next.setAttribute('x-webkit-airplay', 'allow');
+    next.playbackRate = old.playbackRate || 1;
+    next.volume = old.volume;
+    next.muted = old.muted;
+    try { next.currentTime = 0; } catch(e){}
+    old.removeAttribute('id');
+    old.pause();
+    old.removeAttribute('src');
+    try { old.load(); } catch(e){}
+    if(old.parentNode) old.parentNode.replaceChild(next, old);
+    audio = next;
+    index = nextIndex;
+    retries = 0; lastSaved = 0; endOfChapter = false;
+    syncTrackVisual(index);
+    attachSubtitle();
+    nowPlaying();
+    updateProgressUI(false);
+    updateBoundaryStates();
+    bindAudio(audio);
+    // Other portal scripts cached the previous element: let them rebind.
+    document.dispatchEvent(new CustomEvent('aura:playerchange', {detail:{audio: audio}}));
+    audio.play().catch(function(){});
+    return true;
+  }
   function clearSleepTimer(){
     if(sleepTimer){ clearTimeout(sleepTimer); sleepTimer = null; }
     endOfChapter = false;
@@ -384,6 +468,7 @@
   function stop(){
     clearSleepTimer();
     updateProgressUI(true);
+    releasePreload();
     audio.pause();
     audio.removeAttribute('src');
     audio.load();
@@ -559,57 +644,90 @@
     });
   }
 
-  audio.addEventListener('play', function(){ setPlayState(true); saveProgress('start'); });
-  audio.addEventListener('pause', function(){ setPlayState(false); updateProgressUI(true, 'end'); });
-  audio.addEventListener('timeupdate', function(){
-    if(!isFinite(audio.duration)) return;
-    updateProgressUI(false);
-    if(endOfChapter){
-      var cur = currentChapter();
-      if(cur){
-        var list = chaptersFor(index);
-        var nextStart = (cur.i + 1 < list.length) ? Number(list[cur.i + 1].start_seconds || 0) : null;
-        if(nextStart !== null && audio.currentTime >= nextStart - 0.25){
-          endOfChapter = false;
-          audio.pause();
-          if(statusLine) statusLine.textContent = 'Fin du chapitre atteinte.';
-          if(sleepSelect) sleepSelect.value = '0';
-        } else if(nextStart === null && audio.duration && audio.currentTime >= audio.duration - 0.5){
-          endOfChapter = false;
+  function bindAudio(el){
+    // After a hand-off the old element can still emit queued events: ignore
+    // anything that does not come from the element currently in use.
+    el.addEventListener('play', function(){ if(el !== audio) return; setPlayState(true); saveProgress('start'); });
+    el.addEventListener('pause', function(){ if(el !== audio) return; setPlayState(false); updateProgressUI(true, 'end'); });
+    el.addEventListener('timeupdate', function(){
+      if(el !== audio) return;
+      if(!isFinite(audio.duration)) return;
+      updateProgressUI(false);
+      maybePreloadNext();
+      if(endOfChapter){
+        var cur = currentChapter();
+        if(cur){
+          var list = chaptersFor(index);
+          var nextStart = (cur.i + 1 < list.length) ? Number(list[cur.i + 1].start_seconds || 0) : null;
+          if(nextStart !== null && audio.currentTime >= nextStart - 0.25){
+            endOfChapter = false;
+            audio.pause();
+            if(statusLine) statusLine.textContent = 'Fin du chapitre atteinte.';
+            if(sleepSelect) sleepSelect.value = '0';
+          } else if(nextStart === null && audio.duration && audio.currentTime >= audio.duration - 0.5){
+            endOfChapter = false;
+          }
         }
       }
-    }
-  });
-  audio.addEventListener('loadedmetadata', function(){
-    if(seek && isFinite(audio.duration)) seek.max = audio.duration;
-    if(timeTotal) timeTotal.textContent = fmt(audio.duration);
-    updateChapterLabel();
-  });
-  audio.addEventListener('ended', function(){
-    clearSleepTimer();
-    updateProgressUI(true, 'end');
-    if(index + 1 < tracks.length) play(index + 1); else stop();
-  });
-  audio.addEventListener('error', function(){
-    if(index < 0 || retries >= 3) return;
-    retries += 1;
-    if(statusLine) statusLine.textContent = 'Connexion interrompue, reprise en cours…';
-    var track = tracks[index];
-    var position = audio.currentTime || parseFloat(track.dataset.progress || '0') || 0;
-    var wait = 400 * retries;
-    setTimeout(function(){
-      audio.src = track.dataset.url + (track.dataset.url.indexOf('?') >= 0 ? '&' : '?') + 'refresh=' + Date.now();
-      attachSubtitle();
-      audio.load();
-      resumeAt(position, index);
-      audio.play().catch(function(){
-        if(statusLine && retries >= 3){
-          statusLine.textContent = 'Lecture indisponible. Réessayez plus tard.';
-        }
-      });
-    }, wait);
-  });
-  audio.addEventListener('playing', function(){ retries = 0; if(statusLine && statusLine.textContent.indexOf('Connexion') === 0){ statusLine.textContent = ''; } });
+    });
+    el.addEventListener('loadedmetadata', function(){
+      if(el !== audio) return;
+      if(seek && isFinite(audio.duration)) seek.max = audio.duration;
+      if(timeTotal) timeTotal.textContent = fmt(audio.duration);
+      updateChapterLabel();
+      maybePreloadNext();
+    });
+    el.addEventListener('ended', function(){
+      if(el !== audio) return;
+      // « Fin du chapitre » must win over automatic chaining.
+      if(endOfChapter){
+        clearSleepTimer();
+        updateProgressUI(true, 'end');
+        if(statusLine) statusLine.textContent = 'Fin du chapitre atteinte.';
+        return;
+      }
+      // Seamless hand-off: the preloaded element becomes the player and keeps
+      // speed, volume, sleep timer and Media Session metadata.
+      if(chainChapters && preloadAudio && preloadIndex === index + 1 && preloadAudio.readyState >= 2){
+        if(chainToNext()) return;
+      }
+      clearSleepTimer();
+      updateProgressUI(true, 'end');
+      if(index + 1 < tracks.length) play(index + 1); else stop();
+    });
+    el.addEventListener('error', function(){
+      if(el !== audio) return;
+      if(index < 0 || retries >= 3) return;
+      retries += 1;
+      if(statusLine) statusLine.textContent = 'Connexion interrompue, reprise en cours…';
+      var track = tracks[index];
+      var position = audio.currentTime || parseFloat(track.dataset.progress || '0') || 0;
+      var wait = 400 * retries;
+      setTimeout(function(){
+        audio.src = track.dataset.url + (track.dataset.url.indexOf('?') >= 0 ? '&' : '?') + 'refresh=' + Date.now();
+        attachSubtitle();
+        audio.load();
+        resumeAt(position, index);
+        audio.play().catch(function(){
+          if(statusLine && retries >= 3){
+            statusLine.textContent = 'Lecture indisponible. Réessayez plus tard.';
+          }
+        });
+      }, wait);
+    });
+    el.addEventListener('playing', function(){ if(el !== audio) return; retries = 0; if(statusLine && statusLine.textContent.indexOf('Connexion') === 0){ statusLine.textContent = ''; } });
+  }
+  bindAudio(audio);
+
+  var chainToggle = document.getElementById('chain-chapters');
+  if(chainToggle){
+    chainToggle.checked = chainChapters;
+    chainToggle.addEventListener('change', function(){
+      chainChapters = !!chainToggle.checked;
+      storeSet(STORE.chain, chainChapters ? '1' : '0');
+      if(!chainChapters) releasePreload();
+    });
+  }
 
   tracks.forEach(function(button, i){ button.addEventListener('click', function(){ play(i); }); });
   buildQueue();
