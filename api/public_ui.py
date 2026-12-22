@@ -1689,6 +1689,80 @@ def _subscription_html(principal: dict, subscription_url: str = "") -> str:
     ])
 
 
+def _resume_section(resume_or_dashboard=None, dashboard=None, *, resume=None):
+    """Bandeau « Reprendre l'écoute » de la page Mon écoute (#439)."""
+    if resume is not None:
+        r = resume
+    elif isinstance(resume_or_dashboard, dict) and "resume" in resume_or_dashboard and "object_id" not in resume_or_dashboard:
+        r = resume_or_dashboard.get("resume")
+        if dashboard is None:
+            dashboard = resume_or_dashboard
+    else:
+        r = resume_or_dashboard
+    if dashboard is None and isinstance(resume_or_dashboard, dict) and "resume" in resume_or_dashboard:
+        dashboard = resume_or_dashboard
+    resume = r
+    if not resume:
+        return ""
+    pos = int(resume.get("position_seconds") or 0)
+    dur = int(resume.get("duration_seconds") or 0)
+    percent = int(resume.get("percent") or 0)
+    remaining = int(resume.get("remaining_seconds") or 0)
+    oid = str(resume.get("object_id") or "")
+    href = f"/?lecture={ESC(oid)}&t={pos}" if oid else "/"
+    cover = ""
+    if resume.get("cover_key") and oid:
+        cover = f'<img class="resume-cover" src="/covers/{ESC(oid)}.jpg" alt="" loading="lazy" decoding="async">'
+    else:
+        cover = '<div class="resume-cover resume-cover-fallback" aria-hidden="true"></div>'
+    others = (dashboard or {}).get("in_progress_others") or []
+    others_html = ""
+    if others:
+        links = ", ".join(
+            f'<a class="inline-link" href="/livre/{ESC(str(o.get("slug") or o.get("object_id") or ""))}?t={int(o.get("position_seconds") or 0)}">'
+            f'<img class="resume-mini-cover" src="/covers/{ESC(str(o.get("object_id") or ""))}.jpg" alt="" loading="lazy">'
+            f'{ESC(str(o.get("title") or "Livre audio"))}</a>'
+            for o in others[:2]
+        )
+        others_html = f'<p class="fine resume-others">Aussi en cours : {links}</p>'
+    count = int((dashboard or {}).get("in_progress_count") or 0)
+    more = f'<a class="button-secondary" href="#bibliotheque">Voir mes {count} livres en cours</a>' if count >= 2 else ''
+    chapter = resume.get("chapter") or {}
+    chapter_html = ""
+    if chapter and (chapter.get("title") or chapter.get("index")):
+        chapter_html = (
+            f'<p class="fine">Chapitre {int(chapter.get("index") or 0)} '
+            f'« {ESC(str(chapter.get("title") or ""))} »</p>'
+        )
+    resume_html = "".join([
+        '<section class="profile-card profile-resume" id="reprendre" aria-labelledby="resume-title">',
+        '<p class="section-tag">REPRENDRE L’ÉCOUTE</p>',
+        '<div class="resume-layout">',
+        cover,
+        '<div class="resume-main">',
+        '<p class="resume-kind">Livre audio · ' + ESC(_duration_text(dur)) + '</p>' if dur > 0 else
+        '<p class="resume-kind">Livre audio</p>',
+        f'<h2 id="resume-title">{ESC(str(resume.get("title") or "Livre audio"))}</h2>',
+        f'<p class="resume-author">{ESC(str(resume.get("author") or ""))}</p>' if resume.get("author") else '',
+        chapter_html,
+        f'<p class="fine">Arrêté à {_clock_text(pos)}'
+        + (f' sur {ESC(str(resume.get("device")))}' if resume.get("device") else '') + '</p>',
+        f'<div class="resume-progress" role="progressbar" aria-label="Progression d’écoute" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percent}"><span style="width:{percent}%"></span></div>',
+        f'<p class="fine">{percent} % écoutés · encore {_duration_text(remaining)}</p>' if dur > 0 else '',
+        '<div class="resume-actions">',
+        f'<a class="primary-button" href="{href}" data-resume-object-id="{ESC(oid)}" data-resume-position="{pos}">▶ Reprendre à {_clock_text(pos)}</a>',
+        more,
+        '<details class="resume-menu">',
+        '<summary aria-label="Autres actions sur ce livre">Autres actions</summary>',
+        f'<a href="/livre/{ESC(str(resume.get("slug") or oid))}?t={pos}">Voir la fiche du livre</a>',
+        '</details>',
+        '</div>',
+        others_html,
+        '</div></div></section>',
+    ])
+    return resume_html
+
+
 def profile_page(
     principal: dict, message: str = "", error: str = "",
     stats: dict | None = None, dashboard: dict | None = None,
@@ -1738,55 +1812,7 @@ def profile_page(
             '<script src="' + asset_url("offline.js") + '"></script>',
         ]
 
-    resume_html = ""
-    if resume:
-        pos = int(resume.get("position_seconds") or 0)
-        dur = int(resume.get("duration_seconds") or 0)
-        percent = int(resume.get("percent") or 0)
-        remaining = int(resume.get("remaining_seconds") or 0)
-        oid = str(resume.get("object_id") or "")
-        href = f"/?lecture={ESC(oid)}&t={pos}" if oid else "/"
-        cover = ""
-        if resume.get("cover_key") and oid:
-            cover = f'<img class="resume-cover" src="/covers/{ESC(oid)}.jpg" alt="" loading="lazy" decoding="async">'
-        else:
-            cover = '<div class="resume-cover resume-cover-fallback" aria-hidden="true"></div>'
-        others = (dashboard or {}).get("in_progress_others") or []
-        others_html = ""
-        if others:
-            links = ", ".join(
-                f'<a class="inline-link" href="/livre/{ESC(str(o.get("slug") or o.get("object_id") or ""))}?t={int(o.get("position_seconds") or 0)}">{ESC(str(o.get("title") or "Livre audio"))}</a>'
-                for o in others[:2]
-            )
-            others_html = f'<p class="fine resume-others">Aussi en cours : {links}</p>'
-        count = int((dashboard or {}).get("in_progress_count") or 0)
-        more = f'<a class="button-secondary" href="#bibliotheque">Voir mes {count} livres en cours</a>' if count >= 2 else ''
-        resume_html = "".join([
-            '<section class="profile-card profile-resume" id="reprendre" aria-labelledby="resume-title">',
-            '<p class="section-tag">REPRENDRE L’ÉCOUTE</p>',
-            '<div class="resume-layout">',
-            cover,
-            '<div class="resume-main">',
-            '<p class="resume-kind">Livre audio · ' + ESC(_duration_text(dur)) + '</p>' if dur > 0 else
-            '<p class="resume-kind">Livre audio</p>',
-            f'<h2 id="resume-title">{ESC(str(resume.get("title") or "Livre audio"))}</h2>',
-            f'<p class="resume-author">{ESC(str(resume.get("author") or ""))}</p>' if resume.get("author") else '',
-            (f'<p class="fine">Chapitre {int((resume.get("chapter") or {}).get("index") or 0)} · {ESC(str((resume.get("chapter") or {}).get("title") or ""))}</p>' if resume.get("chapter") else ''),
-            f'<p class="fine">Arrêté à {_clock_text(pos)}'
-            + (f' sur {ESC(str(resume.get("device")))}' if resume.get("device") else '') + '</p>',
-            f'<div class="resume-progress" role="progressbar" aria-label="Progression d’écoute" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{percent}"><span style="width:{percent}%"></span></div>',
-            f'<p class="fine">{percent} % écoutés · encore {_duration_text(remaining)}</p>' if dur > 0 else '',
-            '<div class="resume-actions">',
-            f'<a class="primary-button" href="{href}" data-resume-object-id="{ESC(oid)}" data-resume-position="{pos}">▶ Reprendre la lecture à {_clock_text(pos)}</a>',
-            more,
-            '<details class="resume-menu">',
-            '<summary aria-label="Autres actions sur ce livre">Autres actions</summary>',
-            f'<a href="/livre/{ESC(str(resume.get("slug") or oid))}?t={pos}">Voir la fiche du livre</a>',
-            '</details>',
-            '</div>',
-            others_html,
-            '</div></div></section>',
-        ])
+    resume_html = _resume_section(resume, dashboard)
 
     return "".join([
         _head("Mon écoute — AURA"),

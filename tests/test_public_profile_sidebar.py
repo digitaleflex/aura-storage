@@ -184,7 +184,7 @@ def test_welcome_and_resume_use_real_actions_without_invented_data():
     # La carte de reprise sépare type, titre, auteur et progression réelle.
     assert 'class="resume-kind"' in html
     assert 'class="resume-author"' in html
-    assert "Reprendre la lecture à" in html
+    assert "Reprendre à" in html
     assert 'class="resume-menu"' in html
     assert "MP3" not in html  # le format n'est pas exposé par le use-case : non inventé
 
