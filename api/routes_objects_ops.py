@@ -4,7 +4,7 @@ from __future__ import annotations
 import contextlib
 import time
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import RedirectResponse
 
 from . import ids
@@ -26,6 +26,10 @@ from .schemas.portal import PublicationIn
 
 
 router = APIRouter()
+
+# Pre-built FastAPI dependency: reusing it avoids a call inside a default
+# argument (B008) for the routes added in #500.
+_OBJECTS_READ_DEP = Depends(authorize(OBJECTS_READ))
 
 
 @router.post("/api/v1/objects/bulk-purge")
@@ -234,14 +238,61 @@ def object_thumbnail(oid: str, principal: dict = Depends(authorize(OBJECTS_READ)
     key = row.get("thumbnail_key")
     if not key:
         raise HTTPException(status_code=404, detail="thumbnail not found")
+    content_type = "image/webp" if key.lower().endswith(".webp") else "image/jpeg"
     url = presigned_get(
         s3, row["bucket"], key, 300,
-        content_disposition="inline", content_type="image/jpeg",
+        content_disposition="inline", content_type=content_type,
     )
     return RedirectResponse(url, status_code=302, headers={
         "Cache-Control": "private, max-age=300",
         "X-Content-Type-Options": "nosniff",
     })
+
+
+@router.get("/api/v1/objects/{oid}/thumbnails.webp")
+def object_thumbnail_sprite(oid: str, principal: dict = _OBJECTS_READ_DEP):
+    """Redirect to the generated hover sprite sheet (#500)."""
+    from .s3clients import s3
+
+    oid = _canonical_id(oid, "object id")
+    row = repo.get_object(oid, **_object_scope(principal))
+    if row is None or _as_dict(row)["status"] != AVAILABLE:
+        raise HTTPException(status_code=404, detail="thumbnail sprite not found")
+    rendition = repo.get_media_rendition(oid, "sprite")
+    if not rendition or not rendition.get("object_key"):
+        raise HTTPException(status_code=404, detail="thumbnail sprite not found")
+    url = presigned_get(
+        s3, _as_dict(row)["bucket"], rendition["object_key"], 300,
+        content_disposition="inline", content_type="image/webp",
+    )
+    return RedirectResponse(url, status_code=302, headers={
+        "Cache-Control": "private, max-age=300",
+        "X-Content-Type-Options": "nosniff",
+    })
+
+
+@router.get("/api/v1/objects/{oid}/thumbnails.vtt")
+def object_thumbnail_index(oid: str, principal: dict = _OBJECTS_READ_DEP):
+    """Serve the WebVTT thumbnails index generated with the sprite (#500)."""
+    from .s3clients import s3ops
+
+    oid = _canonical_id(oid, "object id")
+    row = repo.get_object(oid, **_object_scope(principal))
+    if row is None or _as_dict(row)["status"] != AVAILABLE:
+        raise HTTPException(status_code=404, detail="thumbnail index not found")
+    rendition = repo.get_media_rendition(oid, "sprite")
+    if not rendition or not rendition.get("index_key"):
+        raise HTTPException(status_code=404, detail="thumbnail index not found")
+    body = s3ops.get_object(
+        Bucket=_as_dict(row)["bucket"], Key=rendition["index_key"],
+    )["Body"].read()
+    return Response(
+        content=body, media_type="text/vtt",
+        headers={
+            "Cache-Control": "private, max-age=300",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
 
 
 @router.post("/api/v1/objects/{oid}/replace")
@@ -275,12 +326,19 @@ def replace_object_content(
         raise HTTPException(status_code=409, detail="source object is published")
     old_bucket, old_key = target["bucket"], target["object_key"]
     old_thumb = target.get("thumbnail_key")
+    old_renditions = repo.list_media_renditions(oid)
     repo.replace_object_content(oid, source_id, source)
+    repo.delete_media_renditions(oid)
     with contextlib.suppress(Exception):
         s3ops.delete_object(Bucket=old_bucket, Key=old_key)
     if old_thumb and old_thumb != source.get("thumbnail_key"):
         with contextlib.suppress(Exception):
             s3ops.delete_object(Bucket=old_bucket, Key=old_thumb)
+    for rendition in old_renditions:
+        for key in (rendition.get("object_key"), rendition.get("index_key")):
+            if key:
+                with contextlib.suppress(Exception):
+                    s3ops.delete_object(Bucket=old_bucket, Key=key)
     audit_event("object.replace", principal["id"], "success", {
         "object_id": oid, "source_object_id": source_id,
         "size_bytes": source["size_bytes"],

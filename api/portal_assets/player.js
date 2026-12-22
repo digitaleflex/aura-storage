@@ -17,6 +17,7 @@
   const queueList = document.getElementById('queue-list');
   const chaptersPanel = document.getElementById('chapters-panel');
   const chaptersList = document.getElementById('chapters-list');
+  const seekChapters = document.getElementById('seek-chapters');
   const sleepSelect = document.getElementById('sleep');
   const statusLine = document.getElementById('player-status');
   const playerCover = document.getElementById('player-cover');
@@ -307,6 +308,35 @@
       if(active && scroll){ try { btn.scrollIntoView({block:'nearest'}); } catch(e){} }
     });
   }
+  // Visual chapter strip under the seek bar (#500). Every tick is a real
+  // button: keyboard and touch users get the same navigation as the panel.
+  function buildSeekChapters(){
+    if(!seekChapters) return;
+    seekChapters.innerHTML = '';
+    const list = chaptersFor(index);
+    const track = index >= 0 ? tracks[index] : null;
+    const dur = isFinite(audio.duration) ? audio.duration : (parseFloat((track && track.dataset.duration) || '0') || 0);
+    if(!list.length || index < 0){ seekChapters.hidden = true; return; }
+    seekChapters.hidden = false;
+    list.forEach(function(chapter, ci){
+      const start = Number(chapter.start_seconds || 0);
+      const next = ci + 1 < list.length ? Number(list[ci + 1].start_seconds || start) : dur;
+      const span = next > start ? next - start : 1;
+      const label = chapter.title || ('Chapitre ' + (ci + 1));
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'seek-chapter';
+      button.style.flexGrow = String(Math.max(span, 0.01));
+      button.textContent = label;
+      button.title = label + ' · ' + fmt(start);
+      button.setAttribute('aria-label', label + ' : aller à ' + fmt(start));
+      button.addEventListener('click', function(){
+        audio.currentTime = start;
+        audio.play().catch(function(){});
+      });
+      seekChapters.appendChild(button);
+    });
+  }
   function buildChapters(){
     if(!chaptersList || index < 0) return;
     chaptersList.innerHTML = '';
@@ -370,6 +400,7 @@
     if(nowAuthor) nowAuthor.textContent = track.dataset.author || 'Livre audio';
     setCover(playerCover, track);
     buildChapters();
+    buildSeekChapters();
     updateChapterLabel();
     if('mediaSession' in navigator){
       try {
@@ -674,6 +705,7 @@
       if(el !== audio) return;
       if(seek && isFinite(audio.duration)) seek.max = audio.duration;
       if(timeTotal) timeTotal.textContent = fmt(audio.duration);
+      buildSeekChapters();
       updateChapterLabel();
       maybePreloadNext();
     });

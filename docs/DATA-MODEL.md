@@ -95,12 +95,19 @@ so the format is enforced in code, not in DDL.
   that object is itself published.
 
 ### MediaJob / HLS (implemented)
-- `media_jobs`: `{id, object_id, kind='hls', status, attempts, error, lease_until}`,
-  claimed with a lease by the in-process worker.
+- `media_jobs`: `{id, object_id, kind, status, attempts, error, lease_until}`,
+  claimed with a lease by the in-process worker. Kinds: `hls`, `poster`,
+  `sprite` (#500).
+- `media_renditions`: one row per `(object_id, kind)` for derived artefacts.
+  `poster` stores the WebP poster; `sprite` stores the hover sprite sheet plus
+  its WebVTT index (`index_key`, tile geometry and interval). The original
+  object is never modified; deleting the rows is enough to invalidate them.
 - Objects carry `hls_status` (`none/queued/processing/ready/failed`),
   `hls_prefix` (segments + playlist in the same bucket) and
   `subtitle_object_id` (a `.vtt` object). Public URLs: `/hls/<slug>.m3u8` and
-  `/m/<slug>/subtitles.vtt`.
+  `/m/<slug>/subtitles.vtt`. The thumbnail endpoint also serves the WebP
+  poster; `/api/v1/objects/{oid}/thumbnails.vtt` and `.../thumbnails.webp`
+  serve the hover sprite without exposing storage keys.
 
 ### ObjectUsageMonthly (implemented, Sprint 3)
 - `object_id` + `period` (YYYY-MM) PK, `views`, `downloads`, `share_opens`,

@@ -569,6 +569,20 @@ def apply_migrations(conn, dialect: str = "sqlite") -> None:
         "CREATE INDEX IF NOT EXISTS idx_media_jobs_status "
         "ON media_jobs(status, created_at)"
     )
+    # Derived media artefacts (#500): poster and thumbnail sprite + WebVTT index.
+    runner.exec(
+        "CREATE TABLE IF NOT EXISTS media_renditions ("
+        "id TEXT PRIMARY KEY, object_id TEXT NOT NULL, kind TEXT NOT NULL, "
+        "object_key TEXT NOT NULL, content_type TEXT NOT NULL, index_key TEXT, "
+        "width INTEGER, height INTEGER, tile_width INTEGER, tile_height INTEGER, "
+        "tile_count INTEGER, interval_seconds REAL, duration_seconds REAL, "
+        "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, "
+        "UNIQUE (object_id, kind))"
+    )
+    runner.exec(
+        "CREATE INDEX IF NOT EXISTS idx_media_renditions_object "
+        "ON media_renditions(object_id)"
+    )
     # Audio classification jobs (bac à sable). Additive for upgraded catalogues.
     runner.exec(
         "CREATE TABLE IF NOT EXISTS audio_classification_jobs ("

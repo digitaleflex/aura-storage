@@ -4,6 +4,7 @@ import { findBookBySlug } from '../../data/books';
 import { usePlayer } from './PlayerContext';
 import { PlayerControls } from './PlayerControls';
 import { ChapterList } from './ChapterList';
+import { ChapterTimeline } from './ChapterTimeline';
 import { announceToScreenReader } from '../../utils/a11y';
 import styles from './ImmersivePlayer.module.css';
 
@@ -94,6 +95,12 @@ export const ImmersivePlayer: React.FC = () => {
       </div>
 
       <div className={styles.progress}>
+        <ChapterTimeline
+          chapters={b.chapters}
+          duration={b.duration}
+          position={player.position}
+          onSelect={handleChapterSelect}
+        />
         <input
           type="range"
           className={styles.seek}

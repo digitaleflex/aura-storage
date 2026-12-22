@@ -135,6 +135,8 @@ Source : 197 routes du service api détectées par AST dans `api/routes_*.py` + 
 - `GET /api/v1/objects/{oid}/hls/status`
 - `GET /api/v1/objects/{oid}/hls/{segment}`
 - `POST /api/v1/objects/{oid}/preview-intent`
+- `GET /api/v1/objects/{oid}/thumbnails.vtt`
+- `GET /api/v1/objects/{oid}/thumbnails.webp`
 - `DELETE /api/v1/objects/{oid}/public-access`
 - `POST /api/v1/objects/{oid}/public-access`
 - `PUT /api/v1/objects/{oid}/publication`

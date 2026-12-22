@@ -75,6 +75,8 @@ Grant the minimum needed; e.g. a read-only consumer gets only `objects:read`.
 | PUT | `/api/v1/objects/{oid}/subtitle` | `objects:write`, **human only** | link a `.vtt` object |
 | GET | `/api/v1/objects/{oid}/analytics` | `objects:read` | monthly views/downloads/share opens/egress + lifetime totals |
 | GET | `/api/v1/objects/{oid}/thumbnail` | `objects:read` | 302 to a generated thumbnail/poster, 404 when none |
+| GET | `/api/v1/objects/{oid}/thumbnails.webp` | `objects:read` | 302 to the hover sprite sheet, 404 when not generated |
+| GET | `/api/v1/objects/{oid}/thumbnails.vtt` | `objects:read` | WebVTT thumbnails index (`#xywh` tiles), 404 when not generated |
 | PUT | `/api/v1/objects/{oid}/publication` | `objects:write`, **human only** | stable public slug; `/m/<slug>` is the permanent URL |
 | POST | `/api/v1/objects/{oid}/public-access` | `objects:read` + `objects:write` | mint a short, revocable `/a/<token>` grant after an external entitlement decision; token shown once, stored as SHA-256 |
 | DELETE | `/api/v1/objects/{oid}/public-access` | `objects:read` + `objects:write` | revoke every outstanding grant for the object; already emitted storage URLs remain valid until their TTL |

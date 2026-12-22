@@ -1056,6 +1056,34 @@ paths:
         "302": { description: Presigned thumbnail image }
         "401": { description: Authentication required }
         "404": { description: "Object not found, not available, or no thumbnail" }
+  /api/v1/objects/{oid}/thumbnails.webp:
+    get:
+      summary: Redirect to the hover thumbnail sprite sheet (objects:read)
+      tags: [objects]
+      description: >-
+        302 to the generated WebP sprite sheet: 160x90 tiles every 10 seconds,
+        assembled for the player's hover/touch preview. 404 until the sprite
+        job has completed.
+      parameters:
+        - $ref: "#/components/parameters/ObjectId"
+      responses:
+        "302": { description: Presigned sprite sheet }
+        "401": { description: Authentication required }
+        "404": { description: "Object not found, not available, or no sprite" }
+  /api/v1/objects/{oid}/thumbnails.vtt:
+    get:
+      summary: WebVTT thumbnails index for the hover preview (objects:read)
+      tags: [objects]
+      description: >-
+        Text track mapping time ranges to tiles of the sprite sheet through
+        `#xywh` fragments. Served as text/vtt so a `<track kind="thumbnails">`
+        or a custom timeline can consume it without exposing storage keys.
+      parameters:
+        - $ref: "#/components/parameters/ObjectId"
+      responses:
+        "200": { description: WebVTT thumbnails index }
+        "401": { description: Authentication required }
+        "404": { description: "Object not found, not available, or no sprite" }
   /api/v1/objects/{oid}/publication:
     put:
       summary: Publish or unpublish an object under a stable slug (human only)

@@ -48,6 +48,12 @@ MEDIA_JOBS_COLUMNS = (
     "id, object_id, kind, status, attempts, error, lease_until, created_at, updated_at"
 )
 
+MEDIA_RENDITIONS_COLUMNS = (
+    "id, object_id, kind, object_key, content_type, index_key, width, height, "
+    "tile_width, tile_height, tile_count, interval_seconds, duration_seconds, "
+    "created_at, updated_at"
+)
+
 OBJECT_REVISIONS_COLUMNS = (
     "id, object_id, revision_number, bucket, storage_key, size_bytes, checksum_sha256, "
     "content_type, created_at, created_by_id, created_by_kind, keep_forever, purged_at"
@@ -133,6 +139,7 @@ TABLE_COLUMNS = {
     "import_jobs": IMPORT_JOBS_COLUMNS,
     "listen_playlists": LISTEN_PLAYLISTS_COLUMNS,
     "media_jobs": MEDIA_JOBS_COLUMNS,
+    "media_renditions": MEDIA_RENDITIONS_COLUMNS,
     "object_revisions": OBJECT_REVISIONS_COLUMNS,
     "object_shares": OBJECT_SHARES_COLUMNS,
     "object_usage_monthly": OBJECT_USAGE_MONTHLY_COLUMNS,
