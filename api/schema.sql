@@ -408,6 +408,8 @@ CREATE TABLE IF NOT EXISTS listen_progress (
 );
 CREATE INDEX IF NOT EXISTS idx_listen_progress_user
   ON listen_progress(user_id, updated_at);
+CREATE INDEX IF NOT EXISTS idx_listen_progress_updated
+  ON listen_progress(updated_at);
 
 -- Weekly listening goal (#442). History by week so changing the goal now does
 -- not rewrite past weeks; minutes NULL means "no goal".

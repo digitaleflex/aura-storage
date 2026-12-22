@@ -39,6 +39,11 @@ def prune(repo, now: int, retention_seconds: int, batch: int = 5000,
         size = max(1, int(batch))
         while True:
             n = repo.prune_listen_events_batch(cutoff, size)
+            # Stale listening positions are purged on the same schedule (#464).
+            try:
+                n += repo.prune_listen_progress_batch(cutoff, size)
+            except AttributeError:
+                pass
             removed += n
             if n < size or (stop is not None and stop.is_set()):
                 break

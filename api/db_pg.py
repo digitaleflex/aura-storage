@@ -420,6 +420,24 @@ class Repository:
             (user_id, int(limit)),
         )]
 
+    def prune_listen_events_batch(self, cutoff: int, batch: int) -> int:
+        size = max(1, int(batch))
+        return self._run(
+            "DELETE FROM listen_events WHERE event_id IN "
+            "(SELECT event_id FROM listen_events WHERE created_at < %s "
+            "ORDER BY created_at LIMIT %s FOR UPDATE SKIP LOCKED)",
+            (int(cutoff), size),
+        )
+
+    def prune_listen_progress_batch(self, cutoff: int, batch: int) -> int:
+        size = max(1, int(batch))
+        return self._run(
+            "DELETE FROM listen_progress WHERE ctid IN "
+            "(SELECT ctid FROM listen_progress WHERE updated_at < %s "
+            "ORDER BY updated_at LIMIT %s FOR UPDATE SKIP LOCKED)",
+            (int(cutoff), size),
+        )
+
     # -- append-only listening events (#320) ------------------------------
     def record_listen_event(
         self, user_id: str, object_id: str, kind: str, position_seconds: float,
@@ -539,7 +557,6 @@ class Repository:
     def listening_totals(self, user_id: str, now: int, retention_seconds: int) -> dict:
         """Prune expired events, then project one visitor's measured totals."""
         cutoff = int(now) - max(0, int(retention_seconds))
-        self._run("DELETE FROM listen_events WHERE created_at < %s", (cutoff,))
         row = self._one(
             "SELECT COALESCE(SUM(delta_seconds), 0) AS listened, "
             "COALESCE(SUM(CASE WHEN kind = 'start' THEN 1 ELSE 0 END), 0) AS starts, "
