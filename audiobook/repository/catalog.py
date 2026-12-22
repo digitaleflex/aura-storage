@@ -16,6 +16,7 @@ from .columns import (
     EBOOK_ASSETS_COLUMNS,
     EDITIONS_COLUMNS,
     EDITORIAL_COLLECTIONS_COLUMNS,
+    RENDITIONS_COLUMNS,
     RIGHTS_WINDOWS_COLUMNS,
     TRACKS_COLUMNS,
     WORKS_COLUMNS,
@@ -141,6 +142,80 @@ class CatalogRepository(BaseRepository):
                 ),
             )
             return cur.fetchone()
+
+    def create_rendition(
+        self,
+        asset_id: UUID,
+        *,
+        format: str,
+        bitrate: int | None = None,
+        status: str = "queued",
+        storage_object_id: str | None = None,
+    ) -> dict:
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            cur.execute(
+                f"""
+                INSERT INTO renditions (id, asset_id, format, bitrate, status, storage_object_id)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING {RENDITIONS_COLUMNS}
+                """,
+                (new_id(), asset_id, format, bitrate, status, storage_object_id),
+            )
+            return cur.fetchone()
+
+    def get_rendition(self, rendition_id: UUID) -> dict | None:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                f"SELECT {RENDITIONS_COLUMNS} FROM renditions WHERE id = %s",
+                (rendition_id,),
+            )
+            return cur.fetchone()
+
+    def list_renditions(self, *, asset_id: UUID | None = None) -> list[dict]:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            if asset_id is None:
+                cur.execute(f"SELECT {RENDITIONS_COLUMNS} FROM renditions ORDER BY id")
+            else:
+                cur.execute(
+                    f"SELECT {RENDITIONS_COLUMNS} FROM renditions WHERE asset_id = %s ORDER BY id",
+                    (asset_id,),
+                )
+            return list(cur.fetchall())
+
+    def mark_rendition_status(
+        self, rendition_id: UUID, *, status: str, storage_object_id: str | None = None
+    ) -> dict:
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            assignments = ["status = %s"]
+            values: list = [status]
+            if storage_object_id is not None:
+                assignments.append("storage_object_id = %s")
+                values.append(storage_object_id)
+            values.append(rendition_id)
+            cur.execute(
+                f"UPDATE renditions SET {', '.join(assignments)} WHERE id = %s RETURNING {RENDITIONS_COLUMNS}",
+                tuple(values),
+            )
+            row = cur.fetchone()
+            if row is None:
+                from ..errors import NotFoundError
+                raise NotFoundError("rendition not found", code="RENDITION_NOT_FOUND")
+            return row
+
+    def enqueue_asset_processing(
+        self, *, asset_id: UUID, storage_object_id: str, request_id: str = ""
+    ) -> None:
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            self._enqueue(
+                cur,
+                aggregate_type="asset",
+                aggregate_id=str(asset_id),
+                event_type="audio.asset.committed",
+                payload={
+                    "asset_id": str(asset_id),
+                    "storage_object_id": storage_object_id,
+                },
+            )
 
     def get_asset(self, asset_id: UUID) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
