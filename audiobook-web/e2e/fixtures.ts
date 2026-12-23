@@ -53,7 +53,8 @@ export async function mockApi(page: Page): Promise<void> {
       request.method() === 'GET' &&
       (url.includes('/api/v1/library') ||
         url.includes('/api/v1/history') ||
-        url.includes('/api/v1/downloads'))
+        url.includes('/api/v1/downloads') ||
+        url.includes('/api/v1/favorites'))
     ) {
       return route.fulfill({
         status: 200,
@@ -67,6 +68,16 @@ export async function mockApi(page: Page): Promise<void> {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ announcements: [] }),
+      });
+    }
+
+    // Un GET non mocké doit échouer bruyamment : un 204 silencieux ferait
+    // passer l'écran en erreur sans indiquer la requête manquante.
+    if (request.method() === 'GET') {
+      return route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: `unmocked GET ${url}` }),
       });
     }
 
