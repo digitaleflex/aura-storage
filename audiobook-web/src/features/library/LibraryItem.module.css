@@ -7,31 +7,52 @@
   border-radius: var(--aura-radius-md);
 }
 .coverLink { flex-shrink: 0; }
-.cover { width: 72px; height: 108px; object-fit: cover; border-radius: var(--aura-radius-sm); }
+.coverPlaceholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 108px;
+  border-radius: var(--aura-radius-sm);
+  background: var(--aura-surface-1);
+  border: 1px solid var(--aura-border);
+  color: var(--aura-text-muted);
+  font-size: var(--aura-text-xs);
+  letter-spacing: 0.08em;
+  font-weight: var(--aura-font-weight-semibold);
+}
 .body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--aura-space-1); }
 .title { margin: 0; font-size: var(--aura-text-md); }
-.author { margin: 0; font-size: var(--aura-text-sm); color: var(--aura-text-secondary); }
-.meta { display: flex; gap: var(--aura-space-2); font-size: var(--aura-text-xs); color: var(--aura-text-muted); align-items: center; }
+.meta { display: flex; gap: var(--aura-space-2); flex-wrap: wrap; font-size: var(--aura-text-xs); color: var(--aura-text-muted); align-items: center; }
 .offline { color: var(--aura-accent); font-weight: 600; }
 .progressBar { height: 4px; background: var(--aura-border); border-radius: 2px; overflow: hidden; }
 .progressFill { height: 100%; background: var(--aura-accent); }
 .remaining { margin: 0; font-size: var(--aura-text-xs); color: var(--aura-text-secondary); }
 .finished { margin: 0; font-size: var(--aura-text-xs); color: var(--aura-accent); font-weight: 600; }
-.fav { background: none; border: none; font-size: var(--aura-text-xl); cursor: pointer; color: var(--aura-text-secondary); }
-.favOn { color: var(--aura-accent); }
-.resumeButton {
-  align-self: flex-start;
-  margin-top: var(--aura-space-2);
+.actions { display: flex; flex-wrap: wrap; gap: var(--aura-space-2); margin-top: var(--aura-space-2); }
+.primaryAction,
+.secondaryAction {
   min-height: 44px;
   padding: var(--aura-space-2) var(--aura-space-4);
   border-radius: var(--aura-radius-sm);
-  border: none;
-  background: var(--aura-accent);
-  color: var(--aura-surface-1);
   font-weight: var(--aura-font-weight-semibold);
   cursor: pointer;
 }
-.resumeButton:focus-visible {
-  outline: none;
-  box-shadow: var(--aura-focus-ring);
+.primaryAction {
+  border: none;
+  background: var(--aura-accent);
+  color: var(--aura-surface-1);
 }
+.secondaryAction {
+  border: 1px solid var(--aura-border);
+  background: transparent;
+  color: var(--aura-text-primary);
+}
+.primaryAction:disabled,
+.secondaryAction:disabled,
+.fav:disabled { opacity: 0.5; cursor: not-allowed; }
+.primaryAction:focus-visible,
+.secondaryAction:focus-visible,
+.fav:focus-visible { outline: none; box-shadow: var(--aura-focus-ring); }
+.fav { background: none; border: none; font-size: var(--aura-text-xl); cursor: pointer; color: var(--aura-text-secondary); min-width: 44px; min-height: 44px; }
+.favOn { color: var(--aura-accent); }
