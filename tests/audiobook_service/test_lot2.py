@@ -4,7 +4,14 @@ from datetime import datetime, timedelta, UTC
 from uuid import uuid4
 
 
-def _seed_paid_edition(client, admin_headers, *, title="Payant", territory="WORLD"):
+def _seed_paid_edition(
+    client,
+    admin_headers,
+    *,
+    title="Payant",
+    territory="WORLD",
+    audio_size_bytes=60_000,
+):
     work = client.post(
         "/api/v1/admin/works",
         headers=admin_headers,
@@ -37,6 +44,7 @@ def _seed_paid_edition(client, admin_headers, *, title="Payant", territory="WORL
             "storage_object_id": f"obj-audio-{uuid4()}",
             "kind": "source",
             "content_type": "audio/mpeg",
+            "size_bytes": audio_size_bytes,
             "duration_ms": 60000,
             "status": "ready",
         },
@@ -143,7 +151,11 @@ def test_revoked_or_expired_entitlement_denies_access(client, admin_headers, lis
     assert denied.json()["reason_code"] == "NO_ACTIVE_ENTITLEMENT"
 
     # Expired entitlement (validity window in the past) must not grant access.
-    expired_seed = _seed_paid_edition(client, admin_headers, title="Expiré")
+    # A distinct asset size keeps the near-duplicate guard (#508) from
+    # refusing this second, genuinely different edition.
+    expired_seed = _seed_paid_edition(
+        client, admin_headers, title="Expiré", audio_size_bytes=60_001
+    )
     past = (datetime.now(UTC) - timedelta(days=10)).isoformat()
     older = (datetime.now(UTC) - timedelta(days=20)).isoformat()
     client.post(

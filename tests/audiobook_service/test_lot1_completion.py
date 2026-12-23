@@ -3,7 +3,15 @@ from __future__ import annotations
 from uuid import uuid4
 
 
-def _seed_work_edition(client, admin_headers, *, tracks=1, access_model="free", title="Livre"):
+def _seed_work_edition(
+    client,
+    admin_headers,
+    *,
+    tracks=1,
+    access_model="free",
+    title="Livre",
+    audio_size_bytes=10_000_000,
+):
     work = client.post(
         "/api/v1/admin/works",
         headers=admin_headers,
@@ -47,6 +55,7 @@ def _seed_work_edition(client, admin_headers, *, tracks=1, access_model="free", 
                 "storage_object_id": f"obj-audio-{uuid4()}",
                 "kind": "source",
                 "content_type": "audio/mpeg",
+                "size_bytes": audio_size_bytes,
                 "duration_ms": 1000,
                 "status": "ready",
             },
@@ -163,8 +172,16 @@ def test_device_limit_and_management(client, listener):
 
 
 def test_simultaneous_playback_session_limit(client, admin_headers, listener):
+    # Distinct sizes keep the near-duplicate publication guard (#508) from
+    # treating three genuinely different books as copies of each other.
     editions = [
-        _seed_work_edition(client, admin_headers, tracks=1, title=f"Livre {i}")
+        _seed_work_edition(
+            client,
+            admin_headers,
+            tracks=1,
+            title=f"Livre {i}",
+            audio_size_bytes=10_000_000 + i,
+        )
         for i in range(3)
     ]
     s1 = client.post(
