@@ -10,7 +10,12 @@ on:
     branches: [main]
     paths:
       - 'audiobook-web/**'
+      - '.github/workflows/audiobook-web.yml'
   workflow_dispatch:
+
+concurrency:
+  group: audiobook-web-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -27,10 +32,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: audiobook-web/package-lock.json
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: Type check
-        run: npx tsc -b
+        run: npm run typecheck
       - name: Run unit tests
         run: npm run test
       - name: Accessibility tests (axe-core)
@@ -66,6 +73,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: audiobook-web/package-lock.json
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: Install Playwright browser
