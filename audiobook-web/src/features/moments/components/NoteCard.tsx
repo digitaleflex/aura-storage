@@ -26,16 +26,13 @@ function formatDate(iso: string): string {
 
 export const NoteCard: React.FC<NoteCardProps> = ({ note, onEdit, onDelete }) => {
   const ts = formatTimestamp(note.timestampSeconds);
+  const meta = [note.author, note.chapterTitle, ts].filter(Boolean).join(' · ');
   return (
     <article className={styles.card}>
       <header className={styles.header}>
         <div>
           <h3 className={styles.book}>{note.bookTitle}</h3>
-          <p className={styles.meta}>
-            {note.author}
-            {note.chapterTitle ? ` · ${note.chapterTitle}` : ''}
-            {ts ? ` · ${ts}` : ''}
-          </p>
+          {meta && <p className={styles.meta}>{meta}</p>}
         </div>
         <time className={styles.date} dateTime={note.createdAt}>
           {formatDate(note.createdAt)}

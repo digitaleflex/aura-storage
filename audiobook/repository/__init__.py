@@ -17,6 +17,7 @@ from .identity import IdentityRepository
 from .ingestion import IngestRepository
 from .library import LibraryRepository
 from .metadata import MetadataRepository
+from .notes import NotesRepository
 from .notifications import NotificationsRepository
 from .payments import PaymentsRepository
 from .playback import PlaybackRepository
@@ -34,6 +35,7 @@ class Repository(
     IngestRepository,
     LibraryRepository,
     MetadataRepository,
+    NotesRepository,
     NotificationsRepository,
     PaymentsRepository,
     PlaybackRepository,
