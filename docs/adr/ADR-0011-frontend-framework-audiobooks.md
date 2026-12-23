@@ -11,7 +11,7 @@
 
 ## Contexte
 
-AURA Audiobooks est un produit autonome dans le dépôt commun `digitaleflex/aura-storage`. L'interface Vault (`web/`) est un produit distinct et protégé. Aucun frontend dédié à Audiobooks n'existe encore : le service backend `audiobook/` expose une API FastAPI sous `/api/v1`, et le portail public historique (`api/public_ui.py`) reste le prototype à migrer.
+AURA Audiobooks est un produit autonome dans le dépôt commun `digitaleflex/aura-storage`. L'interface Vault (`web/`) est un produit distinct et protégé. À la rédaction initiale de cet ADR, aucun frontend dédié n'existait ; depuis, le socle `audiobook-web/` en React + Vite + TypeScript a été créé. Le service backend `audiobook/` expose l'API FastAPI sous `/api/v1`, tandis que le portail public historique (`api/public_ui.py`) reste un prototype à migrer.
 
 Le guide d'implémentation Audiobooks (`docs/audiobook/12-agent-implementation-guide.md` §7) liste comme bloquants pour le scaffold frontend :
 
@@ -25,7 +25,7 @@ Le guide d'implémentation Audiobooks (`docs/audiobook/12-agent-implementation-g
 | Outil de tests UI/E2E et pipeline CI du frontend | À valider |
 | Service Compose, routage Traefik et stratégie de déploiement frontend | À valider |
 
-L'EPIC UX-01 (#650) pose le système de design et l'EPIC UX-02 (#651) pose l'onboarding. Aucune ne peut démarrer sans un socle frontend validé. Le présent ADR propose un choix et une architecture minimale, à valider avant implémentation.
+L'EPIC UX-01 (#650) pose le système de design et l'EPIC UX-02 (#651) pose l'onboarding. Le présent ADR a été accepté le 20-12-2026 ; ses décisions sont la référence technique. La table ci-dessus décrit les inconnues au moment de l'ouverture de la décision, et non l'état actuel.
 
 ### Contraintes connues
 
@@ -130,7 +130,7 @@ Le frontend Audiobooks sera une application monopage React bundlée par Vite, d�
 
 **Ce qui ne change pas** : le backend Audiobooks reste l'autorité unique pour les droits, l'authentification et la progression. Le frontend est un client.
 
-## Architecture proposée (sous réserve de validation)
+## Architecture de référence validée
 
 ### Structure de répertoire
 
@@ -164,13 +164,11 @@ Le nom `audiobook-web/` est proposé ; le nom définitif reste à valider (could
 
 ### Authentification et origines
 
-- **Origines séparées** : frontend sur `audiobook-web.<domain>` (ou sous-domaine dédié), API sur `api.<domain>` ou le domaine Audiobooks existant.
-- **Cookies** : le backend Audiobooks gère les sessions auditeur (cookie opaque `aura_session` existant). Le frontend appelle l'API avec `credentials: 'include'`.
-- **CORS** : configuration stricte côté backend (origines autorisées uniquement).
-- **CSRF** : token CSRF sur les routes mutantes (déjà en place côté backend).
-- **OIDC** : le frontend redirige vers le backend pour l'authentification Google ; le backend gère le callback et la session.
-
-Cette stratégie doit être validée avant implémentation (voir §7 du guide).
+- **Same-origin** : frontend et API partagent `AUDIOBOOK_DOMAIN`, avec l'API sous `/api/v1`.
+- **Cookies** : le backend gère les sessions auditeur ; cookies `HttpOnly`, `Secure`, `SameSite=Lax`, transmis avec `credentials: 'include'`.
+- **CORS** : non requis pour ce routage same-origin.
+- **CSRF** : token requis sur les routes mutantes.
+- **OIDC** : le frontend redirige vers le backend ; le backend gère le callback et la session. Le frontend ne manipule pas de jeton OIDC.
 
 ### Déploiement
 
@@ -186,7 +184,7 @@ Cette stratégie doit être validée avant implémentation (voir §7 du guide).
 - **Accessibilité** : axe-core dans les tests E2E.
 - **CI** : lint (ESLint), type-check (tsc), tests, build, audit accessibilité.
 
-Les outils exacts et les scripts npm seront ajoutés après validation du framework et inspection du `package.json` réel.
+État d'implémentation : le package réel utilise Vitest + Testing Library et le workflow exécute typecheck, tests unitaires, build et build Docker. Playwright et axe-core sont prévus par la décision, mais ne sont pas encore présents dans le workflow au 23-12-2026.
 
 ## Conséquences
 
@@ -226,19 +224,19 @@ Les outils exacts et les scripts npm seront ajoutés après validation du framew
 
 ### Impact contrats/API
 
-- Le client typé est généré depuis OpenAPI ; toute évolution d'API doit mettre à jour le client.
+- Le client typé est généré depuis OpenAPI ; toute évolution d'API doit mettre à jour le client. La présence des types générés ne prouve pas que tous les écrans utilisent déjà ce client.
 - Les endpoints sont vérifiés contre le backend avant utilisation.
 
 ## Plan de mise en œuvre
 
-1. **Validation de cet ADR** par le propriétaire du produit (statut → Accepté).
-2. **Scaffold minimal** : créer `audiobook-web/` avec Vite + React + TypeScript, routing de base, providers.
-3. **Design system** : implémenter les tokens et composants de l'EPIC UX-01 (#650) dans le nouveau frontend.
-4. **Client API** : configurer la génération typée depuis OpenAPI.
-5. **Authentification** : intégrer le flux Google OIDC via le backend.
-6. **Onboarding** : implémenter l'EPIC UX-02 (#651).
-7. **PWA** : ajouter service worker et cache offline.
-8. **Déploiement** : conteneur nginx + overlay Compose + Traefik.
+1. **ADR accepté** le 20-12-2026.
+2. **Scaffold** : `audiobook-web/` existe avec Vite + React + TypeScript, routing et providers.
+3. **Design system** : tokens et composants initiaux présents ; validation visuelle et accessibilité encore à prouver.
+4. **Client API** : schéma OpenAPI et types générés présents.
+5. **Authentification** : stratégie backend same-origin définie ; intégration bout en bout à valider sur environnement déployé.
+6. **Onboarding** : écrans présents, mais recommandations, aperçu, migration compte et instrumentation restent incomplets (voir audit UX).
+7. **PWA** : service worker et cache offline manuels présents ; vérifier le flux de grant backend de bout en bout.
+8. **Déploiement** : Dockerfile et workflow de build frontend présents ; service frontend à intégrer dans l'overlay Compose/Traefik.
 
 ### Compatibilité / migration
 
