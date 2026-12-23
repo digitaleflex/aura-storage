@@ -81,9 +81,12 @@
 
 Commande : `npm run test:a11y` (ou `npm run test`, qui inclut le fichier).
 
-- [x] Aucune violation axe sur les composants cœur testés : Button, Badge, Input, Card,
-  Tabs, Sidebar, BottomNav, SkipLink, EmptyState, ErrorState, Skeleton, Dialog, Toast
-  (`src/__tests__/a11y.test.tsx`).
+- [ ] **Partiel** : aucune violation axe sur les composants cœur testés : Button, Badge,
+  Input, Card, Tabs, Sidebar, BottomNav, SkipLink, EmptyState, ErrorState, Skeleton,
+  Dialog, Toast (`src/__tests__/a11y.test.tsx`). Ce statut reste partiel car
+  `color-contrast` est désactivé sous jsdom (pas de layout ni de peinture) et les
+  écrans complets ne sont pas couverts. Les contrastes WCAG AA restent à vérifier
+  manuellement (Lighthouse, Playwright + axe ou outil dédié).
 - [ ] Aucune violation axe sur les écrans complets (Accueil, Bibliothèque, Lecteur,
   Onboarding, Réglages) : aucun test d'écran automatisé pour l'instant.
 - [ ] Lighthouse Accessibility ≥ 90 : non exécuté.
