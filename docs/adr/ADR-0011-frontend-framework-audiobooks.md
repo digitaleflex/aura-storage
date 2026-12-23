@@ -53,7 +53,7 @@ L'EPIC UX-01 (#650) pose le système de design et l'EPIC UX-02 (#651) pose l'onb
 
 **Framework retenu : Option A — React + Vite (SPA).**
 
-Le frontend Audiobooks sera une application monopage React bundlée par Vite, déployée comme assets statiques. Cette décision valide le point bloquant « Framework frontend » du guide d'implémentation (§7). Les autres points bloquants (dossier, origines, CORS/cookies/CSRF, client API, tests, déploiement) restent à valider au fur et à mesure de l'implémentation, conformément au plan de mise en œuvre de cet ADR.
+Le frontend Audiobooks est une application monopage React bundlée par Vite, déployée comme assets statiques. Les choix de dossier, d'origines, d'authentification, de client API, de tests et de déploiement sont validés dans la section « Périmètre décidé (validé 2026-12-20) ». Leur réalisation opérationnelle doit être vérifiée séparément.
 
 **Périmètre décidé maintenant :**
 - Framework : React + Vite + TypeScript.
@@ -168,7 +168,7 @@ Le nom `audiobook-web/` est le dossier validé et utilisé.
 ### Gestion des contrats API
 
 - **OpenAPI** généré par FastAPI (`/openapi.json`) comme source de vérité.
-- **Client typé** généré via `openapi-typescript` ou `orval` (à valider) à partir du schéma OpenAPI.
+- **Client typé** : types générés via `openapi-typescript` depuis le schéma OpenAPI ; fetch natif pour les appels.
 - Le client généré est versionné dans le repo et régénéré en CI.
 - Les endpoints sont vérifiés contre le backend réel avant tout appel.
 
