@@ -1,4 +1,8 @@
 import React from 'react';
+import {
+  migrateOnboardingToAccount,
+  type MigrationResult,
+} from './lib/migration';
 
 export type OnboardingStep =
   | 'welcome'
@@ -38,7 +42,9 @@ export interface OnboardingContextValue {
   removeItem: (id: string) => void;
   complete: () => void;
   reset: () => void;
-  migrateToAccount: () => Promise<void>;
+  migrateToAccount: (
+    extraSavedItems?: Omit<SavedItem, 'savedAt'>[],
+  ) => Promise<MigrationResult>;
 }
 
 const STORAGE_KEY = 'aura-onboarding';
@@ -144,11 +150,21 @@ export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     update(() => ({ ...DEFAULT_STATE }));
   }, [update]);
 
-  const migrateToAccount = React.useCallback(async () => {
-    // Placeholder for API integration: send savedItems + choices to backend after signup.
-    // TODO: implement real migration call to Audiobooks API.
-    await Promise.resolve();
-  }, []);
+  // Attach the local choices to the signed-in account with the existing
+  // library and preferences contracts. The result is explicit so the UI can
+  // distinguish success, partial migration and a missing session.
+  const migrateToAccount = React.useCallback(
+    (extraSavedItems: Omit<SavedItem, 'savedAt'>[] = []) => {
+      const savedItems = [...state.savedItems];
+      for (const item of extraSavedItems) {
+        if (!savedItems.some((saved) => saved.id === item.id)) {
+          savedItems.push({ ...item, savedAt: new Date().toISOString() });
+        }
+      }
+      return migrateOnboardingToAccount({ ...state, savedItems });
+    },
+    [state],
+  );
 
   const value: OnboardingContextValue = {
     state,

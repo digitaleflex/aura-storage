@@ -1,54 +1,137 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button } from '../../../components';
+import { Button, EmptyState } from '../../../components';
+import { recordRecommendationEvents } from '../../../services/recommendations';
 import { useOnboarding } from '../OnboardingProvider';
 import { PreviewPlayer } from '../components/PreviewPlayer';
+import { usePreview } from '../hooks/usePreview';
+import type { MigrationResult } from '../lib/migration';
 import styles from './PreviewScreen.module.css';
 
-// Reuse mock list from RecommendationsScreen via local constant to avoid circular import.
-const BOOKS = [
-  { id: 'book-1', title: "L'Éveil intérieur", author: 'Marie Laurent', coverImage: 'https://picsum.photos/seed/aura-rec1/300/450' },
-  { id: 'book-2', title: 'Silence et présence', author: 'Jean Moreau', coverImage: 'https://picsum.photos/seed/aura-rec2/300/450' },
-  { id: 'book-3', title: 'Histoires du soir', author: 'Claire Dubois', coverImage: 'https://picsum.photos/seed/aura-rec3/300/450' },
-];
+function migrationMessage(result: MigrationResult): string {
+  switch (result.status) {
+    case 'migrated':
+      return 'Vos choix ont été enregistrés sur votre compte.';
+    case 'partial': {
+      const skipped = [
+        ...result.summary.skippedInterests,
+        ...result.summary.skippedSavedItems,
+      ];
+      const extra = skipped.length
+        ? ` Non synchronisé : ${skipped.join(', ')}.`
+        : '';
+      const intention = result.summary.notMigrated.includes('intention')
+        ? ' Votre intention reste enregistrée sur cet appareil.'
+        : '';
+      return `Une partie de vos choix a été enregistrée sur votre compte.${extra}${intention}`;
+    }
+    case 'unauthorized':
+      return 'Connectez-vous à votre compte AURA Audiobooks pour retrouver vos choix sur tous vos appareils. Vos choix restent enregistrés sur cet appareil.';
+    case 'failed':
+      return `La synchronisation a échoué (${result.message}). Vos choix restent enregistrés sur cet appareil.`;
+  }
+}
 
 export const PreviewScreen: React.FC = () => {
   const navigate = useNavigate();
-  const { state, saveItem, complete } = useOnboarding();
-  const book = BOOKS.find((b) => b.id === state.selectedBookId) ?? BOOKS[0];
+  const { state, saveItem, complete, migrateToAccount } = useOnboarding();
+  const preview = usePreview(state.selectedBookId);
+  const editionId = state.selectedBookId;
+  const [migration, setMigration] = React.useState<MigrationResult | null>(null);
+  const [migrating, setMigrating] = React.useState(false);
+  const playedRef = React.useRef<Set<string>>(new Set());
+
+  // Activation measurement once a real authorised source is ready.
+  React.useEffect(() => {
+    if (preview.status !== 'ready' || !preview.editionId) return;
+    const key = `${preview.editionId}:${preview.trackId ?? ''}`;
+    if (playedRef.current.has(key)) return;
+    playedRef.current.add(key);
+    recordRecommendationEvents([
+      { event: 'play', edition_id: preview.editionId },
+    ]).catch(() => undefined);
+  }, [preview.status, preview.editionId, preview.trackId]);
 
   const continueWithBook = () => {
-    saveItem({ id: book.id, title: book.title, author: book.author, coverImage: book.coverImage });
+    if (!editionId) return;
+    saveItem({
+      id: editionId,
+      title: preview.title ?? 'Titre indisponible',
+      author: preview.author ?? 'AURA',
+    });
     complete();
     navigate('/');
   };
 
-  const discoverSubscription = () => {
-    // PLACEHOLDER: redirect to subscription flow (not implemented yet).
-    complete();
-    navigate('/');
+  const syncToAccount = async () => {
+    if (!editionId) return;
+    setMigrating(true);
+    setMigration(null);
+    try {
+      setMigration(
+        await migrateToAccount([
+          {
+            id: editionId,
+            title: preview.title ?? 'Titre indisponible',
+            author: preview.author ?? 'AURA',
+          },
+        ]),
+      );
+    } finally {
+      setMigrating(false);
+    }
   };
 
   const back = () => {
     navigate('/bienvenue/recommandations');
   };
 
+  if (!editionId) {
+    return (
+      <main id="main-content" className={styles.screen}>
+        <h1 className={styles.title}>Aperçu audio</h1>
+        <EmptyState
+          icon="🎧"
+          title="Aucun livre sélectionné"
+          description="Choisissez d’abord un livre dans les recommandations."
+          action={<Button variant="primary" onClick={back}>Voir les recommandations</Button>}
+        />
+      </main>
+    );
+  }
+
+  const syncDisabled = migrating;
+
   return (
     <main id="main-content" className={styles.screen}>
       <h1 className={styles.title}>Aperçu audio</h1>
-      <p className={styles.subtitle}>{book.title} — {book.author}</p>
-      <PreviewPlayer title={book.title} />
+      <p className={styles.subtitle}>
+        {preview.title ?? 'Votre sélection'}
+        {preview.author ? ` — ${preview.author}` : ''}
+      </p>
+      <PreviewPlayer
+        title={preview.title}
+        src={preview.src}
+        status={preview.status}
+        message={preview.message}
+        onRetry={preview.retry}
+      />
       <div className={styles.actions}>
         <Button variant="primary" onClick={continueWithBook}>
           Continuer avec ce livre
         </Button>
-        <Button variant="secondary" onClick={discoverSubscription}>
-          Découvrir l’abonnement
+        <Button variant="secondary" onClick={syncToAccount} disabled={syncDisabled}>
+          {migrating ? 'Synchronisation…' : 'Sauvegarder sur mon compte'}
         </Button>
         <Button variant="ghost" onClick={back}>
           Retour
         </Button>
       </div>
+      {migration && (
+        <p className={styles.migration} role="status">
+          {migrationMessage(migration)}
+        </p>
+      )}
     </main>
   );
 };

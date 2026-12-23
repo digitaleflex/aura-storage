@@ -28,3 +28,11 @@
   width: 100%;
   max-width: 360px;
 }
+
+.migration {
+  margin: 0;
+  max-width: 360px;
+  text-align: center;
+  font-size: var(--aura-text-sm);
+  color: var(--aura-text-secondary);
+}
