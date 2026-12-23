@@ -220,7 +220,7 @@ Les identifiants AF sont des références stables de discussion, pas des identif
 | Fonctionnalité | Valeur | Priorité | Suivi |
 |---|---|---:|---|
 | Gestion œuvres, éditions, pistes, chapitres et contributeurs | Catalogue structuré | P0 | Socle backend à vérifier |
-| Import de métadonnées avec provenance | Réduire les erreurs de saisie | P1 | Planifié — #12-metadata |
+| Import de métadonnées avec provenance | Réduire les erreurs de saisie | P1 | À vérifier — document 12 |
 | Validation éditoriale avant publication | Éviter les contenus incomplets | P1 | Proposé |
 | Gestion des droits, territoires et périodes | Publier légalement | P0 | Socle backend Lot 2 |
 | Vitrine configurable : étagères et visibilité | Piloter la découverte | P1 | Issue existante — #487 |
