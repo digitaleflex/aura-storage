@@ -84,6 +84,15 @@ def register_catalog_library_routes(app):
         )
         return {"removed": removed}
 
+    @app.get("/api/v1/favorites")
+    def list_favorites(
+        request: Request,
+        principal: auth.Principal = Depends(get_principal),
+    ) -> dict:
+        return {
+            "items": request.app.state.service.list_favorites(principal)
+        }
+
     @app.put("/api/v1/favorites/{work_id}")
     def favorite(
         work_id: UUID,

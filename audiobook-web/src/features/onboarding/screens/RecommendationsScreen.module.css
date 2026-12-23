@@ -31,6 +31,16 @@
   font-style: italic;
 }
 
+.notice {
+  margin: 0;
+  padding: var(--aura-space-3) var(--aura-space-4);
+  border-radius: var(--aura-radius-card);
+  border: 1px solid var(--aura-border);
+  background: var(--aura-surface);
+  color: var(--aura-text-secondary);
+  font-size: var(--aura-text-sm);
+}
+
 .actions {
   display: flex;
   gap: var(--aura-space-3);

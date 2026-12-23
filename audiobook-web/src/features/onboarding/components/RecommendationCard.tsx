@@ -28,16 +28,6 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
   return (
     <article
       className={[styles.card, selected ? styles.selected : ''].filter(Boolean).join(' ')}
-      onClick={() => onSelect?.(book.id)}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onSelect?.(book.id);
-        }
-      }}
-      aria-pressed={selected}
     >
       {book.coverImage ? (
         <img className={styles.cover} src={book.coverImage} alt={book.title} loading="lazy" />
@@ -47,17 +37,33 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({
         </div>
       )}
       <div className={styles.body}>
-        <h3 className={styles.title}>{book.title}</h3>
-        <p className={styles.subtitle}>{book.author}{book.duration ? ` · ${book.duration}` : ''}</p>
+        <h3 className={styles.title}>
+          {onSelect ? (
+            <button
+              type="button"
+              className={styles.select}
+              onClick={() => onSelect(book.id)}
+              aria-pressed={selected}
+            >
+              {book.title}
+            </button>
+          ) : (
+            book.title
+          )}
+        </h3>
+        {(book.author || book.duration) && (
+          <p className={styles.subtitle}>
+            {book.author}
+            {book.author && book.duration ? ' · ' : ''}
+            {book.duration ?? ''}
+          </p>
+        )}
         <p className={styles.reason}>{book.reason}</p>
         {onDismiss && (
           <button
             type="button"
             className={styles.dismiss}
-            onClick={(event) => {
-              event.stopPropagation();
-              onDismiss(book);
-            }}
+            onClick={() => onDismiss(book)}
             aria-label={`${dismissLabel} : ${book.title}`}
           >
             {dismissLabel}

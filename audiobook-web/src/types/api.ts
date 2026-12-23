@@ -106,6 +106,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/break-glass": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Break Glass */
+        post: operations["break_glass_api_v1_admin_break_glass_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -296,6 +313,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/recommendations/dismissals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Recommendation Dismissals */
+        get: operations["list_recommendation_dismissals_api_v1_me_recommendations_dismissals_get"];
+        put?: never;
+        /** Dismiss Recommendation */
+        post: operations["dismiss_recommendation_api_v1_me_recommendations_dismissals_post"];
+        /** Restore Recommendation */
+        delete: operations["restore_recommendation_api_v1_me_recommendations_dismissals_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/recommendations/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record Recommendation Events */
+        post: operations["record_recommendation_events_api_v1_me_recommendations_events_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/catalog": {
         parameters: {
             query?: never;
@@ -364,6 +417,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Announcements */
+        get: operations["announcements_api_v1_announcements_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/library": {
         parameters: {
             query?: never;
@@ -394,6 +464,23 @@ export interface paths {
         post?: never;
         /** Remove Library */
         delete: operations["remove_library_api_v1_library__work_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/favorites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Favorites */
+        get: operations["list_favorites_api_v1_favorites_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -482,6 +569,41 @@ export interface paths {
         post?: never;
         /** Remove Personal Collection Item */
         delete: operations["remove_personal_collection_item_api_v1_personal_collections__collection_id__items__work_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Downloads */
+        get: operations["list_downloads_api_v1_downloads_get"];
+        put?: never;
+        /** Request Download */
+        post: operations["request_download_api_v1_downloads_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/downloads/{lease_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Download */
+        delete: operations["revoke_download_api_v1_downloads__lease_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -640,6 +762,251 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/notes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Notes */
+        get: operations["list_notes_api_v1_me_notes_get"];
+        put?: never;
+        /** Create Note */
+        post: operations["create_note_api_v1_me_notes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Note */
+        get: operations["get_note_api_v1_me_notes__note_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Note */
+        delete: operations["delete_note_api_v1_me_notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Note */
+        patch: operations["update_note_api_v1_me_notes__note_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/me/bookmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Bookmarks */
+        get: operations["list_bookmarks_api_v1_me_bookmarks_get"];
+        put?: never;
+        /** Create Bookmark */
+        post: operations["create_bookmark_api_v1_me_bookmarks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/bookmarks/{bookmark_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Bookmark */
+        get: operations["get_bookmark_api_v1_me_bookmarks__bookmark_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Bookmark */
+        delete: operations["delete_bookmark_api_v1_me_bookmarks__bookmark_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Bookmark */
+        patch: operations["update_bookmark_api_v1_me_bookmarks__bookmark_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search */
+        get: operations["search_api_v1_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/playback/editions/{edition_id}/tracks/{track_id}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Track Transcript */
+        get: operations["track_transcript_api_v1_playback_editions__edition_id__tracks__track_id__transcript_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/playback/editions/{edition_id}/tracks/{track_id}/subtitles.vtt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Track Subtitles */
+        get: operations["track_subtitles_api_v1_playback_editions__edition_id__tracks__track_id__subtitles_vtt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/transcriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin List Transcriptions */
+        get: operations["admin_list_transcriptions_api_v1_admin_transcriptions_get"];
+        put?: never;
+        /** Admin Request Transcription */
+        post: operations["admin_request_transcription_api_v1_admin_transcriptions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/transcriptions/{transcript_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Get Transcription */
+        get: operations["admin_get_transcription_api_v1_admin_transcriptions__transcript_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/transcription-estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Transcription Estimate */
+        get: operations["admin_transcription_estimate_api_v1_admin_transcription_estimate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/editions/{edition_id}/transcription-estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Edition Transcription Estimate */
+        get: operations["admin_edition_transcription_estimate_api_v1_admin_editions__edition_id__transcription_estimate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/editions/{edition_id}/chapter-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin List Chapter Proposals */
+        get: operations["admin_list_chapter_proposals_api_v1_admin_editions__edition_id__chapter_proposals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/chapter-proposals/{proposal_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Review Chapter Proposal */
+        post: operations["admin_review_chapter_proposal_api_v1_admin_chapter_proposals__proposal_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/transcripts/{transcript_id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Admin Save Transcript Summary */
+        put: operations["admin_save_transcript_summary_api_v1_admin_transcripts__transcript_id__summary_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plans": {
         parameters: {
             query?: never;
@@ -708,6 +1075,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/subscriptions/{subscription_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Subscription */
+        post: operations["cancel_subscription_api_v1_subscriptions__subscription_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/{subscription_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Subscription */
+        get: operations["get_subscription_api_v1_subscriptions__subscription_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/downloads/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Quota */
+        get: operations["download_quota_api_v1_downloads_quota_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments/orders/{order_id}": {
         parameters: {
             query?: never;
@@ -753,6 +1171,92 @@ export interface paths {
         get: operations["admin_payment_orders_api_v1_admin_payment_orders_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/promo-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Promo Codes */
+        get: operations["list_promo_codes_api_v1_admin_promo_codes_get"];
+        put?: never;
+        /** Create Promo Code */
+        post: operations["create_promo_code_api_v1_admin_promo_codes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/promo-codes/{promo_id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Deactivate Promo Code */
+        post: operations["deactivate_promo_code_api_v1_admin_promo_codes__promo_id__deactivate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/subscriptions/expire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Expire Subscriptions */
+        post: operations["admin_expire_subscriptions_api_v1_admin_subscriptions_expire_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Notifications */
+        get: operations["list_notifications_api_v1_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark Read */
+        post: operations["mark_read_api_v1_notifications__notification_id__read_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1324,10 +1828,228 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin List Announcements */
+        get: operations["admin_list_announcements_api_v1_admin_announcements_get"];
+        put?: never;
+        /** Admin Create Announcement */
+        post: operations["admin_create_announcement_api_v1_admin_announcements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/announcements/{announcement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Get Announcement */
+        get: operations["admin_get_announcement_api_v1_admin_announcements__announcement_id__get"];
+        put?: never;
+        post?: never;
+        /** Admin Delete Announcement */
+        delete: operations["admin_delete_announcement_api_v1_admin_announcements__announcement_id__delete"];
+        options?: never;
+        head?: never;
+        /** Admin Update Announcement */
+        patch: operations["admin_update_announcement_api_v1_admin_announcements__announcement_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/shelves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin List Shelves */
+        get: operations["admin_list_shelves_api_v1_admin_shelves_get"];
+        put?: never;
+        /** Admin Create Shelf */
+        post: operations["admin_create_shelf_api_v1_admin_shelves_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/shelves/{shelf_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Admin Get Shelf */
+        get: operations["admin_get_shelf_api_v1_admin_shelves__shelf_id__get"];
+        put?: never;
+        post?: never;
+        /** Admin Delete Shelf */
+        delete: operations["admin_delete_shelf_api_v1_admin_shelves__shelf_id__delete"];
+        options?: never;
+        head?: never;
+        /** Admin Update Shelf */
+        patch: operations["admin_update_shelf_api_v1_admin_shelves__shelf_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/shelves/{shelf_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Admin Publish Shelf */
+        post: operations["admin_publish_shelf_api_v1_admin_shelves__shelf_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/control-tower": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Control Tower */
+        get: operations["control_tower_api_v1_admin_control_tower_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/listeners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Listeners */
+        get: operations["list_listeners_api_v1_admin_listeners_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/listeners/{listener_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Listener */
+        get: operations["get_listener_api_v1_admin_listeners__listener_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/listeners/{listener_id}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Suspend Listener */
+        post: operations["suspend_listener_api_v1_admin_listeners__listener_id__suspend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/listeners/{listener_id}/unsuspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Unsuspend Listener */
+        post: operations["unsuspend_listener_api_v1_admin_listeners__listener_id__unsuspend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnnouncementIn */
+        AnnouncementIn: {
+            /** Title */
+            title: string;
+            /**
+             * Body
+             * @default
+             */
+            body: string;
+            /**
+             * Active
+             * @default true
+             */
+            active: boolean;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
+        };
+        /** AnnouncementUpdateIn */
+        AnnouncementUpdateIn: {
+            /** Title */
+            title?: string | null;
+            /** Body */
+            body?: string | null;
+            /** Active */
+            active?: boolean | null;
+            /** Starts At */
+            starts_at?: string | null;
+            /** Ends At */
+            ends_at?: string | null;
+            /**
+             * Clear Starts
+             * @default false
+             */
+            clear_starts: boolean;
+            /**
+             * Clear Ends
+             * @default false
+             */
+            clear_ends: boolean;
+        };
         /** AssetIn */
         AssetIn: {
             /** Storage Object Id */
@@ -1367,6 +2089,32 @@ export interface components {
              */
             status: "initiated" | "uploaded" | "quarantined" | "validating" | "ready" | "rejected" | "blocked" | "superseded" | "deleted";
         };
+        /** BookmarkIn */
+        BookmarkIn: {
+            /**
+             * Edition Id
+             * Format: uuid
+             */
+            edition_id: string;
+            /** Position Ms */
+            position_ms: number;
+            /** Chapter Id */
+            chapter_id?: string | null;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+        };
+        /** BookmarkUpdateIn */
+        BookmarkUpdateIn: {
+            /** Position Ms */
+            position_ms?: number | null;
+            /** Chapter Id */
+            chapter_id?: string | null;
+            /** Label */
+            label?: string | null;
+        };
         /** CategoryIn */
         CategoryIn: {
             /** Slug */
@@ -1393,6 +2141,19 @@ export interface components {
             /** End Ms */
             end_ms: number;
         };
+        /** ChapterProposalReviewIn */
+        ChapterProposalReviewIn: {
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "approve" | "reject";
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
         /** CheckoutIn */
         CheckoutIn: {
             /** Plan Code */
@@ -1402,6 +2163,11 @@ export interface components {
              * @default
              */
             idempotency_key: string;
+            /**
+             * Promo Code
+             * @default
+             */
+            promo_code: string;
         };
         /** ContractIn */
         ContractIn: {
@@ -1744,6 +2510,36 @@ export interface components {
              */
             identifier_kind: "" | "isbn" | "isbn10" | "isbn13" | "asin" | "openlibrary" | "itunes" | "google_books";
         };
+        /** NoteIn */
+        NoteIn: {
+            /**
+             * Edition Id
+             * Format: uuid
+             */
+            edition_id: string;
+            /**
+             * Position Ms
+             * @default 0
+             */
+            position_ms: number;
+            /** Chapter Id */
+            chapter_id?: string | null;
+            /** Body */
+            body: string;
+            /** Tags */
+            tags?: string[];
+        };
+        /** NoteUpdateIn */
+        NoteUpdateIn: {
+            /** Position Ms */
+            position_ms?: number | null;
+            /** Chapter Id */
+            chapter_id?: string | null;
+            /** Body */
+            body?: string | null;
+            /** Tags */
+            tags?: string[] | null;
+        };
         /** PersonalCollectionIn */
         PersonalCollectionIn: {
             /** Title */
@@ -1808,6 +2604,71 @@ export interface components {
             /** Territory Code */
             territory_code?: string | null;
         };
+        /** PromoCodeIn */
+        PromoCodeIn: {
+            /** Code */
+            code: string;
+            /**
+             * Discount Type
+             * @enum {string}
+             */
+            discount_type: "percent" | "fixed";
+            /** Discount Value */
+            discount_value: number;
+            /**
+             * Scope
+             * @default all
+             * @enum {string}
+             */
+            scope: "all" | "plan";
+            /** Plan Code */
+            plan_code?: string | null;
+            /** Max Uses */
+            max_uses?: number | null;
+            /**
+             * One Per Listener
+             * @default true
+             */
+            one_per_listener: boolean;
+        };
+        /** RecommendationDismissalIn */
+        RecommendationDismissalIn: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "author" | "category" | "reason";
+            /** Value */
+            value: string;
+        };
+        /** RecommendationEventIn */
+        RecommendationEventIn: {
+            /**
+             * Event
+             * @enum {string}
+             */
+            event: "impression" | "click" | "play";
+            /**
+             * Edition Id
+             * Format: uuid
+             */
+            edition_id: string;
+            /**
+             * Section
+             * @default
+             */
+            section: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** RecommendationEventsIn */
+        RecommendationEventsIn: {
+            /** Events */
+            events?: components["schemas"]["RecommendationEventIn"][];
+        };
         /** RightsIn */
         RightsIn: {
             /**
@@ -1859,6 +2720,49 @@ export interface components {
              */
             takeover: boolean;
         };
+        /** ShelfIn */
+        ShelfIn: {
+            /** Title */
+            title: string;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+            /**
+             * Visible
+             * @default true
+             */
+            visible: boolean;
+            /**
+             * Limit
+             * @default 0
+             */
+            limit: number;
+            /** Featured Edition Ids */
+            featured_edition_ids?: string[];
+            /**
+             * Status
+             * @default draft
+             * @enum {string}
+             */
+            status: "draft" | "published";
+        };
+        /** ShelfUpdateIn */
+        ShelfUpdateIn: {
+            /** Title */
+            title?: string | null;
+            /** Position */
+            position?: number | null;
+            /** Visible */
+            visible?: boolean | null;
+            /** Limit */
+            limit?: number | null;
+            /** Featured Edition Ids */
+            featured_edition_ids?: string[] | null;
+            /** Status */
+            status?: ("draft" | "published") | null;
+        };
         /** TrackIn */
         TrackIn: {
             /** Position */
@@ -1880,6 +2784,18 @@ export interface components {
              * @enum {string}
              */
             status: "pending" | "ready" | "unavailable" | "blocked";
+        };
+        /** TranscriptSummaryIn */
+        TranscriptSummaryIn: {
+            /** Summary */
+            summary: string;
+        };
+        /** TranscriptionRequestIn */
+        TranscriptionRequestIn: {
+            /** Asset Id */
+            asset_id?: string | null;
+            /** Edition Id */
+            edition_id?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -2065,6 +2981,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    break_glass_api_v1_admin_break_glass_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -2446,6 +3384,132 @@ export interface operations {
             };
         };
     };
+    list_recommendation_dismissals_api_v1_me_recommendations_dismissals_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    dismiss_recommendation_api_v1_me_recommendations_dismissals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecommendationDismissalIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_recommendation_api_v1_me_recommendations_dismissals_delete: {
+        parameters: {
+            query: {
+                kind: string;
+                value: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_recommendation_events_api_v1_me_recommendations_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecommendationEventsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     catalog_api_v1_catalog_get: {
         parameters: {
             query?: {
@@ -2558,6 +3622,28 @@ export interface operations {
             };
         };
     };
+    announcements_api_v1_announcements_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     library_api_v1_library_get: {
         parameters: {
             query?: never;
@@ -2644,6 +3730,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_favorites_api_v1_favorites_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -2908,6 +4016,98 @@ export interface operations {
             };
         };
     };
+    list_downloads_api_v1_downloads_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    request_download_api_v1_downloads_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_download_api_v1_downloads__lease_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lease_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     access_api_v1_access__edition_id__get: {
         parameters: {
             query?: {
@@ -3143,10 +4343,20 @@ export interface operations {
     };
     track_url_api_v1_playback_editions__edition_id__tracks__track_id__url_post: {
         parameters: {
-            query?: never;
+            query?: {
+                format?: string[] | null;
+                codec?: string[] | null;
+                max_bitrate?: number | null;
+                preferred_bitrate?: number | null;
+                capabilities?: string | null;
+            };
             header?: {
                 "X-Territory"?: string | null;
                 "X-Device-Id"?: string | null;
+                "X-Client-Formats"?: string | null;
+                "X-Client-Codecs"?: string | null;
+                "X-Max-Bitrate"?: string | null;
+                "X-Client-Capabilities"?: string | null;
             };
             path: {
                 edition_id: string;
@@ -3154,7 +4364,13 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                } | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -3191,6 +4407,755 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notes_api_v1_me_notes_get: {
+        parameters: {
+            query?: {
+                edition_id?: string | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_note_api_v1_me_notes_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_note_api_v1_me_notes__note_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_note_api_v1_me_notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_note_api_v1_me_notes__note_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoteUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_bookmarks_api_v1_me_bookmarks_get: {
+        parameters: {
+            query?: {
+                edition_id?: string | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_bookmark_api_v1_me_bookmarks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookmarkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_bookmark_api_v1_me_bookmarks__bookmark_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookmark_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_bookmark_api_v1_me_bookmarks__bookmark_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookmark_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_bookmark_api_v1_me_bookmarks__bookmark_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                bookmark_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BookmarkUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_api_v1_search_get: {
+        parameters: {
+            query: {
+                q: string;
+                edition_id?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    track_transcript_api_v1_playback_editions__edition_id__tracks__track_id__transcript_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Territory"?: string | null;
+                "X-Device-Id"?: string | null;
+            };
+            path: {
+                edition_id: string;
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    track_subtitles_api_v1_playback_editions__edition_id__tracks__track_id__subtitles_vtt_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Territory"?: string | null;
+                "X-Device-Id"?: string | null;
+            };
+            path: {
+                edition_id: string;
+                track_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_list_transcriptions_api_v1_admin_transcriptions_get: {
+        parameters: {
+            query?: {
+                edition_id?: string | null;
+                asset_id?: string | null;
+                status?: string;
+                limit?: number;
+                offset?: number;
+                required_role?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_request_transcription_api_v1_admin_transcriptions_post: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranscriptionRequestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_get_transcription_api_v1_admin_transcriptions__transcript_id__get: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                transcript_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_transcription_estimate_api_v1_admin_transcription_estimate_get: {
+        parameters: {
+            query?: {
+                edition_id?: string | null;
+                required_role?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_edition_transcription_estimate_api_v1_admin_editions__edition_id__transcription_estimate_get: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_list_chapter_proposals_api_v1_admin_editions__edition_id__chapter_proposals_get: {
+        parameters: {
+            query?: {
+                status?: string;
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                edition_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_review_chapter_proposal_api_v1_admin_chapter_proposals__proposal_id__review_post: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                proposal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChapterProposalReviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_save_transcript_summary_api_v1_admin_transcripts__transcript_id__summary_put: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                transcript_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranscriptSummaryIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -3315,6 +5280,94 @@ export interface operations {
             };
         };
     };
+    cancel_subscription_api_v1_subscriptions__subscription_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_subscription_api_v1_subscriptions__subscription_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subscription_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_quota_api_v1_downloads_quota_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     payment_order_api_v1_payments_orders__order_id__get: {
         parameters: {
             query?: never;
@@ -3374,9 +5427,214 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                required_role?: string | null;
             };
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_promo_codes_api_v1_admin_promo_codes_get: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_promo_code_api_v1_admin_promo_codes_post: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PromoCodeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deactivate_promo_code_api_v1_admin_promo_codes__promo_id__deactivate_post: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                promo_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_expire_subscriptions_api_v1_admin_subscriptions_expire_post: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notifications_api_v1_notifications_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_read_api_v1_notifications__notification_id__read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -3445,7 +5703,9 @@ export interface operations {
     };
     admin_create_work_api_v1_admin_works_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3480,7 +5740,9 @@ export interface operations {
     };
     admin_add_contributor_api_v1_admin_works__work_id__contributors_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 work_id: string;
@@ -3517,7 +5779,9 @@ export interface operations {
     };
     admin_approve_work_api_v1_admin_works__work_id__approve_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 work_id: string;
@@ -3550,7 +5814,9 @@ export interface operations {
     };
     admin_create_edition_api_v1_admin_editions_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3585,7 +5851,9 @@ export interface operations {
     };
     admin_create_asset_api_v1_admin_assets_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3620,7 +5888,9 @@ export interface operations {
     };
     admin_link_ebook_asset_api_v1_admin_editions__edition_id__ebook_assets_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 edition_id: string;
@@ -3657,7 +5927,9 @@ export interface operations {
     };
     admin_create_track_api_v1_admin_editions__edition_id__tracks_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 edition_id: string;
@@ -3694,7 +5966,9 @@ export interface operations {
     };
     admin_create_chapter_api_v1_admin_editions__edition_id__chapters_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 edition_id: string;
@@ -3731,7 +6005,9 @@ export interface operations {
     };
     admin_create_rights_api_v1_admin_editions__edition_id__rights_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 edition_id: string;
@@ -3768,7 +6044,12 @@ export interface operations {
     };
     admin_publish_api_v1_admin_editions__edition_id__publish_post: {
         parameters: {
-            query?: never;
+            query?: {
+                confirm?: boolean;
+                confirm_duplicates?: boolean;
+                force?: boolean;
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 edition_id: string;
@@ -3801,7 +6082,9 @@ export interface operations {
     };
     admin_suspend_api_v1_admin_editions__edition_id__suspend_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 edition_id: string;
@@ -3834,7 +6117,9 @@ export interface operations {
     };
     admin_unsuspend_api_v1_admin_editions__edition_id__unsuspend_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 edition_id: string;
@@ -3867,7 +6152,9 @@ export interface operations {
     };
     admin_edition_api_v1_admin_editions__edition_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 edition_id: string;
@@ -3900,7 +6187,9 @@ export interface operations {
     };
     admin_entitlement_api_v1_admin_entitlements_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3935,7 +6224,9 @@ export interface operations {
     };
     admin_list_categories_api_v1_admin_categories_get: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3953,11 +6244,22 @@ export interface operations {
                     };
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     admin_create_category_api_v1_admin_categories_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3992,7 +6294,9 @@ export interface operations {
     };
     admin_list_editorial_collections_api_v1_admin_editorial_collections_get: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4010,11 +6314,22 @@ export interface operations {
                     };
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     admin_create_editorial_collection_api_v1_admin_editorial_collections_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4049,7 +6364,9 @@ export interface operations {
     };
     admin_add_editorial_collection_item_api_v1_admin_editorial_collections__collection_id__items_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 collection_id: string;
@@ -4086,7 +6403,9 @@ export interface operations {
     };
     admin_publish_editorial_collection_api_v1_admin_editorial_collections__collection_id__publish_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 collection_id: string;
@@ -4119,7 +6438,9 @@ export interface operations {
     };
     admin_revoke_entitlement_api_v1_admin_entitlements__entitlement_id__revoke_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 entitlement_id: string;
@@ -4156,7 +6477,9 @@ export interface operations {
     };
     admin_list_contracts_api_v1_admin_contracts_get: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4174,11 +6497,22 @@ export interface operations {
                     };
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     admin_create_contract_api_v1_admin_contracts_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4215,6 +6549,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                required_role?: string | null;
             };
             header?: never;
             path?: never;
@@ -4248,6 +6583,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                required_role?: string | null;
             };
             header?: never;
             path?: never;
@@ -4279,7 +6615,9 @@ export interface operations {
     };
     admin_metadata_search_api_v1_admin_metadata_search_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4318,6 +6656,7 @@ export interface operations {
                 limit?: number;
                 provider?: string;
                 status?: string;
+                required_role?: string | null;
             };
             header?: never;
             path?: never;
@@ -4349,7 +6688,9 @@ export interface operations {
     };
     admin_metadata_review_api_v1_admin_metadata_candidates__candidate_id__review_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 candidate_id: string;
@@ -4389,6 +6730,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 state?: string;
+                required_role?: string | null;
             };
             header?: never;
             path?: never;
@@ -4420,7 +6762,9 @@ export interface operations {
     };
     admin_start_ingestion_api_v1_admin_ingestions_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4455,7 +6799,9 @@ export interface operations {
     };
     admin_reconcile_ingestions_api_v1_admin_ingestions_reconcile_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4473,11 +6819,22 @@ export interface operations {
                     };
                 };
             };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
         };
     };
     admin_get_ingestion_api_v1_admin_ingestions__item_id__get: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 item_id: string;
@@ -4510,7 +6867,9 @@ export interface operations {
     };
     admin_import_ingestion_api_v1_admin_ingestions__item_id__import_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 item_id: string;
@@ -4543,7 +6902,9 @@ export interface operations {
     };
     admin_retry_ingestion_api_v1_admin_ingestions__item_id__retry_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 item_id: string;
@@ -4576,7 +6937,9 @@ export interface operations {
     };
     admin_reject_ingestion_api_v1_admin_ingestions__item_id__reject_post: {
         parameters: {
-            query?: never;
+            query?: {
+                required_role?: string | null;
+            };
             header?: never;
             path: {
                 item_id: string;
@@ -4588,6 +6951,573 @@ export interface operations {
                 "application/json": components["schemas"]["IngestRejectIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_list_announcements_api_v1_admin_announcements_get: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_create_announcement_api_v1_admin_announcements_post: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_get_announcement_api_v1_admin_announcements__announcement_id__get: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                announcement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_delete_announcement_api_v1_admin_announcements__announcement_id__delete: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                announcement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_update_announcement_api_v1_admin_announcements__announcement_id__patch: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                announcement_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_list_shelves_api_v1_admin_shelves_get: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_create_shelf_api_v1_admin_shelves_post: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShelfIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_get_shelf_api_v1_admin_shelves__shelf_id__get: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                shelf_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_delete_shelf_api_v1_admin_shelves__shelf_id__delete: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                shelf_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_update_shelf_api_v1_admin_shelves__shelf_id__patch: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                shelf_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShelfUpdateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    admin_publish_shelf_api_v1_admin_shelves__shelf_id__publish_post: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                shelf_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    control_tower_api_v1_admin_control_tower_get: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_listeners_api_v1_admin_listeners_get: {
+        parameters: {
+            query?: {
+                search?: string;
+                limit?: number;
+                offset?: number;
+                required_role?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_listener_api_v1_admin_listeners__listener_id__get: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                listener_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suspend_listener_api_v1_admin_listeners__listener_id__suspend_post: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                listener_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unsuspend_listener_api_v1_admin_listeners__listener_id__unsuspend_post: {
+        parameters: {
+            query?: {
+                required_role?: string | null;
+            };
+            header?: never;
+            path: {
+                listener_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

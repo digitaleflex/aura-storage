@@ -72,6 +72,9 @@ class LibraryService(BaseService):
     def list_library(self, principal: auth.Principal) -> list[dict]:
         return self.repo.list_library(principal.listener_id)
 
+    def list_favorites(self, principal: auth.Principal) -> list[dict]:
+        return self.repo.list_favorites(principal.listener_id)
+
     def set_favorite(
         self,
         principal: auth.Principal,

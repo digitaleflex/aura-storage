@@ -95,6 +95,16 @@ EDITORIAL_COLLECTIONS_COLUMNS = (
     "id, slug, title, description, status, published_at, created_at, updated_at"
 )
 
+LISTENING_NOTES_COLUMNS = (
+    "id, listener_id, edition_id, chapter_id, position_ms, body, tags, "
+    "created_at, updated_at, deleted_at"
+)
+
+LISTENING_BOOKMARKS_COLUMNS = (
+    "id, listener_id, edition_id, chapter_id, position_ms, label, "
+    "created_at, updated_at, deleted_at"
+)
+
 PERSONAL_COLLECTIONS_COLUMNS = "id, listener_id, title, description, created_at, updated_at"
 
 PERSONAL_COLLECTION_ITEMS_COLUMNS = "collection_id, work_id, position, added_at"

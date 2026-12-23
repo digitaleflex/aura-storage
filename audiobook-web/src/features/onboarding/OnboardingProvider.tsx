@@ -1,4 +1,8 @@
 import React from 'react';
+import {
+  migrateOnboardingToAccount,
+  type MigrationResult,
+} from './lib/migration';
 
 export type OnboardingStep =
   | 'welcome'
@@ -29,6 +33,8 @@ export interface OnboardingState {
 
 export interface OnboardingContextValue {
   state: OnboardingState;
+  /** False when the browser refused to store the onboarding state locally. */
+  persisted: boolean;
   setStep: (step: OnboardingStep) => void;
   setIntention: (intention: Intention | null) => void;
   toggleInterest: (interest: string) => void;
@@ -38,7 +44,9 @@ export interface OnboardingContextValue {
   removeItem: (id: string) => void;
   complete: () => void;
   reset: () => void;
-  migrateToAccount: () => Promise<void>;
+  migrateToAccount: (
+    extraSavedItems?: Omit<SavedItem, 'savedAt'>[],
+  ) => Promise<MigrationResult>;
 }
 
 const STORAGE_KEY = 'aura-onboarding';
@@ -52,36 +60,41 @@ const DEFAULT_STATE: OnboardingState = {
   completed: false,
 };
 
-function readState(): OnboardingState {
+function readState(): { state: OnboardingState; persisted: boolean } {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_STATE };
+    if (!raw) return { state: { ...DEFAULT_STATE }, persisted: true };
     const parsed = JSON.parse(raw) as Partial<OnboardingState>;
-    return { ...DEFAULT_STATE, ...parsed };
+    return { state: { ...DEFAULT_STATE, ...parsed }, persisted: true };
   } catch {
-    return { ...DEFAULT_STATE };
+    return { state: { ...DEFAULT_STATE }, persisted: false };
   }
 }
 
-function writeState(state: OnboardingState): void {
+function writeState(state: OnboardingState): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
   } catch {
-    // ignore storage errors
+    // The UI must not promise persistence the browser refused to provide.
+    return false;
   }
 }
 
 const OnboardingContext = React.createContext<OnboardingContextValue | undefined>(undefined);
 
 export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, setState] = React.useState<OnboardingState>(() => readState());
+  const [initial] = React.useState(readState);
+  const [state, setState] = React.useState<OnboardingState>(initial.state);
+  const [persisted, setPersisted] = React.useState(initial.persisted);
+  const stateRef = React.useRef(state);
+  stateRef.current = state;
 
   const update = React.useCallback((updater: (prev: OnboardingState) => OnboardingState) => {
-    setState((prev) => {
-      const next = updater(prev);
-      writeState(next);
-      return next;
-    });
+    const next = updater(stateRef.current);
+    stateRef.current = next;
+    setState(next);
+    setPersisted(writeState(next));
   }, []);
 
   const setStep = React.useCallback(
@@ -144,14 +157,25 @@ export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     update(() => ({ ...DEFAULT_STATE }));
   }, [update]);
 
-  const migrateToAccount = React.useCallback(async () => {
-    // Placeholder for API integration: send savedItems + choices to backend after signup.
-    // TODO: implement real migration call to Audiobooks API.
-    await Promise.resolve();
-  }, []);
+  // Attach the local choices to the signed-in account with the existing
+  // library and preferences contracts. The result is explicit so the UI can
+  // distinguish success, partial migration and a missing session.
+  const migrateToAccount = React.useCallback(
+    (extraSavedItems: Omit<SavedItem, 'savedAt'>[] = []) => {
+      const savedItems = [...state.savedItems];
+      for (const item of extraSavedItems) {
+        if (!savedItems.some((saved) => saved.id === item.id)) {
+          savedItems.push({ ...item, savedAt: new Date().toISOString() });
+        }
+      }
+      return migrateOnboardingToAccount({ ...state, savedItems });
+    },
+    [state],
+  );
 
   const value: OnboardingContextValue = {
     state,
+    persisted,
     setStep,
     setIntention,
     toggleInterest,

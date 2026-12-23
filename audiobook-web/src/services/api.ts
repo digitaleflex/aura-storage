@@ -28,6 +28,16 @@ interface FetchOptions {
   body?: unknown;
   headers?: Record<string, string>;
   signal?: AbortSignal;
+  /** Values substituted into `{param}` segments of the path template. */
+  pathParams?: Record<string, string | number>;
+}
+
+function interpolatePath(path: string, params?: Record<string, string | number>): string {
+  if (!params) return path;
+  return path.replace(/\{([^}]+)\}/g, (segment, name: string) => {
+    const value = params[name];
+    return value === undefined ? segment : encodeURIComponent(String(value));
+  });
 }
 
 export async function apiFetch<P extends PathKeys, M extends MethodFor<P>>(
@@ -35,7 +45,7 @@ export async function apiFetch<P extends PathKeys, M extends MethodFor<P>>(
   method: M & string,
   options?: FetchOptions & { body?: RequestBody<P, M> },
 ): Promise<ResponseType<P, M>> {
-  const url = path as string;
+  const url = interpolatePath(path as string, options?.pathParams);
   const res = await fetch(url, {
     method: method.toUpperCase(),
     credentials: 'include',

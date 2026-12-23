@@ -18,6 +18,7 @@ from .entitlements import EntitlementsService
 from .ingestion import IngestService
 from .library import LibraryService
 from .metadata import MetadataService
+from .notes import NotesService
 from .notifications import NotificationService
 from .payments import PaymentsService
 from .personal_collections import PersonalCollectionsService
@@ -43,6 +44,7 @@ class AudiobookService(
     AdminCatalogService,
     AnalyticsService,
     MetadataService,
+    NotesService,
     NotificationService,
     PaymentsService,
     RecommendationsService,

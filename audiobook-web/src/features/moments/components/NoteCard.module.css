@@ -52,4 +52,12 @@
   display: flex;
   gap: var(--aura-space-2);
   justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.confirmLabel {
+  font-size: var(--aura-text-sm);
+  color: var(--aura-text-secondary);
+  margin-right: auto;
 }
