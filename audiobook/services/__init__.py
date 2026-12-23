@@ -24,6 +24,7 @@ from .personal_collections import PersonalCollectionsService
 from .playback import PlaybackService
 from .recommendations import RecommendationsService
 from .serialization import SerializationService
+from .transcription import TranscriptionService
 
 
 class AudiobookService(
@@ -46,6 +47,7 @@ class AudiobookService(
     PaymentsService,
     RecommendationsService,
     SerializationService,
+    TranscriptionService,
 ):
     """Facade service composing audiobook application use cases."""
 

@@ -16,6 +16,7 @@ from .columns import (
     ENTITLEMENTS_COLUMNS,
     PAYMENT_EVENTS_COLUMNS,
     PAYMENT_ORDERS_COLUMNS,
+    PROMO_CODES_COLUMNS,
     SUBSCRIPTIONS_COLUMNS,
 )
 
@@ -665,8 +666,8 @@ class PaymentsRepository(BaseRepository):
     def list_consumptions(self, listener_id: UUID, quota_id: UUID) -> list[dict]:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
-                SELECT * FROM download_consumptions
+                f"""
+                SELECT {DOWNLOAD_CONSUMPTIONS_COLUMNS} FROM download_consumptions
                 WHERE listener_id = %s AND quota_id = %s
                 ORDER BY consumed_at DESC
                 """,
@@ -695,12 +696,12 @@ class PaymentsRepository(BaseRepository):
         now = utcnow()
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                 INSERT INTO promo_codes
                   (id, code, discount_type, discount_value, scope, plan_code,
                    max_uses, one_per_listener, starts_at, expires_at, active, created_at, updated_at)
                 VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, true, %s, %s)
-                RETURNING *
+                RETURNING {PROMO_CODES_COLUMNS}
                 """,
                 (pid, normalized, discount_type, discount_value, scope, plan_code,
                  max_uses, one_per_listener, starts_at, expires_at, now, now),
@@ -712,23 +713,31 @@ class PaymentsRepository(BaseRepository):
     def get_promo_code(self, code: str) -> dict | None:
         normalized = code.strip().upper().replace(" ", "")
         with self.db.connect() as conn, conn.cursor() as cur:
-            cur.execute("SELECT * FROM promo_codes WHERE code = %s", (normalized,))
+            cur.execute(
+                f"SELECT {PROMO_CODES_COLUMNS} FROM promo_codes WHERE code = %s",
+                (normalized,),
+            )
             return cur.fetchone()
 
     def get_promo_code_by_id(self, pid) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
-            cur.execute("SELECT * FROM promo_codes WHERE id = %s", (pid,))
+            cur.execute(
+                f"SELECT {PROMO_CODES_COLUMNS} FROM promo_codes WHERE id = %s", (pid,)
+            )
             return cur.fetchone()
 
     def list_promo_codes(self) -> list[dict]:
         with self.db.connect() as conn, conn.cursor() as cur:
-            cur.execute("SELECT * FROM promo_codes ORDER BY created_at DESC")
+            cur.execute(
+                f"SELECT {PROMO_CODES_COLUMNS} FROM promo_codes ORDER BY created_at DESC"
+            )
             return list(cur.fetchall())
 
     def deactivate_promo_code(self, pid) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "UPDATE promo_codes SET active = false, updated_at = now() WHERE id = %s RETURNING *",
+                f"UPDATE promo_codes SET active = false, updated_at = now() "
+                f"WHERE id = %s RETURNING {PROMO_CODES_COLUMNS}",
                 (pid,),
             )
             row = cur.fetchone()

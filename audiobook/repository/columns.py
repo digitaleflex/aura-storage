@@ -145,3 +145,23 @@ PAYMENT_EVENTS_COLUMNS = (
 )
 
 RENDITIONS_COLUMNS = "id, asset_id, format, bitrate, status, storage_object_id"
+
+TRANSCRIPTS_COLUMNS = (
+    "id, asset_id, track_id, edition_id, status, model, language, language_probability, "
+    "duration_ms, storage_object_id, summary_draft, reviewed_summary, error, created_at, "
+    "updated_at"
+)
+
+TRANSCRIPT_SEGMENTS_COLUMNS = (
+    "id, transcript_id, object_id, position, start_ms, end_ms, text"
+)
+
+CHAPTER_PROPOSALS_COLUMNS = (
+    "id, edition_id, transcript_id, position, title, start_ms, end_ms, reason, status, "
+    "decided_by, decided_at, created_at"
+)
+
+PROMO_CODES_COLUMNS = (
+    "id, code, discount_type, discount_value, scope, plan_code, max_uses, uses_count, "
+    "one_per_listener, starts_at, expires_at, active, created_at, updated_at"
+)

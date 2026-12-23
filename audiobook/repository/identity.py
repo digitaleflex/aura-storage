@@ -108,7 +108,8 @@ class IdentityRepository(BaseRepository):
     def get_listener_by_aura_user_id(self, aura_user_id: str) -> dict | None:
         with self.db.connect() as conn, conn.cursor() as cur:
             cur.execute(
-                "SELECT * FROM listeners WHERE aura_user_id = %s", (aura_user_id,)
+                f"SELECT {LISTENERS_COLUMNS} FROM listeners WHERE aura_user_id = %s",
+                (aura_user_id,),
             )
             return cur.fetchone()
 
@@ -128,8 +129,8 @@ class IdentityRepository(BaseRepository):
                 )
             try:
                 cur.execute(
-                    "UPDATE listeners SET aura_user_id = %s, updated_at = now() "
-                    "WHERE id = %s RETURNING *",
+                    f"UPDATE listeners SET aura_user_id = %s, updated_at = now() "
+                    f"WHERE id = %s RETURNING {LISTENERS_COLUMNS}",
                     (aura_user_id, listener_id),
                 )
             except pg_errors.UniqueViolation as exc:

@@ -299,3 +299,23 @@ class PromoCodeIn(BaseModel):
     plan_code: str | None = None
     max_uses: int | None = None
     one_per_listener: bool = True
+
+
+class TranscriptionRequestIn(BaseModel):
+    asset_id: UUID | None = None
+    edition_id: UUID | None = None
+
+    @model_validator(mode="after")
+    def _target_required(self) -> TranscriptionRequestIn:
+        if self.asset_id is None and self.edition_id is None:
+            raise ValueError("asset_id or edition_id is required")
+        return self
+
+
+class ChapterProposalReviewIn(BaseModel):
+    decision: Literal["approve", "reject"]
+    reason: str = Field(default="", max_length=500)
+
+
+class TranscriptSummaryIn(BaseModel):
+    summary: str = Field(min_length=1, max_length=20_000)
