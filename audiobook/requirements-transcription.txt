@@ -1,0 +1,5 @@
+# Optional dependency for the local transcription worker (issue #509).
+# Install only where AURA_TRANSCRIBE is enabled; the API image does not need it.
+# Model weights are not downloaded by this project: provide a local model name
+# already cached on the host, or AURA_TRANSCRIBE_MODEL pointing at a directory.
+faster-whisper==1.1.1

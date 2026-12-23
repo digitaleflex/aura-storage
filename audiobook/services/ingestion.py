@@ -178,6 +178,13 @@ class IngestService(BaseService):
             self.repo.enqueue_asset_processing(
                 asset_id=asset_id, storage_object_id=committed.object_id
             )
+            if (
+                self.settings.transcribe_enabled
+                and str(item.get("kind")) == "audiobook"
+            ):
+                self.repo.enqueue_transcription(
+                    asset_id=asset_id, storage_object_id=committed.object_id
+                )
         updated = self.repo.transition_ingest_item(
             item_id,
             to_state="completed",

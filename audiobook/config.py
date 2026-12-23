@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from urllib.parse import urlparse
 
 _SCHEMA_RE = re.compile(r"^[a-z_][a-z0-9_]{0,62}$")
+_HHMM_RE = re.compile(r"^([01]?\d|2[0-3]):[0-5]\d$")
 
 
 class ConfigError(RuntimeError):
@@ -44,6 +45,16 @@ def _bool(name: str, default: bool = False) -> bool:
     raise ConfigError(f"{name} must be a boolean")
 
 
+def _float(name: str, default: float) -> float:
+    raw = _env(name, "")
+    if not raw:
+        return default
+    try:
+        return float(raw)
+    except ValueError as exc:
+        raise ConfigError(f"{name} must be a number") from exc
+
+
 @dataclass(frozen=True)
 class Settings:
     """Immutable runtime settings.
@@ -70,6 +81,8 @@ class Settings:
     admin_break_glass_token: str = ""
     aura_api_base_url: str = ""
     aura_service_token: str = ""
+    aura_public_url: str = ""
+    aura_sso_secret: str = ""
     aura_subscription_sync_secret: str = ""
     aura_intent_ttl_seconds: int = 900
     metadata_cache_ttl_seconds: int = 300
@@ -93,6 +106,15 @@ class Settings:
     ingest_retry_delay_seconds: int = 60
     ingest_retry_max_attempts: int = 5
     ingest_stale_import_seconds: int = 600
+    transcribe_enabled: bool = False
+    transcribe_model: str = "small"
+    transcribe_device: str = "cpu"
+    transcribe_compute_type: str = "int8"
+    transcribe_cpu_threads: int = 1
+    transcribe_realtime_factor: float = 0.5
+    transcribe_window_start: str = ""
+    transcribe_window_end: str = ""
+    transcribe_max_attempts: int = 3
     cookie_name: str = "audiobook_session"
     csrf_cookie_name: str = "audiobook_csrf"
     oauth_cookie_name: str = "audiobook_oauth"
@@ -135,6 +157,24 @@ class Settings:
             raise ConfigError("ingest retry max attempts must be positive")
         if self.ingest_stale_import_seconds <= 0:
             raise ConfigError("stale import timeout must be positive")
+        if not str(self.transcribe_model).strip():
+            raise ConfigError("AURA_TRANSCRIBE_MODEL must not be empty")
+        if self.transcribe_cpu_threads < 1:
+            raise ConfigError("AURA_TRANSCRIBE_CPU_THREADS must be at least 1")
+        if self.transcribe_realtime_factor <= 0:
+            raise ConfigError("AURA_TRANSCRIBE_REALTIME_FACTOR must be positive")
+        if self.transcribe_max_attempts < 1:
+            raise ConfigError("AURA_TRANSCRIBE_MAX_ATTEMPTS must be positive")
+        if bool(self.transcribe_window_start) != bool(self.transcribe_window_end):
+            raise ConfigError(
+                "AURA_TRANSCRIBE_WINDOW_START and AURA_TRANSCRIBE_WINDOW_END "
+                "must be set together"
+            )
+        for bound in (self.transcribe_window_start, self.transcribe_window_end):
+            if bound and not _HHMM_RE.fullmatch(bound):
+                raise ConfigError(
+                    "transcription window bounds must use HH:MM (24-hour)"
+                )
         if self.kkiapay_timeout_seconds <= 0:
             raise ConfigError("KKiaPay timeout must be positive")
         if self.payment_order_ttl_seconds <= 0:
@@ -169,6 +209,16 @@ class Settings:
             and self.kkiapay_private_key
             and self.kkiapay_secret_key
         )
+
+    @property
+    def sso_configured(self) -> bool:
+        return bool(
+            self.aura_public_url and self.aura_sso_secret and self.aura_api_base_url
+        )
+
+    @property
+    def sso_redirect_uri(self) -> str:
+        return f"{self.public_base_url.rstrip('/')}/api/v1/auth/sso/callback"
 
     @property
     def google_redirect_uri(self) -> str:
@@ -215,6 +265,8 @@ class Settings:
             admin_break_glass_token=_env("AUDIOBOOK_ADMIN_BREAK_GLASS_TOKEN"),
             aura_api_base_url=_env("AURA_API_BASE_URL").rstrip("/"),
             aura_service_token=_env("AURA_SERVICE_TOKEN"),
+            aura_public_url=_env("AURA_PUBLIC_URL").rstrip("/"),
+            aura_sso_secret=_env("AURA_SSO_SECRET"),
             aura_subscription_sync_secret=_env("AURA_SUBSCRIPTION_SYNC_SECRET"),
             aura_intent_ttl_seconds=_int("AUDIOBOOK_AURA_INTENT_TTL_SECONDS", 900),
             metadata_cache_ttl_seconds=_int("AUDIOBOOK_METADATA_CACHE_TTL_SECONDS", 300),
@@ -246,6 +298,21 @@ class Settings:
             ingest_stale_import_seconds=_int(
                 "AUDIOBOOK_INGEST_STALE_IMPORT_SECONDS", 600
             ),
+            transcribe_enabled=_bool("AURA_TRANSCRIBE", False),
+            transcribe_model=_env("AURA_TRANSCRIBE_MODEL", "small").strip(),
+            transcribe_device=_env("AURA_TRANSCRIBE_DEVICE", "cpu").strip(),
+            transcribe_compute_type=_env(
+                "AURA_TRANSCRIBE_COMPUTE_TYPE", "int8"
+            ).strip(),
+            transcribe_cpu_threads=_int("AURA_TRANSCRIBE_CPU_THREADS", 1),
+            transcribe_realtime_factor=_float(
+                "AURA_TRANSCRIBE_REALTIME_FACTOR", 0.5
+            ),
+            transcribe_window_start=_env(
+                "AURA_TRANSCRIBE_WINDOW_START", ""
+            ).strip(),
+            transcribe_window_end=_env("AURA_TRANSCRIBE_WINDOW_END", "").strip(),
+            transcribe_max_attempts=_int("AURA_TRANSCRIBE_MAX_ATTEMPTS", 3),
             cookie_name=_env("AUDIOBOOK_COOKIE_NAME", "audiobook_session"),
             csrf_cookie_name=_env(
                 "AUDIOBOOK_CSRF_COOKIE_NAME", "audiobook_csrf"
