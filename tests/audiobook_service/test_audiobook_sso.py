@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
+from urllib.parse import unquote
 
 from starlette.responses import Response
 
@@ -71,7 +72,8 @@ def test_start_refuses_a_protocol_relative_return_to(client, monkeypatch) -> Non
         follow_redirects=False,
     )
     assert response.status_code == 302
-    assert client.cookies.get("aura_sso_return") == "/"
+    # The target is percent-encoded so the cookie serializer never quotes it.
+    assert unquote(client.cookies.get("aura_sso_return")) == "/"
 
 
 def test_callback_rejects_an_invalid_state(client) -> None:

@@ -196,10 +196,12 @@ def create_app(
     from .routes.notifications import register_notification_routes
     from .routes.payments import register_payment_routes
     from .routes.playback import register_playback_routes
+    from .routes.sso import register_sso_routes
     from .routes.transcription import register_transcription_routes
 
     register_health_routes(app)
     register_auth_routes(app)
+    register_sso_routes(app)
     register_break_glass_routes(app)
     register_listener_routes(app)
     register_catalog_library_routes(app)
