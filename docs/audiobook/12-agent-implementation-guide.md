@@ -169,10 +169,10 @@ Les décisions ci-dessous sont **validées**. Un agent doit les appliquer, pas l
 | Authentification | OIDC géré par le backend ; cookies HttpOnly/Secure/SameSite=Lax ; CSRF sur les mutations |
 | Contrat API | OpenAPI FastAPI, types générés par `openapi-typescript`, fetch natif |
 | Tests unitaires | Vitest + Testing Library |
-| Tests E2E/accessibilité | Playwright + axe-core prévus par l'ADR ; non présents dans le workflow frontend inspecté au 23-12-2026 |
+| Tests E2E/accessibilité | Playwright + axe-core intégrés au workflow `audiobook-web.yml` (`test:a11y`, job `e2e`) |
 | Déploiement | Image nginx statique, Compose + Traefik, routage par path |
 
-**État d'implémentation :** le scaffold, le client typé, les tests Vitest, le workflow typecheck/tests/build et le build Docker existent. L'intégration frontend dans `docker-compose.audiobook.yml` et les contrôles Playwright/axe restent à terminer. Voir [l'audit UX](15-ux-closure-audit.md).
+**État d'implémentation :** le scaffold, le client typé, les tests Vitest, les contrôles axe-core et Playwright, le workflow typecheck/tests/a11y/build et le build Docker existent. L'intégration frontend dans `docker-compose.audiobook.yml` reste à terminer. Voir [l'audit UX](15-ux-closure-audit.md).
 
 ## 8. Règles API et intégration frontend
 
@@ -208,7 +208,7 @@ Commande de référence documentée :
 PYTHONPATH=$PWD .venv/bin/python -m pytest tests/audiobook_service -q
 ```
 
-Pour le frontend, le package réel est `audiobook-web/package.json`. Le workflow `.github/workflows/audiobook-web.yml` exécute `npm ci`, `npx tsc -b`, `npm run test`, `npm run build` et le build Docker. Ne pas prétendre que Playwright, axe-core ou lint sont exécutés : ils ne figurent pas dans le workflow inspecté ; leur ajout est un travail restant.
+Pour le frontend, le package réel est `audiobook-web/package.json`. Le workflow `.github/workflows/audiobook-web.yml` exécute `npm ci`, `npm run typecheck`, `npm run test`, `npm run test:a11y`, `npm run build`, le build Docker et les smoke tests Playwright. Le lint n'est pas encore configuré : ne pas prétendre qu'il est exécuté.
 
 Toute PR UI doit au minimum vérifier :
 - mobile (largeur de référence 390 px) et desktop ;
