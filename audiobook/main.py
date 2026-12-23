@@ -192,6 +192,7 @@ def create_app(
     from .routes.commercial_ui import register_commercial_ui_routes
     from .routes.health import register_health_routes
     from .routes.listener import register_listener_routes
+    from .routes.notes import register_notes_routes
     from .routes.notifications import register_notification_routes
     from .routes.payments import register_payment_routes
     from .routes.playback import register_playback_routes
@@ -204,6 +205,7 @@ def create_app(
     register_catalog_library_routes(app)
     register_download_routes(app)
     register_playback_routes(app)
+    register_notes_routes(app)
     register_transcription_routes(app)
     register_payment_routes(app)
     register_notification_routes(app)

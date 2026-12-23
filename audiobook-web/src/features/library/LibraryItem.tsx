@@ -1,67 +1,132 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import styles from './LibraryItem.module.css';
-import type { Book } from '../../data/books';
+import type { LibraryBook } from './types';
 
 export interface LibraryItemProps {
-  book: Book;
-  onToggleFavorite?: (id: string) => void;
-  onResume?: (book: Book) => void;
+  book: LibraryBook;
+  onToggleFavorite?: (book: LibraryBook) => void;
+  onResume?: (book: LibraryBook) => void;
+  onAddToLibrary?: (book: LibraryBook) => void;
+  onRemoveFromLibrary?: (book: LibraryBook) => void;
+  pending?: boolean;
 }
 
-function formatDuration(s: number): string {
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (h > 0) return `${h} h ${m.toString().padStart(2, '0')}`;
-  return `${m} min`;
+export function formatDurationMs(ms?: number | null): string | null {
+  if (!ms || ms <= 0) return null;
+  const totalMinutes = Math.round(ms / 60000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours > 0) return `${hours} h ${minutes.toString().padStart(2, '0')}`;
+  return `${minutes} min`;
 }
 
-export const LibraryItem: React.FC<LibraryItemProps> = ({ book, onToggleFavorite, onResume }) => {
+function progressPercent(progressMs?: number | null, durationMs?: number | null): number {
+  if (!progressMs || !durationMs || durationMs <= 0) return 0;
+  return Math.min(100, Math.max(0, (progressMs / durationMs) * 100));
+}
+
+export const LibraryItem: React.FC<LibraryItemProps> = ({
+  book,
+  onToggleFavorite,
+  onResume,
+  onAddToLibrary,
+  onRemoveFromLibrary,
+  pending = false,
+}) => {
   const navigate = useNavigate();
-  const progress = book.progress ?? 0;
-  const pct = book.duration > 0 ? Math.min(100, (progress / book.duration) * 100) : 0;
-  const remaining = Math.max(0, book.duration - progress);
+  const progress = book.progressMs ?? 0;
+  const pct = progressPercent(progress, book.durationMs);
+  const remaining = book.durationMs && progress > 0 ? book.durationMs - progress : null;
+  const durationLabel = formatDurationMs(book.durationMs);
+
+  const cover = <span className={styles.coverPlaceholder} aria-hidden="true">AURA</span>;
 
   return (
     <article className={styles.item}>
-      <Link to={`/ecoute/${book.slug}`} className={styles.coverLink} aria-label={`Écouter ${book.title}`}>
-        <img src={book.coverImage} alt="" className={styles.cover} loading="lazy" />
-      </Link>
+      {book.slug ? (
+        <Link to={`/ecoute/${book.slug}`} className={styles.coverLink} aria-label={`Écouter ${book.title}`}>
+          {cover}
+        </Link>
+      ) : (
+        <div className={styles.coverLink}>{cover}</div>
+      )}
+
       <div className={styles.body}>
         <h3 className={styles.title}>{book.title}</h3>
-        <p className={styles.author}>{book.author}</p>
         <div className={styles.meta}>
-          <span>{formatDuration(book.duration)}</span>
-          {book.downloaded && <span className={styles.offline}>Hors ligne</span>}
+          {durationLabel && <span>{durationLabel}</span>}
+          {book.inLibrary && <span>Dans la bibliothèque</span>}
+          {book.offline && <span className={styles.offline}>Hors ligne</span>}
         </div>
-        {!book.finished && progress > 0 && (
+
+        {book.completed ? (
+          <p className={styles.finished}>Terminé</p>
+        ) : progress > 0 ? (
           <>
-            <div className={styles.progressBar} aria-hidden="true">
+            <div
+              className={styles.progressBar}
+              role="progressbar"
+              aria-label={`Progression de ${book.title}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(pct)}
+            >
               <div className={styles.progressFill} style={{ width: `${pct}%` }} />
             </div>
-            <p className={styles.remaining}>Reste {formatDuration(remaining)}</p>
+            {remaining !== null && remaining > 0 && (
+              <p className={styles.remaining}>Reste {formatDurationMs(remaining) ?? 'moins d’une minute'}</p>
+            )}
+          </>
+        ) : book.inLibrary ? (
+          <p className={styles.remaining}>Pas encore commencé</p>
+        ) : null}
+
+        <div className={styles.actions}>
+          {book.slug && !book.completed && (
             <button
               type="button"
-              className={styles.resumeButton}
+              className={styles.primaryAction}
               onClick={() => {
                 if (onResume) onResume(book);
                 else navigate(`/ecoute/${book.slug}`);
               }}
-              aria-label={`Reprendre ${book.title}`}
+              aria-label={`${progress > 0 ? 'Reprendre' : 'Commencer'} ${book.title}`}
             >
-              Reprendre
+              {progress > 0 ? 'Reprendre' : 'Commencer'}
             </button>
-          </>
-        )}
-        {book.finished && <p className={styles.finished}>Terminé</p>}
+          )}
+          {onAddToLibrary && !book.inLibrary && (
+            <button
+              type="button"
+              className={styles.secondaryAction}
+              onClick={() => onAddToLibrary(book)}
+              disabled={pending}
+            >
+              Ajouter à la bibliothèque
+            </button>
+          )}
+          {onRemoveFromLibrary && book.inLibrary && (
+            <button
+              type="button"
+              className={styles.secondaryAction}
+              onClick={() => onRemoveFromLibrary(book)}
+              disabled={pending}
+            >
+              Retirer de la bibliothèque
+            </button>
+          )}
+        </div>
       </div>
+
       {onToggleFavorite && (
         <button
           type="button"
           className={[styles.fav, book.favorite ? styles.favOn : ''].filter(Boolean).join(' ')}
-          onClick={() => onToggleFavorite(book.id)}
+          onClick={() => onToggleFavorite(book)}
           aria-pressed={book.favorite}
-          aria-label={book.favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+          disabled={pending}
+          aria-label={book.favorite ? `Retirer ${book.title} des favoris` : `Ajouter ${book.title} aux favoris`}
         >
           {book.favorite ? '★' : '☆'}
         </button>

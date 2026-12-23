@@ -10,7 +10,12 @@ on:
     branches: [main]
     paths:
       - 'audiobook-web/**'
+      - '.github/workflows/audiobook-web.yml'
   workflow_dispatch:
+
+concurrency:
+  group: audiobook-web-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -27,12 +32,16 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: audiobook-web/package-lock.json
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
       - name: Type check
-        run: npx tsc -b
+        run: npm run typecheck
       - name: Run unit tests
         run: npm run test
+      - name: Accessibility tests (axe-core)
+        run: npm run test:a11y
       - name: Build
         run: npm run build
       - name: Verify build output
@@ -52,3 +61,32 @@ jobs:
         run: |
           docker images aura-audiobook-web:ci --format "{{.Size}}"
           docker run --rm aura-audiobook-web:ci test -f /usr/share/nginx/html/index.html && echo "Image verified"
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: audiobook-web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: audiobook-web/package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install Playwright browser
+        run: npm run test:e2e:install
+      - name: Run Playwright smoke tests
+        run: npm run test:e2e
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: playwright-report
+          path: |
+            audiobook-web/playwright-report/
+            audiobook-web/test-results/
+          retention-days: 7

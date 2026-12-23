@@ -1,5 +1,6 @@
 import React from 'react';
 import Hls from 'hls.js';
+import { attachAudioSource } from './audioSource';
 
 export interface HlsPlayerProps {
   src?: string;
@@ -19,52 +20,29 @@ export const HlsPlayer: React.FC<HlsPlayerProps> = ({ src, title, className, onE
     const audio = audioRef.current;
     if (!audio || !src) return;
 
-    const isHls = /\.m3u8(\?|$)/i.test(src);
-
-    if (isHls && Hls.isSupported()) {
-      const hls = new Hls({ enableWorker: true });
-      hlsRef.current = hls;
-      hls.loadSource(src);
-      hls.attachMedia(audio);
-      hls.on(Hls.Events.MANIFEST_PARSED, () => {
-        const opts = [{ index: -1, label: 'Auto' }];
-        hls.levels.forEach((level, i) => {
-          const height = level.height ? `${level.height}p` : '';
-          const bitrate = level.bitrate ? `${Math.round(level.bitrate / 1000)} kbps` : '';
-          opts.push({ index: i, label: [height, bitrate].filter(Boolean).join(' · ') || `Qualité ${i + 1}` });
+    const detach = attachAudioSource(audio, src, {
+      onHlsReady: (hls) => {
+        hlsRef.current = hls;
+        hls.on(Hls.Events.MANIFEST_PARSED, () => {
+          const opts = [{ index: -1, label: 'Auto' }];
+          hls.levels.forEach((level, i) => {
+            const height = level.height ? `${level.height}p` : '';
+            const bitrate = level.bitrate ? `${Math.round(level.bitrate / 1000)} kbps` : '';
+            opts.push({ index: i, label: [height, bitrate].filter(Boolean).join(' · ') || `Qualité ${i + 1}` });
+          });
+          setLevels(opts);
         });
-        setLevels(opts);
-      });
-      if (onEnded) {
-        const handler = () => onEnded();
-        audio.addEventListener('ended', handler);
-        return () => {
-          audio.removeEventListener('ended', handler);
-          hls.destroy();
-          hlsRef.current = null;
-          setLevels([]);
-        };
-      }
-      return () => {
-        hls.destroy();
-        hlsRef.current = null;
-        setLevels([]);
-      };
-    }
+      },
+    });
 
-    audio.src = src;
-    if (onEnded) {
-      const handler = () => onEnded();
-      audio.addEventListener('ended', handler);
-      return () => {
-        audio.removeEventListener('ended', handler);
-        audio.removeAttribute('src');
-        audio.load();
-      };
-    }
+    const endedHandler = () => onEnded?.();
+    if (onEnded) audio.addEventListener('ended', endedHandler);
+
     return () => {
-      audio.removeAttribute('src');
-      audio.load();
+      if (onEnded) audio.removeEventListener('ended', endedHandler);
+      detach();
+      hlsRef.current = null;
+      setLevels([]);
     };
   }, [src, onEnded]);
 

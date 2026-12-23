@@ -1,13 +1,26 @@
 import React from 'react';
 import Hls from 'hls.js';
+import type { PreviewStatus } from '../lib/preview';
 import styles from './PreviewPlayer.module.css';
 
 export interface PreviewPlayerProps {
   src?: string;
   title?: string;
+  status?: PreviewStatus;
+  message?: string;
+  onRetry?: () => void;
+  /** Called when playback has actually started, not when a source is ready. */
+  onPlay?: () => void;
 }
 
-export const PreviewPlayer: React.FC<PreviewPlayerProps> = ({ src, title }) => {
+export const PreviewPlayer: React.FC<PreviewPlayerProps> = ({
+  src,
+  title,
+  status,
+  message,
+  onRetry,
+  onPlay,
+}) => {
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const hlsRef = React.useRef<Hls | null>(null);
   const [playing, setPlaying] = React.useState(false);
@@ -15,6 +28,9 @@ export const PreviewPlayer: React.FC<PreviewPlayerProps> = ({ src, title }) => {
   const [duration, setDuration] = React.useState(0);
   const [levels, setLevels] = React.useState<Array<{ index: number; label: string }>>([]);
   const [currentLevel, setCurrentLevel] = React.useState<number>(-1);
+
+  const effectiveStatus: PreviewStatus = status ?? (src ? 'ready' : 'unavailable');
+  const ready = effectiveStatus === 'ready' && Boolean(src);
 
   React.useEffect(() => {
     const audio = audioRef.current;
@@ -71,12 +87,18 @@ export const PreviewPlayer: React.FC<PreviewPlayerProps> = ({ src, title }) => {
 
   const toggle = () => {
     const audio = audioRef.current;
-    if (!audio || !src) return;
+    if (!audio || !ready) return;
     if (playing) {
       audio.pause();
       setPlaying(false);
     } else {
-      audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+      audio
+        .play()
+        .then(() => {
+          setPlaying(true);
+          onPlay?.();
+        })
+        .catch(() => setPlaying(false));
     }
   };
 
@@ -95,16 +117,22 @@ export const PreviewPlayer: React.FC<PreviewPlayerProps> = ({ src, title }) => {
     return `${m}:${sec.toString().padStart(2, '0')}`;
   };
 
+  const canRetry =
+    Boolean(onRetry) &&
+    (effectiveStatus === 'error' ||
+      effectiveStatus === 'expired' ||
+      effectiveStatus === 'unavailable');
+
   return (
     <div className={styles.player}>
       {title && <p className={styles.title}>{title}</p>}
-      <audio ref={audioRef} src={src} preload="metadata" />
+      <audio ref={audioRef} src={ready ? src : undefined} preload="metadata" />
       <div className={styles.controls}>
         <button
           type="button"
           className={styles.playButton}
           onClick={toggle}
-          disabled={!src}
+          disabled={!ready}
           aria-label={playing ? 'Mettre en pause' : 'Lire l’aperçu'}
         >
           {playing ? '❚❚' : '▶'}
@@ -117,7 +145,7 @@ export const PreviewPlayer: React.FC<PreviewPlayerProps> = ({ src, title }) => {
           step={0.1}
           value={progress}
           onChange={seek}
-          disabled={!src}
+          disabled={!ready}
           aria-label="Position de lecture"
         />
         <span className={styles.time}>{format(progress)} / {format(duration)}</span>
@@ -131,8 +159,21 @@ export const PreviewPlayer: React.FC<PreviewPlayerProps> = ({ src, title }) => {
           </select>
         ) : null}
       </div>
-      {!src && (
-        <p className={styles.hint}>Aperçu audio non disponible (placeholder).</p>
+      {effectiveStatus === 'loading' && (
+        <p className={styles.hint} role="status">Chargement de l’aperçu audio…</p>
+      )}
+      {message && effectiveStatus !== 'loading' && (
+        <p className={styles.hint} role={effectiveStatus === 'error' ? 'alert' : 'status'}>
+          {message}
+        </p>
+      )}
+      {!message && !ready && effectiveStatus !== 'loading' && (
+        <p className={styles.hint}>Aperçu audio non disponible.</p>
+      )}
+      {canRetry && (
+        <button type="button" className={styles.retry} onClick={onRetry}>
+          Recharger l’aperçu
+        </button>
       )}
     </div>
   );

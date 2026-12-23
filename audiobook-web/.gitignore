@@ -7,3 +7,7 @@ dist/
 
 # Vite generated types
 vite.config.d.ts
+
+# Playwright artifacts
+playwright-report/
+test-results/

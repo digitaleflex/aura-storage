@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useMediaSession } from '../useMediaSession';
-import { MOCK_BOOKS } from '../../data/books';
+import type { Book } from '../../data/books';
 import type { PlayerContextValue } from '../../features/player/PlayerContext';
 
 class MockMediaMetadata {
@@ -22,7 +22,19 @@ interface MockMediaSession {
   setPositionState: ReturnType<typeof vi.fn>;
 }
 
-const book = MOCK_BOOKS[0];
+const book: Book = {
+  id: 'book-test',
+  slug: 'livre-test',
+  title: 'Livre de test',
+  author: 'Autrice de test',
+  coverImage: 'https://example.test/cover.jpg',
+  duration: 3600,
+  audioUrl: 'https://example.test/audio.mp3',
+  chapters: [
+    { id: 'c1', title: 'Introduction', start: 0, duration: 60 },
+    { id: 'c2', title: 'Chapitre 1', start: 60, duration: 600 },
+  ],
+};
 
 function createPlayer(overrides: Partial<PlayerContextValue> = {}): PlayerContextValue {
   return {
@@ -33,6 +45,11 @@ function createPlayer(overrides: Partial<PlayerContextValue> = {}): PlayerContex
     chapterIndex: 1,
     sleepTimer: 'off',
     sleepRemaining: null,
+    offlineBlocked: false,
+    duration: book.duration,
+    isLoading: false,
+    error: null,
+    ended: false,
     open: vi.fn(),
     close: vi.fn(),
     play: vi.fn(),

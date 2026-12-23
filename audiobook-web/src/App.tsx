@@ -22,6 +22,7 @@ import { useAmbiance, useMediaSession } from './hooks';
 import { AnnouncementBanner } from './components/AnnouncementBanner';
 import { OnboardingProvider } from './features/onboarding/OnboardingProvider';
 import { PlayerProvider, usePlayer } from './features/player/PlayerContext';
+import { usePlayerProgress } from './features/player/usePlayerProgress';
 import { ImmersivePlayer } from './features/player/ImmersivePlayer';
 import { MiniPlayer } from './features/player/MiniPlayer';
 import { OfflineIndicator } from './features/offline';
@@ -344,6 +345,7 @@ function AppShell() {
   const location = useLocation();
   const player = usePlayer();
   useMediaSession(player);
+  usePlayerProgress();
   const hideMini = location.pathname.startsWith('/ecoute');
   return (
     <>

@@ -5,7 +5,7 @@ from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 class DevLoginIn(BaseModel):
     email: str = Field(min_length=3, max_length=320)
@@ -335,3 +335,77 @@ class ChapterProposalReviewIn(BaseModel):
 
 class TranscriptSummaryIn(BaseModel):
     summary: str = Field(min_length=1, max_length=20_000)
+
+
+# ----------------------------------------------------------------------
+# AURA Mind: private notes and audio bookmarks
+# ----------------------------------------------------------------------
+MAX_NOTE_TAGS = 10
+MAX_NOTE_TAG_LENGTH = 40
+
+
+def _normalize_tags(value: list[str]) -> list[str]:
+    tags: list[str] = []
+    for raw in value:
+        tag = raw.strip()
+        if not tag:
+            continue
+        if len(tag) > MAX_NOTE_TAG_LENGTH:
+            raise ValueError(f"a tag may not exceed {MAX_NOTE_TAG_LENGTH} characters")
+        if tag not in tags:
+            tags.append(tag)
+    if len(tags) > MAX_NOTE_TAGS:
+        raise ValueError(f"at most {MAX_NOTE_TAGS} tags are allowed")
+    return tags
+
+
+class NoteIn(BaseModel):
+    edition_id: UUID
+    position_ms: int = Field(default=0, ge=0)
+    chapter_id: UUID | None = None
+    body: str = Field(min_length=1, max_length=10_000)
+    tags: list[str] = Field(default_factory=list, max_length=MAX_NOTE_TAGS)
+
+    @field_validator("body")
+    @classmethod
+    def _body_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("body may not be blank")
+        return value
+
+    @field_validator("tags")
+    @classmethod
+    def _tags(cls, value: list[str]) -> list[str]:
+        return _normalize_tags(value)
+
+
+class NoteUpdateIn(BaseModel):
+    position_ms: int | None = Field(default=None, ge=0)
+    chapter_id: UUID | None = None
+    body: str | None = Field(default=None, min_length=1, max_length=10_000)
+    tags: list[str] | None = Field(default=None, max_length=MAX_NOTE_TAGS)
+
+    @field_validator("body")
+    @classmethod
+    def _body_not_blank(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise ValueError("body may not be blank")
+        return value
+
+    @field_validator("tags")
+    @classmethod
+    def _tags(cls, value: list[str] | None) -> list[str] | None:
+        return None if value is None else _normalize_tags(value)
+
+
+class BookmarkIn(BaseModel):
+    edition_id: UUID
+    position_ms: int = Field(ge=0)
+    chapter_id: UUID | None = None
+    label: str = Field(default="", max_length=200)
+
+
+class BookmarkUpdateIn(BaseModel):
+    position_ms: int | None = Field(default=None, ge=0)
+    chapter_id: UUID | None = None
+    label: str | None = Field(default=None, max_length=200)

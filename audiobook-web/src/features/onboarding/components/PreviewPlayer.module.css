@@ -52,3 +52,18 @@
   color: var(--aura-text-secondary);
   margin: 0;
 }
+
+.retry {
+  align-self: flex-start;
+  padding: var(--aura-space-2) var(--aura-space-4);
+  border-radius: var(--aura-radius-button);
+  border: 1px solid var(--aura-border);
+  background: transparent;
+  color: var(--aura-text-primary);
+  cursor: pointer;
+  font-size: var(--aura-text-sm);
+}
+
+.retry:hover {
+  background: var(--aura-surface-raised, var(--aura-surface));
+}

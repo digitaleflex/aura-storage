@@ -3,7 +3,9 @@
 # Stage 2: serve with nginx.
 
 # --- Build stage ---
-FROM node:20-alpine AS build
+# Node 22 pour rester aligné sur la CI et sur l'engine requis par le lockfile
+# (^20.19 || ^22.12 || >=24). Version mineure épinglée pour des builds reproductibles.
+FROM node:22.19-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci

@@ -298,6 +298,30 @@ def test_personal_collections_are_private_and_non_cascading(client, listener, se
     assert forbidden.status_code == 404
 
 
+def test_favorites_are_listed_and_removed(client, listener, seeded):
+    added = client.put(
+        f"/api/v1/favorites/{seeded['work_id']}", headers=listener["headers"]
+    )
+    assert added.status_code == 200, added.text
+    assert added.json()["favorite"] is True
+
+    listed = client.get("/api/v1/favorites", headers=listener["headers"])
+    assert listed.status_code == 200, listed.text
+    items = listed.json()["items"]
+    assert [item["work_id"] for item in items] == [seeded["work_id"]]
+    assert items[0]["work_title"] == "Les Voix de la Nuit"
+
+    removed = client.delete(
+        f"/api/v1/favorites/{seeded['work_id']}", headers=listener["headers"]
+    )
+    assert removed.status_code == 200, removed.text
+    assert removed.json()["favorite"] is False
+
+    empty = client.get("/api/v1/favorites", headers=listener["headers"])
+    assert empty.status_code == 200
+    assert empty.json()["items"] == []
+
+
 def test_categories_and_editorial_collections(client, admin_headers):
     category = client.post(
         "/api/v1/admin/categories",

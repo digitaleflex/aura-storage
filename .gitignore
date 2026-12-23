@@ -33,6 +33,9 @@ backups/
 *.sql
 # Versioned schema migrations are the exception: they are code, not data dumps.
 !audiobook/migrations/*.sql
+# The Audiobooks frontend mock dataset is source needed by the type-check and tests.
+!audiobook-web/src/data/
+!audiobook-web/src/data/books.ts
 # User-uploaded files must never be committed.
 userfiles/
 

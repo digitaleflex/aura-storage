@@ -1,5 +1,24 @@
 # Checklist d'accessibilité — AURA Audiobooks (EPIC UX-01)
 
+## Statut de vérification (mise à jour)
+
+- **Automatisé (axe-core + Vitest/jsdom)** : `src/__tests__/a11y.test.tsx` exécute axe sur
+  Button, Badge, Input, Card, Tabs, Sidebar, BottomNav, SkipLink, EmptyState,
+  ErrorState, Skeleton, Dialog et Toast. Ce qui est coché ci-dessous ne l'est que
+  sur cette base.
+- **Non vérifiable sous jsdom** : les contrastes de couleur (`color-contrast` est
+  désactivée), le focus visible, la navigation clavier réelle, le zoom/reflow et
+  les lecteurs d'écran restent **manuels**.
+- **E2E Playwright** : scénarios écrits (`e2e/smoke.spec.ts`) mais **non exécutés**
+  dans cet environnement (bibliothèques système du navigateur absentes, pas de
+  sudo, `docker run` non autorisé). À exécuter en CI ou sur un poste disposant des
+  dépendances.
+- **Lighthouse Accessibility ≥ 90** : non exécuté.
+- **Blocage résolu** : `src/data/books.ts` était ignoré par le motif `data/` de
+  `.gitignore`. Une exception ciblée a été ajoutée et le fichier est désormais
+  suivi par Git ; un checkout neuf contient donc les sources nécessaires au
+  build et aux tests E2E.
+
 ## Critères WCAG 2.1 AA à vérifier
 
 ### Perceptible
@@ -26,7 +45,7 @@
 - [ ] 2.5.3 Libellé dans le nom : texte visible inclus dans le nom accessible.
 
 ### Compréhensible
-- [ ] 3.1.1 Langue de la page : `<html lang="fr">`.
+- [x] 3.1.1 Langue de la page : `<html lang="fr">` (vérifié statiquement dans `index.html`).
 - [ ] 3.2.1 Au focus : pas de changement de contexte inattendu.
 - [ ] 3.2.2 À la saisie : pas de changement de contexte inattendu.
 - [ ] 3.3.1 Identification des erreurs : messages d'erreur associés aux champs.
@@ -34,8 +53,8 @@
 
 ### Robuste
 - [ ] 4.1.1 Analyse syntaxique : HTML valide.
-- [ ] 4.1.2 Nom, rôle, valeur : ARIA correct sur les composants (tabs, dialog, nav).
-- [ ] 4.1.3 Messages de statut : régions aria-live pour les toasts et annonces.
+- [x] 4.1.2 Nom, rôle, valeur : ARIA correct sur les composants (tabs, dialog, nav) — vérifié par axe sur les composants testés.
+- [x] 4.1.3 Messages de statut : régions aria-live pour les toasts et annonces (Toast `role="alert"` / `aria-live="assertive"` et `announceToScreenReader` vérifiés statiquement).
 
 ## Navigation clavier
 
@@ -60,5 +79,18 @@
 
 ## Vérification automatisée
 
-- Aucune violation axe sur les composants cœur (Button, Card, Input, Badge, Tabs, Dialog, Toast, EmptyState, ErrorState, Skeleton, Sidebar, BottomNav, SkipLink).
-- Lighthouse Accessibility ≥ 90.
+Commande : `npm run test:a11y` (ou `npm run test`, qui inclut le fichier).
+
+- [ ] **Partiel** : aucune violation axe sur les composants cœur testés : Button, Badge,
+  Input, Card, Tabs, Sidebar, BottomNav, SkipLink, EmptyState, ErrorState, Skeleton,
+  Dialog, Toast (`src/__tests__/a11y.test.tsx`). Ce statut reste partiel car
+  `color-contrast` est désactivé sous jsdom (pas de layout ni de peinture) et les
+  écrans complets ne sont pas couverts. Les contrastes WCAG AA restent à vérifier
+  manuellement (Lighthouse, Playwright + axe ou outil dédié).
+- [ ] Aucune violation axe sur les écrans complets (Accueil, Bibliothèque, Lecteur,
+  Onboarding, Réglages) : aucun test d'écran automatisé pour l'instant.
+- [ ] Lighthouse Accessibility ≥ 90 : non exécuté.
+
+Règles axe désactivées sous jsdom : `color-contrast` (pas de layout ni de peinture
+dans jsdom). Les contrastes WCAG AA doivent être vérifiés autrement (Lighthouse,
+Playwright + axe, ou outil de contraste).
