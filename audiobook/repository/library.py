@@ -79,6 +79,21 @@ class LibraryRepository(BaseRepository):
             )
             return list(cur.fetchall())
 
+    def list_favorites(self, listener_id: UUID) -> list[dict]:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                    SELECT f.work_id, f.created_at,
+                           w.title AS work_title, w.language AS work_language
+                    FROM favorites f
+                    JOIN works w ON w.id = f.work_id
+                    WHERE f.listener_id = %s
+                    ORDER BY f.created_at DESC
+                    """,
+                (listener_id,),
+            )
+            return list(cur.fetchall())
+
     def set_favorite(self, listener_id: UUID, work_id: UUID, favorite: bool) -> bool:
         with self.db.transaction() as conn, conn.cursor() as cur:
             if favorite:
