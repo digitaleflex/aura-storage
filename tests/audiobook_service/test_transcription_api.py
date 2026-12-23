@@ -129,8 +129,8 @@ def test_chapter_proposals_need_human_approval(
     )
     assert listed.status_code == 200, listed.text
     assert len(listed.json()["items"]) == 2
-    # Nothing is applied before review.
-    assert len(repo.get_edition_bundle(seeded["edition_id"])["chapters"]) == 1
+    # Nothing is applied before review. The seeded edition has no chapter yet.
+    assert len(repo.get_edition_bundle(seeded["edition_id"])["chapters"]) == 0
 
     approved = client.post(
         f"/api/v1/admin/chapter-proposals/{proposals[0]['id']}/review",
@@ -140,7 +140,7 @@ def test_chapter_proposals_need_human_approval(
     assert approved.status_code == 200, approved.text
     assert approved.json()["proposal"]["status"] == "approved"
     assert approved.json()["chapter"]["title"] == "Chapitre proposé"
-    assert len(repo.get_edition_bundle(seeded["edition_id"])["chapters"]) == 2
+    assert len(repo.get_edition_bundle(seeded["edition_id"])["chapters"]) == 1
 
     rejected = client.post(
         f"/api/v1/admin/chapter-proposals/{proposals[1]['id']}/review",
@@ -149,7 +149,7 @@ def test_chapter_proposals_need_human_approval(
     )
     assert rejected.status_code == 200, rejected.text
     assert rejected.json()["chapter"] is None
-    assert len(repo.get_edition_bundle(seeded["edition_id"])["chapters"]) == 2
+    assert len(repo.get_edition_bundle(seeded["edition_id"])["chapters"]) == 1
 
     again = client.post(
         f"/api/v1/admin/chapter-proposals/{proposals[1]['id']}/review",
@@ -172,7 +172,11 @@ def test_request_transcription_estimate_and_outbox(
         headers=admin_headers,
     )
     assert estimate.status_code == 200, estimate.text
-    assert estimate.json()["audio_hours"] == pytest.approx(600_000 / 3_600_000)
+    # The estimate is rounded to four decimals by estimate_transcription, so
+    # compare at that precision instead of the default relative tolerance.
+    assert estimate.json()["audio_hours"] == pytest.approx(
+        600_000 / 3_600_000, abs=1e-4
+    )
     assert estimate.json()["model"] == "small"
 
     requested = client.post(
@@ -181,7 +185,7 @@ def test_request_transcription_estimate_and_outbox(
         json={"asset_id": str(asset_id)},
     )
     assert requested.status_code == 200, requested.text
-    assert requested.json()["jobs"][0]["asset_id"] == asset_id
+    assert requested.json()["jobs"][0]["asset_id"] == str(asset_id)
 
     events = [
         event

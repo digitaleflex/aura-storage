@@ -7,7 +7,7 @@ cookie is shared between the two origins.
 """
 from __future__ import annotations
 
-from urllib.parse import urlencode
+from urllib.parse import quote, unquote, urlencode
 
 from fastapi import Request
 from fastapi.encoders import jsonable_encoder
@@ -76,7 +76,10 @@ def register_sso_routes(app):
         )
         for name, value in (
             (_SSO_STATE_COOKIE, state),
-            (_SSO_RETURN_COOKIE, target),
+            # Percent-encode the path: cookie values containing "/" are
+            # quoted by the cookie serializer and would no longer start with
+            # "/" when read back, silently dropping the return target.
+            (_SSO_RETURN_COOKIE, quote(target, safe="")),
         ):
             response.set_cookie(
                 name,
@@ -111,7 +114,7 @@ def register_sso_routes(app):
         except AppError as exc:
             # A failed callback must not leave the state/return cookies behind.
             return _error_response(request, exc, settings)
-        target = request.cookies.get(_SSO_RETURN_COOKIE, "/")
+        target = unquote(request.cookies.get(_SSO_RETURN_COOKIE, "/"))
         if not target.startswith("/") or target.startswith("//"):
             target = "/"
         response = RedirectResponse(target, status_code=302)
