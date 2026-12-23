@@ -33,6 +33,8 @@ jobs:
         run: npx tsc -b
       - name: Run unit tests
         run: npm run test
+      - name: Accessibility tests (axe-core)
+        run: npm run test:a11y
       - name: Build
         run: npm run build
       - name: Verify build output
@@ -52,3 +54,32 @@ jobs:
         run: |
           docker images aura-audiobook-web:ci --format "{{.Size}}"
           docker run --rm aura-audiobook-web:ci test -f /usr/share/nginx/html/index.html && echo "Image verified"
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: audiobook-web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Check frontend sources are present
+        id: sources
+        run: |
+          if [ -f src/data/books.ts ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::src/data/books.ts absent du checkout (motif 'data/' dans .gitignore). E2E ignoré tant que ce fichier n'est pas suivi par Git."
+          fi
+      - name: Install Playwright browser
+        if: steps.sources.outputs.ready == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: Run Playwright smoke tests
+        if: steps.sources.outputs.ready == 'true'
+        run: npm run test:e2e
