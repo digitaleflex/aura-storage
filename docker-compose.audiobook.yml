@@ -70,8 +70,13 @@ services:
     # shares an origin with the public portal or the private app console.
     labels:
       - traefik.enable=true
-      - traefik.http.routers.aura-audiobook.rule=Host(`${AUDIOBOOK_DOMAIN:-audiobook.${APP_DOMAIN:?Set APP_DOMAIN in .env}}`)
-      - traefik.http.routers.aura-audiobook.priority=220
+      # The container is attached to several networks; without this Traefik may
+      # pick a non-edge address.
+      - traefik.docker.network=aura-edge
+      # Only the backend surfaces are routed here. Everything else on the host
+      # is the SPA served by audiobook-web (see that service below).
+      - traefik.http.routers.aura-audiobook.rule=Host(`${AUDIOBOOK_DOMAIN:-audiobook.${APP_DOMAIN:?Set APP_DOMAIN in .env}}`) && (PathPrefix(`/api`) || PathPrefix(`/abonnement`) || PathPrefix(`/health`) || PathPrefix(`/openapi.json`) || PathPrefix(`/docs`))
+      - traefik.http.routers.aura-audiobook.priority=230
       - traefik.http.routers.aura-audiobook.entrypoints=websecure
       - traefik.http.routers.aura-audiobook.tls=true
       - traefik.http.routers.aura-audiobook.tls.certresolver=le
@@ -98,3 +103,45 @@ services:
     # Routed by Traefik on AUDIOBOOK_DOMAIN (default audiobook.<APP_DOMAIN>).
     # Keep `/m/{slug}` retired for paid content: the service decides access and
     # asks AURA for a short /a/<token> grant instead.
+
+  # React + Vite SPA served by nginx (ADR-0011). Same origin as the API:
+  # Traefik sends `/api`, `/abonnement`, `/health`, `/openapi.json` and `/docs`
+  # to audiobook-api, and every other path to this service.
+  audiobook-web:
+    profiles: ["audiobook"]
+    build:
+      context: ./audiobook-web
+      dockerfile: Dockerfile
+    image: aura-audiobook-web:local
+    container_name: ${AURA_INSTANCE_ID:-aura-001}-audiobook-web
+    restart: unless-stopped
+    depends_on:
+      audiobook-api:
+        condition: service_started
+    networks:
+      - edge
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=aura-edge
+      - traefik.http.routers.aura-audiobook-web.rule=Host(`${AUDIOBOOK_DOMAIN:-audiobook.${APP_DOMAIN:?Set APP_DOMAIN in .env}}`)
+      - traefik.http.routers.aura-audiobook-web.priority=220
+      - traefik.http.routers.aura-audiobook-web.entrypoints=websecure
+      - traefik.http.routers.aura-audiobook-web.tls=true
+      - traefik.http.routers.aura-audiobook-web.tls.certresolver=le
+      - traefik.http.routers.aura-audiobook-web.middlewares=api-secure-headers
+      - traefik.http.routers.aura-audiobook-web.service=aura-audiobook-web
+      - traefik.http.services.aura-audiobook-web.loadbalancer.server.port=80
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx:size=32m
+      - /var/run:size=8m
+      - /tmp:size=8m
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    cpus: 0.5
