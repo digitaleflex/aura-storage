@@ -4,7 +4,7 @@ Interface web dédiée à AURA Audiobooks. Produit autonome, séparé de `web/` 
 
 ## Statut
 
-**Socle initial** — ADR-0011 (Accepté). Framework : React + Vite + TypeScript.
+**Socle frontend en cours d'intégration** — ADR-0011 (Accepté). Framework : React + Vite + TypeScript. Les écrans et composants présents ne signifient pas que tous les parcours sont connectés aux API ou validés en production.
 
 ## Décisions validées
 
@@ -12,13 +12,19 @@ Interface web dédiée à AURA Audiobooks. Produit autonome, séparé de `web/` 
 - Répertoire : `audiobook-web/` (ADR-0011)
 - Architecture : SPA, pas de SSR au lancement
 
-## Décisions non validées (bloquantes)
+## Décisions validées par ADR-0011
 
-- Topologie des origines et domaine public
-- Stratégie CORS/cookies/CSRF détaillée
-- Outil de génération du client API
-- Outil de tests UI/E2E et pipeline CI
-- Service Compose et routage Traefik
+- Same-origin : frontend et API sur `AUDIOBOOK_DOMAIN`, API sous `/api/v1`.
+- OIDC délégué au backend ; cookies HttpOnly/Secure/SameSite=Lax et CSRF sur mutations.
+- Client typé `openapi-typescript` depuis le schéma OpenAPI.
+- Vitest + Testing Library pour les tests unitaires.
+- Nginx statique, Compose + Traefik et routage par path.
+
+## Écarts d'implémentation à traiter
+
+- Le service `audiobook-web` n'est pas encore déclaré dans `docker-compose.audiobook.yml`.
+- Le workflow actuel lance typecheck, Vitest, build et build Docker ; Playwright et axe-core ne sont pas encore intégrés.
+- Plusieurs écrans consomment encore des données mockées ou des états locaux. Voir `docs/audiobook/15-ux-closure-audit.md` et issue #685.
 
 ## Développement
 
@@ -40,7 +46,7 @@ npm run preview
 - `src/features/offline/` : stockage des téléchargements (Cache Storage + métadonnées locales), bouton de téléchargement et indicateur hors ligne.
 - `src/hooks/useOfflineStatus.ts` / `useOfflineDownloads.ts` : état réseau et téléchargements côté interface.
 
-Le service worker n'est enregistré qu'en production. Les octets audio ne sont mis en cache que pour un téléchargement explicitement autorisé par le backend ; le streaming n'est jamais mis en cache implicitement. La lecture hors ligne est refusée pour un livre non téléchargé.
+Le service worker n'est enregistré qu'en production. La politique de production doit continuer à exiger un grant backend autorisé avant tout téléchargement ; le streaming n'est jamais mis en cache implicitement. La présence de la logique de cache ne prouve pas que le flux de téléchargement est déjà intégré de bout en bout au backend.
 
 ## Références
 
