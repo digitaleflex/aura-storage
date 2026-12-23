@@ -69,7 +69,9 @@ export const ImmersivePlayer: React.FC = () => {
 
   const b = player.book;
   const chapter = b.chapters[player.chapterIndex];
-  const remaining = Math.max(0, b.duration - player.position);
+  // Real element duration wins once metadata is known; book metadata is the fallback.
+  const totalDuration = player.duration > 0 ? player.duration : b.duration;
+  const remaining = Math.max(0, totalDuration - player.position);
 
   const onSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
     player.seek(Number(e.target.value));
@@ -102,10 +104,22 @@ export const ImmersivePlayer: React.FC = () => {
         </p>
       )}
 
+      {player.isLoading && (
+        <p className={styles.offlineNotice} role="status">
+          Chargement de l’audio…
+        </p>
+      )}
+
+      {player.error && (
+        <p className={styles.offlineNotice} role="alert">
+          {player.error}
+        </p>
+      )}
+
       <div className={styles.progress}>
         <ChapterTimeline
           chapters={b.chapters}
-          duration={b.duration}
+          duration={totalDuration}
           position={player.position}
           onSelect={handleChapterSelect}
         />
@@ -113,12 +127,12 @@ export const ImmersivePlayer: React.FC = () => {
           type="range"
           className={styles.seek}
           min={0}
-          max={b.duration}
+          max={totalDuration}
           step={1}
           value={player.position}
           onChange={onSeek}
           aria-label="Position de lecture"
-          aria-valuetext={`${formatTime(player.position)} sur ${formatTime(b.duration)}`}
+          aria-valuetext={`${formatTime(player.position)} sur ${formatTime(totalDuration)}`}
         />
         <div className={styles.times}>
           <span>{formatTime(player.position)}</span>
@@ -144,9 +158,9 @@ export const ImmersivePlayer: React.FC = () => {
         <ChapterList book={b} currentChapter={player.chapterIndex} position={player.position} onSelect={handleChapterSelect} />
       </details>
 
-      {player.position >= b.duration && (
+      {player.ended || player.position >= totalDuration ? (
         <p className={styles.end} role="status">Fin du livre. Merci de votre écoute.</p>
-      )}
+      ) : null}
     </main>
   );
 };

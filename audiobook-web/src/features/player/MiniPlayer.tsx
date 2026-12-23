@@ -16,7 +16,8 @@ export const MiniPlayer: React.FC = () => {
   if (!player.book) return null;
 
   const b = player.book;
-  const progressPct = b.duration > 0 ? (player.position / b.duration) * 100 : 0;
+  const totalDuration = player.duration > 0 ? player.duration : b.duration;
+  const progressPct = totalDuration > 0 ? (player.position / totalDuration) * 100 : 0;
 
   return (
     <div className={styles.bar} role="region" aria-label="Lecteur miniature">

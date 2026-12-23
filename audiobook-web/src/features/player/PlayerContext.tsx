@@ -1,7 +1,8 @@
 import React from 'react';
 import type { Book } from '../../data/books';
 import { useOfflineStatus } from '../../hooks/useOfflineStatus';
-import { isDownloaded } from '../offline/offlineStorage';
+import { getOfflineAudioUrl, isDownloaded } from '../offline/offlineStorage';
+import { attachAudioSource } from './audioSource';
 
 export type SleepTimer = 'off' | 15 | 30 | 45 | 60 | 'end-chapter';
 
@@ -14,6 +15,10 @@ export interface PlayerState {
   sleepTimer: SleepTimer;
   sleepRemaining: number | null; // secondes restantes pour timer
   offlineBlocked: boolean; // lecture refusée hors ligne faute de téléchargement
+  duration: number; // durée de l'audio réel, ou métadonnée du livre en attendant
+  isLoading: boolean; // chargement de la source / mise en mémoire tampon
+  error: string | null; // source indisponible, réseau, format non supporté…
+  ended: boolean; // fin du livre atteinte
 }
 
 export interface PlayerContextValue extends PlayerState {
@@ -32,7 +37,26 @@ export interface PlayerContextValue extends PlayerState {
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3];
 
+const INITIAL_STATE: PlayerState = {
+  book: null,
+  isPlaying: false,
+  position: 0,
+  speed: 1,
+  chapterIndex: 0,
+  sleepTimer: 'off',
+  sleepRemaining: null,
+  offlineBlocked: false,
+  duration: 0,
+  isLoading: false,
+  error: null,
+  ended: false,
+};
+
 const PlayerContext = React.createContext<PlayerContextValue | undefined>(undefined);
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(value, max));
+}
 
 function chapterIndexFor(book: Book, position: number): number {
   let idx = 0;
@@ -43,18 +67,53 @@ function chapterIndexFor(book: Book, position: number): number {
   return idx;
 }
 
+function chapterEnd(book: Book, index: number, duration: number): number {
+  const chapter = book.chapters[index];
+  if (!chapter) return duration;
+  return Math.min(chapter.start + chapter.duration, duration);
+}
+
+function finiteDuration(audio: HTMLAudioElement, fallback: number): number {
+  const value = audio.duration;
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+/**
+ * Resolve the URL the backend already delivered for this book.
+ * Offline, only a downloaded copy may be used (same guard as before).
+ */
+function resolveAudioSource(book: Book, isOnline: boolean): string | undefined {
+  if (!isOnline && isDownloaded(book.id)) {
+    return getOfflineAudioUrl(book.id) ?? book.audioUrl;
+  }
+  return book.audioUrl;
+}
+
+function describeMediaError(audio: HTMLAudioElement): string {
+  // MediaError codes: 1 aborted, 2 network, 3 decode, 4 source not supported.
+  switch (audio.error?.code) {
+    case 1:
+      return 'Chargement audio interrompu.';
+    case 2:
+      return 'Erreur réseau pendant le chargement de l’audio.';
+    case 3:
+      return 'Le fichier audio est corrompu ou illisible.';
+    case 4:
+      return 'Format audio non pris en charge par ce navigateur.';
+    default:
+      return 'L’audio n’a pas pu être lu.';
+  }
+}
+
 export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isOnline } = useOfflineStatus();
-  const [state, setState] = React.useState<PlayerState>({
-    book: null,
-    isPlaying: false,
-    position: 0,
-    speed: 1,
-    chapterIndex: 0,
-    sleepTimer: 'off',
-    sleepRemaining: null,
-    offlineBlocked: false,
-  });
+  const audioRef = React.useRef<HTMLAudioElement | null>(null);
+  const [state, setState] = React.useState<PlayerState>(INITIAL_STATE);
+  // Latest state for imperative actions (seek, skip, chapters) without stale closures.
+  const stateRef = React.useRef(state);
+  stateRef.current = state;
+  // Position requested by open()/seek() before the media metadata is available.
+  const pendingSeekRef = React.useRef<number | null>(null);
 
   // Hors ligne : seuls les livres réellement téléchargés peuvent être lus.
   React.useEffect(() => {
@@ -69,69 +128,215 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
   }, [isOnline]);
 
-  // Timer de lecture simulé (PLACEHOLDER: à remplacer par un vrai <audio>).
+  // Attach / detach the real media source when the opened book changes.
   React.useEffect(() => {
-    if (!state.isPlaying || !state.book) return;
-    const interval = window.setInterval(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    if (!state.book) {
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      return;
+    }
+
+    const src = resolveAudioSource(state.book, isOnline);
+    if (!src) {
+      audio.pause();
+      audio.removeAttribute('src');
+      setState((prev) => ({
+        ...prev,
+        isPlaying: false,
+        isLoading: false,
+        error: 'Source audio indisponible pour ce livre.',
+      }));
+      return;
+    }
+
+    setState((prev) => ({ ...prev, isLoading: true, error: null, ended: false }));
+    const detach = attachAudioSource(audio, src, {
+      onError: (message) =>
+        setState((prev) => ({ ...prev, isPlaying: false, isLoading: false, error: message })),
+    });
+
+    return () => detach();
+  }, [state.book, isOnline]);
+
+  // Drive the element from the desired playback state.
+  React.useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (!state.isPlaying) {
+      audio.pause();
+      return;
+    }
+    const result = audio.play();
+    if (result && typeof result.catch === 'function') {
+      result.catch(() => {
+        setState((prev) =>
+          prev.isPlaying
+            ? { ...prev, isPlaying: false, error: prev.error ?? 'La lecture n’a pas pu démarrer.' }
+            : prev,
+        );
+      });
+    }
+  }, [state.isPlaying]);
+
+  // Keep the element's rate in sync (also after a source change).
+  React.useEffect(() => {
+    const audio = audioRef.current;
+    if (audio) audio.playbackRate = state.speed;
+  }, [state.speed, state.book]);
+
+  // Seek to the requested position once metadata is known.
+  React.useEffect(() => {
+    const audio = audioRef.current;
+    const target = pendingSeekRef.current;
+    if (!audio || target === null) return;
+    if (audio.readyState >= 1) {
+      try {
+        audio.currentTime = target;
+      } catch {
+        // Some browsers reject a seek before the media is seekable; retry on loadedmetadata.
+        return;
+      }
+      pendingSeekRef.current = null;
+    }
+  }, [state.book]);
+
+  // Mirror real element events into the player state.
+  React.useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+
+    const onTimeUpdate = () => {
+      const position = audio.currentTime;
+      const prev = stateRef.current;
+      // End-of-chapter sleep timer: check the chapter that was current when the
+      // position crossed its end, before the chapter index advances.
+      if (prev.book && prev.isPlaying && prev.sleepTimer === 'end-chapter') {
+        const duration = prev.duration > 0 ? prev.duration : prev.book.duration;
+        const end = chapterEnd(prev.book, prev.chapterIndex, duration);
+        if (position >= end) {
+          audio.pause();
+          setState((p) => ({ ...p, position: end, isPlaying: false }));
+          return;
+        }
+      }
+      setState((p) => {
+        if (!p.book) return p;
+        const max = p.duration > 0 ? p.duration : p.book.duration;
+        const clamped = clamp(position, 0, max > 0 ? max : position);
+        return { ...p, position: clamped, chapterIndex: chapterIndexFor(p.book, clamped) };
+      });
+    };
+
+    const onLoadedMetadata = () => {
+      const duration = finiteDuration(audio, stateRef.current.book?.duration ?? 0);
+      const target = pendingSeekRef.current;
+      if (target !== null) {
+        try {
+          audio.currentTime = clamp(target, 0, duration > 0 ? duration : target);
+          pendingSeekRef.current = null;
+        } catch {
+          // Keep the pending seek; it will be retried on the next metadata event.
+        }
+      }
+      setState((prev) => ({ ...prev, duration, isLoading: false }));
+    };
+
+    const onDurationChange = () => {
+      const duration = finiteDuration(audio, stateRef.current.duration);
+      setState((prev) => (prev.duration === duration ? prev : { ...prev, duration }));
+    };
+
+    const onPlay = () => setState((prev) => (prev.isPlaying ? prev : { ...prev, isPlaying: true }));
+
+    const onPause = () => setState((prev) => (prev.isPlaying ? { ...prev, isPlaying: false } : prev));
+
+    const onEnded = () =>
       setState((prev) => {
-        if (!prev.book || !prev.isPlaying) return prev;
-        const nextPos = Math.min(prev.position + prev.speed, prev.book.duration);
-        const ended = nextPos >= prev.book.duration;
-        // sleep timer
-        let sleepRemaining = prev.sleepRemaining;
-        if (prev.sleepTimer !== 'off' && typeof prev.sleepTimer === 'number' && sleepRemaining !== null) {
-          sleepRemaining = Math.max(0, sleepRemaining - prev.speed);
-          if (sleepRemaining <= 0) {
-            return { ...prev, position: nextPos, isPlaying: false, sleepRemaining: 0 };
-          }
-        }
-        // end of chapter sleep
-        if (prev.sleepTimer === 'end-chapter') {
-          const ch = prev.book.chapters[prev.chapterIndex];
-          const chapterEnd = ch ? ch.start + ch.duration : prev.book.duration;
-          if (nextPos >= chapterEnd) {
-            return { ...prev, position: Math.min(nextPos, chapterEnd), isPlaying: false };
-          }
-        }
-        if (ended) {
-          return { ...prev, position: prev.book.duration, isPlaying: false };
-        }
-        return {
-          ...prev,
-          position: nextPos,
-          chapterIndex: chapterIndexFor(prev.book, nextPos),
-          sleepRemaining,
-        };
+        const duration = prev.duration > 0 ? prev.duration : prev.book?.duration ?? prev.position;
+        return { ...prev, isPlaying: false, ended: true, position: duration };
+      });
+
+    const onError = () =>
+      setState((prev) => ({
+        ...prev,
+        isPlaying: false,
+        isLoading: false,
+        error: describeMediaError(audio),
+      }));
+
+    const onWaiting = () => setState((prev) => ({ ...prev, isLoading: true }));
+
+    const onCanPlay = () => setState((prev) => (prev.isLoading ? { ...prev, isLoading: false } : prev));
+
+    audio.addEventListener('timeupdate', onTimeUpdate);
+    audio.addEventListener('loadedmetadata', onLoadedMetadata);
+    audio.addEventListener('durationchange', onDurationChange);
+    audio.addEventListener('play', onPlay);
+    audio.addEventListener('pause', onPause);
+    audio.addEventListener('ended', onEnded);
+    audio.addEventListener('error', onError);
+    audio.addEventListener('waiting', onWaiting);
+    audio.addEventListener('canplay', onCanPlay);
+
+    return () => {
+      audio.removeEventListener('timeupdate', onTimeUpdate);
+      audio.removeEventListener('loadedmetadata', onLoadedMetadata);
+      audio.removeEventListener('durationchange', onDurationChange);
+      audio.removeEventListener('play', onPlay);
+      audio.removeEventListener('pause', onPause);
+      audio.removeEventListener('ended', onEnded);
+      audio.removeEventListener('error', onError);
+      audio.removeEventListener('waiting', onWaiting);
+      audio.removeEventListener('canplay', onCanPlay);
+    };
+  }, []);
+
+  // Wall-clock countdown for the numeric sleep timer.
+  React.useEffect(() => {
+    if (!state.isPlaying || typeof state.sleepTimer !== 'number') return;
+    const id = window.setInterval(() => {
+      setState((prev) => {
+        if (!prev.isPlaying || typeof prev.sleepRemaining !== 'number') return prev;
+        return { ...prev, sleepRemaining: Math.max(0, prev.sleepRemaining - 1) };
       });
     }, 1000);
-    return () => window.clearInterval(interval);
-  }, [state.isPlaying, state.book]);
+    return () => window.clearInterval(id);
+  }, [state.isPlaying, state.sleepTimer]);
+
+  // Pause when the sleep timer expires.
+  React.useEffect(() => {
+    if (state.sleepRemaining !== 0 || !state.isPlaying) return;
+    audioRef.current?.pause();
+    setState((prev) => ({ ...prev, isPlaying: false }));
+  }, [state.sleepRemaining, state.isPlaying]);
 
   const open = React.useCallback((book: Book, startPosition?: number) => {
-    const pos = startPosition ?? book.progress ?? 0;
+    const position = clamp(startPosition ?? book.progress ?? 0, 0, book.duration);
+    pendingSeekRef.current = position;
     setState({
       book,
       isPlaying: false,
-      position: Math.min(pos, book.duration),
+      position,
       speed: 1,
-      chapterIndex: chapterIndexFor(book, pos),
+      chapterIndex: chapterIndexFor(book, position),
       sleepTimer: 'off',
       sleepRemaining: null,
       offlineBlocked: false,
+      duration: book.duration,
+      isLoading: true,
+      error: null,
+      ended: false,
     });
   }, []);
 
   const close = React.useCallback(() => {
-    setState({
-      book: null,
-      isPlaying: false,
-      position: 0,
-      speed: 1,
-      chapterIndex: 0,
-      sleepTimer: 'off',
-      sleepRemaining: null,
-      offlineBlocked: false,
-    });
+    pendingSeekRef.current = null;
+    audioRef.current?.pause();
+    setState(INITIAL_STATE);
   }, []);
 
   const canPlay = React.useCallback(
@@ -139,73 +344,94 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [isOnline],
   );
 
-  const play = React.useCallback(
-    () =>
-      setState((p) => {
-        if (!p.book) return p;
-        if (!canPlay(p.book)) return { ...p, isPlaying: false, offlineBlocked: true };
-        return { ...p, isPlaying: true, offlineBlocked: false };
-      }),
-    [canPlay],
-  );
-  const pause = React.useCallback(() => setState((p) => ({ ...p, isPlaying: false })), []);
-  const toggle = React.useCallback(
-    () =>
-      setState((p) => {
-        if (!p.book) return { ...p, isPlaying: false };
-        if (p.isPlaying) return { ...p, isPlaying: false };
-        if (!canPlay(p.book)) return { ...p, isPlaying: false, offlineBlocked: true };
-        return { ...p, isPlaying: true, offlineBlocked: false };
-      }),
-    [canPlay],
-  );
+  const play = React.useCallback(() => {
+    setState((prev) => {
+      if (!prev.book) return prev;
+      if (!canPlay(prev.book)) return { ...prev, isPlaying: false, offlineBlocked: true };
+      if (!resolveAudioSource(prev.book, isOnline)) {
+        return {
+          ...prev,
+          isPlaying: false,
+          error: 'Source audio indisponible pour ce livre.',
+        };
+      }
+      return { ...prev, isPlaying: true, offlineBlocked: false, ended: false, error: null };
+    });
+  }, [canPlay, isOnline]);
+
+  const pause = React.useCallback(() => setState((prev) => ({ ...prev, isPlaying: false })), []);
+
+  const toggle = React.useCallback(() => {
+    setState((prev) => {
+      if (!prev.book) return { ...prev, isPlaying: false };
+      if (prev.isPlaying) return { ...prev, isPlaying: false };
+      if (!canPlay(prev.book)) return { ...prev, isPlaying: false, offlineBlocked: true };
+      if (!resolveAudioSource(prev.book, isOnline)) {
+        return {
+          ...prev,
+          isPlaying: false,
+          error: 'Source audio indisponible pour ce livre.',
+        };
+      }
+      return { ...prev, isPlaying: true, offlineBlocked: false, ended: false, error: null };
+    });
+  }, [canPlay, isOnline]);
 
   const seek = React.useCallback((position: number) => {
-    setState((p) => {
-      if (!p.book) return p;
-      const clamped = Math.max(0, Math.min(position, p.book.duration));
-      return { ...p, position: clamped, chapterIndex: chapterIndexFor(p.book, clamped) };
-    });
+    const prev = stateRef.current;
+    if (!prev.book) return;
+    const max = prev.duration > 0 ? prev.duration : prev.book.duration;
+    const target = clamp(position, 0, max > 0 ? max : position);
+    const audio = audioRef.current;
+    if (audio && audio.readyState >= 1) {
+      try {
+        audio.currentTime = target;
+      } catch {
+        pendingSeekRef.current = target;
+      }
+    } else {
+      pendingSeekRef.current = target;
+    }
+    setState((p) => ({
+      ...p,
+      position: target,
+      chapterIndex: p.book ? chapterIndexFor(p.book, target) : p.chapterIndex,
+      ended: false,
+    }));
   }, []);
 
   const skip = React.useCallback((delta: number) => {
-    setState((p) => {
-      if (!p.book) return p;
-      const clamped = Math.max(0, Math.min(p.position + delta, p.book.duration));
-      return { ...p, position: clamped, chapterIndex: chapterIndexFor(p.book, clamped) };
-    });
-  }, []);
+    seek(stateRef.current.position + delta);
+  }, [seek]);
 
   const setSpeed = React.useCallback((speed: number) => {
     if (!SPEEDS.includes(speed)) return;
-    setState((p) => ({ ...p, speed }));
+    const audio = audioRef.current;
+    if (audio) audio.playbackRate = speed;
+    setState((prev) => ({ ...prev, speed }));
   }, []);
 
   const setSleepTimer = React.useCallback((value: SleepTimer) => {
-    setState((p) => ({
-      ...p,
+    setState((prev) => ({
+      ...prev,
       sleepTimer: value,
       sleepRemaining: typeof value === 'number' ? value * 60 : null,
     }));
   }, []);
 
   const nextChapter = React.useCallback(() => {
-    setState((p) => {
-      if (!p.book) return p;
-      const next = Math.min(p.chapterIndex + 1, p.book.chapters.length - 1);
-      const start = p.book.chapters[next]?.start ?? p.position;
-      return { ...p, chapterIndex: next, position: start };
-    });
-  }, []);
+    const prev = stateRef.current;
+    if (!prev.book) return;
+    const next = Math.min(prev.chapterIndex + 1, prev.book.chapters.length - 1);
+    seek(prev.book.chapters[next]?.start ?? prev.position);
+  }, [seek]);
 
   const prevChapter = React.useCallback(() => {
-    setState((p) => {
-      if (!p.book) return p;
-      const prev = Math.max(p.chapterIndex - 1, 0);
-      const start = p.book.chapters[prev]?.start ?? 0;
-      return { ...p, chapterIndex: prev, position: start };
-    });
-  }, []);
+    const prev = stateRef.current;
+    if (!prev.book) return;
+    const previous = Math.max(prev.chapterIndex - 1, 0);
+    seek(prev.book.chapters[previous]?.start ?? 0);
+  }, [seek]);
 
   const value: PlayerContextValue = {
     ...state,
@@ -222,7 +448,12 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     prevChapter,
   };
 
-  return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;
+  return (
+    <PlayerContext.Provider value={value}>
+      <audio ref={audioRef} preload="metadata" hidden data-testid="aura-audio-engine" />
+      {children}
+    </PlayerContext.Provider>
+  );
 };
 
 export function usePlayer(): PlayerContextValue {
