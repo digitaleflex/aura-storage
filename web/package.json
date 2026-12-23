@@ -11,7 +11,7 @@
     "test:e2e": "playwright test",
     "test:unit": "vitest run --coverage",
     "lint": "eslint . --max-warnings=0",
-    "gen:api": "openapi-typescript ../docs/openapi.json -o src/lib/api.generated.ts"
+    "gen:api": "npx --yes --package typescript@5 --package openapi-typescript@7 openapi-typescript ../docs/openapi.json -o src/lib/api.generated.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.8",
@@ -35,7 +35,6 @@
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
-    "openapi-typescript": "^7.13.0",
     "playwright": "1.66.1",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.76.0",
