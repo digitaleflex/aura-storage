@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import time
+from contextlib import suppress
 from typing import Annotated, Literal, cast
 from urllib.parse import quote_plus
 
@@ -177,10 +178,8 @@ def public_search_suggest(request: Request):
                 })
     candidates.sort(key=lambda option: (-cast(int, option["count"]), cast(str, option["label"]).casefold()))
 
-    try:
+    with suppress(Exception):
         repo.log_search_query(raw, total)
-    except Exception:
-        pass
     return JSONResponse(
         {
             "query": raw, "total": total, "books": books,

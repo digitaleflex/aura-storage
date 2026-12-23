@@ -13,6 +13,7 @@ repository class is still the reference for the shared column order.
 """
 import os
 import sqlite3
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
@@ -80,7 +81,7 @@ def test_column_lists_match_postgres_information_schema():
     dsn = os.environ.get("AURA_TEST_PG_DSN", "")
     if not dsn:
         pytest.skip("AURA_TEST_PG_DSN is not set; skipping PostgreSQL comparison")
-    psycopg = pytest.importorskip("psycopg")
+    pytest.importorskip("psycopg")
     from api.db_pg import Repository
 
     repo = Repository(dsn)
@@ -102,11 +103,7 @@ def test_column_lists_match_postgres_information_schema():
         for table in tables:
             assert ", ".join(actual.get(table, [])) == TABLE_COLUMNS[table], table
     finally:
-        try:
+        with suppress(Exception):
             repo.pool.close()
-        except Exception:
-            pass
-        try:
+        with suppress(Exception):
             repo.conn.close()
-        except Exception:
-            pass

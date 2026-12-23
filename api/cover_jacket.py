@@ -1,4 +1,3 @@
-import logging
 """Deterministic AURA jacket artwork for audiobooks that have no cover file.
 
 The public portal already draws a typographic jacket in HTML/CSS (see
@@ -19,6 +18,7 @@ from __future__ import annotations
 import colorsys
 import contextlib
 import io
+import logging
 import random
 import re
 import unicodedata

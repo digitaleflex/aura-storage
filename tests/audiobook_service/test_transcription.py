@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import pytest
 
-from audiobook.config import Settings
+from audiobook.config import ConfigError, Settings
 from audiobook.storage import FakeStoragePort
 from audiobook.transcription import (
     build_summary_draft,
@@ -105,9 +105,9 @@ def test_transcription_window_supports_overnight_ranges() -> None:
 
 
 def test_config_rejects_partial_or_invalid_window() -> None:
-    with pytest.raises(Exception):
+    with pytest.raises(ConfigError):
         _settings(transcribe_window_start="01:00")
-    with pytest.raises(Exception):
+    with pytest.raises(ConfigError):
         _settings(transcribe_window_start="25:00", transcribe_window_end="26:00")
 
 

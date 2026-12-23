@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from typing import cast
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query
 
 from . import ids
 from .audit import audit_event
@@ -121,7 +121,9 @@ def enqueue_audio_classifications(
 
 @router.post("/api/v1/audio-classifications/enqueue-unclassified")
 def enqueue_unclassified_audio_classifications(
-    body: AudioClassificationEnqueueUnclassifiedIn = AudioClassificationEnqueueUnclassifiedIn(),
+    body: AudioClassificationEnqueueUnclassifiedIn = Body(
+        default_factory=AudioClassificationEnqueueUnclassifiedIn
+    ),
     principal: dict = Depends(authorize(OBJECTS_WRITE)),
 ):
     try:

@@ -418,10 +418,11 @@ def _draw_fitted_plain(draw: ImageDraw.ImageDraw, words: list[Word], box: Box, f
         y = int(round(start_y + line_number * line_step))
         tokens = [token for token in line.split(" ") if token]
         for position, token in enumerate(tokens):
-            if word_index < len(prepared):
-                color = prepared[word_index].color
-            else:
-                color = prepared[-1].color
+            color = (
+                prepared[word_index].color
+                if word_index < len(prepared)
+                else prepared[-1].color
+            )
             word_index += 1
             x = int(round(cursor_x))
             if tracking_px:

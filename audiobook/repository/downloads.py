@@ -1,7 +1,7 @@
 """Repository: offline download leases (BR-OFF-*)."""
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from uuid import UUID
 
 from ..ids import new_id, utcnow

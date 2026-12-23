@@ -1,7 +1,7 @@
 """Repository: announcements."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from uuid import UUID
 
 from ..ids import new_id, utcnow

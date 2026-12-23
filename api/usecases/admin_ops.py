@@ -214,8 +214,8 @@ def list_orphan_candidates(repo, s3ops, *, limit: int = 100, now: int | None = N
     limit = max(1, min(limit, 1000))
     checked = 0
     candidates = []
-    for row in repo.list_available(limit=limit):
-        row = as_dict(row)
+    for raw_row in repo.list_available(limit=limit):
+        row = as_dict(raw_row)
         checked += 1
         try:
             s3ops.head_object(Bucket=row["bucket"], Key=row["object_key"])
@@ -442,8 +442,8 @@ def admin_usage(repo, settings, *, space_id: str | None = None) -> dict:
     total_pending = 0
     period = usage_period()
     total_egress = 0
-    for space in spaces:
-        space = as_dict(space)
+    for raw_space in spaces:
+        space = as_dict(raw_space)
         usage = repo.space_usage(space["id"])
         for status, count in usage["objects_by_status"].items():
             totals_by_status[status] = totals_by_status.get(status, 0) + count

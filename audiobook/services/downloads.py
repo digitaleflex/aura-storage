@@ -4,8 +4,9 @@ from __future__ import annotations
 from uuid import UUID
 
 from .. import auth
-from ..errors import NotFoundError, ConflictError, ForbiddenError
+from ..errors import NotFoundError, ConflictError
 from .base import BaseService
+from datetime import UTC
 
 
 class DownloadsService(BaseService):
@@ -36,9 +37,9 @@ class DownloadsService(BaseService):
         )
         # Best-effort quota consumption (SUB-04). Does not block the lease.
         try:
-            from datetime import datetime, timezone
+            from datetime import datetime
 
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             period_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
             # period_end = first day of next month
             if period_start.month == 12:

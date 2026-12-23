@@ -1,5 +1,4 @@
 import os
-import json
 import uuid
 import time
 
@@ -15,8 +14,6 @@ os.environ.setdefault("AURA_M2M_RATE_LIMIT", "100000")
 from fastapi.testclient import TestClient
 
 import api.main as main
-from api import public_book
-from api.auth import hash_password
 from tests import catalogue_sql
 
 
@@ -48,7 +45,6 @@ def _make_user(prefix: str) -> str:
 
 
 def test_public_listening_proof_repo_counts_real_usage():
-    items = _seed_catalog()["items"] if False else None  # type: ignore
     # ensure objects exist in DB for top ids reference
     collections = _seed_catalog()
     oid = collections[0]["items"][0]["id"]

@@ -162,9 +162,6 @@ def test_restore_run(client):
     # Create artifact
     r = client.post("/api/v1/backup/runs/xxx/artifacts", json={}) if False else None
     # Use repository directly
-    from backup.db import Database
-    from backup.repository import BackupRepository
-    db = client.app.state.db
     repo = client.app.state.repo
     artifact = repo.create_artifact(run_id=run_id, tenant_id="t1", storage_key="key1", size_bytes=100, checksum="abc")
     artifact_id = artifact["id"]

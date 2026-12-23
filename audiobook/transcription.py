@@ -9,7 +9,8 @@ from __future__ import annotations
 import re
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Callable, Iterable
+from typing import Any
+from collections.abc import Callable, Iterable
 
 CHAPTER_HEADING_RE = re.compile(
     r"\b(?:chapitre|chapter)\s+"

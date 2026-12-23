@@ -131,10 +131,8 @@ class Repository(BaseRepository):
         try:
             yield conn
         except BaseException:
-            try:
+            with suppress(Exception):
                 conn.close()
-            except Exception:
-                pass
             self.pool.putconn(conn)
             raise
         else:
