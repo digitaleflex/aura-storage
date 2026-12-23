@@ -81,6 +81,7 @@ export class MomentsApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public code?: string,
   ) {
     super(message);
     this.name = 'MomentsApiError';
@@ -111,7 +112,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const detail = await response.json().catch(() => null);
     const message =
       (detail && (detail.message || detail.error)) || `API error ${response.status}`;
-    throw new MomentsApiError(response.status, String(message));
+    throw new MomentsApiError(response.status, String(message), detail?.error);
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;

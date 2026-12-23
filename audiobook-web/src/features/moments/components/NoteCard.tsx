@@ -1,6 +1,5 @@
 import React from 'react';
-import { Button, Badge } from '../../../components';
-import type { Note } from '../data';
+import { Button, Badge } from '../../../components';import type { Note } from '../data';
 import styles from './NoteCard.module.css';
 
 export interface NoteCardProps {
@@ -25,6 +24,7 @@ function formatDate(iso: string): string {
 }
 
 export const NoteCard: React.FC<NoteCardProps> = ({ note, onEdit, onDelete }) => {
+  const [confirmingDelete, setConfirmingDelete] = React.useState(false);
   const ts = formatTimestamp(note.timestampSeconds);
   const meta = [note.author, note.chapterTitle, ts].filter(Boolean).join(' · ');
   return (
@@ -53,10 +53,28 @@ export const NoteCard: React.FC<NoteCardProps> = ({ note, onEdit, onDelete }) =>
               Modifier
             </Button>
           )}
-          {onDelete && (
-            <Button variant="ghost" size="sm" onClick={() => onDelete(note.id)}>
+          {onDelete && !confirmingDelete && (
+            <Button variant="ghost" size="sm" onClick={() => setConfirmingDelete(true)}>
               Supprimer
             </Button>
+          )}
+          {onDelete && confirmingDelete && (
+            <>
+              <span className={styles.confirmLabel}>Supprimer cette note ?</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setConfirmingDelete(false);
+                  onDelete(note.id);
+                }}
+              >
+                Confirmer
+              </Button>
+              <Button variant="ghost" size="sm" onClick={() => setConfirmingDelete(false)}>
+                Annuler
+              </Button>
+            </>
           )}
         </footer>
       )}
