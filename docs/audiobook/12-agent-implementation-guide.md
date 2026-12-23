@@ -23,7 +23,8 @@ AURA Audiobooks est un produit autonome dans le dépôt commun `digitaleflex/aur
 |---|---|---|
 | `web/` | Interface AURA Vault | Hors périmètre des PR Audiobooks par défaut |
 | `api/` | API Storage et portail historique | Ne pas y réimplémenter le domaine Audiobooks |
-| `audiobook/` | Backend métier Audiobooks | Source des règles d'accès, droits, progression et identité auditeur |\n| `audiobook-web/` | Frontend dédié Audiobooks (React + Vite + TypeScript) | Application séparée de Vault ; utiliser les contrats API backend |
+| `audiobook/` | Backend métier Audiobooks | Source des règles d'accès, droits, progression et identité auditeur |
+| `audiobook-web/` | Frontend dédié Audiobooks (React + Vite + TypeScript) | Application séparée de Vault ; utiliser les contrats API backend |
 | `tests/audiobook_service/` | Tests du service Audiobooks | À étendre avec toute évolution backend |
 | `docs/audiobook/` | Documentation produit et technique Audiobooks | À maintenir synchronisée |
 | `docker-compose.audiobook.yml` | Overlay de déploiement du backend Audiobooks | Ne pas confondre backend et frontend |
@@ -235,7 +236,8 @@ Accord explicite requis avant :
 ## 12. Sources de vérité à consulter
 
 - [Dossier de conception](README.md)
-- [Catalogue fonctionnel produit](13-product-feature-catalog.md) — priorités, périmètre, statuts et liens vers les issues\n- [Audit des issues UX fermées](15-ux-closure-audit.md) — preuves et écarts constatés sur #650–#664
+- [Catalogue fonctionnel produit](13-product-feature-catalog.md) — priorités, périmètre, statuts et liens vers les issues
+- [Audit des issues UX fermées](15-ux-closure-audit.md) — preuves et écarts constatés sur #650–#664
 - [Modèle métier](02-domain-model.md)
 - [Invariants](03-invariants.md)
 - [Cycle de vie](04-lifecycles.md)
