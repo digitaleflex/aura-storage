@@ -52,6 +52,7 @@ function dispatch(audio: HTMLAudioElement, type: string) {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   playSpy = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (
     this: HTMLMediaElement,
   ) {
@@ -181,6 +182,100 @@ describe('PlayerProvider (moteur audio réel)', () => {
     dispatch(audio, 'timeupdate');
     expect(player.isPlaying).toBe(false);
     expect(player.position).toBe(100);
+    expect(player.chapterIndex).toBe(1);
+    // The timer is disarmed: resuming must not pause again immediately.
+    expect(player.sleepTimer).toBe('off');
+    expect(player.sleepRemaining).toBeNull();
+
+    act(() => player.play());
+    expect(player.isPlaying).toBe(true);
+  });
+
+  it('désarme la minuterie numérique après expiration, puis autorise la reprise', () => {
+    vi.useFakeTimers();
+    try {
+      const { audio } = renderProvider();
+      act(() => player.open(book, 0));
+      withMetadata(audio, 300);
+      dispatch(audio, 'loadedmetadata');
+      act(() => player.setSleepTimer(15));
+      act(() => player.play());
+      expect(player.sleepRemaining).toBe(15 * 60);
+
+      act(() => {
+        vi.advanceTimersByTime(15 * 60 * 1000);
+      });
+
+      expect(player.isPlaying).toBe(false);
+      expect(player.sleepTimer).toBe('off');
+      expect(player.sleepRemaining).toBeNull();
+
+      act(() => player.play());
+      expect(player.isPlaying).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('préserve position et vitesse lors d’un passage hors ligne avec copie téléchargée', () => {
+    localStorage.setItem(
+      'aura-offline-downloads',
+      JSON.stringify([
+        {
+          bookId: book.id,
+          url: 'https://offline.test/audio.mp3',
+          downloadedAt: '2026-01-01T00:00:00Z',
+          expiresAt: null,
+        },
+      ]),
+    );
+    const loadSpy = vi
+      .spyOn(HTMLMediaElement.prototype, 'load')
+      .mockImplementation(function (this: HTMLMediaElement) {
+        // Simulate the browser resetting the element when a new source loads.
+        this.currentTime = 0;
+      });
+    const { audio } = renderProvider();
+    act(() => player.open(book, 0));
+    withMetadata(audio, 300);
+    dispatch(audio, 'loadedmetadata');
+    audio.currentTime = 120;
+    dispatch(audio, 'timeupdate');
+    act(() => player.setSpeed(1.5));
+    act(() => player.play());
+
+    const onlineGetter = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    act(() => {
+      window.dispatchEvent(new Event('offline'));
+    });
+    expect(audio.getAttribute('src')).toBe('https://offline.test/audio.mp3');
+    expect(loadSpy).toHaveBeenCalled();
+
+    dispatch(audio, 'loadedmetadata');
+    expect(audio.currentTime).toBe(120);
+    expect(audio.playbackRate).toBe(1.5);
+    expect(player.position).toBe(120);
+    onlineGetter.mockRestore();
+  });
+
+  it('ne réattache pas la source quand le changement de réseau ne change pas l’URL', () => {
+    const loadSpy = vi.spyOn(HTMLMediaElement.prototype, 'load');
+    const { audio } = renderProvider();
+    act(() => player.open(book, 0));
+    withMetadata(audio, 300);
+    dispatch(audio, 'loadedmetadata');
+    audio.currentTime = 77;
+    dispatch(audio, 'timeupdate');
+    const callsBefore = loadSpy.mock.calls.length;
+
+    const onlineGetter = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    act(() => {
+      window.dispatchEvent(new Event('offline'));
+    });
+
+    expect(loadSpy.mock.calls.length).toBe(callsBefore);
+    expect(audio.currentTime).toBe(77);
+    onlineGetter.mockRestore();
   });
 
   it('refuse la lecture hors ligne sans téléchargement (garde-fou conservé)', () => {

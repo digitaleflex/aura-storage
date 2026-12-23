@@ -26,20 +26,28 @@ export const ImmersivePlayer: React.FC = () => {
   const [bookmarked, setBookmarked] = React.useState(false);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
+  // Avoid depending on the whole player value (new object on every tick):
+  // the effect only needs to know what is currently loaded.
+  const playerRef = React.useRef(player);
+  playerRef.current = player;
 
   React.useEffect(() => {
     setLoading(true);
     setError(null);
     const t = window.setTimeout(() => {
+      const current = playerRef.current;
       if (!book) {
         setError('Livre introuvable.');
-      } else {
-        player.open(book);
+      } else if (current.book?.id !== book.id) {
+        // Only load when the book actually changes: reopening the screen for
+        // the book already playing must preserve position, speed and state.
+        // open() falls back to book.progress; the progress bridge then applies
+        // the authoritative server resume position.
+        current.open(book, book.progress);
       }
       setLoading(false);
     }, 300);
     return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book]);
 
   // Sleep timer end announcement

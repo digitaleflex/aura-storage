@@ -114,6 +114,10 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   stateRef.current = state;
   // Position requested by open()/seek() before the media metadata is available.
   const pendingSeekRef = React.useRef<number | null>(null);
+  // True while a source swap for the same book is in flight. The element emits
+  // a pause when its source is replaced; it must not be mistaken for a user
+  // pause, otherwise playback would not resume after reattaching.
+  const reattachingRef = React.useRef(false);
 
   // Hors ligne : seuls les livres réellement téléchargés peuvent être lus.
   React.useEffect(() => {
@@ -128,20 +132,25 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     });
   }, [isOnline]);
 
-  // Attach / detach the real media source when the opened book changes.
+  // Resolve the source once per render. When going online/offline does not
+  // change the actual URL (no offline copy), the attach effect below does not
+  // rerun and the element keeps playing untouched.
+  const bookId = state.book?.id ?? null;
+  const audioSrc = state.book ? resolveAudioSource(state.book, isOnline) : null;
+
+  // Attach / detach the real media source when the opened book or its URL changes.
   React.useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
 
-    if (!state.book) {
+    if (!bookId) {
       audio.pause();
       audio.removeAttribute('src');
       audio.load();
       return;
     }
 
-    const src = resolveAudioSource(state.book, isOnline);
-    if (!src) {
+    if (!audioSrc) {
       audio.pause();
       audio.removeAttribute('src');
       setState((prev) => ({
@@ -153,14 +162,29 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       return;
     }
 
+    const attachedBookId = bookId;
     setState((prev) => ({ ...prev, isLoading: true, error: null, ended: false }));
-    const detach = attachAudioSource(audio, src, {
+    const detach = attachAudioSource(audio, audioSrc, {
       onError: (message) =>
         setState((prev) => ({ ...prev, isPlaying: false, isLoading: false, error: message })),
     });
+    // A source swap resets the element's rate to its default.
+    audio.playbackRate = stateRef.current.speed;
 
-    return () => detach();
-  }, [state.book, isOnline]);
+    return () => {
+      const current = stateRef.current;
+      // Same book, different URL (online <-> offline copy): remember where we
+      // were so the new source can resume there. open()/close() set their own
+      // pending seek when the book itself changes.
+      if (current.book?.id === attachedBookId) {
+        pendingSeekRef.current = audio.currentTime;
+        if (current.isPlaying) reattachingRef.current = true;
+      }
+      detach();
+    };
+    // isOnline only matters through audioSrc: same URL means no reattachment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [audioSrc, bookId]);
 
   // Drive the element from the desired playback state.
   React.useEffect(() => {
@@ -218,8 +242,24 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         const duration = prev.duration > 0 ? prev.duration : prev.book.duration;
         const end = chapterEnd(prev.book, prev.chapterIndex, duration);
         if (position >= end) {
+          const hasNext = prev.chapterIndex + 1 < prev.book.chapters.length;
+          const nextIndex = hasNext ? prev.chapterIndex + 1 : prev.chapterIndex;
+          const nextStart = hasNext ? prev.book.chapters[nextIndex].start : end;
           audio.pause();
-          setState((p) => ({ ...p, position: end, isPlaying: false }));
+          try {
+            audio.currentTime = nextStart;
+          } catch {
+            pendingSeekRef.current = nextStart;
+          }
+          setState((p) => ({
+            ...p,
+            position: nextStart,
+            chapterIndex: nextIndex,
+            isPlaying: false,
+            // Disarm the timer: resuming playback must not immediately pause again.
+            sleepTimer: 'off',
+            sleepRemaining: null,
+          }));
           return;
         }
       }
@@ -252,7 +292,11 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
     const onPlay = () => setState((prev) => (prev.isPlaying ? prev : { ...prev, isPlaying: true }));
 
-    const onPause = () => setState((prev) => (prev.isPlaying ? { ...prev, isPlaying: false } : prev));
+    const onPause = () => {
+      // Ignore the pause the element emits while its source is being replaced.
+      if (reattachingRef.current) return;
+      setState((prev) => (prev.isPlaying ? { ...prev, isPlaying: false } : prev));
+    };
 
     const onEnded = () =>
       setState((prev) => {
@@ -260,17 +304,29 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         return { ...prev, isPlaying: false, ended: true, position: duration };
       });
 
-    const onError = () =>
+    const onError = () => {
+      reattachingRef.current = false;
       setState((prev) => ({
         ...prev,
         isPlaying: false,
         isLoading: false,
         error: describeMediaError(audio),
       }));
+    };
 
     const onWaiting = () => setState((prev) => ({ ...prev, isLoading: true }));
 
-    const onCanPlay = () => setState((prev) => (prev.isLoading ? { ...prev, isLoading: false } : prev));
+    const onCanPlay = () => {
+      setState((prev) => (prev.isLoading ? { ...prev, isLoading: false } : prev));
+      if (reattachingRef.current) {
+        reattachingRef.current = false;
+        if (stateRef.current.isPlaying && audio.paused) {
+          void audio.play().catch(() => {
+            // The play effect reports failures; here we only try to resume.
+          });
+        }
+      }
+    };
 
     audio.addEventListener('timeupdate', onTimeUpdate);
     audio.addEventListener('loadedmetadata', onLoadedMetadata);
@@ -307,11 +363,17 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     return () => window.clearInterval(id);
   }, [state.isPlaying, state.sleepTimer]);
 
-  // Pause when the sleep timer expires.
+  // Pause when the sleep timer expires, then disarm it so the next play starts
+  // normally instead of being paused again by the expired timer.
   React.useEffect(() => {
     if (state.sleepRemaining !== 0 || !state.isPlaying) return;
     audioRef.current?.pause();
-    setState((prev) => ({ ...prev, isPlaying: false }));
+    setState((prev) => ({
+      ...prev,
+      isPlaying: false,
+      sleepTimer: 'off',
+      sleepRemaining: null,
+    }));
   }, [state.sleepRemaining, state.isPlaying]);
 
   const open = React.useCallback((book: Book, startPosition?: number) => {
