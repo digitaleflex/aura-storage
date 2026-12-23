@@ -11,13 +11,16 @@ export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
+  // Pas de retry : les smoke tests sont déterministes (API mockée, pas de
+  // réseau réel). Rejouer un test en échec masquerait une flakiness réelle au
+  // lieu de la révéler ; les rapports et traces restent archivés en CI.
+  retries: 0,
   reporter: process.env.CI
     ? [['list'], ['html', { open: 'never' }]]
     : [['list']],
   use: {
     baseURL: 'http://127.0.0.1:4173',
-    trace: 'on-first-retry',
+    trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
