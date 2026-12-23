@@ -176,12 +176,14 @@ protégée.
 | 10 | [Implémentation Lot 1](10-lot1-implementation.md) | Périmètre livré, exécution, limites, conditions restantes |
 | 11 | [Implémentation Lot 2](11-lot2-implementation.md) | Droits/territoires/contrats, entitlements, résolveur d'accès, historique/stats, refus |
 | 12 | [Métadonnées externes et ingestion commune](12-metadata-and-ingestion.md) | Ebooks + audiobooks : adaptateurs, provenance, revue, staging, validation, import AURA, Shelfmark optionnel |
+| 13 | [Catalogue fonctionnel produit](13-product-feature-catalog.md) | Fonctionnalités consolidées, priorités P0–P3, statuts, différenciation et liens vers les issues |
+| 15 | [Audit des issues UX fermées](15-ux-closure-audit.md) | Vérification statique des issues #650–#664, preuves, écarts et actions avant acceptation |
 | 14 | [Transcription, recherche et accessibilité](14-transcription-and-search.md) | Whisper local, segments horodatés, WebVTT, recherche plein texte, propositions de chapitres à valider (#509) |
 | 15 | [Notes et signets](notes-and-bookmarks.md) | AURA Mind : API, migration, isolation, contrôle d'accès, quotas atomiques, pagination et interface |
 | — | [Plans commerciaux](commercial-plans.md) | Grille officielle, source unique versionnée, matrice des droits et décisions ouvertes (#568) |
 | — | [Runbook & administration](RUNBOOK.md) | Configuration, bootstrap, opérations, sécurité, incidents |
 
-**Ordre de lecture recommandé :** 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12.
+**Ordre de lecture recommandé :** 01 → 02 → 03 → 04 → 05 → 06 → 07 → 08 → 09 → 10 → 11 → 12 → 13. Pour le cadrage produit, lire le catalogue 13 avant de créer de nouvelles issues.
 Pour une revue rapide : ce README, puis 09, 10 et 11. Pour l'exploitation : 10/11 puis le runbook.
 
 ---

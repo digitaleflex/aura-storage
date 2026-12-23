@@ -24,11 +24,12 @@ AURA Audiobooks est un produit autonome dans le dépôt commun `digitaleflex/aur
 | `web/` | Interface AURA Vault | Hors périmètre des PR Audiobooks par défaut |
 | `api/` | API Storage et portail historique | Ne pas y réimplémenter le domaine Audiobooks |
 | `audiobook/` | Backend métier Audiobooks | Source des règles d'accès, droits, progression et identité auditeur |
+| `audiobook-web/` | Frontend dédié Audiobooks (React + Vite + TypeScript) | Application séparée de Vault ; utiliser les contrats API backend |
 | `tests/audiobook_service/` | Tests du service Audiobooks | À étendre avec toute évolution backend |
 | `docs/audiobook/` | Documentation produit et technique Audiobooks | À maintenir synchronisée |
 | `docker-compose.audiobook.yml` | Overlay de déploiement du backend Audiobooks | Ne pas confondre backend et frontend |
 
-Le frontend Audiobooks dédié n'est pas encore établi dans l'architecture documentée. Son framework, son dossier et son pipeline restent à valider. Ne pas créer ces éléments avant la décision formelle.
+Les décisions structurantes du frontend sont validées dans **ADR-0011** : React + Vite + TypeScript, SPA dans `audiobook-web/`, same-origin (frontend et API sur `AUDIOBOOK_DOMAIN`, API sous `/api/v1`), client OpenAPI typé, cookies/CSRF/OIDC gérés par le backend et déploiement prévu via nginx + Compose/Traefik. Le scaffold existe. Ne pas rouvrir ces décisions ni choisir une architecture concurrente sans nouvel ADR approuvé. En revanche, distinguer décision approuvée et implémentation effectivement livrée : le rapport [audit UX #650–#664](15-ux-closure-audit.md) documente les écarts actuels.
 
 ## 3. Architecture cible et frontières
 
@@ -62,7 +63,7 @@ Une bibliothèque ou un favori n'accorde aucun droit d'écoute. Un refus d'accè
 
 Les auditeurs Audiobooks sont distincts des utilisateurs opérateurs/admin de Vault. Ne pas partager les cookies, sessions, rôles ou mécanismes d'autorisation par simple commodité.
 
-L'authentification Google OIDC et les sessions Audiobooks existent côté backend. Le choix d'une stratégie frontend, des origines et du partage éventuel de cookies doit être documenté dans un ADR et validé avant implémentation.
+L'authentification Google OIDC et les sessions Audiobooks existent côté backend. Le frontend suit la stratégie same-origin, cookies HttpOnly/Secure/SameSite, CSRF et redirection OIDC décrite dans ADR-0011. Ne pas introduire de flux d'authentification concurrent.
 
 ## 4. État réel : ne pas reconstruire l'existant
 
@@ -156,21 +157,22 @@ Espace personnel pour notes, passages/idées sauvegardés et progression. Ne pas
 
 Pas de pénalités de séries, culpabilisation, urgence artificielle ou notifications excessives. Les rappels doivent être configurables et faciles à désactiver.
 
-## 7. Décisions techniques encore à valider
+## 7. Décisions techniques frontend — ADR-0011
 
-Les points suivants sont bloquants pour le scaffold du frontend et ne doivent pas être devinés par un agent :
+Les décisions ci-dessous sont **validées**. Un agent doit les appliquer, pas les remettre en débat sans nouvelle demande explicite et nouvel ADR approuvé.
 
-| Décision | Statut |
+| Sujet | Décision |
 |---|---|
-| Framework frontend (React/Vite, Next.js ou autre) | **Validé : React + Vite (SPA)** — ADR-0011 |
-| Dossier frontend dédié et stratégie monorepo | À valider |
-| Domaine public du frontend et séparation des origines API | À valider |
-| Stratégie CORS, cookies, CSRF et redirections OIDC | À valider |
-| Gestion des contrats API (OpenAPI, client généré ou client manuel typé) | À valider |
-| Outil de tests UI/E2E et pipeline CI du frontend | À valider |
-| Service Compose, routage Traefik et stratégie de déploiement frontend | À valider |
+| Framework | React + Vite + TypeScript, SPA |
+| Dossier | `audiobook-web/` |
+| Origines | Same-origin : frontend et API sur `AUDIOBOOK_DOMAIN`, API sous `/api/v1` |
+| Authentification | OIDC géré par le backend ; cookies HttpOnly/Secure/SameSite=Lax ; CSRF sur les mutations |
+| Contrat API | OpenAPI FastAPI, types générés par `openapi-typescript`, fetch natif |
+| Tests unitaires | Vitest + Testing Library |
+| Tests E2E/accessibilité | Playwright + axe-core prévus par l'ADR ; non présents dans le workflow frontend inspecté au 23-12-2026 |
+| Déploiement | Image nginx statique, Compose + Traefik, routage par path |
 
-Un agent peut préparer une proposition d'ADR, un inventaire ou une analyse comparative. Il ne peut pas appliquer seul une option à cette liste.
+**État d'implémentation :** le scaffold, le client typé, les tests Vitest, le workflow typecheck/tests/build et le build Docker existent. L'intégration frontend dans `docker-compose.audiobook.yml` et les contrôles Playwright/axe restent à terminer. Voir [l'audit UX](15-ux-closure-audit.md).
 
 ## 8. Règles API et intégration frontend
 
@@ -206,7 +208,7 @@ Commande de référence documentée :
 PYTHONPATH=$PWD .venv/bin/python -m pytest tests/audiobook_service -q
 ```
 
-Pour le frontend, les commandes de lint, tests, build, accessibilité et E2E seront ajoutées après validation du framework et de l'outillage. Ne pas inventer de scripts npm avant d'avoir inspecté le package réellement choisi.
+Pour le frontend, le package réel est `audiobook-web/package.json`. Le workflow `.github/workflows/audiobook-web.yml` exécute `npm ci`, `npx tsc -b`, `npm run test`, `npm run build` et le build Docker. Ne pas prétendre que Playwright, axe-core ou lint sont exécutés : ils ne figurent pas dans le workflow inspecté ; leur ajout est un travail restant.
 
 Toute PR UI doit au minimum vérifier :
 - mobile (largeur de référence 390 px) et desktop ;
@@ -234,6 +236,8 @@ Accord explicite requis avant :
 ## 12. Sources de vérité à consulter
 
 - [Dossier de conception](README.md)
+- [Catalogue fonctionnel produit](13-product-feature-catalog.md) — priorités, périmètre, statuts et liens vers les issues
+- [Audit des issues UX fermées](15-ux-closure-audit.md) — preuves et écarts constatés sur #650–#664
 - [Modèle métier](02-domain-model.md)
 - [Invariants](03-invariants.md)
 - [Cycle de vie](04-lifecycles.md)
@@ -244,4 +248,4 @@ Accord explicite requis avant :
 - [EPIC UX-01 — design system](https://github.com/digitaleflex/aura-storage/issues/650)
 - [EPIC UX-02 — onboarding](https://github.com/digitaleflex/aura-storage/issues/651)
 
-**Règle finale :** si le code, les tests et la documentation ne concordent pas, ne pas masquer l'écart. Le signaler et corriger la source de vérité dans la même PR ou ouvrir une tâche dédiée.
+**Règle finale :** le catalogue fonctionnel est la référence de cadrage produit ; les ADR sont la référence des décisions techniques ; les issues sont la référence du travail à exécuter. Si le code, les tests et la documentation ne concordent pas, ne pas masquer l'écart. Le signaler et corriger la source de vérité dans la même PR ou ouvrir une tâche dédiée.
