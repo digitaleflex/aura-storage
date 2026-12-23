@@ -14,6 +14,11 @@ compares against these lists.
 """
 
 
+OUTBOX_EVENTS_COLUMNS = (
+    "id, aggregate_type, aggregate_id, event_type, payload, status, available_at, "
+    "attempts, last_error, created_at, processed_at, schema_version, locked_at"
+)
+
 LISTENERS_COLUMNS = (
     "id, email, email_normalized, display_name, status, locale, timezone, created_at, "
     "updated_at, deletion_requested_at, deleted_at, is_admin, territory_code, first_name, "
