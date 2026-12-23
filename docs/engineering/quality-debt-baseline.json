@@ -98,7 +98,7 @@
   },
   "mypy": {
     "command": "mypy (pyproject.toml config, files=[api])",
-    "errors": 36,
+    "errors": 37,
     "files_with_errors": 8,
     "files_checked": 109,
     "clean_modules_check_untyped_defs": 44
@@ -110,5 +110,5 @@
     "fail_under": 60,
     "notes": "Baseline mesurée 2026-11-28; 90 échecs dans cet environnement après mise à jour de dépendances venv, la couverture reste indicative. Le seuil est volontairement conservateur sous la baseline mesurée. Mypy baseline relevée 2026-11-29 pour refléter l’état mesuré du worktree dirty (nouvelles extractions/use-cases non encore typées strictement)."
   },
-  "notes_baseline_update": "2026-12-23: nouvelle snapshot après remédiation CI. Dette advisory 380 -> 114. B008 113 -> 0 (api.authz.authorize déclaré dans extend-immutable-calls). C901 62 -> 78 : 16 fonctions complexes ont été ajoutées depuis la snapshot précédente ; le total reste très inférieur à la baseline, mais le seuil par règle C901 est relevé explicitement. mypy 82 -> 36. Aucun relâchement des règles bloquantes."
+  "notes_baseline_update": "2026-12-23: nouvelle snapshot après remédiation CI. Dette advisory 380 -> 114. B008 113 -> 0 (api.authz.authorize déclaré dans extend-immutable-calls). C901 62 -> 78 : 16 fonctions complexes ont été ajoutées depuis la snapshot précédente ; le total reste très inférieur à la baseline, mais le seuil par règle C901 est relevé explicitement. mypy 82 -> 36. Aucun relâchement des règles bloquantes. mypy 37 (et non 36) : la CI tourne en Python 3.12 alors que la mesure locale utilise 3.14, un diagnostic supplémentaire apparaît dans l'environnement de référence."
 }
