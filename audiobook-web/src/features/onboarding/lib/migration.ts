@@ -1,7 +1,7 @@
 import type { ListenerPreferences } from '../../../services/recommendations';
 import type { OnboardingState } from '../OnboardingProvider';
 import { fetchCatalogEdition } from './catalog';
-import { csrfHeaders } from './csrf';
+import { csrfHeaders } from '../../../services/csrf';
 
 export interface MigrationSummary {
   /** Saved discoveries actually attached to the listener library. */

@@ -6,6 +6,8 @@
 // unavailable the caller falls back to an explicitly editorial selection, never
 // to a fake personalisation.
 
+import { csrfHeaders } from './csrf';
+
 export type RecommendationSectionKey =
   | 'continue_listening'
   | 'for_you'
@@ -112,7 +114,11 @@ export function reasonLabel(code: string, fallback = ''): string {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      ...csrfHeaders(),
+      ...(init.headers ?? {}),
+    },
     ...init,
   });
   if (!response.ok) {

@@ -3,6 +3,9 @@
 // The backend stores these per listener under /api/v1/me/notes and
 // /api/v1/me/bookmarks. Every call is authenticated by the session cookie
 // (same-origin strategy, ADR-0011), so `credentials: 'include'` is mandatory.
+// State-changing calls must also echo the readable CSRF cookie.
+
+import { csrfHeaders } from './csrf';
 
 export interface NoteItem {
   id: string;
@@ -98,7 +101,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(path, {
     ...init,
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      ...csrfHeaders(),
+      ...(init.headers ?? {}),
+    },
   });
   if (!response.ok) {
     const detail = await response.json().catch(() => null);

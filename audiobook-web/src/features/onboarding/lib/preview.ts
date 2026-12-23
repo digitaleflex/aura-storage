@@ -1,5 +1,5 @@
 import { catalogAuthorNames, catalogTitle, fetchCatalogEdition } from './catalog';
-import { csrfHeaders } from './csrf';
+import { csrfHeaders } from '../../../services/csrf';
 
 export type PreviewStatus =
   | 'loading'

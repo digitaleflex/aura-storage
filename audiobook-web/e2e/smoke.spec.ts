@@ -35,6 +35,20 @@ async function mockApi(page: Page): Promise<void> {
       });
     }
 
+    // Library screen: these GETs expect a JSON envelope, not a 204.
+    if (
+      request.method() === 'GET' &&
+      (url.includes('/api/v1/library') ||
+        url.includes('/api/v1/history') ||
+        url.includes('/api/v1/downloads'))
+    ) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [] }),
+      });
+    }
+
     if (request.method() === 'GET' && url.includes('/announcements')) {
       return route.fulfill({
         status: 200,

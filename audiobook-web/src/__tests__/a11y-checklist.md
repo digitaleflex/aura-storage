@@ -14,9 +14,10 @@
   sudo, `docker run` non autorisé). À exécuter en CI ou sur un poste disposant des
   dépendances.
 - **Lighthouse Accessibility ≥ 90** : non exécuté.
-- **Blocage connu** : `src/data/books.ts` est ignoré par le motif `data/` de
-  `.gitignore` et donc absent d'un checkout neuf ; le build et les tests E2E en
-  dépendent.
+- **Blocage résolu** : `src/data/books.ts` était ignoré par le motif `data/` de
+  `.gitignore`. Une exception ciblée a été ajoutée et le fichier est désormais
+  suivi par Git ; un checkout neuf contient donc les sources nécessaires au
+  build et aux tests E2E.
 
 ## Critères WCAG 2.1 AA à vérifier
 

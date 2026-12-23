@@ -6,6 +6,8 @@
 // repository SELECTs. Keep them in sync with the backend rather than guessing
 // new fields: a missing value must stay missing in the UI.
 
+import { csrfHeaders } from './csrf';
+
 export interface LibraryEntry {
   id: string;
   listener_id?: string;
@@ -87,6 +89,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       ...init,
       headers: {
         'Content-Type': 'application/json',
+        ...csrfHeaders(),
         ...(init.headers ?? {}),
       },
     });

@@ -55,6 +55,27 @@ describe('moments API client', () => {
     );
   });
 
+  it('echoes the CSRF cookie on state-changing requests', async () => {
+    document.cookie = 'audiobook_csrf=test-token';
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ id: 'note-1' }, 201))
+      .mockResolvedValueOnce(jsonResponse({ id: 'note-1' }))
+      .mockResolvedValueOnce(jsonResponse({ deleted: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await createNote({ edition_id: 'ed-1', body: 'idée' });
+    await updateNote('note-1', { body: 'corrigé' });
+    await deleteNote('note-1');
+
+    for (const call of fetchMock.mock.calls) {
+      expect(call[1].headers).toEqual(
+        expect.objectContaining({ 'X-CSRF-Token': 'test-token' }),
+      );
+    }
+    document.cookie = 'audiobook_csrf=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+  });
+
   it('deletes a note by id', async () => {
     const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ deleted: true }));
     vi.stubGlobal('fetch', fetchMock);
