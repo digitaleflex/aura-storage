@@ -6,6 +6,7 @@ Ces règles s'appliquent à tout agent humain ou automatisé qui intervient dans
 
 Avant toute modification, lire :
 - `docs/audiobook/12-agent-implementation-guide.md` pour tout travail Audiobooks ;
+- `docs/audiobook/13-product-feature-catalog.md` pour le périmètre fonctionnel et les priorités ;
 - le README et la documentation du sous-système directement concerné ;
 - les contrats, tests et implémentations existants avant de proposer une nouvelle abstraction.
 
@@ -41,10 +42,10 @@ Le backend Audiobooks possède ses propres identités auditeurs, droits, décisi
 
 ## 4. Ne pas inventer les décisions manquantes
 
-Le framework frontend, le nom définitif du répertoire frontend, la topologie finale des domaines et le mode de déploiement du frontend doivent être considérés comme **non décidés tant qu'un ADR ne les confirme pas**.
+Le framework frontend est validé : **React + Vite (SPA), conformément à l'ADR-0011**. En revanche, le nom définitif du répertoire frontend, la stratégie monorepo, la topologie des domaines/origines, la stratégie d'authentification navigateur et le mode de déploiement restent à valider dans des ADR dédiés.
 
 Ne pas :
-- choisir Next.js, React/Vite ou un autre framework par habitude ;
+- remplacer React + Vite par Next.js ou un autre framework sans décision ADR ;
 - créer un dossier frontend ou un pipeline de déploiement sur la base d'une proposition non validée ;
 - supposer que le sous-domaine configuré par `AUDIOBOOK_DOMAIN` sert le frontend : l'overlay Compose actuel route le service backend ;
 - inventer des endpoints, champs API, rôles, événements, états métier ou variables d'environnement.
