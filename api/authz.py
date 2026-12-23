@@ -146,7 +146,7 @@ def authenticate(request: Request) -> dict:
         # Defence in depth: a public portal principal must never authenticate
         # on the private API, even if a cookie were presented on that host.
         raise HTTPException(status_code=401, detail="authentication required")
-    space = repo.get_space(user["space_id"]) if user["space_id"] else None
+    user_space = repo.get_space(user["space_id"]) if user["space_id"] else None
     return {
         "kind": "user",
         "id": user["id"],
@@ -155,8 +155,8 @@ def authenticate(request: Request) -> dict:
         "scopes": set(),
         "space_id": user["space_id"],
         "application_id": user["application_id"],
-        "environment": space.get("environment") if space else None,
-        "space_status": space.get("status") if space else None,
+        "environment": user_space.get("environment") if user_space else None,
+        "space_status": user_space.get("status") if user_space else None,
         "session_id": session["id"],
         "csrf": session["csrf"],
         "master_until": _row_get(session, "master_until"),
@@ -174,7 +174,9 @@ def _row_get(row, key: str):
 def master_mode_active(principal: dict, now: float | None = None) -> bool:
     """True while the caller's session holds a password-confirmed elevation."""
     until = principal.get("master_until")
-    return bool(until) and int(until) > int(now if now is not None else time.time())
+    if until is None or not until:
+        return False
+    return int(until) > int(now if now is not None else time.time())
 
 
 def require_master(principal: dict) -> None:
@@ -320,7 +322,7 @@ async def require_public(
     """
     principal = authenticate_public(request)
     if request.method not in SAFE_METHODS:
-        supplied = x_csrf_token
+        supplied: object = x_csrf_token
         if not supplied and request.headers.get("content-type", "").startswith(
             "application/x-www-form-urlencoded"
         ):

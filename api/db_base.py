@@ -9,8 +9,12 @@ in a parametrized statement (for example a LIKE pattern or a modulo) must be
 written ``%%`` for PostgreSQL. The bookmarks tranche migrated here contains
 no literal ``%`` - only placeholders - so no escaping is needed yet.
 """
+import sqlite3
 from contextlib import nullcontext
 from typing import Any, cast
+
+# Catalogue row: a plain dict on PostgreSQL, a ``sqlite3.Row`` on SQLite.
+Row = dict[str, Any] | sqlite3.Row
 
 
 class BaseRepository:
@@ -22,7 +26,7 @@ class BaseRepository:
     def _all(self, sql: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]:
         raise NotImplementedError
 
-    def _one(self, sql: str, params: tuple[Any, ...] = ()) -> dict[str, Any] | None:
+    def _one(self, sql: str, params: tuple[Any, ...] = ()) -> Row | None:
         raise NotImplementedError
 
     def _run(self, sql: str, params: tuple[Any, ...] = ()) -> int:
@@ -38,50 +42,58 @@ class BaseRepository:
         raise NotImplementedError
 
     def upsert_subscription_entitlement(
-        self, email: str, plan_code: str, status: str, period_end: int,
-        event_id: str, now: int,
+        self, user_id: str, email: str, plan_code: str, status: str,
+        period_end: int, event_id: str, now: int,
     ) -> bool:
         """Mirror a signed subscription event; False when nothing changed.
 
-        Replayed events (same ``event_id``) are idempotent, and a manually
-        granted premium row (no event id) is never downgraded by an event.
+        Replayed events (same ``event_id``) are idempotent, and an event whose
+        ``period_end`` is older than the stored one never overwrites it.
         """
-        email = email.strip().lower()
         with self._locked():
-            existing = self._one(
-                f"SELECT plan_code, status, period_end, event_id "
-                f"FROM subscription_entitlements WHERE email = {self.ph}",
-                (email,),
+            seen = self._one(
+                f"SELECT 1 AS ok FROM subscription_entitlements "
+                f"WHERE user_id = {self.ph} AND event_id = {self.ph}",
+                (user_id, event_id),
             )
-            if existing is not None:
-                if existing["event_id"] == event_id:
-                    return False
-                manual_premium = (
-                    not existing["event_id"]
-                    and existing["plan_code"] == "premium"
-                )
-                if manual_premium and status != "active":
-                    return False
-            self._run(
+            if seen is not None:
+                return False
+            updated = self._run(
                 "INSERT INTO subscription_entitlements "
-                "(email, plan_code, status, period_end, event_id, updated_at) "
-                f"VALUES ({self.ph}, {self.ph}, {self.ph}, {self.ph}, {self.ph}, {self.ph}) "
-                "ON CONFLICT(email) DO UPDATE SET "
-                "plan_code = excluded.plan_code, status = excluded.status, "
-                "period_end = excluded.period_end, event_id = excluded.event_id, "
-                "updated_at = excluded.updated_at",
-                (email, plan_code, status, period_end, event_id, now),
+                "(user_id, email, plan_code, status, period_end, event_id, updated_at) "
+                f"VALUES ({self.ph}, {self.ph}, {self.ph}, {self.ph}, {self.ph}, "
+                f"{self.ph}, {self.ph}) "
+                "ON CONFLICT(user_id) DO UPDATE SET "
+                "email = excluded.email, plan_code = excluded.plan_code, "
+                "status = excluded.status, period_end = excluded.period_end, "
+                "event_id = excluded.event_id, updated_at = excluded.updated_at "
+                "WHERE excluded.period_end >= subscription_entitlements.period_end",
+                (user_id, email, plan_code, status, period_end, event_id, now),
             )
-            return True
+            return updated == 1
 
-    def get_active_subscription_entitlement(self, email: str, now: int) -> dict | None:
-        """Paid, unexpired entitlement for ``email`` (expiry needs no event)."""
-        return self._one(
-            f"SELECT email, plan_code, status, period_end "
+    def get_active_subscription_entitlement(self, user_id: str, now: int) -> dict | None:
+        """Active, unexpired entitlement of an account (expiry needs no event)."""
+        return cast("dict[str, Any] | None", self._one(
+            f"SELECT user_id, email, plan_code, status, period_end "
             f"FROM subscription_entitlements "
-            f"WHERE email = {self.ph} AND status = 'active' AND period_end > {self.ph}",
-            (email.strip().lower(), now),
-        )
+            f"WHERE user_id = {self.ph} AND status = 'active' AND period_end > {self.ph}",
+            (user_id, now),
+        ))
+
+    def set_object_cover_if_empty(self, oid: str, cover_key: str) -> bool:
+        """Claim the cover slot atomically, only while it is still empty.
+
+        Returns ``True`` when this caller recorded the cover, ``False`` when
+        another writer published one first (an automatic writer must never
+        overwrite real artwork).
+        """
+        with self._locked():
+            return self._run(
+                f"UPDATE objects SET cover_key = {self.ph} "
+                f"WHERE id = {self.ph} AND (cover_key IS NULL OR cover_key = '')",
+                (cover_key, oid),
+            ) == 1
 
     def _locked(self):
         """Optional serializing lock for multi-statement methods.

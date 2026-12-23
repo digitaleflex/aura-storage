@@ -617,7 +617,7 @@ def analyze_audio_file(path: str, *, metadata: dict[str, Any]) -> dict[str, Any]
                 sample_path = tmp_sample
                 sample_mime = "audio/mpeg"
         # 1b) Optional local ASR on excerpt (no external API).
-        asr = {"ok": False, "error": "asr_disabled"}
+        asr: dict[str, Any] = {"ok": False, "error": "asr_disabled"}
         if settings.asr_enabled:
             asr = transcribe_excerpt(sample_path, max_seconds=480)
             if asr.get("ok") and asr.get("text"):
@@ -638,7 +638,7 @@ def analyze_audio_file(path: str, *, metadata: dict[str, Any]) -> dict[str, Any]
             return rules
 
         # 2) AI enrichment when rules are uncertain.
-        errors = []
+        errors: list[str] = []
         transient = False
 
         def _try_provider(name: str):
