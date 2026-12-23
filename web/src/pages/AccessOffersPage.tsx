@@ -169,7 +169,7 @@ export function AccessOffersPage() {
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <select value={filter} onChange={(e) => setFilter(e.target.value as any)}>
+          <select value={filter} onChange={(e) => setFilter(e.target.value as "all" | "free" | "premium")}>
             <option value="all">Tous</option>
             <option value="free">Gratuit</option>
             <option value="premium">Premium</option>
@@ -228,7 +228,7 @@ export function AccessOffersPage() {
         {selectedCount > 0 ? (
           <div className="bulk-actions">
             <span>{selectedCount} sélectionné(s)</span>
-            <select value={bulkAccess} onChange={(e) => setBulkAccess(e.target.value as any)}>
+            <select value={bulkAccess} onChange={(e) => setBulkAccess(e.target.value as "free" | "premium")}>
               <option value="free">Gratuit</option>
               <option value="premium">Premium</option>
             </select>
