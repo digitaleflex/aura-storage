@@ -1,6 +1,6 @@
 -- 0026: align notes/bookmarks indexes with the real list queries.
 -- Non-destructive: only indexes are dropped and recreated, no listener data.
--- Notes are listed by updated_at DESC then id; bookmarks by position_ms,
+-- Notes are listed by updated_at DESC then id, bookmarks by position_ms,
 -- created_at DESC then id (stable ordering for keyset-friendly pagination).
 
 DROP INDEX IF EXISTS idx_listening_notes_listener;
