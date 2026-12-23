@@ -33,7 +33,7 @@ Le statut de ce catalogue est indépendant de l'état GitHub d'une issue.
 | **Conditionnel** | À décider après validation du besoin, des droits, du modèle économique ou d'un ADR. |
 | **Différé** | Volontairement hors du périmètre initial. |
 
-**Une issue GitHub fermée n'est pas une preuve suffisante de livraison.** Vérifier le code, les tests, le déploiement et les critères d'acceptation avant de déclarer une fonctionnalité livrée.
+**Une issue GitHub fermée n'est pas une preuve suffisante de livraison.** L'audit du 23-12-2026 a constaté que les issues #650–#664 sont fermées alors que leurs cases d'acceptation sont restées décochées. Le frontend dédié existe, mais plusieurs flux sont encore mockés ou non intégrés. Voir [le rapport d'audit](15-ux-closure-audit.md) et [l'issue de suivi #685](https://github.com/digitaleflex/aura-storage/issues/685). Vérifier code, tests, déploiement et critères avant de déclarer une fonctionnalité livrée.
 
 ## 3. Feuille de route recommandée
 
