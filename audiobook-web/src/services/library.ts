@@ -46,6 +46,13 @@ export interface HistoryEntry {
   work_title?: string | null;
 }
 
+export interface FavoriteEntry {
+  work_id: string;
+  created_at?: string | null;
+  work_title?: string | null;
+  work_language?: string | null;
+}
+
 export interface DownloadLease {
   id: string;
   listener_id?: string;
@@ -134,6 +141,11 @@ export async function removeFromLibrary(workId: string): Promise<boolean> {
     { method: 'DELETE' },
   );
   return Boolean(body.removed);
+}
+
+export async function fetchFavorites(signal?: AbortSignal): Promise<FavoriteEntry[]> {
+  const body = await request<{ items?: FavoriteEntry[] }>('/api/v1/favorites', { signal });
+  return body.items ?? [];
 }
 
 export async function setFavorite(workId: string, favorite: boolean): Promise<boolean> {

@@ -7,6 +7,7 @@ import {
   LibraryAuthError,
   addToLibrary,
   fetchDownloads,
+  fetchFavorites,
   fetchHistory,
   fetchLibrary,
   removeFromLibrary,
@@ -55,9 +56,12 @@ function buildBooks(
   for (const row of history) {
     const key = row.work_id ?? row.edition_id;
     const existing = byWork.get(key);
+    // A history row without work_id cannot be favourited; keep the edition id
+    // as a display key but never pretend it is a work id.
+    const workId = row.work_id ?? existing?.workId ?? '';
     byWork.set(key, {
       key,
-      workId: key,
+      workId,
       editionId: row.edition_id ?? existing?.editionId,
       slug: row.slug ?? existing?.slug,
       title: row.work_title ?? row.edition_title ?? existing?.title ?? 'Titre indisponible',
@@ -65,7 +69,7 @@ function buildBooks(
       durationMs: row.duration_ms ?? existing?.durationMs,
       progressMs: row.position_ms ?? existing?.progressMs,
       completed: Boolean(row.completed_at) || Boolean(existing?.completed),
-      favorite: favorites.has(key),
+      favorite: workId ? favorites.has(workId) : false,
       inLibrary: existing?.inLibrary ?? false,
       offline:
         (existing?.offline ?? false) ||
@@ -76,7 +80,7 @@ function buildBooks(
   }
 
   return [...byWork.values()]
-    .map((book) => ({ ...book, favorite: favorites.has(book.workId) }))
+    .map((book) => ({ ...book, favorite: book.workId ? favorites.has(book.workId) : false }))
     .sort(
       (a, b) =>
         (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '') || a.title.localeCompare(b.title),
@@ -154,15 +158,17 @@ export const LibraryScreen: React.FC = () => {
 
     (async () => {
       try {
-        const [nextLibrary, nextHistory, nextLeases] = await Promise.all([
+        const [nextLibrary, nextHistory, nextLeases, nextFavorites] = await Promise.all([
           fetchLibrary(controller.signal),
           fetchHistory(50, controller.signal),
           fetchDownloads(controller.signal),
+          fetchFavorites(controller.signal),
         ]);
         if (!active) return;
         setLibrary(nextLibrary);
         setHistory(nextHistory);
         setLeases(nextLeases);
+        setFavorites(new Set(nextFavorites.map((entry) => entry.work_id)));
         setState('ready');
       } catch (error) {
         if (!active || (error instanceof DOMException && error.name === 'AbortError')) return;
@@ -219,6 +225,7 @@ export const LibraryScreen: React.FC = () => {
   };
 
   const toggleFavorite = (book: LibraryBook) => {
+    if (!book.workId) return;
     const nextFavorite = !favorites.has(book.workId);
     setFavorites((prev) => {
       const next = new Set(prev);
@@ -290,6 +297,24 @@ export const LibraryScreen: React.FC = () => {
         </p>
       );
     }
+    if (state === 'unauthorized') {
+      return (
+        <EmptyState
+          icon="🔒"
+          title="Connectez-vous pour accéder à votre bibliothèque"
+          description="Votre session a expiré ou vous n’êtes pas connecté. Vos téléchargements restent accessibles dans l’onglet Téléchargés."
+        />
+      );
+    }
+    if (state === 'forbidden') {
+      return (
+        <EmptyState
+          icon="🔒"
+          title="Accès refusé"
+          description="Ce compte n’a pas accès à cette bibliothèque. Vos téléchargements restent accessibles dans l’onglet Téléchargés."
+        />
+      );
+    }
     if (isOffline && !options?.offlineAllowed) {
       return (
         <EmptyState
@@ -311,7 +336,7 @@ export const LibraryScreen: React.FC = () => {
                 key={book.key}
                 book={book}
                 pending={Boolean(pending[book.key])}
-                onToggleFavorite={toggleFavorite}
+                onToggleFavorite={book.workId ? toggleFavorite : undefined}
                 onResume={(item) => item.slug && navigate(`/ecoute/${item.slug}`)}
                 onAddToLibrary={handleAddToLibrary}
                 onRemoveFromLibrary={handleRemoveFromLibrary}
@@ -386,14 +411,7 @@ export const LibraryScreen: React.FC = () => {
     {
       id: 'favorites',
       label: 'Favoris',
-      content: renderList(favoriteBooks, 'Aucun favori', 'Ajoutez un favori depuis un livre affiché.', {
-        notice: (
-          <p className={styles.notice}>
-            L’API n’expose pas encore la liste des favoris enregistrés : seuls les favoris
-            ajoutés pendant cette session sont affichés.
-          </p>
-        ),
-      }),
+      content: renderList(favoriteBooks, 'Aucun favori', 'Ajoutez un favori depuis un livre affiché.'),
     },
     {
       id: 'finished',
@@ -423,19 +441,7 @@ export const LibraryScreen: React.FC = () => {
         </p>
       )}
 
-      {state === 'unauthorized' ? (
-        <EmptyState
-          icon="🔒"
-          title="Connectez-vous pour accéder à votre bibliothèque"
-          description="Votre session a expiré ou vous n’êtes pas connecté."
-        />
-      ) : state === 'forbidden' ? (
-        <EmptyState
-          icon="🔒"
-          title="Accès refusé"
-          description="Ce compte n’a pas accès à cette bibliothèque."
-        />
-      ) : state === 'error' ? (
+      {state === 'error' ? (
         <ErrorState
           title="Impossible de charger votre bibliothèque"
           description="Vérifiez votre connexion puis réessayez."

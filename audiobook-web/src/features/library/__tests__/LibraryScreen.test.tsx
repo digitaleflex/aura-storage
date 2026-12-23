@@ -80,7 +80,11 @@ function jsonResponse(body: unknown, status = 200): Response {
   } as Response;
 }
 
-function mockApi() {
+function mockApi(
+  favorites: string[] = [],
+  favoriteStatus = 200,
+  history: typeof HISTORY = HISTORY,
+) {
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input);
     const method = (init?.method ?? 'GET').toUpperCase();
@@ -90,12 +94,18 @@ function mockApi() {
       if (method === 'POST') return jsonResponse(LIBRARY.items[0]);
       return jsonResponse(LIBRARY);
     }
-    if (url.startsWith('/api/v1/history')) return jsonResponse(HISTORY);
+    if (url.startsWith('/api/v1/history')) return jsonResponse(history);
     if (url.startsWith('/api/v1/downloads')) {
       if (method === 'DELETE') return jsonResponse({ revoked: true });
       return jsonResponse(DOWNLOADS);
     }
     if (url.startsWith('/api/v1/favorites')) {
+      if (method === 'GET') {
+        return jsonResponse({
+          items: favorites.map((workId) => ({ work_id: workId, work_title: workId })),
+        });
+      }
+      if (favoriteStatus >= 400) return jsonResponse({}, favoriteStatus);
       return jsonResponse({ favorite: method === 'PUT' });
     }
     throw new Error(`unexpected request ${method} ${url}`);
@@ -195,6 +205,92 @@ describe('LibraryScreen', () => {
     expect(
       await screen.findByText('Impossible de charger votre bibliothèque'),
     ).toBeInTheDocument();
+  });
+
+  it('shows a history row without work_id without offering a fake favourite', async () => {
+    mockApi([], 200, {
+      items: [
+        {
+          edition_id: 'ed-9',
+          edition_title: 'Édition sans œuvre',
+          position_ms: 1_000,
+          updated_at: '2026-05-03T10:00:00Z',
+        },
+      ],
+    });
+    renderScreen();
+
+    expect(await screen.findByText('Édition sans œuvre')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /Édition sans œuvre.*favoris/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('restores saved favourites from the API after a reload', async () => {
+    mockApi(['work-1']);
+    renderScreen();
+
+    fireEvent.click(await screen.findByRole('tab', { name: 'Favoris' }));
+    expect(await screen.findByText('Le Silence intérieur')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Retirer Le Silence intérieur des favoris' }),
+    ).toBeInTheDocument();
+  });
+
+  it('rolls back an optimistic favourite when the API rejects it', async () => {
+    mockApi([], 500);
+    renderScreen();
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Ajouter Le Silence intérieur aux favoris' }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Action impossible');
+    expect(
+      await screen.findByRole('button', { name: 'Ajouter Le Silence intérieur aux favoris' }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Favoris' }));
+    expect(screen.getByText('Aucun favori')).toBeInTheDocument();
+  });
+
+  it('keeps downloaded books reachable when the API answers 403', async () => {
+    localStorage.setItem(
+      'aura-offline-downloads',
+      JSON.stringify([
+        {
+          bookId: 'work-1',
+          title: 'Hors ligne : Le Silence intérieur',
+          url: 'https://media.example/audio.mp3',
+          downloadedAt: '2026-05-02T10:00:00Z',
+        },
+      ]),
+    );
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({}, 403));
+    renderScreen();
+
+    expect(await screen.findByText('Accès refusé')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Téléchargés' }));
+    expect(screen.getByText('Hors ligne : Le Silence intérieur')).toBeInTheDocument();
+  });
+
+  it('keeps downloaded books reachable when the listener is signed out', async () => {
+    localStorage.setItem(
+      'aura-offline-downloads',
+      JSON.stringify([
+        {
+          bookId: 'work-1',
+          title: 'Hors ligne : Le Silence intérieur',
+          url: 'https://media.example/audio.mp3',
+          downloadedAt: '2026-05-02T10:00:00Z',
+        },
+      ]),
+    );
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(jsonResponse({}, 401));
+    renderScreen();
+
+    expect(await screen.findByText('Connectez-vous pour accéder à votre bibliothèque')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Téléchargés' }));
+    expect(screen.getByText('Hors ligne : Le Silence intérieur')).toBeInTheDocument();
   });
 
   it('lists and removes an offline download stored on this device', async () => {
