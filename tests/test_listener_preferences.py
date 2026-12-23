@@ -108,3 +108,36 @@ def test_profile_form_renders_checked_preferences():
     assert 'name="pref_duration" value="moyen" checked' in html
     assert 'name="pref_duration" value=""' in html
     assert "Enregistrer mes préférences" in html
+
+
+def test_hidden_recommendations_round_trip_and_are_bounded():
+    raw = listener_preferences.hidden_to_row([
+        {"kind": "author", "value": "Awa Diallo"},
+        {"kind": "inconnu", "value": "ignoré"},
+        {"kind": "author", "value": "awa diallo"},
+    ])
+    entries = listener_preferences.hidden_from_row({"pref_reco_hidden": raw})
+    assert entries == [{"kind": "author", "value": "Awa Diallo"}]
+
+    added = listener_preferences.update_hidden(
+        entries, kind="category", value="Histoire",
+    )
+    assert {"kind": "category", "value": "Histoire"} in added
+    removed = listener_preferences.update_hidden(
+        added, kind="author", value="awa diallo", remove=True,
+    )
+    assert removed == [{"kind": "category", "value": "Histoire"}]
+
+
+def test_hidden_recommendations_are_rendered_and_can_be_restored():
+    principal = {
+        **PRINCIPAL,
+        "csrf": "tok",
+        "reco_hidden": [{"kind": "author", "value": "Awa Diallo"}],
+    }
+    html = public_ui.profile_page(principal, dashboard={})
+
+    assert "Suggestions masquées" in html
+    assert "Awa Diallo" in html
+    assert 'name="action" value="remove"' in html
+    assert "Réafficher" in html

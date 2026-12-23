@@ -299,7 +299,8 @@ class Repository:
         """Raw stored preference columns; parsing lives in the use-case."""
         row = self._one(
             "SELECT pref_languages, pref_categories, pref_duration, pref_country, "
-            "pref_book_styles, pref_occupation, pref_gender FROM users WHERE id = %s",
+            "pref_book_styles, pref_occupation, pref_gender, pref_reco_hidden "
+            "FROM users WHERE id = %s",
             (uid,),
         )
         return dict(row) if row else {}
@@ -307,13 +308,23 @@ class Repository:
     def update_user_preferences(
         self, uid: str, languages: str, categories: str, duration: str,
         country: str = "", book_styles: str = "", occupation: str = "", gender: str = "",
+        reco_hidden: str | None = None,
     ) -> None:
-        self._run(
-            "UPDATE users SET pref_languages = %s, pref_categories = %s, pref_duration = %s, "
-            "pref_country = %s, pref_book_styles = %s, pref_occupation = %s, pref_gender = %s "
-            "WHERE id = %s",
-            (languages, categories, duration, country, book_styles, occupation, gender, uid),
-        )
+        if reco_hidden is None:
+            self._run(
+                "UPDATE users SET pref_languages = %s, pref_categories = %s, pref_duration = %s, "
+                "pref_country = %s, pref_book_styles = %s, pref_occupation = %s, pref_gender = %s "
+                "WHERE id = %s",
+                (languages, categories, duration, country, book_styles, occupation, gender, uid),
+            )
+        else:
+            self._run(
+                "UPDATE users SET pref_languages = %s, pref_categories = %s, pref_duration = %s, "
+                "pref_country = %s, pref_book_styles = %s, pref_occupation = %s, pref_gender = %s, "
+                "pref_reco_hidden = %s WHERE id = %s",
+                (languages, categories, duration, country, book_styles, occupation, gender,
+                 reco_hidden, uid),
+            )
 
     def delete_public_account(self, uid: str) -> None:
         """Delete a public portal account and its portal-owned data."""

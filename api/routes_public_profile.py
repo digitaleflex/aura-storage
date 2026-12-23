@@ -244,6 +244,31 @@ async def public_profile_update(request: Request, principal: dict = Depends(requ
         })}
         message = "Préférences enregistrées."
         action = "preferences"
+    elif str(form.get("section") or "") == "reco_hidden":
+        stored = repo.get_user_preferences(principal["id"])
+        current = listener_preferences.hidden_from_row(stored)
+        updated = listener_preferences.update_hidden(
+            current,
+            kind=str(form.get("kind") or ""),
+            value=str(form.get("value") or ""),
+            remove=str(form.get("action") or "") == "remove",
+        )
+        repo.update_user_preferences(
+            principal["id"],
+            stored.get("pref_languages") or "",
+            stored.get("pref_categories") or "",
+            stored.get("pref_duration") or "",
+            country=stored.get("pref_country") or "",
+            book_styles=stored.get("pref_book_styles") or "",
+            occupation=stored.get("pref_occupation") or "",
+            gender=stored.get("pref_gender") or "",
+            reco_hidden=listener_preferences.hidden_to_row(updated),
+        )
+        audit_event("public-profile", principal["id"], "success", {"action": "reco_hidden"})
+        target = str(form.get("next") or "/profil")
+        if not target.startswith("/") or target.startswith("//"):
+            target = "/profil"
+        return RedirectResponse(target, status_code=303)
     else:
         result = patch_public_profile(
             repo,

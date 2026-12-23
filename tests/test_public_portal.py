@@ -2291,3 +2291,33 @@ def test_co_listening_rows_keep_only_books_past_ten_percent():
         main.repo.save_progress(uid, oid, 100, 2)  # 10%: kept
         assert any(row["object_id"] == oid and row["user_id"] == uid
                    for row in main.repo.list_co_listening_rows())
+
+
+def test_public_profile_hides_and_restores_recommendation_types():
+    c = _sign_in(TestClient(main.app))
+    me = c.get("/api/public/me").json()
+    csrf = me["csrf_token"]
+
+    hidden = c.post(
+        "/profil",
+        data={
+            "csrf_token": csrf, "section": "reco_hidden",
+            "kind": "author", "value": "Awa Diallo", "next": "/",
+        },
+        follow_redirects=False,
+    )
+    assert hidden.status_code == 303
+    assert hidden.headers["location"] == "/"
+    stored = main.repo.get_user_preferences(me["id"])["pref_reco_hidden"]
+    assert "Awa Diallo" in stored
+
+    restored = c.post(
+        "/profil",
+        data={
+            "csrf_token": csrf, "section": "reco_hidden", "action": "remove",
+            "kind": "author", "value": "Awa Diallo", "next": "/profil",
+        },
+        follow_redirects=False,
+    )
+    assert restored.status_code == 303
+    assert main.repo.get_user_preferences(me["id"])["pref_reco_hidden"] == ""

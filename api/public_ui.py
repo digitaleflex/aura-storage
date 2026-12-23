@@ -323,6 +323,11 @@ def _pick_unique(seen: set, candidates, limit: int = 8) -> list:
     return out
 
 
+def _spread(items: list[dict]) -> list[dict]:
+    """Interleave a catalogue list so a rail is not just the newest-first top."""
+    return items[::3] + items[1::3] + items[2::3]
+
+
 def _mini_cover(item: dict) -> str:
     """Small decorative jacket used by the category and collection tiles."""
     title = str(item.get("title") or item.get("display_name") or "Livre")
@@ -331,6 +336,47 @@ def _mini_cover(item: dict) -> str:
         f'<span class="mini-cover" style="--cover-h:{cover_hue(title)}">'
         f'{fallback_cover_inner(title, author)}{real_cover_img(item)}</span>'
     )
+
+
+def _dismiss_target(item: dict) -> tuple[str, str] | None:
+    """The ``(kind, value)`` a listener can hide for this recommendation."""
+    reasons = [str(value) for value in item.get("reco_reasons") or []]
+    if not any(reason in _PERSONAL_REASONS for reason in reasons):
+        return None
+    primary = reasons[0] if reasons else ""
+    author = str(item.get("author") or "").strip()
+    if primary in {"preferred_author", "history_author", "continue_author"} and author:
+        return ("author", author)
+    if primary in {"preferred_category", "history_category", "continue_category"}:
+        categories = public_facets.item_facets(item)["categories"]
+        if categories:
+            return ("category", categories[0])
+    if primary in {"co-ecoute", "co_listening"}:
+        return ("reason", primary)
+    if primary:
+        return ("reason", primary)
+    return None
+
+
+def _dismiss_form(item: dict, principal: dict | None) -> str:
+    if not principal:
+        return ""
+    target = _dismiss_target(item)
+    if target is None:
+        return ""
+    kind, value = target
+    csrf = str(principal.get("csrf") or "")
+    return "".join([
+        '<form class="reco-dismiss" method="post" action="/profil">',
+        f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">',
+        '<input type="hidden" name="section" value="reco_hidden">',
+        f'<input type="hidden" name="kind" value="{ESC(kind)}">',
+        f'<input type="hidden" name="value" value="{ESC(value)}">',
+        '<input type="hidden" name="next" value="/">',
+        f'<button type="submit" class="text-button" aria-label="Moins de recommandations de ce type : {ESC(value)}">'
+        'Moins de ce type</button>',
+        '</form>',
+    ])
 
 
 def _home_card(item: dict, principal: dict | None) -> str:
@@ -376,6 +422,13 @@ def _home_card(item: dict, principal: dict | None) -> str:
         actions = listen + _heart_button(item)
     else:
         actions = f'<a class="card-listen" href="{ESC(href)}">Découvrir</a>'
+    reason_html = ""
+    reasons = [str(value) for value in item.get("reco_reasons") or []]
+    if reasons:
+        label = _reason_label(reasons[0])
+        if label:
+            reason_html = f'<p class="card-reason">{ESC(label)}</p>'
+    dismiss_html = _dismiss_form(item, principal)
     return "".join([
         f'<li class="audiobook-card" data-book-id="{ESC(oid)}">',
         f'<a class="card-cover" href="{ESC(href)}" tabindex="-1" aria-hidden="true" '
@@ -388,8 +441,10 @@ def _home_card(item: dict, principal: dict | None) -> str:
         f'<a class="card-title" href="{ESC(href)}">{ESC(title)}</a>',
         f'<p class="card-author">{ESC(author)}</p>' if author else '',
         f'<p class="card-meta">{ESC(meta)}</p>' if meta else '',
+        reason_html,
         progress_html,
         f'<div class="card-actions">{actions}</div>',
+        dismiss_html,
         '</div></li>',
     ])
 
@@ -491,21 +546,38 @@ def _home_rail_rows(
     )[:8]
     top = [by_id[oid] for oid in (top_ids or []) if oid in by_id]
     newest = sorted(items, key=lambda item: int(item.get("created_at") or 0), reverse=True)
-    if short:
-        rail("rapide", "Écoutes rapides", "rapide", short + top + newest,
-             "/bibliotheque?" + urlencode({"duree_max": "30"}))
-    else:
-        rail("selection", "Sélection du moment", "selection", top + newest, "/bibliotheque")
     if principal:
         has_signals = any(
             item.get("favorite") or float(item.get("progress_seconds") or 0) > 0
             for item in items
         )
         if has_signals:
-            rail("pour-vous", "Pour vous", "pour-vous",
-                 (recommend_fn or recommend)(items), "/bibliotheque")
+            recommendations = (recommend_fn or recommend)(items)
+            continuity_reasons = {
+                "continue_author", "continue_category", "co-ecoute",
+                "co_listening", "in_progress_signal", "history_author",
+                "history_category",
+            }
+            # Cap continuity at four so the broader "Pour vous" row can still
+            # appear instead of being entirely consumed by the first rail.
+            continuity = [
+                item for item in recommendations
+                if continuity_reasons.intersection(item.get("reco_reasons") or [])
+            ][:4]
+            # Continuity first: it is the most concrete reason to come back.
+            rail("continuite", "Dans la continuité de votre écoute", "continuite",
+                 continuity, "/bibliotheque")
+            rail("pour-vous", "Pour vous", "pour-vous", recommendations, "/bibliotheque")
+    if short:
+        rail("rapide", "Écoutes rapides", "rapide", short + top + newest,
+             "/bibliotheque?" + urlencode({"duree_max": "30"}))
+    else:
+        rail("selection", "Sélection du moment", "selection", top + newest, "/bibliotheque")
     rail("nouveautes", "Nouveautés", "nouveautes", newest,
          "/bibliotheque?" + urlencode({"tri": "recent"}))
+    # Always useful, with or without history: a spread-out catalogue slice
+    # rather than the same newest-first order as the previous rail.
+    rail("explore", "À explorer", "explore", _spread(items), "/bibliotheque")
     return rows
 
 
@@ -696,7 +768,30 @@ _REASON_LABELS = {
     "favorite_signal": "Proche de vos favoris",
     "in_progress_signal": "Vous avez commencé un livre similaire",
     "recent_catalog": "Nouveauté de la bibliothèque",
+    "history_author": "Un auteur que vous écoutez déjà",
+    "history_category": "Dans la continuité de vos écoutes",
+    "history_narrator": "Une voix que vous connaissez",
+    "history_language": "Une langue que vous écoutez",
+    "continue_author": "La suite logique de votre écoute en cours",
+    "continue_category": "Même univers que votre écoute en cours",
+    "co-ecoute": "Écouté par des auditeurs de vos livres",
+    "co_listening": "Écouté par des auditeurs de vos livres",
+    "editorial": "Sélection éditoriale AURA",
 }
+
+# Reasons that come from the listener's own behaviour, so the card may offer
+# "moins de ce type". Pure catalogue fallbacks are never dismissible.
+_PERSONAL_REASONS = {
+    "preferred_author", "preferred_category", "preferred_narrator",
+    "preferred_language", "preferred_duration", "favorite_signal",
+    "in_progress_signal", "history_author", "history_category",
+    "history_narrator", "history_language", "continue_author",
+    "continue_category", "co-ecoute", "co_listening",
+}
+
+
+def _reason_label(code: str) -> str:
+    return _REASON_LABELS.get(str(code or ""), "")
 
 def _title(title: str) -> str:
     return f'<title>{ESC(title)}</title>'
@@ -1497,6 +1592,22 @@ def _preferences_form(principal: dict, csrf: str) -> str:
         choice("pref_gender", slug, label, slug == gender, "radio")
         for slug, label in listener_preferences.GENDER_LABELS.items()
     )
+    hidden = principal.get("reco_hidden") or []
+    kind_labels = {"author": "Auteur", "category": "Catégorie", "reason": "Motif"}
+    hidden_html = "".join(
+        '<form class="hidden-reco" method="post" action="/profil">'
+        f'<input type="hidden" name="csrf_token" value="{ESC(csrf)}">'
+        '<input type="hidden" name="section" value="reco_hidden">'
+        '<input type="hidden" name="action" value="remove">'
+        f'<input type="hidden" name="kind" value="{ESC(entry.get("kind") or "")}">'
+        f'<input type="hidden" name="value" value="{ESC(entry.get("value") or "")}">'
+        '<input type="hidden" name="next" value="/profil">'
+        f'<span>{ESC(kind_labels.get(str(entry.get("kind")), "Élément"))} : '
+        f'{ESC(entry.get("value") or "")}</span>'
+        '<button class="text-button" type="submit">Réafficher</button>'
+        '</form>'
+        for entry in hidden
+    )
     return "".join([
         '<h3 class="listen-subtitle preference-title" id="preferences-title">Vos goûts et habitudes</h3>',
         '<p class="preference-lede">Ces préférences orientent les suggestions de la page d’accueil. '
@@ -1525,6 +1636,11 @@ def _preferences_form(principal: dict, csrf: str) -> str:
         '<div class="profile-actions"><button class="primary-button" type="submit">'
         'Enregistrer mes préférences</button></div>',
         '</form>',
+        ('<section class="preference-hidden" aria-labelledby="hidden-title">'
+         '<h3 class="listen-subtitle" id="hidden-title">Suggestions masquées</h3>'
+         '<p class="preference-hint">Vous les avez masquées avec « Moins de ce type ». '
+         'Réaffichez-les quand vous voulez.</p>'
+         + hidden_html + '</section>') if hidden_html else '',
     ])
 
 
@@ -2525,8 +2641,10 @@ def home_page(
         else _home_rail(rails["selection"], principal) if "selection" in rails
         else ""
     )
+    continuity = _home_rail(rails["continuite"], principal) if "continuite" in rails else ""
     for_you = _home_rail(rails["pour-vous"], principal) if "pour-vous" in rails else ""
     newest = _home_rail(rails["nouveautes"], principal) if "nouveautes" in rails else ""
+    explore_rail = _home_rail(rails["explore"], principal) if "explore" in rails else ""
     search = search_section(base_path="/bibliotheque", suggestions=False)
     categories_html = _category_tiles(items)
     collections_html = _home_collections(items)
@@ -2580,9 +2698,11 @@ def home_page(
         '<a class="filters-link" href="/bibliotheque?filtres=1#filters-fold">Filtres avancés</a></div>',
         quick,
         categories_html,
+        continuity,
         for_you,
         collections_html,
         newest,
+        explore_rail,
         explore,
         sources,
         ('<script type="application/json" id="chapters-data">' + chapters_json + '</script>'

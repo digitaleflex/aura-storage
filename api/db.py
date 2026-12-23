@@ -215,7 +215,8 @@ class Repository:
         """Raw stored preference columns; parsing lives in the use-case."""
         row = self.conn.execute(
             "SELECT pref_languages, pref_categories, pref_duration, pref_country, "
-            "pref_book_styles, pref_occupation, pref_gender FROM users WHERE id = ?",
+            "pref_book_styles, pref_occupation, pref_gender, pref_reco_hidden "
+            "FROM users WHERE id = ?",
             (uid,),
         ).fetchone()
         return dict(row) if row else {}
@@ -223,13 +224,23 @@ class Repository:
     def update_user_preferences(
         self, uid: str, languages: str, categories: str, duration: str,
         country: str = "", book_styles: str = "", occupation: str = "", gender: str = "",
+        reco_hidden: str | None = None,
     ) -> None:
-        self.conn.execute(
-            "UPDATE users SET pref_languages = ?, pref_categories = ?, pref_duration = ?, "
-            "pref_country = ?, pref_book_styles = ?, pref_occupation = ?, pref_gender = ? "
-            "WHERE id = ?",
-            (languages, categories, duration, country, book_styles, occupation, gender, uid),
-        )
+        if reco_hidden is None:
+            self.conn.execute(
+                "UPDATE users SET pref_languages = ?, pref_categories = ?, pref_duration = ?, "
+                "pref_country = ?, pref_book_styles = ?, pref_occupation = ?, pref_gender = ? "
+                "WHERE id = ?",
+                (languages, categories, duration, country, book_styles, occupation, gender, uid),
+            )
+        else:
+            self.conn.execute(
+                "UPDATE users SET pref_languages = ?, pref_categories = ?, pref_duration = ?, "
+                "pref_country = ?, pref_book_styles = ?, pref_occupation = ?, pref_gender = ?, "
+                "pref_reco_hidden = ? WHERE id = ?",
+                (languages, categories, duration, country, book_styles, occupation, gender,
+                 reco_hidden, uid),
+            )
         self.conn.commit()
 
     def delete_public_account(self, uid: str) -> None:

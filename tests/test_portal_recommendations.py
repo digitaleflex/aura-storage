@@ -110,3 +110,16 @@ def test_co_listening_puts_the_companion_book_first():
 def test_no_co_listening_keeps_the_previous_ranking():
     items = [_item("one", author="Awa Diallo", favourite=True), _item("two", author="Awa Diallo")]
     assert [i["id"] for i in portal_recommendations.rank(items, engine=False)] == ["two"]
+
+
+def test_dismissed_author_is_filtered_from_the_ranking():
+    items = [
+        _item("one", author="Awa Diallo", favourite=True),
+        _item("two", author="Awa Diallo"),
+        _item("three", author="Autre Auteur"),
+    ]
+    ranked = portal_recommendations.rank(
+        items, engine=False,
+        dismissals=[{"kind": "author", "value": "Awa Diallo"}],
+    )
+    assert all(item["author"] != "Awa Diallo" for item in ranked)

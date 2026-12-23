@@ -152,6 +152,22 @@ class PreferencesIn(BaseModel):
     prefer_completed: bool = False
 
 
+class RecommendationDismissalIn(BaseModel):
+    kind: Literal["author", "category", "reason"]
+    value: str = Field(min_length=1, max_length=200)
+
+
+class RecommendationEventIn(BaseModel):
+    event: Literal["impression", "click", "play"]
+    edition_id: UUID
+    section: str = Field(default="", max_length=50)
+    reason: str = Field(default="", max_length=80)
+
+
+class RecommendationEventsIn(BaseModel):
+    events: list[RecommendationEventIn] = Field(default_factory=list, max_length=20)
+
+
 class DeviceIn(BaseModel):
     name: str = Field(default="", max_length=200)
     platform: str = Field(default="", max_length=100)

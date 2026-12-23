@@ -2,6 +2,14 @@
   margin-bottom: var(--aura-space-7);
 }
 
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--aura-space-3);
+  flex-wrap: wrap;
+}
+
 .title {
   font-size: var(--aura-text-xl);
   margin: 0 0 var(--aura-space-2);
