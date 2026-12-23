@@ -24,6 +24,9 @@ export const InsightsScreen: React.FC = () => {
         <Link to="/" className={styles.back}>← Accueil</Link>
         <h1 className={styles.title}>AURA Insights</h1>
         <p className={styles.subtitle}>Votre activité d’écoute, sans pression ni culpabilité.</p>
+        <Link to="/activite/annee" className={styles.recapLink}>
+          Voir mon année AURA →
+        </Link>
       </header>
 
       <section className={styles.stats}>

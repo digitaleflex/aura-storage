@@ -26,6 +26,7 @@
 - Complétion/reprise/synchronisation multi-appareils : fondations Lot 1 conservées (événements append-only, bail par édition, takeover, progression versionnée).
 - `GET /api/v1/history` : historique de progression par édition (position, complétion, dernière activité).
 - `GET /api/v1/stats` : statistiques personnelles de base (démarrés, terminés, en cours, dernière écoute, événements appliqués).
+- `GET /api/v1/insights/yearly?year=YYYY` : bilan personnel annuel « Mon année AURA » (temps d'écoute estimé depuis les deltas de position des événements appliqués, livres écoutés/terminés, jours actifs, catégories, livres marquants, répartition mensuelle, progression moyenne). `year` est optionnel (année courante par défaut, borné 2000–2100) et le bilan reste strictement limité à l'auditeur authentifié.
 
 ### Pilotage
 - `GET /api/v1/admin/access-refusals` : tableau de bord des refus (par raison, par action, derniers refus avec édition).
@@ -33,7 +34,7 @@
 ## 2. API ajoutée/modifiée (Lot 2)
 
 - `PATCH /api/v1/me` : accepte `territory_code`.
-- `GET /api/v1/history`, `GET /api/v1/stats` (auditeur authentifié).
+- `GET /api/v1/history`, `GET /api/v1/stats`, `GET /api/v1/insights/yearly` (auditeur authentifié).
 - `GET /api/v1/access/{edition_id}` : headers optionnels `X-Territory`, `X-Device-Id`.
 - `POST /api/v1/playback/sessions` : `X-Territory` optionnel (device via body, vérifié).
 - `POST /api/v1/playback/editions/{edition_id}/tracks/{track_id}/url` : `X-Territory`, `X-Device-Id` optionnels.

@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from .. import auth
+from ..ids import utcnow
 from .base import BaseService
 
 
@@ -18,6 +19,13 @@ class AnalyticsService(BaseService):
 
     def listening_stats(self, principal: auth.Principal) -> dict:
         return self.repo.listening_stats(principal.listener_id)
+
+    def yearly_recap(
+        self, principal: auth.Principal, *, year: int | None = None
+    ) -> dict:
+        return self.repo.yearly_recap(
+            principal.listener_id, year or utcnow().year
+        )
 
     def access_refusal_dashboard(self, *, limit: int = 200) -> dict:
         return self.repo.access_refusal_dashboard(limit=limit)

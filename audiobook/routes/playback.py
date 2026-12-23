@@ -63,6 +63,14 @@ def register_playback_routes(app):
     ) -> dict:
         return request.app.state.service.listening_stats(principal)
 
+    @app.get("/api/v1/insights/yearly")
+    def yearly_recap(
+        request: Request,
+        principal: auth.Principal = Depends(get_principal),
+        year: int | None = Query(default=None, ge=2000, le=2100),
+    ) -> dict:
+        return request.app.state.service.yearly_recap(principal, year=year)
+
     @app.post("/api/v1/playback/sessions")
     def start_playback(
         body: SessionIn,

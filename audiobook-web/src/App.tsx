@@ -28,6 +28,7 @@ import { OfflineIndicator } from './features/offline';
 import { LibraryScreen } from './features/library/LibraryScreen';
 import { MomentsScreen } from './features/moments/screens/MomentsScreen';
 import { InsightsScreen } from './features/insights/screens/InsightsScreen';
+import { YearlyRecapScreen } from './features/insights/screens/YearlyRecapScreen';
 import { JourneyScreen } from './features/journey/screens/JourneyScreen';
 import { JourneyDetailScreen } from './features/journey/screens/JourneyDetailScreen';
 import { AdminScreen } from './features/admin/screens/AdminScreen';
@@ -362,6 +363,7 @@ function AppShell() {
         <Route path="/bibliotheque" element={<LibraryScreen />} />
         <Route path="/moments" element={<MomentsScreen />} />
         <Route path="/activite" element={<InsightsScreen />} />
+        <Route path="/activite/annee" element={<YearlyRecapScreen />} />
         <Route path="/parcours" element={<JourneyScreen />} />
         <Route path="/parcours/:slug" element={<JourneyDetailScreen />} />
         <Route path="/admin" element={<AdminScreen />} />
