@@ -8,7 +8,8 @@ honest reason instead of an opaque score.
 from __future__ import annotations
 
 from collections import Counter
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 from .. import auth
 from .base import BaseService
@@ -242,9 +243,7 @@ def merge_preferences(
     for key, value in inferred.items():
         if key == "has_history":
             merged["has_history"] = bool(value)
-        elif key.startswith("history_") or key.startswith("continue_"):
-            merged[key] = value
-        elif not merged.get(key):
+        elif key.startswith("history_") or key.startswith("continue_") or not merged.get(key):
             merged[key] = value
     merged["co_listening_weights"] = dict(co_listening or {})
 

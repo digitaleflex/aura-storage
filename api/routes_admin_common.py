@@ -1,9 +1,9 @@
 """Shared helpers for admin route modules."""
 from __future__ import annotations
 
-from fastapi import Depends, HTTPException
+from fastapi import HTTPException
 
-from .authz import ADMIN_READ, ADMIN_WRITE, authorize, effective_scopes
+from .authz import ADMIN_READ, ADMIN_WRITE, effective_scopes
 from . import ids
 from .usecases import admin_ops as admin_ops_uc
 from .usecases.admin_catalog import (

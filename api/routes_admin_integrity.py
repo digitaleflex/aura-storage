@@ -6,62 +6,24 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
 from .schemas.maintenance import OrphanCleanupIn
 
-from . import ids, s3clients
+from . import s3clients
 from .audit import audit_event
 from .authz import (
     ADMIN_READ,
     ADMIN_WRITE,
-    ALL_SCOPES,
-    SERVICE_SCOPES,
     authorize,
     effective_scopes,
 )
 from .app_factory import APP_VERSION, BOOT_TIME
 from .config import settings
-from .identity import fingerprint, format_token, new_secret
 from .store import repo
-from .schemas import (
-    ApplicationIn,
-    ApplicationPatchIn,
-    BucketIn,
-    BucketPatchIn,
-    IdentityIn,
-    PartnerSiteIn,
-    PartnerSitePatchIn,
-    SpaceIn,
-    SpacePatchIn,
-    SpaceQuotasIn,
-)
 from .usecases import admin_ops as admin_ops_uc
-from .usecases import admin_identities as admin_identities_uc
-from .usecases.admin_catalog import (
-    AdminCatalogConflictError,
-    AdminCatalogNotFoundError,
-    AdminCatalogValidationError,
-    create_application as create_application_uc,
-    create_service_identity as create_service_identity_uc,
-    create_space as create_space_uc,
-    create_space_bucket as create_space_bucket_uc,
-    get_application as get_application_uc,
-    get_space as get_space_uc,
-    list_applications as list_applications_uc,
-    list_buckets as list_buckets_uc,
-    list_identities as list_identities_uc,
-    list_spaces as list_spaces_uc,
-    set_space_quotas as set_space_quotas_uc,
-    update_application as update_application_uc,
-    update_bucket as update_bucket_uc,
-    update_space as update_space_uc,
-)
 
 
 
 
 
 from .routes_admin_common import (
-    _as_dict,
-    _canonical_id,
-    _object_scope,
     _ops_http_error,
 )
 

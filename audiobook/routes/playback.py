@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import suppress
 from typing import Literal
 from uuid import UUID
 
@@ -152,10 +153,8 @@ def register_playback_routes(app):
         if x_client_codecs:
             caps.setdefault("codecs", [part.strip() for part in x_client_codecs.split(",") if part.strip()])
         if x_max_bitrate:
-            try:
+            with suppress(ValueError):
                 caps.setdefault("max_bitrate", int(x_max_bitrate))
-            except ValueError:
-                pass
         if formats:
             caps.setdefault("formats", list(formats))
         if codec:

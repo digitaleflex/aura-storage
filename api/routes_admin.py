@@ -2,11 +2,8 @@
 from __future__ import annotations
 
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import JSONResponse
-from .schemas.maintenance import OrphanCleanupIn
+from fastapi import APIRouter, Depends
 
-from . import ids, s3clients
 from .audit import audit_event
 from .authz import (
     ADMIN_READ,
@@ -14,10 +11,7 @@ from .authz import (
     ALL_SCOPES,
     SERVICE_SCOPES,
     authorize,
-    effective_scopes,
 )
-from .app_factory import APP_VERSION, BOOT_TIME
-from .config import settings
 from .identity import fingerprint, format_token, new_secret
 from .store import repo
 from .schemas import (
@@ -32,12 +26,8 @@ from .schemas import (
     SpacePatchIn,
     SpaceQuotasIn,
 )
-from .usecases import admin_ops as admin_ops_uc
 from .usecases import admin_identities as admin_identities_uc
 from .usecases.admin_catalog import (
-    AdminCatalogConflictError,
-    AdminCatalogNotFoundError,
-    AdminCatalogValidationError,
     create_application as create_application_uc,
     create_service_identity as create_service_identity_uc,
     create_space as create_space_uc,
@@ -58,11 +48,7 @@ from .usecases.admin_catalog import (
 
 
 from .routes_admin_common import (
-    _as_dict,
-    _canonical_id,
-    _object_scope,
     _catalog_http_error,
-    _ops_http_error,
 )
 
 router = APIRouter()

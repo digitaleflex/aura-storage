@@ -44,8 +44,8 @@ def allowed_redirect(client_id: str, redirect_uri: str) -> bool:
     if not client_id:
         return False
     wanted = (client_id, str(redirect_uri or ""))
-    for entry in (settings.sso_clients or "").split(","):
-        entry = entry.strip()
+    for raw_entry in (settings.sso_clients or "").split(","):
+        entry = raw_entry.strip()
         if not entry:
             continue
         name, _, uri = entry.partition("=")

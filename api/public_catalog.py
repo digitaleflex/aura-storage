@@ -58,8 +58,8 @@ def _library_items(col: dict, only_published: bool = False) -> list:
     if _f is not None:
         return _f(col, only_published=only_published)
     rows = []
-    for pos, row in enumerate(repo.get_collection_items(col["id"])):
-        row = _as_dict(row)
+    for pos, raw_row in enumerate(repo.get_collection_items(col["id"])):
+        row = _as_dict(raw_row)
         if row["status"] != AVAILABLE:
             continue
         published = bool(row.get("published_at") and row.get("public_slug"))
@@ -147,8 +147,8 @@ def _public_catalog() -> list:
     if cached is not None:
         return cached
     collections = []
-    for col in repo.list_published_collections():
-        col = _as_dict(col)
+    for raw_col in repo.list_published_collections():
+        col = _as_dict(raw_col)
         collections.append({
             "slug": col["slug"], "title": col["title"],
             "description": col.get("description") or "",

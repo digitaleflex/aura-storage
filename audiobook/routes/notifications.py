@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from fastapi import Depends, Query, Request
 
-from ..deps import get_principal, request_id
+from ..deps import get_principal
 
 
 def register_notification_routes(app):

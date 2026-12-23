@@ -295,11 +295,11 @@ def create_upload_intent(
             exc.audits = tuple(audits)
         raise
 
-    if body.folder_id is not None:
-        if principal["kind"] != "user" or repo.get_folder(
-            body.folder_id, owner_id=principal["id"]
-        ) is None:
-            raise UploadIntentError(403, "forbidden")
+    if body.folder_id is not None and (
+        principal["kind"] != "user"
+        or repo.get_folder(body.folder_id, owner_id=principal["id"]) is None
+    ):
+        raise UploadIntentError(403, "forbidden")
 
     _call_check(charge_quota, space_id, body.size_bytes)
 

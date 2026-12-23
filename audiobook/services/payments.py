@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from contextlib import suppress
 from datetime import timedelta
 from uuid import UUID
 
@@ -182,7 +183,7 @@ class PaymentsService(BaseService):
             reason=f"expired {count} subscriptions",
         )
         for lid in listener_ids:
-            try:
+            with suppress(Exception):
                 self.enqueue_notification(
                     listener_id=lid,
                     type="subscription.expired",
@@ -190,8 +191,6 @@ class PaymentsService(BaseService):
                     dedupe_key=f"subscription:expired:{lid}",
                     payload={"listener_id": lid},
                 )
-            except Exception:
-                pass
         return {"expired_count": count}
 
     def cancel_subscription(self, *, listener_id: UUID, subscription_id: UUID,
@@ -270,7 +269,6 @@ class PaymentsService(BaseService):
         )
         if promo is None:
             return {"valid": False, "reason": reason}
-        discount = self.repo.compute_discount(promo, 0)  # placeholder, computed at checkout
         return {"valid": True, "promo_code_id": str(promo["id"]), "code": promo["code"],
                 "discount_type": promo["discount_type"], "discount_value": promo["discount_value"]}
 
@@ -428,7 +426,7 @@ class PaymentsService(BaseService):
                 target_id=str(order["id"]),
                 outcome="failed",
             )
-            try:
+            with suppress(Exception):
                 self.enqueue_notification(
                     listener_id=order["listener_id"],
                     type="payment.failed",
@@ -436,8 +434,6 @@ class PaymentsService(BaseService):
                     dedupe_key=f"payment:failed:{order['id']}",
                     payload={"order_id": str(order["id"])},
                 )
-            except Exception:
-                pass
             return {"status": "failed", "order_id": str(order["id"])}
 
         provider = self.payment_provider
@@ -511,7 +507,7 @@ class PaymentsService(BaseService):
             target_id=str(order["id"]),
             outcome="success",
         )
-        try:
+        with suppress(Exception):
             self.enqueue_notification(
                 listener_id=order["listener_id"],
                 type="payment.succeeded",
@@ -519,8 +515,6 @@ class PaymentsService(BaseService):
                 dedupe_key=f"payment:succeeded:{order['id']}",
                 payload={"order_id": str(order["id"]), "plan_code": order.get("plan_code")},
             )
-        except Exception:
-            pass
         return {
             "status": "processed",
             "order_id": str(result["order"]["id"]),

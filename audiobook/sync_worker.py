@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 log = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ SUPPORTED_EVENT_TYPES = frozenset({SUBSCRIPTION_ACTIVATED})
 def _as_utc(value: datetime) -> datetime:
     """Interpret a naive datetime as UTC instead of the host local zone."""
     if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
+        return value.replace(tzinfo=UTC)
     return value
 
 

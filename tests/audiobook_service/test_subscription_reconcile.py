@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 from scripts.reconcile_subscriptions import (
     DatabaseReconcileRepository,
@@ -17,7 +17,7 @@ from scripts.reconcile_subscriptions import (
     subscription_event_id,
 )
 
-NOW = datetime(2026, 12, 11, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 11, 12, 0, tzinfo=UTC)
 PERIOD_END = NOW + timedelta(days=30)
 
 

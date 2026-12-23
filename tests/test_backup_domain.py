@@ -3,9 +3,8 @@ from __future__ import annotations
 
 import pytest
 from backup.domain import (
-    RunState, BackupSource, BackupPolicy, BackupJob, BackupRun,
-    can_transition, validate_source, validate_policy, validate_transition,
-    TRANSITIONS, TERMINAL_STATES, ACTIVE_STATES,
+    RunState, BackupSource, BackupPolicy, can_transition, validate_source, validate_policy, validate_transition,
+    TERMINAL_STATES,
 )
 
 

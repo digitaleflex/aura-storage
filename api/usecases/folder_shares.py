@@ -115,8 +115,8 @@ def list_folder_shares(
         raise FolderNotFoundError("folder not found")
     now = int(time.time()) if now is None else int(now)
     items = []
-    for row in repo.list_folder_shares(folder_id):
-        row = _as_dict(row)
+    for raw_row in repo.list_folder_shares(folder_id):
+        row = _as_dict(raw_row)
         max_uses = row["max_uses"]
         items.append({
             "id": row["id"],
