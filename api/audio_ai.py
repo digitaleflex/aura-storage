@@ -53,7 +53,10 @@ def probe_quality(path: str) -> dict[str, Any]:
         return {"ok": False, "error": "invalid_ffprobe_json"}
     fmt = data.get("format") or {}
     streams = data.get("streams") or []
-    audio = next((s for s in streams if s.get("codec_type") == "audio"), streams[0] if streams else {})
+    audio: dict[str, Any] = next(
+        (s for s in streams if s.get("codec_type") == "audio"),
+        streams[0] if streams else {},
+    )
     duration = None
     try:
         duration = float(fmt.get("duration") or audio.get("duration") or 0) or None
