@@ -13,9 +13,10 @@ from __future__ import annotations
 
 import argparse
 import logging
-import time
+from collections.abc import Callable, Iterator
+from contextlib import suppress
 from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable, Iterator
+from typing import Any
 
 from .config import Settings
 from .db import Database
@@ -126,10 +127,8 @@ def backfill(
         asset_id = _asset_id(asset)
         progress.current_asset_id = str(asset_id) if asset_id is not None else None
         if progress_callback is not None:
-            try:
+            with suppress(Exception):
                 progress_callback(progress)
-            except Exception:
-                pass
         outcome = process_one_asset(
             repo, asset, storage=storage, settings=settings, dry_run=dry_run
         )
@@ -144,10 +143,8 @@ def backfill(
     progress.current_asset_id = None
     progress.done = True
     if progress_callback is not None:
-        try:
+        with suppress(Exception):
             progress_callback(progress)
-        except Exception:
-            pass
     return progress
 
 

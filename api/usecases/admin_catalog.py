@@ -99,9 +99,12 @@ def update_application(repo, *, aid: str, name, status, fields: set[str]) -> dic
         raise AdminCatalogValidationError("name cannot be null")
     if "status" in fields and status is None:
         raise AdminCatalogValidationError("status cannot be null")
-    if "name" in fields and name != row["name"]:
-        if repo.application_name_exists(name, exclude_id=aid):
-            raise AdminCatalogConflictError("application name already exists")
+    if (
+        "name" in fields
+        and name != row["name"]
+        and repo.application_name_exists(name, exclude_id=aid)
+    ):
+        raise AdminCatalogConflictError("application name already exists")
     repo.update_application(
         aid,
         name=name if "name" in fields else None,
@@ -168,11 +171,13 @@ def update_space(
         raise AdminCatalogValidationError("status cannot be null")
     new_name = name if "name" in fields else row["name"]
     new_environment = environment if "environment" in fields else row["environment"]
-    if (new_name, new_environment) != (row["name"], row["environment"]):
-        if repo.space_exists(
+    if (
+        (new_name, new_environment) != (row["name"], row["environment"])
+        and repo.space_exists(
             row["application_id"], new_name, new_environment, exclude_id=sid
-        ):
-            raise AdminCatalogConflictError("space already exists")
+        )
+    ):
+        raise AdminCatalogConflictError("space already exists")
     repo.update_space(
         sid,
         name=new_name if "name" in fields else None,

@@ -1,4 +1,3 @@
-import logging
 """Cover enrichment helpers for published audiobooks.
 
 Everything that needs ffmpeg/ffprobe or the catalogue lives here so the small
@@ -16,6 +15,7 @@ Three sources are supported, in increasing order of trust:
 from __future__ import annotations
 
 import json
+import logging
 import os
 import subprocess
 import time

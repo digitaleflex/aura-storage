@@ -85,9 +85,8 @@ def list_folders(
                 for r in rows
             ]
         }
-    if parent_id is not None:
-        if repo.get_folder(parent_id, owner_id=owner_id) is None:
-            raise FolderNotFoundError("folder not found")
+    if parent_id is not None and repo.get_folder(parent_id, owner_id=owner_id) is None:
+        raise FolderNotFoundError("folder not found")
     rows = repo.list_folders(owner_id=owner_id, parent_id=parent_id)
     return {
         "items": [

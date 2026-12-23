@@ -96,7 +96,11 @@ jobs:
           {
             echo "### pip-audit - vulnérabilités connues (bloquant)"
             echo '```'
-            pip-audit -r api/requirements.txt -r audiobook/requirements.txt
+            # CVE-2026-137940 (Pillow 13.0.0) : aucune version corrigée publiée,
+            # chemin non atteignable. Justification et condition de retrait dans
+            # docs/security/known-vulnerabilities.md.
+            pip-audit --ignore-vuln CVE-2026-137940 \
+              -r api/requirements.txt -r audiobook/requirements.txt
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Web dependencies (npm audit)

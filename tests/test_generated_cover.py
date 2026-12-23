@@ -71,7 +71,7 @@ def review_file(tmp_path, monkeypatch):
         "id": "book-1", "bucket": "b", "object_key": "audio.mp3", "cover_key": None,
     })
     monkeypatch.setattr(ce, "resize_image", lambda data: b"\xff\xd8jpeg" if data == PNG_BYTES else None)
-    monkeypatch.setattr(ce, "s3_client", lambda: object())
+    monkeypatch.setattr(ce, "s3_client", object)
     monkeypatch.setattr(
         ce, "publish_cover",
         lambda obj, jpeg, client, apply: f"{obj['object_key']}.cover.jpg",

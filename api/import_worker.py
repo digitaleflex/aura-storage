@@ -1,4 +1,3 @@
-import logging
 """Background worker for bulk import jobs (Lot 3).
 
 The API books import jobs in ``queued`` state with a ``total_items`` count but
@@ -25,6 +24,7 @@ from __future__ import annotations
 import contextlib
 
 import json
+import logging
 import threading
 import time
 from typing import Any

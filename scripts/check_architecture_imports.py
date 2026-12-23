@@ -78,15 +78,17 @@ def _iter_top_level_imports(tree: ast.Module):
 def _is_main_import(node) -> bool:
     """True when an Import/ImportFrom node targets api.main (any alias form)."""
     if isinstance(node, ast.ImportFrom):
-        if node.level == 1:
-            if node.module == "main" or (node.module or "").startswith("main."):
-                return True
-            if node.module is None and any(a.name == "main" for a in node.names):
-                return True
-        if node.level == 0 and node.module:
-            if node.module == "api.main" or node.module.startswith("api.main."):
-                return True
-        return False
+        if node.level == 1 and (
+            node.module == "main" or (node.module or "").startswith("main.")
+        ):
+            return True
+        if node.level == 1 and node.module is None and any(a.name == "main" for a in node.names):
+            return True
+        return bool(
+            node.level == 0
+            and node.module
+            and (node.module == "api.main" or node.module.startswith("api.main."))
+        )
     if isinstance(node, ast.Import):
         return any(
             a.name == "api.main" or a.name.startswith("api.main.")

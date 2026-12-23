@@ -130,15 +130,16 @@ def bulk_access(
             row = repo.conn.execute(
                 f"SELECT space_id FROM objects WHERE id = {_ph()}", (oid,)
             ).fetchone()
-            if row:
+            if row is not None:
                 spaces.add(row["space_id"])
         marks = _ph(len(ids_list))
         for sp in spaces:
-            remaining = repo.conn.execute(
-                "SELECT COUNT(*) FROM objects WHERE space_id = " + _ph() + " AND access = 'free' "
+            count_row = repo.conn.execute(
+                "SELECT COUNT(*) AS n FROM objects WHERE space_id = " + _ph() + " AND access = 'free' "
                 f"AND id NOT IN ({marks})",
                 [sp] + ids_list,
-            ).fetchone()[0]
+            ).fetchone()
+            remaining = int(count_row["n"]) if count_row is not None else 0
             if remaining == 0:
                 raise HTTPException(
                     status_code=422,

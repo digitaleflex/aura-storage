@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from typing import Any
 
 
 @dataclass
@@ -45,10 +44,7 @@ class LifecycleRule:
                 return False
         # Check tags
         obj_tags = obj.get("tags", {})
-        for k, v in self.tags.items():
-            if obj_tags.get(k) != v:
-                return False
-        return True
+        return all(obj_tags.get(k) == v for k, v in self.tags.items())
 
     def evaluate(self, obj: dict, now: int | None = None) -> list[str]:
         """Evaluate which actions should be taken for an object.
@@ -62,15 +58,24 @@ class LifecycleRule:
         created_at = obj.get("created_at", 0)
         age_days = (now - created_at) / 86400
         actions = []
-        if self.expire_after_days is not None and age_days >= self.expire_after_days:
-            if obj.get("status") == "ready":
-                actions.append("expire")
-        if self.delete_after_days is not None and age_days >= self.delete_after_days:
-            if obj.get("status") in ("deleted", "expired"):
-                actions.append("purge")
-        if self.transition_to_cold_after_days is not None and age_days >= self.transition_to_cold_after_days:
-            if obj.get("storage_class") != "cold":
-                actions.append("transition_cold")
+        if (
+            self.expire_after_days is not None
+            and age_days >= self.expire_after_days
+            and obj.get("status") == "ready"
+        ):
+            actions.append("expire")
+        if (
+            self.delete_after_days is not None
+            and age_days >= self.delete_after_days
+            and obj.get("status") in ("deleted", "expired")
+        ):
+            actions.append("purge")
+        if (
+            self.transition_to_cold_after_days is not None
+            and age_days >= self.transition_to_cold_after_days
+            and obj.get("storage_class") != "cold"
+        ):
+            actions.append("transition_cold")
         return actions
 
 

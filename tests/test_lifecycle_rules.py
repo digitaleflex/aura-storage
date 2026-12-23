@@ -1,7 +1,6 @@
 """Tests for object lifecycle rules."""
 from __future__ import annotations
 
-import time
 
 from api.lifecycle_rules import LifecycleRule, LifecycleRuleSet
 

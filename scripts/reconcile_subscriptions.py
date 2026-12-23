@@ -29,7 +29,7 @@ import argparse
 import json
 import logging
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 from psycopg.types.json import Jsonb
@@ -66,8 +66,8 @@ def as_datetime(value) -> datetime | None:
             return None
         moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
     if moment.tzinfo is None:
-        moment = moment.replace(tzinfo=timezone.utc)
-    return moment.astimezone(timezone.utc)
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC)
 
 
 def epoch(value) -> int:
@@ -109,7 +109,7 @@ def reconcile(repo, *, apply: bool = False, now=None) -> dict:
     With ``apply=False`` nothing is written: ``enqueued`` counts what *would*
     be enqueued. Returns ``{total, enqueued, skipped, without_account}``.
     """
-    now = as_datetime(now) or datetime.now(timezone.utc)
+    now = as_datetime(now) or datetime.now(UTC)
     report = {"total": 0, "enqueued": 0, "skipped": 0, "without_account": 0}
 
     for subscription in repo.list_active_subscriptions(now):

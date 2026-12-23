@@ -197,8 +197,8 @@ def review_job(
                 tags = []
                 if effective_cat:
                     tags.append(f"categorie-{effective_cat}")
-                for t in effective_themes[:3]:
-                    t = str(t).strip().lower().replace(" ", "-")
+                for theme in effective_themes[:3]:
+                    t = str(theme).strip().lower().replace(" ", "-")
                     if t:
                         tags.append(f"theme-{t}")
                 lang = row.get("suggested_language")

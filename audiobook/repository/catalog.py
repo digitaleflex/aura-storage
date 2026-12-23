@@ -213,9 +213,8 @@ class CatalogRepository(BaseRepository):
         compatible = []
         for r in ready:
             rfmt = str(r.get("format") or "").lower()
-            if fmts or codecs_list:
-                if rfmt not in fmts and rfmt not in codecs_list:
-                    continue
+            if (fmts or codecs_list) and rfmt not in fmts and rfmt not in codecs_list:
+                continue
             if max_br is not None and r.get("bitrate") is not None:
                 try:
                     if int(r["bitrate"]) > int(max_br):

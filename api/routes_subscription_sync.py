@@ -59,7 +59,7 @@ async def sync_subscription_entitlement(request: Request):
     event_id = str(payload.get("event_id") or "").strip()
     email = str(payload.get("email") or "").strip()
     raw_period_end = payload.get("period_end")
-    if isinstance(raw_period_end, bool):
+    if isinstance(raw_period_end, bool) or raw_period_end is None:
         raise _invalid()
     try:
         period_end = int(raw_period_end)

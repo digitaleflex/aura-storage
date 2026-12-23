@@ -9,7 +9,6 @@ from urllib.parse import urlencode
 
 from . import public_facets, public_series
 from .public_shell import (
-    _GOOGLE,
     _SKIP_LINK,
     _head,
     _heart_button,
@@ -975,7 +974,6 @@ def catalog_page(
         active_facets.get("format"), active_facets.get("duration_min"),
         active_facets.get("duration_max"),
     )
-    filters_active = bool(query or active_author or any(facet_values) or filter_error)
     filter_count = (
         (1 if query else 0) + (1 if active_author else 0)
         + sum(1 for value in facet_values if value)

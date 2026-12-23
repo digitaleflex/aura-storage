@@ -37,6 +37,8 @@ select = [
 extend-immutable-calls = [
     "fastapi.Depends", "fastapi.Query", "fastapi.Body", "fastapi.Header",
     "fastapi.File", "fastapi.Form", "fastapi.Cookie", "fastapi.Path",
+    # Fabrique de dépendance FastAPI maison, utilisée comme `Depends(authorize(...))`.
+    "api.authz.authorize",
 ]
 
 [tool.mypy]

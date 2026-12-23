@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..backfill import backfill, process_existing_assets, run_backfill
+from ..backfill import run_backfill
 from .base import BaseService
 
 

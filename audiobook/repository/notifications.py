@@ -1,8 +1,6 @@
 """Repository: notifications (DOM-10)."""
 from __future__ import annotations
 
-import json
-from datetime import datetime, timezone
 from uuid import UUID
 
 from psycopg.types.json import Jsonb

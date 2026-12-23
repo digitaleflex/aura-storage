@@ -7,11 +7,11 @@ The claim/backoff tests exercise the real repository and are skipped when
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 from audiobook.sync_worker import SyncWorker
 
-PERIOD_END = datetime(2027, 6, 1, tzinfo=timezone.utc)
+PERIOD_END = datetime(2027, 6, 1, tzinfo=UTC)
 
 
 # ---------------------------------------------------------------------------
@@ -186,7 +186,7 @@ def test_naive_period_end_is_interpreted_as_utc() -> None:
     SyncWorker(repo, spy).run_once()
 
     assert spy.calls[0]["period_end"] == int(
-        datetime(2027, 6, 1, tzinfo=timezone.utc).timestamp()
+        datetime(2027, 6, 1, tzinfo=UTC).timestamp()
     )
 
 
@@ -400,7 +400,7 @@ def test_finish_failure_backs_off_then_dead_letters(db, repo) -> None:
     assert event["status"] == "pending"
     assert event["attempts"] == 1
     assert event["last_error"] == "boom"
-    assert event["available_at"] > datetime.now(timezone.utc)
+    assert event["available_at"] > datetime.now(UTC)
 
     with repo.db.transaction() as conn, conn.cursor() as cur:
         cur.execute(
