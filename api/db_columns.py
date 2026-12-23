@@ -111,6 +111,14 @@ SPACE_USAGE_MONTHLY_COLUMNS = (
 
 SPACES_COLUMNS = "id, application_id, name, environment, status, created_at"
 
+SSO_CODES_COLUMNS = (
+    "code_hash, user_id, client_id, redirect_uri, created_at, expires_at, used_at"
+)
+
+SUBSCRIPTION_ENTITLEMENTS_COLUMNS = (
+    "user_id, email, plan_code, status, period_end, event_id, updated_at"
+)
+
 SUBSCRIPTIONS_COLUMNS = (
     "id, user_id, plan_code, plan_version, status, provider, current_period_start, "
     "current_period_end, created_at, updated_at"
@@ -152,6 +160,8 @@ TABLE_COLUMNS = {
     "space_quotas": SPACE_QUOTAS_COLUMNS,
     "space_usage_monthly": SPACE_USAGE_MONTHLY_COLUMNS,
     "spaces": SPACES_COLUMNS,
+    "sso_codes": SSO_CODES_COLUMNS,
+    "subscription_entitlements": SUBSCRIPTION_ENTITLEMENTS_COLUMNS,
     "subscriptions": SUBSCRIPTIONS_COLUMNS,
     "transfer_records": TRANSFER_RECORDS_COLUMNS,
     "users": USERS_COLUMNS,
