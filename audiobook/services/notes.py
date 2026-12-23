@@ -32,8 +32,26 @@ class NotesService(BaseService):
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
-    def _validate_edition(self, edition_id: UUID) -> None:
+    def _validate_edition(
+        self,
+        principal: auth.Principal,
+        edition_id: UUID,
+        *,
+        request_id: str = "",
+    ) -> None:
+        """Require a positive access decision for the edition.
+
+        Notes and bookmarks are private annotations of a book the listener can
+        actually access. A missing edition, an unpublished one or one without
+        active rights/entitlement all yield the same uniform 404 so the endpoint
+        never reveals catalogue state the listener is not allowed to know.
+        """
         if self.repo.get_edition(edition_id) is None:
+            raise NotFoundError("edition not found", code="EDITION_NOT_FOUND")
+        decision, _ = self.evaluate_access(
+            principal, edition_id, action="stream", request_id=request_id
+        )
+        if not decision.allowed:
             raise NotFoundError("edition not found", code="EDITION_NOT_FOUND")
 
     def _validate_chapter(self, chapter_id: UUID | None, edition_id: UUID) -> None:
@@ -59,10 +77,8 @@ class NotesService(BaseService):
         tags: list[str] | None = None,
         request_id: str = "",
     ) -> dict:
-        self._validate_edition(edition_id)
+        self._validate_edition(principal, edition_id, request_id=request_id)
         self._validate_chapter(chapter_id, edition_id)
-        if self.repo.count_active_notes(principal.listener_id) >= MAX_NOTES_PER_LISTENER:
-            raise ConflictError("note limit reached", code="NOTE_LIMIT_REACHED")
         note = self.repo.create_note(
             principal.listener_id,
             edition_id=edition_id,
@@ -70,7 +86,10 @@ class NotesService(BaseService):
             position_ms=position_ms,
             chapter_id=chapter_id,
             tags=tags,
+            max_active=MAX_NOTES_PER_LISTENER,
         )
+        if note is None:
+            raise ConflictError("note limit reached", code="NOTE_LIMIT_REACHED")
         self.repo.record_audit(
             actor_type="listener",
             actor_id=str(principal.listener_id),
@@ -117,6 +136,10 @@ class NotesService(BaseService):
     ) -> dict:
         current = self.get_note(principal, note_id)
         filtered = _filter_changes(changes, NOTE_UPDATABLE_FIELDS)
+        if not filtered:
+            # An empty PATCH changes nothing and must not produce an audit
+            # entry pretending that the note was updated.
+            return current
         if "chapter_id" in filtered:
             self._validate_chapter(filtered["chapter_id"], current["edition_id"])
         note = self.repo.update_note(
@@ -164,20 +187,18 @@ class NotesService(BaseService):
         label: str = "",
         request_id: str = "",
     ) -> dict:
-        self._validate_edition(edition_id)
+        self._validate_edition(principal, edition_id, request_id=request_id)
         self._validate_chapter(chapter_id, edition_id)
-        if (
-            self.repo.count_active_bookmarks(principal.listener_id)
-            >= MAX_BOOKMARKS_PER_LISTENER
-        ):
-            raise ConflictError("bookmark limit reached", code="BOOKMARK_LIMIT_REACHED")
         bookmark = self.repo.create_bookmark(
             principal.listener_id,
             edition_id=edition_id,
             position_ms=position_ms,
             chapter_id=chapter_id,
             label=label,
+            max_active=MAX_BOOKMARKS_PER_LISTENER,
         )
+        if bookmark is None:
+            raise ConflictError("bookmark limit reached", code="BOOKMARK_LIMIT_REACHED")
         self.repo.record_audit(
             actor_type="listener",
             actor_id=str(principal.listener_id),
@@ -222,6 +243,8 @@ class NotesService(BaseService):
     ) -> dict:
         current = self.get_bookmark(principal, bookmark_id)
         filtered = _filter_changes(changes, BOOKMARK_UPDATABLE_FIELDS)
+        if not filtered:
+            return current
         if "chapter_id" in filtered:
             self._validate_chapter(filtered["chapter_id"], current["edition_id"])
         bookmark = self.repo.update_bookmark(

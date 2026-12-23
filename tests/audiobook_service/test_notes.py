@@ -141,6 +141,95 @@ def test_notes_are_isolated_per_listener(client, seeded, listener):
     )
 
 
+def test_note_rejects_edition_without_access(client, seeded, listener, admin_headers):
+    # Suspending the edition removes the positive access decision: the note
+    # endpoint must answer exactly like an unknown edition (uniform 404).
+    suspend = client.post(
+        f"/api/v1/admin/editions/{seeded['edition_id']}/suspend",
+        headers=admin_headers,
+    )
+    assert suspend.status_code == 200, suspend.text
+
+    response = _note(client, listener, seeded)
+    assert response.status_code == 404
+    assert response.json()["error"] == "EDITION_NOT_FOUND"
+
+
+def test_note_rejects_chapter_from_another_edition(client, seeded, listener):
+    response = _note(
+        client,
+        listener,
+        seeded,
+        chapter_id="99999999-9999-4999-8999-999999999999",
+    )
+    assert response.status_code == 422
+    assert response.json()["error"] == "CHAPTER_EDITION_MISMATCH"
+
+
+def test_note_quota_is_enforced(client, seeded, listener, monkeypatch):
+    monkeypatch.setattr("audiobook.services.notes.MAX_NOTES_PER_LISTENER", 1)
+    assert _note(client, listener, seeded).status_code == 201
+    blocked = _note(client, listener, seeded)
+    assert blocked.status_code == 409
+    assert blocked.json()["error"] == "NOTE_LIMIT_REACHED"
+
+
+def test_bookmark_quota_is_enforced(client, seeded, listener, monkeypatch):
+    monkeypatch.setattr("audiobook.services.notes.MAX_BOOKMARKS_PER_LISTENER", 1)
+    payload = {"edition_id": seeded["edition_id"], "position_ms": 1000}
+    first = client.post("/api/v1/me/bookmarks", headers=listener["headers"], json=payload)
+    assert first.status_code == 201, first.text
+    blocked = client.post("/api/v1/me/bookmarks", headers=listener["headers"], json=payload)
+    assert blocked.status_code == 409
+    assert blocked.json()["error"] == "BOOKMARK_LIMIT_REACHED"
+
+
+def test_note_search_by_tag_and_offset_pagination(client, seeded, listener):
+    for tag in ("citation", "idée", "citation"):
+        created = _note(client, listener, seeded, tags=[tag])
+        assert created.status_code == 201, created.text
+
+    by_tag = client.get(
+        "/api/v1/me/notes", headers=listener["headers"], params={"q": "citation"}
+    ).json()["items"]
+    assert len(by_tag) == 2
+
+    first_page = client.get(
+        "/api/v1/me/notes", headers=listener["headers"], params={"limit": 2, "offset": 0}
+    ).json()["items"]
+    second_page = client.get(
+        "/api/v1/me/notes", headers=listener["headers"], params={"limit": 2, "offset": 2}
+    ).json()["items"]
+    assert len(first_page) == 2
+    assert len(second_page) == 1
+    assert {n["id"] for n in first_page}.isdisjoint({n["id"] for n in second_page})
+
+
+def test_empty_patch_is_a_noop_and_does_not_touch_updated_at(client, seeded, listener):
+    created = _note(client, listener, seeded).json()
+    patched = client.patch(
+        f"/api/v1/me/notes/{created['id']}",
+        headers=listener["headers"],
+        json={},
+    )
+    assert patched.status_code == 200, patched.text
+    assert patched.json()["body"] == created["body"]
+    assert patched.json()["updated_at"] == created["updated_at"]
+
+    bookmark = client.post(
+        "/api/v1/me/bookmarks",
+        headers=listener["headers"],
+        json={"edition_id": seeded["edition_id"], "position_ms": 1000},
+    ).json()
+    patched_bookmark = client.patch(
+        f"/api/v1/me/bookmarks/{bookmark['id']}",
+        headers=listener["headers"],
+        json={},
+    )
+    assert patched_bookmark.status_code == 200
+    assert patched_bookmark.json()["updated_at"] == bookmark["updated_at"]
+
+
 def test_note_rejects_unknown_edition(client, listener):
     response = client.post(
         "/api/v1/me/notes",
@@ -184,6 +273,14 @@ def test_bookmarks_crud_and_isolation(client, seeded, listener):
     other = _second_listener(client)
     assert client.get("/api/v1/me/bookmarks", headers=other["headers"]).json()["items"] == []
     assert client.get(f"/api/v1/me/bookmarks/{bookmark_id}", headers=other["headers"]).status_code == 404
+    assert (
+        client.patch(
+            f"/api/v1/me/bookmarks/{bookmark_id}",
+            headers=other["headers"],
+            json={"label": "hijack"},
+        ).status_code
+        == 404
+    )
     assert client.delete(f"/api/v1/me/bookmarks/{bookmark_id}", headers=other["headers"]).status_code == 404
 
     assert client.delete(f"/api/v1/me/bookmarks/{bookmark_id}", headers=listener["headers"]).status_code == 200

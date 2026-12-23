@@ -12,6 +12,10 @@ from .columns import LISTENING_BOOKMARKS_COLUMNS, LISTENING_NOTES_COLUMNS
 NOTE_ALLOWED_UPDATE_COLUMNS = ("position_ms", "chapter_id", "body", "tags")
 BOOKMARK_ALLOWED_UPDATE_COLUMNS = ("position_ms", "chapter_id", "label")
 
+# Advisory lock namespaces keep note and bookmark quotas independent.
+NOTE_QUOTA_LOCK = 2501
+BOOKMARK_QUOTA_LOCK = 2502
+
 NOTE_SELECT_COLUMNS = """
     n.id, n.listener_id, n.edition_id, n.chapter_id, n.position_ms, n.body,
     n.tags, n.created_at, n.updated_at, n.deleted_at,
@@ -71,9 +75,24 @@ class NotesRepository(BaseRepository):
         position_ms: int = 0,
         chapter_id: UUID | None = None,
         tags: list[str] | None = None,
-    ) -> dict:
+        max_active: int | None = None,
+    ) -> dict | None:
         now = utcnow()
         with self.db.transaction() as conn, conn.cursor() as cur:
+            if max_active is not None:
+                # Serialise quota checks per listener so two concurrent
+                # requests cannot both observe a count below the limit.
+                cur.execute(
+                    "SELECT pg_advisory_xact_lock(hashtext(%s), %s)",
+                    (str(listener_id), NOTE_QUOTA_LOCK),
+                )
+                cur.execute(
+                    "SELECT count(*) AS total FROM listening_notes "
+                    "WHERE listener_id = %s AND deleted_at IS NULL",
+                    (listener_id,),
+                )
+                if int(cur.fetchone()["total"]) >= max_active:
+                    return None
             cur.execute(
                 f"""
                 INSERT INTO listening_notes
@@ -207,9 +226,22 @@ class NotesRepository(BaseRepository):
         position_ms: int,
         chapter_id: UUID | None = None,
         label: str = "",
-    ) -> dict:
+        max_active: int | None = None,
+    ) -> dict | None:
         now = utcnow()
         with self.db.transaction() as conn, conn.cursor() as cur:
+            if max_active is not None:
+                cur.execute(
+                    "SELECT pg_advisory_xact_lock(hashtext(%s), %s)",
+                    (str(listener_id), BOOKMARK_QUOTA_LOCK),
+                )
+                cur.execute(
+                    "SELECT count(*) AS total FROM listening_bookmarks "
+                    "WHERE listener_id = %s AND deleted_at IS NULL",
+                    (listener_id,),
+                )
+                if int(cur.fetchone()["total"]) >= max_active:
+                    return None
             cur.execute(
                 f"""
                 INSERT INTO listening_bookmarks
@@ -255,7 +287,7 @@ class NotesRepository(BaseRepository):
                 SELECT {BOOKMARK_SELECT_COLUMNS}
                 {BOOKMARK_FROM}
                 WHERE {' AND '.join(where)}
-                ORDER BY b.position_ms ASC, b.created_at DESC
+                ORDER BY b.position_ms ASC, b.created_at DESC, b.id
                 LIMIT %s OFFSET %s
                 """,
                 tuple(params),
