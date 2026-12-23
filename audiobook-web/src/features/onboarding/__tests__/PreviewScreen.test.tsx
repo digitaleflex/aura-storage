@@ -1,6 +1,6 @@
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { OnboardingProvider } from '../OnboardingProvider';
 import { PreviewScreen } from '../screens/PreviewScreen';
@@ -107,6 +107,46 @@ describe('PreviewScreen', () => {
     });
     expect(screen.getByText('Les Voix de la Nuit')).toBeInTheDocument();
     expect(screen.getByText(/Awa Diallo/)).toBeInTheDocument();
+  });
+
+  it('records the play event only when playback actually starts', async () => {
+    document.cookie = 'audiobook_csrf=csrf-token; path=/';
+    const expiresAt = new Date(Date.now() + 60_000).toISOString();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/v1/catalog/ed-1') return jsonResponse(catalogDetail);
+      if (url === '/api/v1/access/ed-1?action=preview') {
+        return jsonResponse({ allowed: true, reason_code: 'ALLOWED', expires_at: expiresAt });
+      }
+      if (url === '/api/v1/playback/editions/ed-1/tracks/tr-1/url') {
+        return jsonResponse({ url: 'https://media.example/track.mp3', expires_at: expiresAt });
+      }
+      if (url === '/api/v1/me/recommendations/events') return jsonResponse({});
+      throw new Error(`unexpected fetch ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderPreview();
+
+    await waitFor(() => {
+      expect(document.querySelector('audio')?.getAttribute('src')).toBe(
+        'https://media.example/track.mp3',
+      );
+    });
+    expect(
+      fetchMock.mock.calls.some(([url]) => String(url).includes('/recommendations/events')),
+    ).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lire l’aperçu' }));
+
+    await waitFor(() => {
+      const eventCall = fetchMock.mock.calls.find(([url]) =>
+        String(url).includes('/recommendations/events'),
+      );
+      expect(eventCall).toBeTruthy();
+      const body = JSON.parse((eventCall?.[1] as RequestInit).body as string);
+      expect(body.events[0]).toMatchObject({ event: 'play', edition_id: 'ed-1' });
+    });
   });
 
   it('shows the backend denial reason', async () => {

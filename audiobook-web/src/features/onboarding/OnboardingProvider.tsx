@@ -33,6 +33,8 @@ export interface OnboardingState {
 
 export interface OnboardingContextValue {
   state: OnboardingState;
+  /** False when the browser refused to store the onboarding state locally. */
+  persisted: boolean;
   setStep: (step: OnboardingStep) => void;
   setIntention: (intention: Intention | null) => void;
   toggleInterest: (interest: string) => void;
@@ -58,36 +60,41 @@ const DEFAULT_STATE: OnboardingState = {
   completed: false,
 };
 
-function readState(): OnboardingState {
+function readState(): { state: OnboardingState; persisted: boolean } {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_STATE };
+    if (!raw) return { state: { ...DEFAULT_STATE }, persisted: true };
     const parsed = JSON.parse(raw) as Partial<OnboardingState>;
-    return { ...DEFAULT_STATE, ...parsed };
+    return { state: { ...DEFAULT_STATE, ...parsed }, persisted: true };
   } catch {
-    return { ...DEFAULT_STATE };
+    return { state: { ...DEFAULT_STATE }, persisted: false };
   }
 }
 
-function writeState(state: OnboardingState): void {
+function writeState(state: OnboardingState): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return true;
   } catch {
-    // ignore storage errors
+    // The UI must not promise persistence the browser refused to provide.
+    return false;
   }
 }
 
 const OnboardingContext = React.createContext<OnboardingContextValue | undefined>(undefined);
 
 export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, setState] = React.useState<OnboardingState>(() => readState());
+  const [initial] = React.useState(readState);
+  const [state, setState] = React.useState<OnboardingState>(initial.state);
+  const [persisted, setPersisted] = React.useState(initial.persisted);
+  const stateRef = React.useRef(state);
+  stateRef.current = state;
 
   const update = React.useCallback((updater: (prev: OnboardingState) => OnboardingState) => {
-    setState((prev) => {
-      const next = updater(prev);
-      writeState(next);
-      return next;
-    });
+    const next = updater(stateRef.current);
+    stateRef.current = next;
+    setState(next);
+    setPersisted(writeState(next));
   }, []);
 
   const setStep = React.useCallback(
@@ -168,6 +175,7 @@ export const OnboardingProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const value: OnboardingContextValue = {
     state,
+    persisted,
     setStep,
     setIntention,
     toggleInterest,

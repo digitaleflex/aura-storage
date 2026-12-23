@@ -20,6 +20,7 @@ export type MigrationResult =
   | { status: 'migrated'; summary: MigrationSummary }
   | { status: 'partial'; summary: MigrationSummary }
   | { status: 'unauthorized'; summary: MigrationSummary }
+  | { status: 'forbidden'; summary: MigrationSummary }
   | { status: 'failed'; summary: MigrationSummary; message: string };
 
 class MigrationHttpError extends Error {
@@ -140,6 +141,9 @@ export async function migrateOnboardingToAccount(
         if (error instanceof MigrationHttpError && error.status === 401) {
           return { status: 'unauthorized', summary };
         }
+        if (error instanceof MigrationHttpError && error.status === 403) {
+          return { status: 'forbidden', summary };
+        }
         // 409 means the work is already in the library: the outcome is the
         // expected one even though the POST was rejected.
         if (error instanceof MigrationHttpError && error.status === 409) {
@@ -196,6 +200,9 @@ export async function migrateOnboardingToAccount(
   } catch (error) {
     if (error instanceof MigrationHttpError && error.status === 401) {
       return { status: 'unauthorized', summary };
+    }
+    if (error instanceof MigrationHttpError && error.status === 403) {
+      return { status: 'forbidden', summary };
     }
     return {
       status: 'failed',

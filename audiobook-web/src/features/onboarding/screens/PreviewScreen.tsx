@@ -8,7 +8,10 @@ import { usePreview } from '../hooks/usePreview';
 import type { MigrationResult } from '../lib/migration';
 import styles from './PreviewScreen.module.css';
 
-function migrationMessage(result: MigrationResult): string {
+function migrationMessage(result: MigrationResult, persisted: boolean): string {
+  const localState = persisted
+    ? 'Vos choix restent enregistrés sur cet appareil.'
+    : 'Vos choix n’ont pas pu être conservés sur cet appareil : le stockage local est indisponible.';
   switch (result.status) {
     case 'migrated':
       return 'Vos choix ont été enregistrés sur votre compte.';
@@ -21,43 +24,47 @@ function migrationMessage(result: MigrationResult): string {
         ? ` Non synchronisé : ${skipped.join(', ')}.`
         : '';
       const intention = result.summary.notMigrated.includes('intention')
-        ? ' Votre intention reste enregistrée sur cet appareil.'
+        ? persisted
+          ? ' Votre intention reste enregistrée sur cet appareil.'
+          : ' Votre intention n’a pas pu être conservée sur cet appareil.'
         : '';
       return `Une partie de vos choix a été enregistrée sur votre compte.${extra}${intention}`;
     }
     case 'unauthorized':
-      return 'Connectez-vous à votre compte AURA Audiobooks pour retrouver vos choix sur tous vos appareils. Vos choix restent enregistrés sur cet appareil.';
+      return `Connectez-vous à votre compte AURA Audiobooks pour retrouver vos choix sur tous vos appareils. ${localState}`;
+    case 'forbidden':
+      return `Ce compte n’est pas autorisé à synchroniser ces choix. ${localState}`;
     case 'failed':
-      return `La synchronisation a échoué (${result.message}). Vos choix restent enregistrés sur cet appareil.`;
+      return `La synchronisation a échoué (${result.message}). ${localState}`;
   }
 }
 
 export const PreviewScreen: React.FC = () => {
   const navigate = useNavigate();
-  const { state, saveItem, complete, migrateToAccount } = useOnboarding();
+  const { state, persisted, saveItem, complete, migrateToAccount } = useOnboarding();
   const preview = usePreview(state.selectedBookId);
   const editionId = state.selectedBookId;
   const [migration, setMigration] = React.useState<MigrationResult | null>(null);
   const [migrating, setMigrating] = React.useState(false);
   const playedRef = React.useRef<Set<string>>(new Set());
 
-  // Activation measurement once a real authorised source is ready.
-  React.useEffect(() => {
-    if (preview.status !== 'ready' || !preview.editionId) return;
+  // Activation measurement only when the audio has actually started.
+  const recordPlaybackStarted = () => {
+    if (!preview.editionId) return;
     const key = `${preview.editionId}:${preview.trackId ?? ''}`;
     if (playedRef.current.has(key)) return;
     playedRef.current.add(key);
     recordRecommendationEvents([
       { event: 'play', edition_id: preview.editionId },
     ]).catch(() => undefined);
-  }, [preview.status, preview.editionId, preview.trackId]);
+  };
 
   const continueWithBook = () => {
     if (!editionId) return;
     saveItem({
       id: editionId,
       title: preview.title ?? 'Titre indisponible',
-      author: preview.author ?? 'AURA',
+      author: preview.author ?? '',
     });
     complete();
     navigate('/');
@@ -73,7 +80,7 @@ export const PreviewScreen: React.FC = () => {
           {
             id: editionId,
             title: preview.title ?? 'Titre indisponible',
-            author: preview.author ?? 'AURA',
+            author: preview.author ?? '',
           },
         ]),
       );
@@ -115,6 +122,7 @@ export const PreviewScreen: React.FC = () => {
         status={preview.status}
         message={preview.message}
         onRetry={preview.retry}
+        onPlay={recordPlaybackStarted}
       />
       <div className={styles.actions}>
         <Button variant="primary" onClick={continueWithBook}>
@@ -127,9 +135,15 @@ export const PreviewScreen: React.FC = () => {
           Retour
         </Button>
       </div>
+      {!persisted && (
+        <p className={styles.migration} role="status">
+          Le stockage local est indisponible : vos choix ne seront pas conservés après la
+          fermeture de cette page.
+        </p>
+      )}
       {migration && (
         <p className={styles.migration} role="status">
-          {migrationMessage(migration)}
+          {migrationMessage(migration, persisted)}
         </p>
       )}
     </main>

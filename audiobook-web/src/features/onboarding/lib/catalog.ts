@@ -48,13 +48,21 @@ export interface CatalogListResponse {
   offset?: number;
 }
 
-async function getJson<T>(path: string, signal?: AbortSignal): Promise<T | null> {
+/** The catalogue answered but not with a usable document. */
+export class CatalogHttpError extends Error {
+  constructor(public readonly status: number) {
+    super(`HTTP ${status}`);
+    this.name = 'CatalogHttpError';
+  }
+}
+
+async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, {
     credentials: 'include',
     headers: { Accept: 'application/json' },
     signal,
   });
-  if (!response.ok) return null;
+  if (!response.ok) throw new CatalogHttpError(response.status);
   return (await response.json()) as T;
 }
 
@@ -73,10 +81,17 @@ export async function fetchCatalogEdition(
   editionId: string,
   signal?: AbortSignal,
 ): Promise<CatalogEditionDetail | null> {
-  return getJson<CatalogEditionDetail>(
-    `/api/v1/catalog/${encodeURIComponent(editionId)}`,
-    signal,
-  );
+  try {
+    return await getJson<CatalogEditionDetail>(
+      `/api/v1/catalog/${encodeURIComponent(editionId)}`,
+      signal,
+    );
+  } catch (error) {
+    // A missing edition is an expected absence; every other status is an
+    // error that callers must not mistake for an empty result.
+    if (error instanceof CatalogHttpError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 export function catalogTitle(detail: CatalogEditionDetail | null): string {

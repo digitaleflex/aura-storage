@@ -112,6 +112,33 @@ describe('migrateOnboardingToAccount', () => {
     expect(result.summary.savedItems).toBe(0);
   });
 
+  it('reports a refused synchronisation distinctly from a missing session', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url === '/api/v1/catalog/ed-1') {
+          return jsonResponse({ edition: { id: 'ed-1', work_id: 'work-1' } });
+        }
+        if (url === '/api/v1/library') {
+          return jsonResponse({ code: 'csrf_invalid' }, 403);
+        }
+        throw new Error(`unexpected fetch ${url}`);
+      }),
+    );
+
+    const result = await migrateOnboardingToAccount(
+      state({
+        savedItems: [
+          { id: 'ed-1', title: 'Livre', author: 'Awa', savedAt: '2026-01-01T00:00:00Z' },
+        ],
+      }),
+    );
+
+    expect(result.status).toBe('forbidden');
+    expect(result.summary.savedItems).toBe(0);
+  });
+
   it('does nothing when there is nothing to migrate', async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);

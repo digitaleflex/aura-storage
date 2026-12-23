@@ -21,10 +21,11 @@ export const RecommendationsScreen: React.FC = () => {
   // no longer contains it.
   React.useEffect(() => {
     if (loading) return;
-    setSelected((previous) =>
-      previous && items.some((item) => item.id === previous) ? previous : null,
-    );
-  }, [items, loading]);
+    if (selected && !items.some((item) => item.id === selected)) {
+      setSelected(null);
+      setSelectedBook(null);
+    }
+  }, [items, loading, selected, setSelectedBook]);
 
   // Measurement only for real personalised items; the editorial fallback is
   // not reported as a personalisation signal.

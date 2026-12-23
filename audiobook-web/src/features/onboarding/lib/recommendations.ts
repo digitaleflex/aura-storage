@@ -37,7 +37,7 @@ function fromPersonalized(item: RecommendationItem): OnboardingRecommendation {
   return {
     id: item.edition_id,
     title: item.title || item.work_title || 'Titre indisponible',
-    author: (item.authors ?? []).join(', ') || 'AURA',
+    author: (item.authors ?? []).join(', '),
     duration: formatDuration(item.duration_ms),
     reason:
       item.explanation ||
@@ -68,7 +68,7 @@ async function loadEditorialSelection(
     return {
       id: row.id,
       title: detail?.edition?.title || row.title || 'Titre indisponible',
-      author: author || 'AURA',
+      author,
       duration: formatDuration(detail?.edition?.duration_ms ?? row.duration_ms),
       reason: 'Sélection éditoriale AURA',
       source: 'editorial' as const,

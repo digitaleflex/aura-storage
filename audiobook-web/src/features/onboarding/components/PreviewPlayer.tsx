@@ -9,6 +9,8 @@ export interface PreviewPlayerProps {
   status?: PreviewStatus;
   message?: string;
   onRetry?: () => void;
+  /** Called when playback has actually started, not when a source is ready. */
+  onPlay?: () => void;
 }
 
 export const PreviewPlayer: React.FC<PreviewPlayerProps> = ({
@@ -17,6 +19,7 @@ export const PreviewPlayer: React.FC<PreviewPlayerProps> = ({
   status,
   message,
   onRetry,
+  onPlay,
 }) => {
   const audioRef = React.useRef<HTMLAudioElement | null>(null);
   const hlsRef = React.useRef<Hls | null>(null);
@@ -89,7 +92,13 @@ export const PreviewPlayer: React.FC<PreviewPlayerProps> = ({
       audio.pause();
       setPlaying(false);
     } else {
-      audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
+      audio
+        .play()
+        .then(() => {
+          setPlaying(true);
+          onPlay?.();
+        })
+        .catch(() => setPlaying(false));
     }
   };
 
