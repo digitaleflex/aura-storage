@@ -28,7 +28,7 @@ AURA Audiobooks est un produit autonome dans le dépôt commun `digitaleflex/aur
 | `docs/audiobook/` | Documentation produit et technique Audiobooks | À maintenir synchronisée |
 | `docker-compose.audiobook.yml` | Overlay de déploiement du backend Audiobooks | Ne pas confondre backend et frontend |
 
-Le frontend Audiobooks dédié n'est pas encore établi dans l'architecture documentée. Son framework, son dossier et son pipeline restent à valider. Ne pas créer ces éléments avant la décision formelle.
+Le framework du frontend dédié est validé : **React + Vite (SPA)**, conformément à l'ADR-0011. En revanche, le dossier frontend dédié, la stratégie monorepo, les domaines/origines, l'authentification navigateur et le déploiement restent à décider. Ne pas créer le scaffold ni choisir ces éléments avant les ADR correspondants.
 
 ## 3. Architecture cible et frontières
 
@@ -162,7 +162,7 @@ Les points suivants sont bloquants pour le scaffold du frontend et ne doivent pa
 
 | Décision | Statut |
 |---|---|
-| Framework frontend (React/Vite, Next.js ou autre) | **Validé : React + Vite (SPA)** — ADR-0011 |
+| Framework frontend | **Validé : React + Vite (SPA)** — ADR-0011 |
 | Dossier frontend dédié et stratégie monorepo | À valider |
 | Domaine public du frontend et séparation des origines API | À valider |
 | Stratégie CORS, cookies, CSRF et redirections OIDC | À valider |
@@ -234,6 +234,7 @@ Accord explicite requis avant :
 ## 12. Sources de vérité à consulter
 
 - [Dossier de conception](README.md)
+- [Catalogue fonctionnel produit](13-product-feature-catalog.md) — priorités, périmètre, statuts et liens vers les issues
 - [Modèle métier](02-domain-model.md)
 - [Invariants](03-invariants.md)
 - [Cycle de vie](04-lifecycles.md)
@@ -244,4 +245,4 @@ Accord explicite requis avant :
 - [EPIC UX-01 — design system](https://github.com/digitaleflex/aura-storage/issues/650)
 - [EPIC UX-02 — onboarding](https://github.com/digitaleflex/aura-storage/issues/651)
 
-**Règle finale :** si le code, les tests et la documentation ne concordent pas, ne pas masquer l'écart. Le signaler et corriger la source de vérité dans la même PR ou ouvrir une tâche dédiée.
+**Règle finale :** le catalogue fonctionnel est la référence de cadrage produit ; les ADR sont la référence des décisions techniques ; les issues sont la référence du travail à exécuter. Si le code, les tests et la documentation ne concordent pas, ne pas masquer l'écart. Le signaler et corriger la source de vérité dans la même PR ou ouvrir une tâche dédiée.
