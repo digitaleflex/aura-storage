@@ -6,7 +6,7 @@ Ces règles s'appliquent à tout agent humain ou automatisé qui intervient dans
 
 Avant toute modification, lire :
 - `docs/audiobook/12-agent-implementation-guide.md` pour tout travail Audiobooks ;
-- `docs/audiobook/13-product-feature-catalog.md` pour le périmètre fonctionnel et les priorités ;
+- `docs/audiobook/13-product-feature-catalog.md` pour le périmètre fonctionnel et les priorités ;\n- `docs/audiobook/15-ux-closure-audit.md` pour les écarts d'acceptation #650–#664 ;
 - le README et la documentation du sous-système directement concerné ;
 - les contrats, tests et implémentations existants avant de proposer une nouvelle abstraction.
 
@@ -34,23 +34,24 @@ Toute modification transversale doit être justifiée dans la PR, limitée au co
 
 - `web/` : interface existante AURA Vault. Périmètre protégé.
 - `api/` : API AURA Storage et portail public historique. Ne pas l'étendre pour y réimplémenter les règles métier Audiobooks.
-- `audiobook/` : bounded context métier Audiobooks, API FastAPI, domaine, services, persistance et tests.
+- `audiobook/` : bounded context métier Audiobooks, API FastAPI, domaine, services, persistance et tests.\n- `audiobook-web/` : frontend dédié AURA Audiobooks en React + Vite + TypeScript, conformément à ADR-0011.
 - `docs/audiobook/` : documentation de conception et de réalisation Audiobooks.
 - `docker-compose.audiobook.yml` : overlay Compose optionnel du service backend Audiobooks.
 
 Le backend Audiobooks possède ses propres identités auditeurs, droits, décisions d'accès et progression. Il utilise une frontière d'intégration explicite vers AURA Storage (`StoragePort`). Respecter cette frontière.
 
-## 4. Ne pas inventer les décisions manquantes
+## 4. Respecter les décisions ADR-0011
 
-Le framework frontend est validé : **React + Vite (SPA), conformément à l'ADR-0011**. En revanche, le nom définitif du répertoire frontend, la stratégie monorepo, la topologie des domaines/origines, la stratégie d'authentification navigateur et le mode de déploiement restent à valider dans des ADR dédiés.
+Les décisions frontend sont validées :
+- React + Vite + TypeScript en SPA ;
+- dossier dédié `audiobook-web/` ;
+- topologie same-origin : frontend et API sur `AUDIOBOOK_DOMAIN`, API sous `/api/v1` ;
+- OIDC et sessions gérés par le backend, cookies sécurisés et CSRF ;
+- client API typé généré depuis OpenAPI ;
+- Vitest + Testing Library ; Playwright + axe-core sont prévus mais ne sont pas encore présents dans le workflow frontend ;
+- image nginx et routage Compose/Traefik.
 
-Ne pas :
-- remplacer React + Vite par Next.js ou un autre framework sans décision ADR ;
-- créer un dossier frontend ou un pipeline de déploiement sur la base d'une proposition non validée ;
-- supposer que le sous-domaine configuré par `AUDIOBOOK_DOMAIN` sert le frontend : l'overlay Compose actuel route le service backend ;
-- inventer des endpoints, champs API, rôles, événements, états métier ou variables d'environnement.
-
-Si une décision est bloquante, préparer une courte proposition d'ADR avec options, coûts et recommandation, puis attendre validation.
+Ne pas remplacer ces choix, créer un second frontend, ou déplacer des fichiers vers `web/` sans nouvel ADR approuvé. Ne pas confondre les décisions approuvées avec les éléments déjà livrés : consulter `docs/audiobook/15-ux-closure-audit.md` pour les écarts d'implémentation constatés.
 
 ## 5. Sécurité et données
 
