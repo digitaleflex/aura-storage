@@ -509,7 +509,7 @@ class Repository(BaseRepository):
         ) == 1
 
     def last_listen_event_at(self, user_id: str, object_id: str) -> int:
-        row = self._one(
+        row = self._one_required(
             "SELECT COALESCE(MAX(created_at), 0) AS t FROM listen_events "
             "WHERE user_id = %s AND object_id = %s", (user_id, object_id),
         )
@@ -609,7 +609,7 @@ class Repository(BaseRepository):
     def listening_totals(self, user_id: str, now: int, retention_seconds: int) -> dict:
         """Prune expired events, then project one visitor's measured totals."""
         cutoff = int(now) - max(0, int(retention_seconds))
-        row = self._one(
+        row = self._one_required(
             "SELECT COALESCE(SUM(delta_seconds), 0) AS listened, "
             "COALESCE(SUM(CASE WHEN kind = 'start' THEN 1 ELSE 0 END), 0) AS starts, "
             "COALESCE(SUM(CASE WHEN kind = 'end' THEN 1 ELSE 0 END), 0) AS ends, "
@@ -647,7 +647,7 @@ class Repository(BaseRepository):
             "WHERE o.published_at IS NOT NULL AND o.status = %s",
             (period, available),
         )
-        accounts = self._one("SELECT COUNT(*) AS n FROM users WHERE role = 'public'")["n"]
+        accounts = self._one_required("SELECT COUNT(*) AS n FROM users WHERE role = 'public'")["n"]
         return {"books": [dict(b) for b in books], "accounts": accounts}
 
     # -- private playlists (issue #302) ------------------------------------
@@ -941,7 +941,7 @@ class Repository(BaseRepository):
         self._run(f"UPDATE applications SET {', '.join(sets)} WHERE id = %s", tuple(params))
 
     def count_spaces_for_application(self, aid: str) -> int:
-        return int(self._one(
+        return int(self._one_required(
             "SELECT COUNT(*) AS n FROM spaces WHERE application_id = %s", (aid,)
         )["n"])
 
@@ -1001,7 +1001,7 @@ class Repository(BaseRepository):
 
     def space_counts(self, sid: str) -> dict:
         def count(sql: str) -> int:
-            return int(self._one(sql, (sid,))["n"])
+            return int(self._one_required(sql, (sid,))["n"])
 
         return {
             "buckets": count("SELECT COUNT(*) AS n FROM buckets WHERE space_id = %s"),
@@ -1625,7 +1625,7 @@ class Repository(BaseRepository):
             # bytes: they must not count against the live-intent cap.
             sql += " AND (intent_expires_at IS NULL OR intent_expires_at >= %s)"
             params.append(min_expires_at)
-        row = self._one(sql, tuple(params))
+        row = self._one_required(sql, tuple(params))
         return int(row["n"])
 
     def reserved_bytes_for(self, *, space_id: str,
@@ -1645,7 +1645,7 @@ class Repository(BaseRepository):
         if min_expires_at is not None:
             sql += " AND (intent_expires_at IS NULL OR intent_expires_at >= %s)"
             params.append(min_expires_at)
-        row = self._one(sql, tuple(params))
+        row = self._one_required(sql, tuple(params))
         return int(row["n"])
 
     def get_pending_by_idempotency(
@@ -1709,7 +1709,7 @@ class Repository(BaseRepository):
         progress). ``reserved``: declared sizes of uploads not yet verified
         (pending, verifying) — counted from the moment the intent is issued.
         """
-        row = self._one(
+        row = self._one_required(
             "SELECT "
             "COALESCE(SUM(CASE WHEN status IN ('available', 'deleted', 'purging') "
             "AND size_bytes > 0 THEN size_bytes ELSE 0 END), 0) AS stored, "
@@ -1910,7 +1910,7 @@ class Repository(BaseRepository):
             clauses.append("terminal_since = COALESCE(terminal_since, %s)")
             params.insert(1, self.now())
         sql = "UPDATE objects SET " + ", ".join(clauses) + " WHERE " + " AND ".join(where)
-        n = self._run(sql, params + params2)
+        n = self._run(sql, tuple(params + params2))
         if n and status in TRANSFER_RECORD_STATUSES and status != "available":
             with suppress(Exception):
                 self.record_transfer_record(
@@ -1951,7 +1951,7 @@ class Repository(BaseRepository):
     def get_folder_size(self, *, folder_id: str, owner_id: str) -> int:
         """Taille totale (octets) d'un dossier : objets disponibles directement
         + taille récursive des sous-dossiers (CTE récursive)."""
-        row = self._one(
+        row = self._one_required(
             """
             WITH RECURSIVE folder_tree AS (
                 SELECT id FROM folders WHERE id = %s AND owner_id = %s
@@ -2032,7 +2032,7 @@ class Repository(BaseRepository):
         )
 
     def folder_child_count(self, fid: str, *, owner_id: str) -> int:
-        return int(self._one(
+        return int(self._one_required(
             "SELECT COUNT(*) AS n FROM folders WHERE parent_id = %s AND owner_id = %s",
             (fid, owner_id),
         )["n"])
@@ -2046,7 +2046,7 @@ class Repository(BaseRepository):
         # from the listings (api/object_query.py) but still carrying a
         # ``folder_id``: counting it would refuse the DELETE of a folder the
         # user already sees as empty, forever.
-        return int(self._one(
+        return int(self._one_required(
             "SELECT COUNT(*) AS n FROM objects WHERE folder_id = %s AND owner_id = %s "
             "AND status IN ('available', 'pending', 'verifying')",
             (fid, owner_id),
@@ -2077,7 +2077,7 @@ class Repository(BaseRepository):
 
     def stored_bytes(self) -> int:
         """Verified bytes currently held: available objects only (M07)."""
-        row = self._one(
+        row = self._one_required(
             "SELECT COALESCE(SUM(size_bytes), 0) AS n FROM objects "
             "WHERE status = 'available'"
         )
@@ -2092,12 +2092,12 @@ class Repository(BaseRepository):
                 "WHERE space_id = %s GROUP BY status", (sid,)
             )
         }
-        row = self._one(
+        row = self._one_required(
             "SELECT COUNT(*) AS n, COALESCE(SUM(size_bytes), 0) AS bytes "
             "FROM objects WHERE space_id = %s AND status = 'available'",
             (sid,),
         )
-        pending = int(self._one(
+        pending = int(self._one_required(
             "SELECT COUNT(*) AS n FROM objects "
             "WHERE space_id = %s AND status = 'pending'", (sid,),
         )["n"])
@@ -2633,7 +2633,7 @@ class Repository(BaseRepository):
         }
         stats = {"objects_by_status": objects}
         for key, sql in counts.items():
-            stats[key] = self._one(sql)["n"]
+            stats[key] = self._one_required(sql)["n"]
         return stats
 
     # -- import jobs ------------------------------------------------------

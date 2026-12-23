@@ -434,11 +434,6 @@ class Settings:
     sso_secret: str = os.environ.get("AURA_SSO_SECRET", "")
     sso_clients: str = os.environ.get("AURA_SSO_CLIENTS", "")
     sso_skew: int = _int("AURA_SSO_SKEW", 300)
-    # Subscription mirror pushed by the audiobook service. A dedicated HMAC
-    # secret (never the SSO one) so a leak of one channel cannot sign the other.
-    subscription_sync_secret: str = os.environ.get(
-        "AURA_SUBSCRIPTION_SYNC_SECRET", "")
-    subscription_sync_skew: int = _int("AURA_SUBSCRIPTION_SYNC_SKEW", 300)
     google_client_id: str = os.environ.get("GOOGLE_CLIENT_ID", "")
     google_client_secret: str = os.environ.get("GOOGLE_CLIENT_SECRET", "")
     google_allowed_email_domains: tuple[str, ...] = tuple(
