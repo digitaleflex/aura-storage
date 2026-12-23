@@ -285,6 +285,77 @@ def test_device_authorization_and_history_stats(client, seeded, listener, app, a
     assert body["applied_events"] >= 2
 
 
+def test_yearly_recap_from_listening_events(client, seeded, listener, app, admin_headers):
+    current_year = datetime.now(UTC).year
+    device = app.state.repo.create_device(
+        listener["listener"]["id"], name="Phone", platform="ios"
+    )
+    start = client.post(
+        "/api/v1/playback/sessions",
+        headers=listener["headers"],
+        json={"edition_id": seeded["edition_id"], "device_id": str(device["id"])},
+    )
+    assert start.status_code == 200, start.text
+    session_id = start.json()["session"]["id"]
+    for seq, kind, pos in [
+        (1, "start", 0),
+        (2, "heartbeat", 120_000),
+        (3, "ended", 600_000),
+    ]:
+        event = client.post(
+            f"/api/v1/playback/sessions/{session_id}/events",
+            headers=listener["headers"],
+            json={
+                "client_seq": seq,
+                "kind": kind,
+                "position_ms": pos,
+                "track_id": seeded["track_id"],
+                "duration_ms": 600_000,
+            },
+        )
+        assert event.status_code == 200, event.text
+
+    # Attach a category so the recap can surface editorial discovery.
+    category = client.post(
+        "/api/v1/admin/categories",
+        headers=admin_headers,
+        json={"slug": "roman", "name": "Roman"},
+    )
+    assert category.status_code == 200, category.text
+    app.state.repo.link_work_category(
+        seeded["work_id"], category.json()["id"], position=0
+    )
+
+    recap = client.get(
+        f"/api/v1/insights/yearly?year={current_year}",
+        headers=listener["headers"],
+    )
+    assert recap.status_code == 200, recap.text
+    body = recap.json()
+    assert body["year"] == current_year
+    assert body["books_listened"] == 1
+    assert body["books_completed"] == 1
+    assert body["active_days"] >= 1
+    # start is excluded; heartbeat (120s) + ended (480s) = the whole edition.
+    assert body["listening_ms"] == 600_000
+    assert body["completion_rate"] == 1.0
+    assert body["top_books"][0]["edition_id"] == seeded["edition_id"]
+    assert body["top_categories"][0]["slug"] == "roman"
+    assert sum(month["listening_ms"] for month in body["monthly"]) == 600_000
+
+    # Another year is empty and never leaks the current year's activity.
+    empty = client.get(
+        "/api/v1/insights/yearly?year=2001", headers=listener["headers"]
+    )
+    assert empty.status_code == 200
+    assert empty.json()["books_listened"] == 0
+    assert empty.json()["listening_ms"] == 0
+    assert empty.json()["top_books"] == []
+
+    unauthorized = client.get("/api/v1/insights/yearly")
+    assert unauthorized.status_code == 401
+
+
 def test_access_refusal_dashboard_and_contracts(client, admin_headers, listener):
     # Generate refusals.
     missing = uuid4()

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from psycopg.types.json import Jsonb
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from ..domain import (
@@ -22,6 +22,37 @@ from .columns import (
     LISTENING_PROGRESS_COLUMNS,
     PLAYBACK_SESSIONS_COLUMNS,
 )
+
+# A single event can never account for more than this much listening time.
+# It protects the yearly recap from clock jumps, seeks that were not tagged
+# as such, or corrupted client positions.
+_MAX_LISTEN_DELTA_MS = 6 * 60 * 60 * 1000
+
+# Per-event listening deltas, derived from the append-only event stream.
+# ``seek`` and ``start`` are excluded because their position jump is not
+# listening time; every other kind contributes the positive position delta.
+_YEARLY_DELTAS_CTE = """
+    WITH events AS (
+        SELECT session_id, edition_id, kind, position_ms, received_at_server,
+               lag(position_ms) OVER (
+                   PARTITION BY session_id ORDER BY client_seq
+               ) AS previous_position
+        FROM listening_events
+        WHERE listener_id = %s AND applied = true
+    ),
+    deltas AS (
+        SELECT edition_id, received_at_server,
+               CASE
+                 WHEN previous_position IS NULL
+                      OR kind IN ('start', 'seek') THEN 0
+                 ELSE LEAST(
+                     GREATEST(position_ms - previous_position, 0),
+                     %s
+                 )
+               END AS listened_ms
+        FROM events
+    )
+"""
 
 
 class PlaybackRepository(BaseRepository):
@@ -527,6 +558,198 @@ class PlaybackRepository(BaseRepository):
                 "applied_events": int(events.get("events") or 0),
                 "editions_with_events": int(events.get("editions") or 0),
             }
+
+    def yearly_recap(self, listener_id: UUID, year: int) -> dict:
+        """Personal year-in-review built from the listener's own events.
+
+        Listening time is estimated from positive position deltas between two
+        events of the same playback session. The estimate is deliberately
+        bounded (see ``_MAX_LISTEN_DELTA_MS``) and never reads another
+        listener's data.
+        """
+        start = datetime(year, 1, 1, tzinfo=UTC)
+        end = datetime(year + 1, 1, 1, tzinfo=UTC)
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                _YEARLY_DELTAS_CTE
+                + """
+                    SELECT d.edition_id,
+                           COALESCE(SUM(d.listened_ms), 0)::bigint AS listened_ms,
+                           MIN(d.received_at_server) AS first_listened_at,
+                           MAX(d.received_at_server) AS last_listened_at,
+                           e.title AS edition_title,
+                           e.slug,
+                           e.duration_ms,
+                           w.id AS work_id,
+                           w.title AS work_title,
+                           p.position_ms,
+                           p.completed_at
+                    FROM deltas d
+                    JOIN editions e ON e.id = d.edition_id
+                    JOIN works w ON w.id = e.work_id
+                    LEFT JOIN listening_progress p
+                      ON p.listener_id = %s AND p.edition_id = d.edition_id
+                    WHERE d.received_at_server >= %s
+                      AND d.received_at_server < %s
+                    GROUP BY d.edition_id, e.title, e.slug, e.duration_ms,
+                             w.id, w.title, p.position_ms, p.completed_at
+                    ORDER BY listened_ms DESC, last_listened_at DESC
+                    """,
+                (listener_id, _MAX_LISTEN_DELTA_MS, listener_id, start, end),
+            )
+            editions = list(cur.fetchall())
+
+            cur.execute(
+                _YEARLY_DELTAS_CTE
+                + """
+                    SELECT EXTRACT(
+                               MONTH FROM d.received_at_server AT TIME ZONE 'UTC'
+                           )::int AS month,
+                           COALESCE(SUM(d.listened_ms), 0)::bigint AS listened_ms,
+                           COUNT(*)::int AS events
+                    FROM deltas d
+                    WHERE d.received_at_server >= %s
+                      AND d.received_at_server < %s
+                    GROUP BY 1
+                    ORDER BY 1
+                    """,
+                (listener_id, _MAX_LISTEN_DELTA_MS, start, end),
+            )
+            monthly_rows = {int(row["month"]): row for row in cur.fetchall()}
+
+            cur.execute(
+                """
+                    SELECT count(
+                               DISTINCT (received_at_server AT TIME ZONE 'UTC')::date
+                           )::int AS active_days
+                    FROM listening_events
+                    WHERE listener_id = %s AND applied = true
+                      AND received_at_server >= %s
+                      AND received_at_server < %s
+                    """,
+                (listener_id, start, end),
+            )
+            active_days = int((cur.fetchone() or {}).get("active_days") or 0)
+
+            work_ids = [row["work_id"] for row in editions]
+            primary_categories: dict = {}
+            if work_ids:
+                cur.execute(
+                    """
+                        SELECT wc.work_id, c.slug, c.name, wc.position
+                        FROM work_categories wc
+                        JOIN categories c ON c.id = wc.category_id
+                        WHERE wc.work_id = ANY(%s)
+                        ORDER BY wc.work_id, wc.position, c.slug
+                        """,
+                    (work_ids,),
+                )
+                for category in cur.fetchall():
+                    # First category by position is the work's primary one.
+                    primary_categories.setdefault(category["work_id"], category)
+
+        total_ms = 0
+        completed_count = 0
+        progress_values: list[float] = []
+        category_totals: dict[str, dict] = {}
+        for row in editions:
+            listened_ms = int(row["listened_ms"] or 0)
+            total_ms += listened_ms
+            completed = (
+                row["completed_at"] is not None
+                and start <= row["completed_at"] < end
+            )
+            if completed:
+                completed_count += 1
+                progress_pct = 100.0
+            else:
+                duration_ms = int(row["duration_ms"] or 0)
+                position_ms = int(row["position_ms"] or 0)
+                progress_pct = (
+                    min(100.0, max(0.0, position_ms / duration_ms * 100))
+                    if duration_ms > 0
+                    else 0.0
+                )
+            progress_values.append(progress_pct)
+            row["progress_pct"] = round(progress_pct, 1)
+            row["completed"] = completed
+
+            category = primary_categories.get(row["work_id"])
+            if category is not None:
+                bucket = category_totals.setdefault(
+                    category["slug"],
+                    {
+                        "slug": category["slug"],
+                        "name": category["name"],
+                        "listening_ms": 0,
+                        "books": 0,
+                    },
+                )
+                bucket["listening_ms"] += listened_ms
+                bucket["books"] += 1
+
+        books_listened = len(editions)
+        top_categories = sorted(
+            category_totals.values(),
+            key=lambda item: (item["listening_ms"], item["books"]),
+            reverse=True,
+        )[:5]
+        top_books = [
+            {
+                "edition_id": str(row["edition_id"]),
+                "title": row["edition_title"],
+                "work_title": row["work_title"],
+                "slug": row["slug"],
+                "listening_ms": int(row["listened_ms"] or 0),
+                "completed": row["completed"],
+                "progress_pct": row["progress_pct"],
+            }
+            for row in editions[:5]
+        ]
+        first_listened_at = min(
+            (row["first_listened_at"] for row in editions), default=None
+        )
+        last_listened_at = max(
+            (row["last_listened_at"] for row in editions), default=None
+        )
+        return {
+            "year": year,
+            "listening_ms": total_ms,
+            "books_listened": books_listened,
+            "books_completed": completed_count,
+            "books_in_progress": books_listened - completed_count,
+            "active_days": active_days,
+            "completion_rate": (
+                round(completed_count / books_listened, 4)
+                if books_listened
+                else 0.0
+            ),
+            "average_progress_pct": (
+                round(sum(progress_values) / len(progress_values), 1)
+                if progress_values
+                else 0.0
+            ),
+            "first_listened_at": (
+                first_listened_at.isoformat() if first_listened_at else None
+            ),
+            "last_listened_at": (
+                last_listened_at.isoformat() if last_listened_at else None
+            ),
+            "top_categories": top_categories,
+            "top_books": top_books,
+            "monthly": [
+                {
+                    "month": month,
+                    "listening_ms": int(
+                        (monthly_rows.get(month) or {}).get("listened_ms") or 0
+                    ),
+                    "events": int(
+                        (monthly_rows.get(month) or {}).get("events") or 0
+                    ),
+                }
+                for month in range(1, 13)
+            ],
+        }
 
     def access_refusal_dashboard(self, *, limit: int = 200) -> dict:
         with self.db.connect() as conn, conn.cursor() as cur:

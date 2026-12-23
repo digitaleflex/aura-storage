@@ -28,6 +28,19 @@
   margin: 0;
 }
 
+.recapLink {
+  display: inline-block;
+  margin-top: var(--aura-space-3);
+  color: var(--aura-accent, #7c5cff);
+  font-size: var(--aura-text-sm);
+  font-weight: var(--aura-font-weight-semibold);
+  text-decoration: none;
+}
+
+.recapLink:hover {
+  text-decoration: underline;
+}
+
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
