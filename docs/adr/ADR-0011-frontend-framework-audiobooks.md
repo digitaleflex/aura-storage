@@ -9,21 +9,32 @@
 - Remplace: N/A
 - Remplacé par: N/A
 
+## État consolidé au 23-12-2026
+
+Les décisions de cet ADR sont acceptées. Le scaffold `audiobook-web/` existe. L'implémentation n'est toutefois pas complète :
+- le workflow frontend exécute typecheck, Vitest, build et build Docker ;
+- Playwright et axe-core, bien que prévus dans la stratégie cible, ne sont pas encore intégrés ;
+- le service frontend n'est pas encore déclaré dans `docker-compose.audiobook.yml` ;
+- le service worker est implémenté manuellement, sans dépendance `vite-plugin-pwa` ;
+- plusieurs parcours UX utilisent encore des mocks ou des états locaux (voir `docs/audiobook/15-ux-closure-audit.md`).
+
+Ce statut d'implémentation ne remet pas en cause les décisions d'architecture acceptées ; il décrit le travail restant.
+
 ## Contexte
 
 AURA Audiobooks est un produit autonome dans le dépôt commun `digitaleflex/aura-storage`. L'interface Vault (`web/`) est un produit distinct et protégé. À la rédaction initiale de cet ADR, aucun frontend dédié n'existait ; depuis, le socle `audiobook-web/` en React + Vite + TypeScript a été créé. Le service backend `audiobook/` expose l'API FastAPI sous `/api/v1`, tandis que le portail public historique (`api/public_ui.py`) reste un prototype à migrer.
 
 Le guide d'implémentation Audiobooks (`docs/audiobook/12-agent-implementation-guide.md` §7) liste comme bloquants pour le scaffold frontend :
 
-| Décision | Statut |
+| Décision à l'ouverture de l'ADR | Statut historique |
 |---|---|
-| Framework frontend (React/Vite, Next.js ou autre) | À valider |
-| Dossier frontend dédié et stratégie monorepo | À valider |
-| Domaine public du frontend et séparation des origines API | À valider |
-| Stratégie CORS, cookies, CSRF et redirections OIDC | À valider |
-| Gestion des contrats API (OpenAPI, client généré ou manuel typé) | À valider |
-| Outil de tests UI/E2E et pipeline CI du frontend | À valider |
-| Service Compose, routage Traefik et stratégie de déploiement frontend | À valider |
+| Framework frontend | À valider à l'ouverture ; validé ci-dessous |
+| Dossier frontend dédié | À valider à l'ouverture ; validé ci-dessous |
+| Origines frontend/API | À valider à l'ouverture ; validées ci-dessous |
+| CORS, cookies, CSRF et OIDC | À valider à l'ouverture ; validés ci-dessous |
+| Contrat API et client typé | À valider à l'ouverture ; validés ci-dessous |
+| Tests UI/E2E et CI | À valider à l'ouverture ; stratégie cible validée ci-dessous |
+| Compose, Traefik et déploiement | À valider à l'ouverture ; stratégie cible validée ci-dessous |
 
 L'EPIC UX-01 (#650) pose le système de design et l'EPIC UX-02 (#651) pose l'onboarding. Le présent ADR a été accepté le 20-12-2026 ; ses décisions sont la référence technique. La table ci-dessus décrit les inconnues au moment de l'ouverture de la décision, et non l'état actuel.
 
@@ -36,7 +47,7 @@ L'EPIC UX-01 (#650) pose le système de design et l'EPIC UX-02 (#651) pose l'onb
 - **Accessibilité** : WCAG AA, clavier, focus visible, `prefers-reduced-motion`.
 - **Équipe** : petite (probablement 1–3 développeurs), besoin de vélocité et de maintenabilité.
 - **Déploiement** : Docker Compose + Traefik, ports 80/443 uniquement sur l'hôte.
-- **Décisions non validées** : le frontend ne doit pas être créé avant accord explicite.
+- **État actuel** : les décisions d'architecture ont été approuvées le 20-12-2026 ; leur mise en œuvre est suivie séparément.
 
 ## Décision
 
@@ -47,7 +58,7 @@ Le frontend Audiobooks sera une application monopage React bundlée par Vite, d�
 **Périmètre décidé maintenant :**
 - Framework : React + Vite + TypeScript.
 - Architecture : SPA (pas de SSR au lancement).
-- PWA via `vite-plugin-pwa`.
+- PWA via service worker ; le scaffold actuel utilise un service worker manuel (`public/sw.js`) et n'installe pas `vite-plugin-pwa`.
 - Client API typé généré depuis OpenAPI FastAPI.
 - Authentification déléguée au backend (cookies, CSRF).
 - Nom définitif du dossier frontend : `audiobook-web/`.
@@ -59,8 +70,7 @@ Le frontend Audiobooks sera une application monopage React bundlée par Vite, d�
 - Tests/E2E/CI : Vitest + Testing Library (unitaires), Playwright (E2E), axe-core (a11y). Pipeline : lint → tsc → vitest → build → playwright → axe.
 - Compose/Traefik : conteneur nginx dans docker-compose.audiobook.yml, routage par path (/ → frontend, /api → backend).
 
-**Périmètre non décidé (à valider dans des ADR ou issues dédiées) :**
-- (aucun restant pour le frontend — toutes les décisions ADR-0011 sont actées)
+**Périmètre non décidé :** aucun choix d'architecture frontend restant dans le périmètre de cet ADR. Les écarts de réalisation et les fonctionnalités UX non intégrées sont suivis dans les issues et le rapport d'audit.
 
 ## Options considérées
 
@@ -138,7 +148,7 @@ Le frontend Audiobooks sera une application monopage React bundlée par Vite, d�
 aura-storage/
 ├── web/                    # Vault (protégé, inchangé)
 ├── audiobook/              # Backend métier (inchangé)
-├── audiobook-web/          # Frontend Audiobooks (NOUVEAU — nom à valider)
+├── audiobook-web/          # Frontend Audiobooks (dossier validé par ADR-0011)
 │   ├── src/
 │   │   ├── app/            # Routing, layout, providers
 │   │   ├── components/     # Composants design system (tokens, primitives)
@@ -153,7 +163,7 @@ aura-storage/
 └── ...
 ```
 
-Le nom `audiobook-web/` est proposé ; le nom définitif reste à valider (could also be `audiobooks-web/`, `aura-web/`, etc.).
+Le nom `audiobook-web/` est le dossier validé et utilisé.
 
 ### Gestion des contrats API
 
