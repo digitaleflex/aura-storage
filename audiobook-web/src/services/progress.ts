@@ -148,6 +148,17 @@ const SERVER_KEY = 'aura-progress-server-v2';
 const SESSION_KEY = 'aura-progress-session-v2';
 const DEVICE_KEY = 'aura-device-id';
 
+// Listener identity for the local progress storage. The frontend has no auth
+// bootstrap yet, so nothing calls setProgressListenerId() today and the keys
+// fall back to one anonymous namespace shared by every listener on the device.
+// Once /api/v1/me is available, call setProgressListenerId(listener.id) after
+// loading it and clearProgressStorage() on logout.
+let progressListenerId: string | null = null;
+
+function storageKey(base: string): string {
+  return progressListenerId ? `${base}:listener:${progressListenerId}` : base;
+}
+
 // The backend ignores positions that regress by less than this tolerance.
 const REGRESSION_TOLERANCE_MS = 2_000;
 
@@ -281,7 +292,7 @@ function isQueuedEvent(value: unknown): value is QueuedProgressEvent {
 }
 
 function readQueue(): QueuedProgressEvent[] {
-  const raw = readJson<unknown>(QUEUE_KEY, []);
+  const raw = readJson<unknown>(storageKey(QUEUE_KEY), []);
   if (!Array.isArray(raw)) return [];
   return raw
     .filter(isQueuedEvent)
@@ -289,11 +300,11 @@ function readQueue(): QueuedProgressEvent[] {
 }
 
 function writeQueue(events: QueuedProgressEvent[]): void {
-  writeJson(QUEUE_KEY, events);
+  writeJson(storageKey(QUEUE_KEY), events);
 }
 
 function nextClientSeq(editionId: string): number {
-  const seqs = readJson<Record<string, number>>(SEQ_KEY, {});
+  const seqs = readJson<Record<string, number>>(storageKey(SEQ_KEY), {});
   const stored = typeof seqs[editionId] === 'number' ? seqs[editionId] : 0;
   // Stay monotonic even if the sequence counter was cleared but events remain.
   const queuedMax = readQueue().reduce(
@@ -302,7 +313,7 @@ function nextClientSeq(editionId: string): number {
   );
   const next = Math.max(stored, queuedMax) + 1;
   seqs[editionId] = next;
-  writeJson(SEQ_KEY, seqs);
+  writeJson(storageKey(SEQ_KEY), seqs);
   return next;
 }
 
@@ -311,24 +322,44 @@ function removeQueuedEvent(eventId: string): void {
 }
 
 function readSession(editionId: string): string | null {
-  const sessions = readJson<Record<string, string>>(SESSION_KEY, {});
+  const sessions = readJson<Record<string, string>>(storageKey(SESSION_KEY), {});
   return sessions[editionId] ?? null;
 }
 
 function writeSession(editionId: string, sessionId: string): void {
-  const sessions = readJson<Record<string, string>>(SESSION_KEY, {});
+  const sessions = readJson<Record<string, string>>(storageKey(SESSION_KEY), {});
   sessions[editionId] = sessionId;
-  writeJson(SESSION_KEY, sessions);
+  writeJson(storageKey(SESSION_KEY), sessions);
 }
 
 function readServerCache(): Record<string, ServerProgress> {
-  return readJson<Record<string, ServerProgress>>(SERVER_KEY, {});
+  return readJson<Record<string, ServerProgress>>(storageKey(SERVER_KEY), {});
 }
 
 function cacheServerProgress(progress: ServerProgress): void {
   const cache = readServerCache();
   cache[progress.edition_id] = progress;
-  writeJson(SERVER_KEY, cache);
+  writeJson(storageKey(SERVER_KEY), cache);
+}
+
+/**
+ * Scope the local progress queue to an authenticated listener.
+ * Pass null when the identity is unknown or after a logout.
+ */
+export function setProgressListenerId(listenerId: string | null): void {
+  progressListenerId = listenerId;
+}
+
+/** Remove the queued/session/cache data of the current listener (logout). */
+export function clearProgressStorage(): void {
+  if (typeof localStorage === 'undefined') return;
+  for (const key of [QUEUE_KEY, SEQ_KEY, SERVER_KEY, SESSION_KEY]) {
+    try {
+      localStorage.removeItem(storageKey(key));
+    } catch {
+      // Storage disabled: nothing to clear.
+    }
+  }
 }
 
 export function getCachedServerProgress(editionId: string): ServerProgress | null {
@@ -527,19 +558,32 @@ export function clearEvents(): void {
 function compactForReplay(
   events: QueuedProgressEvent[],
   serverPositionMs: number,
+  serverUpdatedAt: string | null = null,
 ): { kept: QueuedProgressEvent[]; dropped: QueuedProgressEvent[] } {
   const kept: QueuedProgressEvent[] = [];
   const dropped: QueuedProgressEvent[] = [];
+  // The floor never goes below what the server already holds. An explicit
+  // event is allowed to express a deliberate rewind, but it must not lower the
+  // floor used to filter the other queued events.
   let floor = serverPositionMs;
+  const serverTime = serverUpdatedAt ? Date.parse(serverUpdatedAt) : Number.NaN;
   for (const event of events) {
     const explicit =
       event.kind === 'seek' || event.kind === 'ended' || event.kind === 'takeover';
+    const eventTime = Date.parse(event.occurredAt);
+    const olderThanServer =
+      Number.isFinite(serverTime) && Number.isFinite(eventTime) && eventTime < serverTime;
     if (!explicit && event.positionMs + REGRESSION_TOLERANCE_MS < floor) {
       dropped.push(event);
       continue;
     }
+    if (explicit && event.positionMs + REGRESSION_TOLERANCE_MS < floor && olderThanServer) {
+      // Stale explicit intent: replaying it would regress the server position.
+      dropped.push(event);
+      continue;
+    }
     kept.push(event);
-    if (explicit || event.positionMs > floor) floor = event.positionMs;
+    if (event.positionMs > floor) floor = event.positionMs;
   }
   return { kept, dropped };
 }
@@ -600,6 +644,7 @@ export async function syncProgress(options: SyncOptions = {}): Promise<SyncResul
       const { kept, dropped } = compactForReplay(
         readQueue().filter((event) => event.editionId === editionId),
         serverProgress.position_ms,
+        serverProgress.updated_at,
       );
       for (const event of dropped) removeQueuedEvent(event.eventId);
       result.discarded += dropped.length;

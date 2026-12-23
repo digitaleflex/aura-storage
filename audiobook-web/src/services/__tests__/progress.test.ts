@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  clearProgressStorage,
   enqueueProgressEvent,
   getPendingCount,
   getServerPosition,
   loadResumePosition,
+  setProgressListenerId,
   syncProgress,
 } from '../progress';
 
@@ -63,10 +65,12 @@ function eventCalls(mock: ReturnType<typeof stubFetch>) {
 
 beforeEach(() => {
   localStorage.clear();
+  setProgressListenerId(null);
   setOnline(true);
 });
 
 afterEach(() => {
+  setProgressListenerId(null);
   vi.unstubAllGlobals();
 });
 
@@ -93,6 +97,33 @@ describe('local progress queue', () => {
     expect(again).toEqual(first);
     expect(second.clientSeq).toBe(first.clientSeq + 1);
     expect(getPendingCount()).toBe(2);
+  });
+});
+
+describe('listener-scoped local storage', () => {
+  it('isolates the queue per listener and clears it on logout', () => {
+    setProgressListenerId('listener-a');
+    enqueueProgressEvent({ editionId: 'ed-1', kind: 'heartbeat', positionMs: 1000 });
+    expect(getPendingCount()).toBe(1);
+
+    setProgressListenerId('listener-b');
+    expect(getPendingCount()).toBe(0);
+
+    setProgressListenerId('listener-a');
+    expect(getPendingCount()).toBe(1);
+    clearProgressStorage();
+    expect(getPendingCount()).toBe(0);
+  });
+
+  it('keeps the anonymous namespace when no identity is known', () => {
+    enqueueProgressEvent({ editionId: 'ed-1', kind: 'heartbeat', positionMs: 500 });
+    expect(getPendingCount()).toBe(1);
+
+    setProgressListenerId('listener-a');
+    expect(getPendingCount()).toBe(0);
+
+    setProgressListenerId(null);
+    expect(getPendingCount()).toBe(1);
   });
 });
 
@@ -275,6 +306,90 @@ describe('progress sync against the API', () => {
     expect(result.discarded).toBe(1);
     expect(getPendingCount()).toBe(0);
     expect(mock.mock.calls.some(([url]) => String(url).includes('/playback/sessions'))).toBe(false);
+  });
+
+  it('does not replay an old seek below the server position', async () => {
+    const mock = stubFetch((url) => {
+      if (url.includes('/progress/')) {
+        return {
+          body: {
+            progress: serverProgress({
+              position_ms: 10000,
+              updated_at: '2026-01-02T00:00:00Z',
+            }),
+            active_session_id: null,
+          },
+        };
+      }
+      return { body: { session: { id: 'sess-1' } } };
+    });
+    enqueueProgressEvent({
+      editionId: 'ed-1',
+      kind: 'seek',
+      positionMs: 1000,
+      occurredAt: '2026-01-01T00:00:00Z',
+    });
+
+    const result = await syncProgress();
+
+    expect(result.discarded).toBe(1);
+    expect(getPendingCount()).toBe(0);
+    expect(mock.mock.calls.some(([url]) => String(url).includes('/playback/sessions'))).toBe(
+      false,
+    );
+  });
+
+  it('keeps a recent explicit seek but never lowers the replay floor', async () => {
+    const mock = stubFetch((url) => {
+      if (url.includes('/progress/')) {
+        return {
+          body: {
+            progress: serverProgress({
+              position_ms: 10000,
+              updated_at: '2026-01-01T00:00:00Z',
+            }),
+            active_session_id: null,
+          },
+        };
+      }
+      if (url.endsWith('/playback/sessions')) {
+        return { body: { session: { id: 'sess-1' } } };
+      }
+      return {
+        body: {
+          applied: true,
+          conflict: false,
+          reason: 'applied',
+          duplicate: false,
+          progress: serverProgress({ position_ms: 1000 }),
+          session_state: 'active',
+          event_id: 'ev-seek',
+        },
+      };
+    });
+    enqueueProgressEvent({
+      editionId: 'ed-1',
+      kind: 'seek',
+      positionMs: 1000,
+      occurredAt: '2026-01-02T00:00:00Z',
+      eventId: 'ev-seek',
+    });
+    enqueueProgressEvent({
+      editionId: 'ed-1',
+      kind: 'heartbeat',
+      positionMs: 1500,
+      occurredAt: '2026-01-02T00:00:01Z',
+      eventId: 'ev-heartbeat',
+    });
+
+    const result = await syncProgress();
+
+    expect(result.applied).toBe(1);
+    expect(result.discarded).toBe(1);
+    expect(getPendingCount()).toBe(0);
+    const bodies = eventCalls(mock).map(bodyOf);
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0].event_id).toBe('ev-seek');
   });
 
   it('reports an offline state and does not call the API', async () => {
