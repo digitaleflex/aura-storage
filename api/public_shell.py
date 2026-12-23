@@ -353,6 +353,15 @@ _REASON_LABELS = {
     "favorite_signal": "Proche de vos favoris",
     "in_progress_signal": "Vous avez commencé un livre similaire",
     "recent_catalog": "Nouveauté de la bibliothèque",
+    "history_author": "Un auteur que vous écoutez déjà",
+    "history_category": "Dans la continuité de vos écoutes",
+    "history_narrator": "Une voix que vous connaissez",
+    "history_language": "Une langue que vous écoutez",
+    "continue_author": "La suite logique de votre écoute en cours",
+    "continue_category": "Même univers que votre écoute en cours",
+    "co-ecoute": "Écouté par des auditeurs de vos livres",
+    "co_listening": "Écouté par des auditeurs de vos livres",
+    "editorial": "Sélection éditoriale AURA",
 }
 
 

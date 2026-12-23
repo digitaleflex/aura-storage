@@ -37,7 +37,7 @@ LEGACY_APPLICATION_ID = "00000000-0000-0000-0000-000000000001"
 LEGACY_SPACE_ID = "00000000-0000-0000-0000-000000000002"
 LEGACY_BUCKET_ID = "00000000-0000-0000-0000-000000000003"
 
-SCHEMA_VERSION = "0035_objects_cursor_pagination"
+SCHEMA_VERSION = "0036_discovery_feedback"
 
 # (table, column, declaration) added only if absent. A constant DEFAULT is
 # allowed by both engines on ADD COLUMN, so existing rows are filled with the
@@ -82,6 +82,9 @@ ADDED_COLUMNS = {
         ("pref_book_styles", "TEXT DEFAULT ''"),
         ("pref_occupation", "TEXT DEFAULT ''"),
         ("pref_gender", "TEXT DEFAULT ''"),
+        # Discovery feedback (#510): JSON list of {"kind","value"} the listener
+        # asked to see less often. Only ever used to filter suggestions.
+        ("pref_reco_hidden", "TEXT DEFAULT ''"),
     ],
     "objects": [
         ("actor_kind", "TEXT"),

@@ -153,3 +153,161 @@ class RecommendationsRepository(BaseRepository):
                 (listener_id, listener_id, listener_id, listener_id, limit),
             )
             return list(cur.fetchall())
+
+    def list_listening_history(self, listener_id: UUID, *, limit: int = 100) -> list[dict]:
+        """Listened editions with the metadata used to infer preferences.
+
+        Completed listens are kept alongside in-progress ones; the service
+        weighs them differently. Personal imports never reach this query: it
+        only reads the shared catalogue editions.
+        """
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                    SELECT
+                        e.id AS edition_id,
+                        e.work_id,
+                        e.language AS edition_language,
+                        w.language AS work_language,
+                        e.duration_ms,
+                        p.position_ms,
+                        p.completed_at,
+                        p.updated_at,
+                        COALESCE((
+                            SELECT array_agg(DISTINCT c.slug)
+                            FROM work_categories wc
+                            JOIN categories c ON c.id = wc.category_id
+                            WHERE wc.work_id = w.id
+                        ), '{}') AS category_slugs,
+                        COALESCE((
+                            SELECT array_agg(DISTINCT co.name)
+                            FROM work_contributors wc2
+                            JOIN contributors co ON co.id = wc2.contributor_id
+                            WHERE wc2.work_id = w.id AND wc2.role = 'author'
+                        ), '{}') AS authors,
+                        COALESCE((
+                            SELECT array_agg(DISTINCT co.name)
+                            FROM work_contributors wc2
+                            JOIN contributors co ON co.id = wc2.contributor_id
+                            WHERE wc2.work_id = w.id AND wc2.role = 'narrator'
+                        ), '{}') AS narrators
+                    FROM listening_progress p
+                    JOIN editions e ON e.id = p.edition_id
+                    JOIN works w ON w.id = e.work_id
+                    WHERE p.listener_id = %s
+                      AND (p.position_ms > 0 OR p.completed_at IS NOT NULL)
+                    ORDER BY p.updated_at DESC, e.id
+                    LIMIT %s
+                    """,
+                (listener_id, limit),
+            )
+            return list(cur.fetchall())
+
+    def list_co_listening_rows(self, listener_id: UUID) -> list[dict]:
+        """Anonymous ``(work_id, listener_id)`` pairs for co-listening.
+
+        Only listeners who heard one of this listener's works contribute, and
+        the listener identifier is hashed in SQL: the service never sees a real
+        account id and the affinity is only exposed above the aggregation
+        threshold.
+        """
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                    WITH mine AS (
+                        SELECT DISTINCT e.work_id
+                        FROM listening_progress p
+                        JOIN editions e ON e.id = p.edition_id
+                        WHERE p.listener_id = %s
+                          AND (p.position_ms > 0 OR p.completed_at IS NOT NULL)
+                    ),
+                    peers AS (
+                        SELECT DISTINCT p.listener_id
+                        FROM listening_progress p
+                        JOIN editions e ON e.id = p.edition_id
+                        JOIN mine m ON m.work_id = e.work_id
+                        WHERE p.listener_id <> %s
+                          AND (p.position_ms > 0 OR p.completed_at IS NOT NULL)
+                    )
+                    SELECT DISTINCT
+                        md5(cp.listener_id::text) AS listener_id,
+                        e.work_id
+                    FROM listening_progress cp
+                    JOIN peers pe ON pe.listener_id = cp.listener_id
+                    JOIN editions e ON e.id = cp.edition_id
+                    WHERE cp.position_ms > 0 OR cp.completed_at IS NOT NULL
+                    LIMIT 5000
+                    """,
+                (listener_id, listener_id),
+            )
+            return list(cur.fetchall())
+
+    def list_recommendation_dismissals(self, listener_id: UUID) -> list[dict]:
+        with self.db.connect() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                    SELECT kind, value, created_at
+                    FROM listener_recommendation_dismissals
+                    WHERE listener_id = %s
+                    ORDER BY created_at DESC, kind, value
+                    """,
+                (listener_id,),
+            )
+            return list(cur.fetchall())
+
+    def add_recommendation_dismissal(
+        self, listener_id: UUID, *, kind: str, value: str
+    ) -> dict:
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                    INSERT INTO listener_recommendation_dismissals (listener_id, kind, value)
+                    VALUES (%s, %s, %s)
+                    ON CONFLICT (listener_id, kind, value) DO UPDATE SET kind = EXCLUDED.kind
+                    RETURNING listener_id, kind, value, created_at
+                    """,
+                (listener_id, kind, value),
+            )
+            row = cur.fetchone()
+        return {
+            "listener_id": str(row["listener_id"]),
+            "kind": row["kind"],
+            "value": row["value"],
+            "created_at": row["created_at"],
+        }
+
+    def remove_recommendation_dismissal(
+        self, listener_id: UUID, *, kind: str, value: str
+    ) -> bool:
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            cur.execute(
+                """
+                    DELETE FROM listener_recommendation_dismissals
+                    WHERE listener_id = %s AND kind = %s AND value = %s
+                    """,
+                (listener_id, kind, value),
+            )
+            return cur.rowcount > 0
+
+    def record_recommendation_events(
+        self, listener_id: UUID, *, events: list[dict]
+    ) -> int:
+        if not events:
+            return 0
+        with self.db.transaction() as conn, conn.cursor() as cur:
+            for event in events:
+                cur.execute(
+                    """
+                        INSERT INTO recommendation_events (
+                            listener_id, edition_id, event, section, reason
+                        ) VALUES (%s, %s, %s, %s, %s)
+                        """,
+                    (
+                        listener_id,
+                        event["edition_id"],
+                        event["event"],
+                        event.get("section") or "",
+                        event.get("reason") or "",
+                    ),
+                )
+        return len(events)

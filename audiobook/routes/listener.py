@@ -11,6 +11,7 @@ from ..deps import get_principal, request_id
 from ..errors import NotFoundError
 from ..schemas import (
     DeviceIn, PreferencesIn, ProfileIn,
+    RecommendationDismissalIn, RecommendationEventsIn,
 )
 
 
@@ -178,5 +179,53 @@ def register_listener_routes(app):
             principal,
             limit=limit,
             exclude_library=exclude_library,
+        )
+
+    @app.get("/api/v1/me/recommendations/dismissals")
+    def list_recommendation_dismissals(
+        request: Request,
+        principal: auth.Principal = Depends(get_principal),
+    ) -> dict:
+        return {"dismissals": request.app.state.service.list_dismissals(principal)}
+
+    @app.post("/api/v1/me/recommendations/dismissals")
+    def dismiss_recommendation(
+        body: RecommendationDismissalIn,
+        request: Request,
+        principal: auth.Principal = Depends(get_principal),
+    ) -> dict:
+        return {
+            "dismissal": request.app.state.service.dismiss_recommendation(
+                principal,
+                kind=body.kind,
+                value=body.value,
+                request_id=request_id(request),
+            )
+        }
+
+    @app.delete("/api/v1/me/recommendations/dismissals")
+    def restore_recommendation(
+        request: Request,
+        kind: str = Query(..., pattern="^(author|category|reason)$"),
+        value: str = Query(..., min_length=1, max_length=200),
+        principal: auth.Principal = Depends(get_principal),
+    ) -> dict:
+        return request.app.state.service.restore_recommendation(
+            principal,
+            kind=kind,
+            value=value,
+            request_id=request_id(request),
+        )
+
+    @app.post("/api/v1/me/recommendations/events")
+    def record_recommendation_events(
+        body: RecommendationEventsIn,
+        request: Request,
+        principal: auth.Principal = Depends(get_principal),
+    ) -> dict:
+        return request.app.state.service.record_recommendation_events(
+            principal,
+            events=[event.model_dump() for event in body.events],
+            request_id=request_id(request),
         )
 

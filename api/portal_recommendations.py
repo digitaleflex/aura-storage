@@ -136,15 +136,65 @@ def _merge_co_listening(ranked: list[dict], items: list[dict], rows, limit: int)
     return merged[:limit]
 
 
-def _engine_rank(items: list[dict], limit: int, preferences: dict | None = None) -> list[dict]:
+def _dismissal_prefs(dismissals: list[dict] | None) -> dict:
+    """Preference keys understood by the shared scoring engine."""
+    authors: list[str] = []
+    categories: list[str] = []
+    reasons: list[str] = []
+    for entry in dismissals or []:
+        kind = str(entry.get("kind") or "")
+        value = str(entry.get("value") or "").strip()
+        if not value:
+            continue
+        if kind == "author":
+            authors.append(value)
+        elif kind == "category":
+            categories.append(value)
+        elif kind == "reason":
+            reasons.append(value)
+    return {
+        "dismissed_authors": authors,
+        "dismissed_category_slugs": categories,
+        "dismissed_reasons": reasons,
+    }
+
+
+def _is_dismissed(item: dict, dismissals: list[dict] | None) -> bool:
+    """Post-filter for the local/co-listening rankings that do not score."""
+    author = str(item.get("author") or "").casefold()
+    categories = {
+        str(value).casefold()
+        for value in list(item.get("categories") or []) + list(item.get("themes") or [])
+    }
+    reasons = {str(value) for value in item.get("reco_reasons") or []}
+    for entry in dismissals or []:
+        kind = str(entry.get("kind") or "")
+        value = str(entry.get("value") or "").strip().casefold()
+        if not value:
+            continue
+        if kind == "author" and author == value:
+            return True
+        if kind == "category" and value in categories:
+            return True
+        if kind == "reason" and value in reasons:
+            return True
+    return False
+
+
+def _engine_rank(
+    items: list[dict], limit: int, preferences: dict | None = None,
+    dismissals: list[dict] | None = None,
+) -> list[dict]:
     try:
         from audiobook.services.recommendations import score_candidates
 
         playable = [item for item in items if item.get("url")]
         if not playable:
             return public_ui.recommend(items, limit)
+        prefs = _prefs_from_signals(playable, preferences)
+        prefs.update(_dismissal_prefs(dismissals))
         result = score_candidates(
-            _prefs_from_signals(playable, preferences),
+            prefs,
             [_candidate(item) for item in playable],
             limit=limit,
             exclude_library=False,
@@ -167,11 +217,16 @@ def _engine_rank(items: list[dict], limit: int, preferences: dict | None = None)
 
 def rank(
     items: list[dict], limit: int = 8, co_rows: list | None = None, engine: bool = True,
-    preferences: dict | None = None,
+    preferences: dict | None = None, dismissals: list[dict] | None = None,
 ) -> list[dict]:
-    """Engine or local ranking, then co-listening books first (#510)."""
+    """Engine or local ranking, then co-listening books first (#510).
+
+    ``dismissals`` are the listener's "moins de ce type" choices; they filter
+    both the scored ranking and the co-listening overlay.
+    """
     base = (
-        _engine_rank(items, limit, preferences) if engine
+        _engine_rank(items, limit, preferences, dismissals) if engine
         else public_ui.recommend(items, limit)
     )
-    return _merge_co_listening(base, items, co_rows, limit)
+    merged = _merge_co_listening(base, items, co_rows, limit)
+    return [item for item in merged if not _is_dismissed(item, dismissals)]

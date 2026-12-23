@@ -290,6 +290,14 @@ def authenticate_public(request: Request) -> dict:
             "pref_languages": _row_get(user, "pref_languages"),
             "pref_categories": _row_get(user, "pref_categories"),
             "pref_duration": _row_get(user, "pref_duration"),
+            "pref_country": _row_get(user, "pref_country"),
+            "pref_book_styles": _row_get(user, "pref_book_styles"),
+            "pref_occupation": _row_get(user, "pref_occupation"),
+            "pref_gender": _row_get(user, "pref_gender"),
+            "pref_reco_hidden": _row_get(user, "pref_reco_hidden"),
+        }),
+        "reco_hidden": listener_preferences.hidden_from_row({
+            "pref_reco_hidden": _row_get(user, "pref_reco_hidden"),
         }),
         "environment": _row_get(space, "environment") if space else None,
     }

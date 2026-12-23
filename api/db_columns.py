@@ -120,7 +120,7 @@ USERS_COLUMNS = (
     "id, username, pass_hash, created_at, display_name, role, application_id, space_id, "
     "oauth_provider, oauth_sub, email, plan, best_week_streak, pref_languages, "
     "pref_categories, pref_duration, pref_country, pref_book_styles, pref_occupation, "
-    "pref_gender"
+    "pref_gender, pref_reco_hidden"
 )
 
 TABLE_COLUMNS = {

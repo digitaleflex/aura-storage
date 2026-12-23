@@ -64,6 +64,23 @@
   font-style: italic;
 }
 
+.dismiss {
+  align-self: flex-start;
+  margin-top: var(--aura-space-2);
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--aura-text-secondary);
+  font: inherit;
+  font-size: var(--aura-text-sm);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.dismiss:hover {
+  color: var(--aura-accent);
+}
+
 .card:focus-visible {
   outline: var(--aura-focus-outline);
   outline-offset: 2px;

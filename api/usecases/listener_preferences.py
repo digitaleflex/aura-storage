@@ -13,9 +13,13 @@ match them against today, so they never claim to change the ranking.
 """
 from __future__ import annotations
 
+import json
+
 from .. import public_classification, public_facets
 
 MAX_VALUES = 8
+MAX_HIDDEN = 20
+HIDDEN_KINDS = ("author", "category", "reason")
 
 DURATION_BANDS = {
     "court": "Moins de 30 min",
@@ -126,6 +130,61 @@ def serialize_tastes(country, book_styles, occupation, gender) -> dict:
         "pref_occupation": _single(occupation, OCCUPATION_LABELS),
         "pref_gender": _single(gender, GENDER_LABELS),
     }
+
+
+def hidden_from_row(row: dict | None) -> list[dict]:
+    """Validated ``{"kind","value"}`` entries the listener wants to see less.
+
+    Stored as JSON so an author name containing a comma or a colon survives.
+    Unknown kinds and malformed entries are silently dropped.
+    """
+    raw = (row or {}).get("pref_reco_hidden")
+    if not raw:
+        return []
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(parsed, list):
+        return []
+    entries: list[dict] = []
+    seen: set = set()
+    for entry in parsed:
+        if not isinstance(entry, dict):
+            continue
+        kind = str(entry.get("kind") or "")
+        value = str(entry.get("value") or "").strip()
+        key = (kind, value.casefold())
+        if kind not in HIDDEN_KINDS or not value or key in seen:
+            continue
+        seen.add(key)
+        entries.append({"kind": kind, "value": value[:200]})
+        if len(entries) >= MAX_HIDDEN:
+            break
+    return entries
+
+
+def hidden_to_row(entries: list[dict] | None) -> str:
+    """Serialize dismissal entries, bounded and deduplicated."""
+    cleaned = hidden_from_row({
+        "pref_reco_hidden": json.dumps(entries or [], ensure_ascii=False),
+    })
+    return json.dumps(cleaned, ensure_ascii=False) if cleaned else ""
+
+
+def update_hidden(
+    entries: list[dict] | None, *, kind: str, value: str, remove: bool = False,
+) -> list[dict]:
+    """Add or remove one dismissal; returns the new validated list."""
+    current = hidden_from_row({"pref_reco_hidden": json.dumps(entries or [])})
+    key = (kind, value.strip().casefold())
+    if remove:
+        return [e for e in current if (e["kind"], e["value"].casefold()) != key]
+    if kind not in HIDDEN_KINDS or not value.strip():
+        return current
+    if any((e["kind"], e["value"].casefold()) == key for e in current):
+        return current
+    return (current + [{"kind": kind, "value": value.strip()[:200]}])[:MAX_HIDDEN]
 
 
 def for_scoring(preferences: dict | None) -> dict:

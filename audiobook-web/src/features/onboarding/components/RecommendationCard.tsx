@@ -13,10 +13,18 @@ export interface Recommendation {
 export interface RecommendationCardProps {
   book: Recommendation;
   onSelect?: (id: string) => void;
+  onDismiss?: (book: Recommendation) => void;
+  dismissLabel?: string;
   selected?: boolean;
 }
 
-export const RecommendationCard: React.FC<RecommendationCardProps> = ({ book, onSelect, selected }) => {
+export const RecommendationCard: React.FC<RecommendationCardProps> = ({
+  book,
+  onSelect,
+  onDismiss,
+  dismissLabel = 'Moins de ce type',
+  selected,
+}) => {
   return (
     <article
       className={[styles.card, selected ? styles.selected : ''].filter(Boolean).join(' ')}
@@ -42,6 +50,19 @@ export const RecommendationCard: React.FC<RecommendationCardProps> = ({ book, on
         <h3 className={styles.title}>{book.title}</h3>
         <p className={styles.subtitle}>{book.author}{book.duration ? ` · ${book.duration}` : ''}</p>
         <p className={styles.reason}>{book.reason}</p>
+        {onDismiss && (
+          <button
+            type="button"
+            className={styles.dismiss}
+            onClick={(event) => {
+              event.stopPropagation();
+              onDismiss(book);
+            }}
+            aria-label={`${dismissLabel} : ${book.title}`}
+          >
+            {dismissLabel}
+          </button>
+        )}
       </div>
     </article>
   );

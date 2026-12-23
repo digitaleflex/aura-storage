@@ -1592,3 +1592,13 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
   .catalog-filters{grid-template-columns:1fr}
 }
 
+
+/* Explainable discovery (#510) */
+.card-reason{margin:2px 0 0;font-size:13px;color:var(--lilas)}
+.reco-dismiss{margin-top:2px}
+.reco-dismiss .text-button{font-size:12px;color:var(--brume)}
+.reco-dismiss .text-button:hover{color:var(--aurore)}
+.preference-hidden{margin-top:24px}
+.hidden-reco{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:8px 0;border-bottom:1px solid var(--bordure, rgba(255,255,255,.08));font-size:14px}
+.hidden-reco .text-button{flex:none}

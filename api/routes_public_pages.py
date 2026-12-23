@@ -222,6 +222,7 @@ def _render_home(request: Request):
         recommend_fn = partial(
             portal_recommendations.rank, co_rows=co_rows, engine=use_engine,
             preferences=preferences,
+            dismissals=(principal or {}).get("reco_hidden"),
         )
     launch_id = (request.query_params.get("lecture") or "").strip()
     if launch_id:
@@ -369,6 +370,7 @@ def _render_catalog(request: Request, base_path: str = "/"):
         recommend_fn = partial(
             portal_recommendations.rank,
             preferences=listener_preferences.for_scoring((principal or {}).get("preferences")),
+            dismissals=(principal or {}).get("reco_hidden"),
         )
     return HTMLResponse(
         main.public_ui.catalog_page(
