@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from fastapi import Depends, Query
+from fastapi import Depends, Query, Request
 
 from ..deps import get_principal, request_id
-def register_notification_routes(app):
-    from fastapi import Request
 
+
+def register_notification_routes(app):
     @app.get("/api/v1/notifications")
     def list_notifications(
         request: Request,
