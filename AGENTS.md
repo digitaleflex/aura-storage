@@ -6,7 +6,8 @@ Ces règles s'appliquent à tout agent humain ou automatisé qui intervient dans
 
 Avant toute modification, lire :
 - `docs/audiobook/12-agent-implementation-guide.md` pour tout travail Audiobooks ;
-- `docs/audiobook/13-product-feature-catalog.md` pour le périmètre fonctionnel et les priorités ;\n- `docs/audiobook/15-ux-closure-audit.md` pour les écarts d'acceptation #650–#664 ;
+- `docs/audiobook/13-product-feature-catalog.md` pour le périmètre fonctionnel et les priorités ;
+- `docs/audiobook/15-ux-closure-audit.md` pour les écarts d'acceptation #650–#664 ;
 - le README et la documentation du sous-système directement concerné ;
 - les contrats, tests et implémentations existants avant de proposer une nouvelle abstraction.
 
@@ -34,7 +35,8 @@ Toute modification transversale doit être justifiée dans la PR, limitée au co
 
 - `web/` : interface existante AURA Vault. Périmètre protégé.
 - `api/` : API AURA Storage et portail public historique. Ne pas l'étendre pour y réimplémenter les règles métier Audiobooks.
-- `audiobook/` : bounded context métier Audiobooks, API FastAPI, domaine, services, persistance et tests.\n- `audiobook-web/` : frontend dédié AURA Audiobooks en React + Vite + TypeScript, conformément à ADR-0011.
+- `audiobook/` : bounded context métier Audiobooks, API FastAPI, domaine, services, persistance et tests.
+- `audiobook-web/` : frontend dédié AURA Audiobooks en React + Vite + TypeScript, conformément à ADR-0011.
 - `docs/audiobook/` : documentation de conception et de réalisation Audiobooks.
 - `docker-compose.audiobook.yml` : overlay Compose optionnel du service backend Audiobooks.
 
