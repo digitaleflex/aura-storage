@@ -398,7 +398,7 @@ def reconcile_revisions(repo, s3ops, *, retention_days: int = 30,
     failures = 0
     # 1) Age-based candidates.
     try:
-        if hasattr(repo, "_run"):
+        if getattr(repo, "dialect", "sqlite") == "postgres":
             rows = repo._all(
                 "SELECT id, object_id, bucket, storage_key FROM object_revisions "
                 "WHERE purged_at IS NULL AND keep_forever = 0 AND created_at < %s "
@@ -427,7 +427,7 @@ def reconcile_revisions(repo, s3ops, *, retention_days: int = 30,
             failures += 1
     # 2) Count-based per-object pruning (oldest first beyond cap).
     try:
-        if hasattr(repo, "_run"):
+        if getattr(repo, "dialect", "sqlite") == "postgres":
             obj_rows = repo._all(
                 "SELECT object_id FROM object_revisions WHERE purged_at IS NULL "
                 "GROUP BY object_id HAVING COUNT(*) > %s LIMIT %s",
