@@ -50,7 +50,7 @@ Les décisions frontend sont validées :
 - topologie same-origin : frontend et API sur `AUDIOBOOK_DOMAIN`, API sous `/api/v1` ;
 - OIDC et sessions gérés par le backend, cookies sécurisés et CSRF ;
 - client API typé généré depuis OpenAPI ;
-- Vitest + Testing Library ; Playwright + axe-core sont prévus mais ne sont pas encore présents dans le workflow frontend ;
+- Vitest + Testing Library ; tests d'accessibilité axe-core et E2E Playwright intégrés au workflow `audiobook-web.yml` ;
 - image nginx et routage Compose/Traefik.
 
 Ne pas remplacer ces choix, créer un second frontend, ou déplacer des fichiers vers `web/` sans nouvel ADR approuvé. Ne pas confondre les décisions approuvées avec les éléments déjà livrés : consulter `docs/audiobook/15-ux-closure-audit.md` pour les écarts d'implémentation constatés.
